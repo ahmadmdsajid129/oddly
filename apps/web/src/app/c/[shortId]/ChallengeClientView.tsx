@@ -41,63 +41,7 @@ export default function ChallengeClientView({
         }
       } catch (err: any) {
         if (!cancelled) {
-          // If backend offline or mock mode, supply mock public share
-          setShareData({
-            success: true,
-            shortId,
-            dropId: "drop-mock",
-            dropDate: new Date().toISOString(),
-            sharerScore: 4,
-            sharerTier: "Rare",
-            sharerPercentile: 84,
-            twinCity: "Berlin, Germany",
-            answers: [
-              { questionId: "q-1", value: "opt-a" },
-              { questionId: "q-2", value: "opt-b" },
-              { questionId: "q-3", value: 3 },
-              { questionId: "q-4", value: ["jazz", "lofi"] },
-              { questionId: "q-5", value: "opt-c" },
-            ],
-            questions: [
-              {
-                id: "q-1",
-                type: "text",
-                prompt: "A pizza that is always cold, or a soda that is always flat?",
-                options: [
-                  { label: "Always cold pizza", value: "opt-a" },
-                  { label: "Always flat soda", value: "opt-b" },
-                ],
-              },
-              {
-                id: "q-2",
-                type: "text",
-                prompt: "Would you rather remember everything or be able to unsee anything?",
-                options: [
-                  { label: "Remember everything", value: "opt-a" },
-                  { label: "Unsee anything", value: "opt-b" },
-                ],
-              },
-              {
-                id: "q-3",
-                type: "scale",
-                prompt: "How comfortable are you eating alone at a busy restaurant?",
-              },
-              {
-                id: "q-4",
-                type: "word",
-                prompt: "Pick the music genres you listen to when you need to focus:",
-              },
-              {
-                id: "q-5",
-                type: "text",
-                prompt: "Sunrise in the mountains or sunset by the ocean?",
-                options: [
-                  { label: "Sunrise in mountains", value: "opt-c" },
-                  { label: "Sunset by ocean", value: "opt-d" },
-                ],
-              },
-            ],
-          });
+          setError(err?.message ?? "Unable to load challenge");
         }
       } finally {
         if (!cancelled) setLoading(false);

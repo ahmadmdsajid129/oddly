@@ -92,6 +92,10 @@ export function LaneChip({
   const accentClass = ACCENT_STYLES[accent.toLowerCase()] || "bg-lavender text-ink";
   const Icon = getLaneIcon(iconKey, slug);
 
+  const displayName = name.startsWith("lane.")
+    ? name.replace(/^lane\./, "").replace(/\.name$/, "")
+    : name;
+
   const Component = onClick ? "button" : "span";
 
   return (
@@ -108,7 +112,7 @@ export function LaneChip({
       )}
     >
       {showIcon && <Icon className={cn("stroke-[2.5] shrink-0", size === "sm" ? "w-3 h-3" : "w-3.5 h-3.5")} />}
-      <span className="leading-tight capitalize">{name}</span>
+      <span className="leading-tight capitalize">{displayName}</span>
     </Component>
   );
 }

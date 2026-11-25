@@ -11,15 +11,23 @@ export class PlayersRepository {
   /**
    * Find or create a player record by their device fingerprint (did).
    */
-  static async upsertGuest(did: string, region = "IN", ageBand = "18-24") {
+  static async upsertGuest(did: string, region = "IN", ageBand = "18-24", ageConfirmed = false) {
     return prisma.player.upsert({
       where: { did },
-      update: {},
+      update: ageConfirmed ? { age_confirmed_at: new Date() } : {},
       create: {
         did,
         region,
         age_band: ageBand,
+        age_confirmed_at: ageConfirmed ? new Date() : null,
       },
+    });
+  }
+
+  static async confirmAge(playerId: string) {
+    return prisma.player.update({
+      where: { id: playerId },
+      data: { age_confirmed_at: new Date() },
     });
   }
 

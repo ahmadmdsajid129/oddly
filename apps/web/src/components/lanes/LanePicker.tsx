@@ -10,6 +10,24 @@ import { Bell, Check, Clock, Users, Sparkles, ArrowRight, CheckCircle2 } from "l
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { LaneSummary } from "@oddly/shared";
+import { LANE_DEFINITIONS } from "@oddly/shared";
+
+function getLaneDisplayName(lane?: LaneSummary): string {
+  if (!lane) return "";
+  if (lane.name) return lane.name;
+  const def = LANE_DEFINITIONS[lane.slug.toLowerCase()];
+  if (def) return def.name;
+  const raw = lane.name_key.replace(/^lane\./, "").replace(/\.name$/, "");
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+}
+
+function getLaneDisplayDescription(lane?: LaneSummary): string {
+  if (!lane) return "";
+  if (lane.description) return lane.description;
+  const def = LANE_DEFINITIONS[lane.slug.toLowerCase()];
+  if (def) return def.description;
+  return lane.description_key;
+}
 
 function cn(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));
@@ -113,7 +131,7 @@ export function LanePicker({
               <span>Welcome Back</span>
             </span>
             <h3 className="font-display text-base font-extrabold text-ink">
-              Continue in {lastPlayedLane.name_key}
+              Continue in {getLaneDisplayName(lastPlayedLane)}
             </h3>
             <p className="text-xs text-muted">
               {playedLanesToday.includes(lastPlayedLane.slug)
@@ -179,7 +197,7 @@ export function LanePicker({
                     <div className="flex items-center gap-2">
                       <Icon className="w-5 h-5 text-muted stroke-[2]" />
                       <h3 className="font-display text-base font-extrabold text-ink capitalize">
-                        {lane.name_key}
+                        {getLaneDisplayName(lane)}
                       </h3>
                     </div>
                     <span className="text-[11px] font-bold font-display px-2 py-0.5 rounded-pill bg-paper border border-ink text-muted">
@@ -187,7 +205,7 @@ export function LanePicker({
                     </span>
                   </div>
                   <p className="font-sans text-xs text-muted line-clamp-2">
-                    {lane.description_key}
+                    {getLaneDisplayDescription(lane)}
                   </p>
                 </div>
 
@@ -240,7 +258,7 @@ export function LanePicker({
                   <div className="flex items-center gap-2">
                     <Icon className="w-5 h-5 text-ink stroke-[2.5]" />
                     <span className="font-display text-lg font-extrabold text-ink capitalize">
-                      {lane.name_key}
+                      {getLaneDisplayName(lane)}
                     </span>
                   </div>
 
@@ -270,7 +288,7 @@ export function LanePicker({
                 </div>
 
                 <p className="font-sans text-xs text-muted line-clamp-2">
-                  {lane.description_key}
+                  {getLaneDisplayDescription(lane)}
                 </p>
               </div>
 

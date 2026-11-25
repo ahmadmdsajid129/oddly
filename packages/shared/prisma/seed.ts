@@ -17,6 +17,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { dropOpensAt, dropClosesAt } from "../src/dates.js";
+import { SEED_MEMES_LANE_DROPS } from "../src/seeds/memes-lane-drops.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -104,6 +105,8 @@ async function main() {
   // 4. Seed 14-day question batch (batch_001.json)
   const batchPath = join(__dirname, "seed", "batch_001.json");
   const batchData = JSON.parse(readFileSync(batchPath, "utf-8"));
+  const defaultEverydayLane = await prisma.lane.findUnique({ where: { slug: "everyday" } });
+  const everydayLaneId = defaultEverydayLane?.id || "00000000-0000-4000-a000-000000000001";
 
   console.log(`  Seeding ${batchData.drops.length} drops from ${batchData.batch_id}...`);
   for (const dropItem of batchData.drops) {
@@ -113,12 +116,19 @@ async function main() {
     const closesAt = dropClosesAt(dropDateStr);
 
     const drop = await prisma.drop.upsert({
-      where: { drop_date: dropDateObj },
+      where: {
+        lane_id_drop_date: {
+          lane_id: everydayLaneId,
+          drop_date: dropDateObj,
+        },
+      },
       update: {
+        lane_id: everydayLaneId,
         opens_at: opensAt,
         closes_at: closesAt,
       },
       create: {
+        lane_id: everydayLaneId,
         drop_date: dropDateObj,
         opens_at: opensAt,
         closes_at: closesAt,
@@ -135,11 +145,13 @@ async function main() {
           },
         },
         update: {
+          lane_id: everydayLaneId,
           type: qItem.type as QuestionType,
           payload: qItem.payload,
         },
         create: {
           drop_id: drop.id,
+          lane_id: everydayLaneId,
           position: qItem.position,
           type: qItem.type as QuestionType,
           payload: qItem.payload,
@@ -181,6 +193,149 @@ async function main() {
         where: { id: drop.id },
         data: { telepathy_question_id: telepathyCandidate.id },
       });
+    }
+  }
+
+  // 5. Seed Memes Lane Runway Drops (P10V.23 / P10O.05)
+  console.log(`  Seeding ${SEED_MEMES_LANE_DROPS.length} Memes lane drops...`);
+  const memesLane = await prisma.lane.findUnique({ where: { slug: "memes" } });
+  if (memesLane) {
+    for (const mDrop of SEED_MEMES_LANE_DROPS) {
+      const dropDate = new Date(`${mDrop.drop_date}T00:00:00.000Z`);
+      const opensAt = dropOpensAt(mDrop.drop_date);
+      const closesAt = dropClosesAt(mDrop.drop_date);
+      const drop = await prisma.drop.upsert({
+        where: {
+          lane_id_drop_date: {
+            lane_id: memesLane.id,
+            drop_date: dropDate,
+          },
+        },
+        update: {
+          status: DropStatus.live,
+          opens_at: opensAt,
+          closes_at: closesAt,
+        },
+        create: {
+          lane_id: memesLane.id,
+          drop_date: dropDate,
+          status: DropStatus.live,
+          opens_at: opensAt,
+          closes_at: closesAt,
+        },
+      });
+
+      for (let i = 0; i < mDrop.questions.length; i++) {
+        const qDraft = mDrop.questions[i];
+        const question = await prisma.question.upsert({
+          where: {
+            drop_id_position: {
+              drop_id: drop.id,
+              position: qDraft.position,
+            },
+          },
+          update: {
+            type: "text",
+            format: qDraft.format,
+            lane_id: memesLane.id,
+            render_variant: qDraft.render_variant,
+            payload: {
+              prompt: qDraft.prompt,
+              template_key: qDraft.template_key,
+              subject_tags: qDraft.subject_tags,
+              ...qDraft.payload,
+            },
+          },
+          create: {
+            drop_id: drop.id,
+            position: qDraft.position,
+            type: "text",
+            format: qDraft.format,
+            lane_id: memesLane.id,
+            render_variant: qDraft.render_variant,
+            payload: {
+              prompt: qDraft.prompt,
+              template_key: qDraft.template_key,
+              subject_tags: qDraft.subject_tags,
+              ...qDraft.payload,
+            },
+          },
+        });
+
+        if (qDraft.answer_options && qDraft.answer_options.length > 0) {
+          await prisma.answerOption.deleteMany({
+            where: { question_id: question.id },
+          });
+          for (let j = 0; j < qDraft.answer_options.length; j++) {
+            const opt = qDraft.answer_options[j];
+            await prisma.answerOption.create({
+              data: {
+                question_id: question.id,
+                label: opt.label,
+                value: opt.value,
+                display_order: j + 1,
+                illustration_key: (opt as any).illustration_key ?? null,
+              },
+            });
+          }
+        }
+      }
+    }
+  }
+
+  // 6. Ensure Everyday Lane has today's drop (2026-11-25) seeded
+  const everydayLane = await prisma.lane.findUnique({ where: { slug: "everyday" } });
+  if (everydayLane) {
+    const todayStr = "2026-11-25";
+    const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
+    const existingToday = await prisma.drop.findFirst({
+      where: { lane_id: everydayLane.id, drop_date: todayDate },
+      include: { questions: true },
+    });
+    if (!existingToday || existingToday.questions.length !== 5) {
+      console.log("  Seeding today's Everyday drop (2026-11-25)...");
+      const sampleDrop = await prisma.drop.findFirst({
+        where: { lane_id: everydayLane.id },
+        include: { questions: { include: { answerOptions: true }, orderBy: { position: "asc" } } },
+      });
+      if (sampleDrop && sampleDrop.questions.length === 5) {
+        const drop = await prisma.drop.upsert({
+          where: {
+            lane_id_drop_date: {
+              lane_id: everydayLane.id,
+              drop_date: todayDate,
+            },
+          },
+          update: { status: DropStatus.live, opens_at: dropOpensAt(todayStr), closes_at: dropClosesAt(todayStr) },
+          create: {
+            lane_id: everydayLane.id,
+            drop_date: todayDate,
+            status: DropStatus.live,
+            opens_at: dropOpensAt(todayStr),
+            closes_at: dropClosesAt(todayStr),
+          },
+        });
+
+        for (const sq of sampleDrop.questions) {
+          const q = await prisma.question.upsert({
+            where: { drop_id_position: { drop_id: drop.id, position: sq.position } },
+            update: { type: sq.type, format: sq.format, payload: sq.payload as any, lane_id: everydayLane.id },
+            create: { drop_id: drop.id, position: sq.position, type: sq.type, format: sq.format, payload: sq.payload as any, lane_id: everydayLane.id },
+          });
+          await prisma.answerOption.deleteMany({ where: { question_id: q.id } });
+          for (const opt of sq.answerOptions) {
+            await prisma.answerOption.create({
+              data: {
+                question_id: q.id,
+                label: opt.label,
+                value: opt.value,
+                display_order: opt.display_order,
+                illustration_key: opt.illustration_key,
+              },
+            });
+          }
+        }
+      }
     }
   }
 

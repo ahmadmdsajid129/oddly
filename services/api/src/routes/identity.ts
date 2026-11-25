@@ -14,7 +14,7 @@ import { PlayersRepository } from "../db/players.repo.js";
 export const identityRoutes: FastifyPluginAsyncZod = async (app) => {
 
   // POST /v1/identity/guest — initialize or refresh guest identity
-  app.post<{ Body: { did: string; region: string; age_band: string } }>(
+  app.post<{ Body: { did: string; region: string; age_band: string; age_confirmed?: boolean } }>(
     "/v1/identity/guest",
     {
       schema: {
@@ -24,6 +24,7 @@ export const identityRoutes: FastifyPluginAsyncZod = async (app) => {
           did: z.string().min(16).max(128),
           region: z.string().min(2).max(10).default("IN"),
           age_band: z.string().min(3).max(10).default("18-24"),
+          age_confirmed: z.boolean().optional().default(false),
         }),
         response: {
           200: z.object({
@@ -37,9 +38,9 @@ export const identityRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const { did, region, age_band } = req.body;
+      const { did, region, age_band, age_confirmed } = req.body;
 
-      const player = await PlayersRepository.upsertGuest(did, region, age_band);
+      const player = await PlayersRepository.upsertGuest(did, region, age_band, age_confirmed);
       const submissionDates = await PlayersRepository.getPlayerSubmissionDates(player.id);
       const streak = calculateStreak(submissionDates, getTwinDay(new Date()));
 
@@ -72,7 +73,75 @@ export const identityRoutes: FastifyPluginAsyncZod = async (app) => {
     }
   );
 
-  // GET /v1/me — fetch player profile and streak from session cookie
+  // POST /v1/identity/confirm-age — record server-side 18+ confirmation timestamp (P10V.05 / product §0.1)
+  app.post<{ Body?: { did?: string } }>(
+    "/v1/identity/confirm-age",
+    {
+      schema: {
+        description: "Record 18+ adult confirmation on the server with timestamp",
+        tags: ["Identity"],
+        body: z
+          .object({
+            did: z.string().min(16).max(128).optional(),
+          })
+          .optional(),
+        response: {
+          200: z.object({
+            ok: z.boolean(),
+            player_id: z.string(),
+            confirmed_at: z.string(),
+          }),
+        },
+      },
+    },
+    async (req, reply) => {
+      let playerId: string | undefined;
+      const rawCookie = req.cookies.oddly_at;
+      if (rawCookie) {
+        const unsigned = req.unsignCookie(rawCookie);
+        if (unsigned.valid && unsigned.value) {
+          playerId = unsigned.value;
+        }
+      }
+
+      let player;
+      if (playerId) {
+        player = await PlayersRepository.confirmAge(playerId).catch(() => null);
+      }
+
+      if (!player) {
+        const did =
+          req.body?.did ||
+          req.cookies.oddly_did ||
+          `did_${Math.random().toString(36).slice(2).padEnd(16, "0")}`;
+        player = await PlayersRepository.upsertGuest(did, "IN", "18-24", true);
+        reply.setCookie("oddly_did", player.did, {
+          path: "/",
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          maxAge: 365 * 24 * 60 * 60,
+          signed: true,
+        });
+        reply.setCookie("oddly_at", player.id, {
+          path: "/",
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          maxAge: 365 * 24 * 60 * 60,
+          signed: true,
+        });
+      }
+
+      return {
+        ok: true,
+        player_id: player.id,
+        confirmed_at: (player.age_confirmed_at || new Date()).toISOString(),
+      };
+    }
+  );
+
+  // GET /v1/me — fetch player profile and streak from session cookie (strictly requires valid signed session)
   app.get(
     "/v1/me",
     {
@@ -99,15 +168,14 @@ export const identityRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const unsigned = req.unsignCookie(rawCookie);
-      const playerId = (unsigned.valid ? unsigned.value : rawCookie) ?? "";
-
-      if (!playerId) {
+      if (!unsigned.valid || !unsigned.value) {
         return {
           authenticated: false,
           player_id: null,
           streak: 0,
         };
       }
+      const playerId = unsigned.value;
 
       const player = await PlayersRepository.getById(playerId);
       if (!player) {

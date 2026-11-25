@@ -277,6 +277,8 @@ export type LaneStatus = "planned" | "preview" | "open" | "resting" | "retired";
 export interface LaneSummary {
   id: string;
   slug: string;
+  name?: string;
+  description?: string;
   name_key: string;
   description_key: string;
   accent_token: string;

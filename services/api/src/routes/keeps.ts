@@ -148,6 +148,23 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
+      // Invariant: Block check in both directions (P10V.04 / Rule 38)
+      const isBlocked = await prisma.block.findFirst({
+        where: {
+          OR: [
+            { blocker_id: player.id, blocked_id: targetPlayerId },
+            { blocker_id: targetPlayerId, blocked_id: player.id },
+          ],
+        },
+      });
+      if (isBlocked) {
+        return reply.status(403).send({
+          ok: false,
+          error: "BLOCKED_PAIR",
+          message: "Cannot send keep to a blocked player.",
+        });
+      }
+
       // Invariant: Single Keep per drop
       const alreadySent = await KeepsRepository.hasSentKeepForDrop(match.drop_date, player.id);
       if (alreadySent) {

@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { evaluateSuperTwin, DEFAULT_SUPER_TWIN_CONFIG } from "./super-twin.js";
+import { evaluateSuperTwin } from "./super-twin.js";
 
 describe("Stage B0 Slice B2: Super Twin Alignment (Stage L7 / F38)", () => {
   it("rejects pair when fewer than min_lanes (default 2) are shared", () => {

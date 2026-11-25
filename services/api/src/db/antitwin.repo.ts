@@ -175,11 +175,23 @@ export class AntiTwinRepository {
       };
     }
 
-    // 4. Check total candidate pool size
+    // 4. Query blocked players in either direction (P10V.04 / Rule 38)
+    const blocks = await prisma.block.findMany({
+      where: {
+        OR: [{ blocker_id: playerId }, { blocked_id: playerId }],
+      },
+      select: { blocker_id: true, blocked_id: true },
+    });
+    const blockedPlayerIds = blocks.map((b) =>
+      b.blocker_id === playerId ? b.blocked_id : b.blocker_id
+    );
+    const excludedPlayerIds = [playerId, ...blockedPlayerIds];
+
+    // Check total candidate pool size
     const totalPoolCount = await prisma.submission.count({
       where: {
         drop_id: dropId,
-        player_id: { not: playerId },
+        player_id: { notIn: excludedPlayerIds },
         is_bot_flagged: false,
       },
     });
@@ -200,7 +212,7 @@ export class AntiTwinRepository {
     const candidateSubmissions = await prisma.submission.findMany({
       where: {
         drop_id: dropId,
-        player_id: { not: playerId },
+        player_id: { notIn: excludedPlayerIds },
         is_bot_flagged: false,
       },
       take: sampleSizeLimit,

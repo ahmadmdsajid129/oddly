@@ -42,6 +42,7 @@ export * from "./ml/audit.js";
 export * from "./redis/keys.js";
 export * from "./redis/client.js";
 export * from "./blueprint-generator.js";
+export * from "./lane-definitions.js";
 export {
   PrismaClient,
   type Prisma,

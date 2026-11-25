@@ -153,7 +153,7 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
         }
       }
 
-      // If no live matches exist yet, provide balanced default replay arcs
+      // If no live matches exist yet, return honest empty arcs array (Rule 36 / P10V.01 / P10V.17)
       const arcs =
         pairCounts.size > 0
           ? Array.from(pairCounts.entries()).map(([key, val], idx) => ({
@@ -164,40 +164,7 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
               to_coords: getCoordsForRegion(val.to),
               count: val.count,
             }))
-          : [
-              {
-                id: "default-arc-1",
-                from_region: "Western India",
-                from_coords: getCoordsForRegion("Western India"),
-                to_region: "Western Europe",
-                to_coords: getCoordsForRegion("Western Europe"),
-                count: 38,
-              },
-              {
-                id: "default-arc-2",
-                from_region: "Southern India",
-                from_coords: getCoordsForRegion("Southern India"),
-                to_region: "Southeast Asia",
-                to_coords: getCoordsForRegion("Southeast Asia"),
-                count: 24,
-              },
-              {
-                id: "default-arc-3",
-                from_region: "Northern India",
-                from_coords: getCoordsForRegion("Northern India"),
-                to_region: "Eastern North America",
-                to_coords: getCoordsForRegion("Eastern North America"),
-                count: 19,
-              },
-              {
-                id: "default-arc-4",
-                from_region: "Western Europe",
-                from_coords: getCoordsForRegion("Western Europe"),
-                to_region: "East Asia",
-                to_coords: getCoordsForRegion("East Asia"),
-                count: 15,
-              },
-            ];
+          : [];
 
       // 5. Query user's active orbits if authenticated
       const userOrbits: Array<{

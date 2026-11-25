@@ -202,8 +202,8 @@ export default function DevUiGallery() {
             matchedPicks={4}
             totalPicks={5}
             tier="Rare"
-            location="Stranger in Berlin, Germany"
-            rarityText="Only 0.4% of players matched you today"
+            location="Twin"
+            rarityText="High similarity match"
             autoFlip={false}
           />
         </div>

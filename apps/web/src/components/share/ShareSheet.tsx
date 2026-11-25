@@ -41,8 +41,8 @@ function getFallbackCardSvg(format: ShareFormat, laneName = "Everyday", laneAcce
     <text x="${w / 2}" y="${h / 2 - 120}" font-family="sans-serif" font-size="120" font-weight="bold" fill="${text}" text-anchor="middle">4 of 5</text>
     <text x="${w / 2}" y="${h / 2 - 50}" font-family="sans-serif" font-size="28" font-weight="bold" fill="${muted}" text-anchor="middle">SHARED ANSWERS</text>
     <line x1="${w / 2 - 300}" y1="${h / 2 + 50}" x2="${w / 2 + 300}" y2="${h / 2 + 50}" stroke="${border}" stroke-width="4"/>
-    <text x="${w / 2}" y="${h / 2 + 130}" font-family="sans-serif" font-size="34" font-weight="bold" fill="${text}" text-anchor="middle">Stranger in Berlin, Germany</text>
-    <text x="${w / 2}" y="${h / 2 + 190}" font-family="sans-serif" font-size="24" fill="${muted}" text-anchor="middle">Only 0.4% of players matched you today</text>
+    <text x="${w / 2}" y="${h / 2 + 130}" font-family="sans-serif" font-size="34" font-weight="bold" fill="${text}" text-anchor="middle">Your Twin</text>
+    <text x="${w / 2}" y="${h / 2 + 190}" font-family="sans-serif" font-size="24" fill="${muted}" text-anchor="middle">Matched on today's drop</text>
     <text x="${w / 2}" y="${h - 80}" font-family="sans-serif" font-size="28" font-weight="bold" fill="${violet}" text-anchor="middle">oddly.app</text>
   </svg>`;
 

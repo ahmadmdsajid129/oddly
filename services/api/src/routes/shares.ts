@@ -162,11 +162,7 @@ export const sharesRoutes: FastifyPluginAsyncZod = async (app) => {
           : match.player_a
         : null;
 
-      let twinCity = "Berlin, Germany";
-      if (twinPlayer?.region === "IN") twinCity = "Mumbai, India";
-      else if (twinPlayer?.region === "US") twinCity = "New York, USA";
-      else if (twinPlayer?.region === "GB") twinCity = "London, UK";
-      else if (twinPlayer?.region === "DE") twinCity = "Berlin, Germany";
+      let twinCity = twinPlayer?.region ? `Region ${twinPlayer.region}` : "Somewhere nearby";
 
       // Map questions and answers cleanly without any player/user references
       interface StoredItemAnswer {

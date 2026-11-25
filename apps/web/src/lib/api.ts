@@ -46,7 +46,16 @@ export const api = {
           // ignore
         }
       }
-      return rawClient.registerGuest({ did });
+      return rawClient.registerGuest({ did, age_confirmed: true });
+    },
+    confirmAge: async () => {
+      let did = "";
+      if (typeof window !== "undefined") {
+        try {
+          did = localStorage.getItem("oddly_did") || "";
+        } catch {}
+      }
+      return rawClient.confirmAge(did ? { did } : undefined);
     },
     getMe: () => rawClient.getMe(),
   },

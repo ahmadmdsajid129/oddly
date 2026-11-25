@@ -14,8 +14,10 @@ export interface TwinMatchData {
   matched_picks: number;
   total_picks?: number;
   dice_coefficient: number;
-  twin_location: string;
+  twin_location?: string;
   twin_age_band?: string;
+  tier?: string;
+  rarity_text?: string;
   is_provisional: boolean;
   total_players_today?: number;
   tie_group_size?: number;
@@ -51,10 +53,10 @@ export function TwinRevealScreen({
 }: TwinRevealScreenProps) {
   const shouldReduceMotion = useReducedMotion();
   const [isWhyOpen, setIsWhyOpen] = useState(false);
-  const matchedPicks = match.matched_picks ?? 4;
+  const matchedPicks = match.matched_picks ?? 0;
   const totalPicks = match.total_picks ?? 5;
 
-  const tier = matchedPicks === 5 ? "Mythic" : matchedPicks >= 4 ? "Rare" : matchedPicks >= 3 ? "Uncommon" : "Common";
+  const tier = match.tier || (matchedPicks === 5 ? "Mythic" : matchedPicks >= 4 ? "Rare" : matchedPicks >= 3 ? "Uncommon" : "Common");
 
   // Confetti trigger - Section 10: Mythic (24 particles), Rare (8 particles)
   useEffect(() => {
@@ -70,11 +72,10 @@ export function TwinRevealScreen({
   }, [tier, matchedPicks, shouldReduceMotion]);
 
   const rarityText =
-    matchedPicks === 5
+    match.rarity_text ||
+    (matchedPicks === 5
       ? "You matched all 5 picks! A true statistical twin."
-      : matchedPicks === 4
-      ? "Only 0.4% of players matched you today."
-      : "A unique connection found in today's drop.";
+      : "A unique connection found in today's drop.");
 
   return (
     <div
@@ -85,7 +86,7 @@ export function TwinRevealScreen({
 
       {/* Screen Reader Announcement */}
       <div aria-live="polite" className="sr-only">
-        Stranger Twin Found. You matched {matchedPicks} of {totalPicks} picks with someone in {match.twin_location}.
+        Stranger Twin Found. You matched {matchedPicks} of {totalPicks} picks{match.twin_location ? ` with someone in ${match.twin_location}` : ""}.
       </div>
 
       {/* Header Bar */}
@@ -130,7 +131,7 @@ export function TwinRevealScreen({
           totalPicks={totalPicks}
           tier={tier}
           lane={lane}
-          location={`Stranger in ${match.twin_location}`}
+          location={match.twin_location ? `Stranger in ${match.twin_location}` : "Stranger nearby"}
           rarityText={rarityText}
           pickMatches={match.pick_matches}
           autoFlip={true}

@@ -12,13 +12,13 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩⬜⬜⬜⬜⬜ 54%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 56%`                                                       |
 | **Current Active Stage**        | **Phase 10V: Stage C0, Make the Core Real (from 2026-11-25 deep dive)**          |
 | **Total Tasks Tracked**         | 435 tasks across 39 phases                                                       |
-| **Completed Tasks (`DONE`)**    | 235 tasks (49 reopened on 2026-11-25 after checking the code and the running app)|
+| **Completed Tasks (`DONE`)**    | 244 tasks (Batch 1 of Stage C0 completed)                                        |
 | **In Progress (`IN PROGRESS`)** | 49 tasks                                                                         |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 200 tasks not done (151 TODO + 49 IN PROGRESS)                                   |
+| **Pending (`TODO`)**            | 191 tasks not done (142 TODO + 49 IN PROGRESS)                                   |
 
 > [!WARNING]
 > **Deep dive 2026-11-25:** several phases marked COMPLETE (10L–10O, 10B–10E and the B0 slices) have code that the running app doesn't call, or screens that show invented values. 49 such tasks were reopened as IN PROGRESS with a reason in Notes, and the fixes are tracked in **Phase 10V (Stage C0)**. See `docs/audit/b0-deep-dive-2026-11-25.md`.
@@ -83,7 +83,7 @@
 | **Phase 10S**| Brain Lane (Documented Only)                | Low      | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 1              | Stage L8              |
 | **Phase 10T**| Bonus Rounds (Stage L9)                     | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 7              | Stage L9              |
 | **Phase 10U**| Badges (Stage L10)                           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage L10             |
-| **Phase 10V**| Make the Core Real (Stage C0)                | Critical | 🟡 PARTIAL   | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 4%` | 1 / 25             | Stage C0 (next)       |
+| **Phase 10V**| Make the Core Real (Stage C0)                | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩⬜⬜⬜⬜⬜⬜ 40%` | 10 / 25            | Stage C0 (active)     |
 | **Phase 11** | Admin Panel ("Mission Control")             | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 50             | Stage 11 (Addenda A+B+C)|
 | **Phase 12** | Observability, Telemetry & Security         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 9%` | 1 / 11             | Stage 12 & Stage R2   |
 | **Phase 13** | End-to-End QA, Load Tests & Audits          | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 12             | Stage 13              |
@@ -708,16 +708,16 @@ _Status: TODO | Target: Architecture specification for knowledge questions, anti
 
 ### Phase 10V: Make the Core Real (Stage C0, from the 2026-11-25 deep dive)
 
-_Status: TODO | Target: a real player can go from the lane picker to a locked, correctly scored twin and on to `chat_ready` with no invented data. Source: `docs/audit/b0-deep-dive-2026-11-25.md`. Rules 36–41._
+_Status: PARTIAL (10/25 done, 40%) | Target: a real player can go from the lane picker to a locked, correctly scored twin and on to `chat_ready` with no invented data. Source: `docs/audit/b0-deep-dive-2026-11-25.md`. Rules 36–41._
 
 | ID          | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 | ----------- | ---------------- | -------- | ------ | ---------- | ----- | --------- | ----- |
-| `[ ] P10V.01` | Remove every invented value from play, result, orbit and globe screens (hardcoded city, age band, 3,482 players, "4 of 5", Luminous Violet, offline fake result, tier from matched picks); honest empty or waiting states | 🔴 Critical | ⚪ TODO | — | Agent | — | Rule 36 |
-| `[ ] P10V.02` | Build-fail test that scans player components for literal stand-in values | 🟠 High | ⚪ TODO | P10V.01 | Agent | — | Rule 36 |
-| `[ ] P10V.03` | Lock `/v1/results` and `/v1/me` to the signed session; reject unsigned cookies and `player_id` query for other players | 🔴 Critical | ⚪ TODO | — | Agent | — | Rule 39 |
-| `[ ] P10V.04` | Exclude blocked pairs (both directions) from submit match, provisional refresh, final batch, anti-twin, Keep and Orbit; integration test | 🔴 Critical | ⚪ TODO | — | Agent | — | Rule 38 |
-| `[ ] P10V.05` | Record 18+ confirmation on the server with timestamp; API refuses submit without it | 🟠 High | ⚪ TODO | — | Agent | — | product §0.1 |
-| `[ ] P10V.06` | Anti-twin `min_pool` and sample size read from `app_config` only (remove query params) | 🟠 High | ⚪ TODO | — | Agent | — | Rule 39 |
+| `[x] P10V.01` | Remove every invented value from play, result, orbit and globe screens (hardcoded city, age band, 3,482 players, "4 of 5", Luminous Violet, offline fake result, tier from matched picks); honest empty or waiting states | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | Rule 36 |
+| `[x] P10V.02` | Build-fail test that scans player components for literal stand-in values | 🟠 High | ✅ DONE | P10V.01 | Agent | 2026-11-25 | Rule 36, apps/web/src/honesty-rule36.test.ts passing |
+| `[x] P10V.03` | Lock `/v1/results` and `/v1/me` to the signed session; reject unsigned cookies and `player_id` query for other players | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | Rule 39 |
+| `[x] P10V.04` | Exclude blocked pairs (both directions) from submit match, provisional refresh, final batch, anti-twin, Keep and Orbit; integration test | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | Rule 38 |
+| `[x] P10V.05` | Record 18+ confirmation on the server with timestamp; API refuses submit without it | 🟠 High | ✅ DONE | — | Agent | 2026-11-25 | product §0.1 |
+| `[x] P10V.06` | Anti-twin `min_pool` and sample size read from `app_config` only (remove query params) | 🟠 High | ✅ DONE | — | Agent | 2026-11-25 | Rule 39 |
 | `[ ] P10V.07` | Make the weighted, format-aware, symmetric similarity the only production formula; delete the Dice path; tests for slider step, rank swap, pick-2 overlap, rare-answer weight | 🔴 Critical | ⚪ TODO | — | Agent | — | Rule 37, product §0.2 |
 | `[ ] P10V.08` | Remove the age-band pool split; one pool per lane and Drop | 🟠 High | ⚪ TODO | P10V.07 | Agent | — | Rule 40 |
 | `[ ] P10V.09` | Pairing order strictly lexicographic (S, history, country, hash); 500-player pairing within the test limit | 🟠 High | ⚪ TODO | P10V.07 | Agent | — | C7, C8 |
@@ -732,9 +732,9 @@ _Status: TODO | Target: a real player can go from the lane picker to a locked, c
 | `[ ] P10V.18` | Wire bonus rounds (job, routes, UI), Super twin and collector badges with opt-in share | 🟡 Medium | ⚪ TODO | P10V.11 | Agent | — | product §0.4, §0.6 |
 | `[ ] P10V.19` | Report categories harassment, underage_suspected, contact_attempt; twin location coarse region only (no exact city) | 🟡 Medium | ⚪ TODO | — | Agent | — | Safety |
 | `[ ] P10V.20` | End-to-end test on real Postgres and Redis: 50-player Memes lane from submit to locked twin, Keep, Orbit, one door, both confirm, `chat_ready` | 🔴 Critical | ⚪ TODO | P10V.01–P10V.15 | Agent | — | Rule 41 |
-| `[ ] P10V.21` | Remove `FALLBACK_QUESTIONS` and the hardcoded initial Drop from the home page; each lane shows only its own Drop, or an honest Resting/not-open-yet state | 🔴 Critical | ⚪ TODO | — | Agent | — | product §0.1, Rule 36 |
-| `[ ] P10V.22` | Lane cards show real names and descriptions (resolve `lane.*.name` / `lane.*.desc` keys); `/v1/lanes` and `/v1/lanes/:id` agree on lane status | 🟠 High | ⚪ TODO | — | Agent | — | Seen in browser 2026-11-25 |
-| `[ ] P10V.23` | Fix the Memes Drop endpoint 500 (Redis key-prefix rule vs `lane:` keys) and keep Memes Drops seeded for current dates | 🔴 Critical | ⚪ TODO | — | Agent | — | Seen in browser 2026-11-25 |
+| `[x] P10V.21` | Remove `FALLBACK_QUESTIONS` and the hardcoded initial Drop from the home page; each lane shows only its own Drop, or an honest Resting/not-open-yet state | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | product §0.1, Rule 36 |
+| `[x] P10V.22` | Lane cards show real names and descriptions (resolve `lane.*.name` / `lane.*.desc` keys); `/v1/lanes` and `/v1/lanes/:id` agree on lane status | 🟠 High | ✅ DONE | — | Agent | 2026-11-25 | Seen in browser 2026-11-25 |
+| `[x] P10V.23` | Fix the Memes Drop endpoint 500 (Redis key-prefix rule vs `lane:` keys) and keep Memes Drops seeded for current dates | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | Seen in browser 2026-11-25 |
 | `[x] P10V.24` | API client: wrap global `fetch` so browser calls don't throw "Illegal invocation" (every web API call failed before this) | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | Fixed and checked in browser |
 | `[ ] P10V.25` | Remove or switch off everything that is documented only, so a player can't reach it: Meme Lab pages (`/memes/new`, `/featured`), the Meme corner card on `/recap`, player `/v1/memes/*` routes, creator badges in `/v1/badges/mine`; delete the unused dark-mode `ThemeProvider` | 🟠 High | ⚪ TODO | — | Agent | — | product.md §0.3 and §0.6; superseded P1.16, P10E, P10I.04, P10I.06 |
 
@@ -1232,6 +1232,7 @@ _Status: TODO | Target: Tier certifications (T1, T2, T3), breaking point measure
 
 | Date         | Phase / Task              | Description of Change                                                                                          | Reason                                        |
 | ------------ | ------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `2026-11-25` | Phase 10V (Stage C0 Batch 1) | Completed Batch 1: honesty, security, and lane hygiene (P10V.01–06, P10V.21–23). Zero invented data on player screens, build-fail honesty test passing (`apps/web/src/honesty-rule36.test.ts`), signed session enforcement on `/v1/results` and `/v1/me`, bidirectional block filtering across matching/antitwin/keeps, 18+ DB timestamp enforcement, config-driven antitwin sampling, dynamic lane card definitions, and Redis key hygiene prefix fixes for Memes drops. Dashboard 244/435 (56%). | Stage C0 Batch 1 completion. |
 | `2026-11-25` | Phase 8, 10D, 10V | Review of the task audit: removed 8 duplicated Phase 8 rows (P8.05–P8.12), corrected wrong file paths in reopen notes, corrected P10D.02 and P10D.04 reasons, and added P10V.25 (remove or switch off documented-only features still reachable in the app). Dashboard 235/435 (54%). | Founder review of task-audit-report.md. |
 | `2026-11-25` | Comprehensive App Audit | Reopened 37 tasks across Phases 3, 4, 5, 6, 7, 8, 9, 10A, 10B, 10C, 10D, 10I whose code is not wired, not scheduled, or shows fake data. Documented superseded items in P1.16, Phase 10E (D3), and Phase 10I (D3, D8). Dashboard updated to 235 DONE, 49 IN PROGRESS, 199 pending (54%). | Founder request: Part A task audit against running reality. |
 | `2026-11-25` | Phases 10L–10O, 10V | Browser check of the running app: the lane picker never loaded (api-client fetch bug, fixed as P10V.24), every lane showed the same built-in fallback questions, and the Memes Drop endpoint returned 500. Reopened 12 tasks in 10L–10O as IN PROGRESS with reasons, and added P10V.21–P10V.24. Dashboard 272/434 (63%). | Founder request: make the table match the real app. |

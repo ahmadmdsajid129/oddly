@@ -19,6 +19,7 @@ import { AntiTwinRepository } from "../db/antitwin.repo.js";
 import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
 import { DegradationManager } from "../resilience/degradation.js";
 import { redis } from "../lib/redis.js";
+import { prisma } from "../db/client.js";
 
 const AntiTwinQuestionDetailSchema = z.object({
   question_id: z.string(),
@@ -58,10 +59,6 @@ export const antiTwinRoutes: FastifyPluginAsyncZod = async (fastify) => {
         params: z.object({
           dropId: z.string(),
         }),
-        querystring: z.object({
-          sample_size: z.coerce.number().optional().default(2000),
-          min_pool: z.coerce.number().optional().default(200),
-        }),
         response: {
           200: AntiTwinResultSchema,
           401: z.object({ ok: z.literal(false), error: z.string() }),
@@ -88,7 +85,16 @@ export const antiTwinRoutes: FastifyPluginAsyncZod = async (fastify) => {
       }
 
       const { dropId } = request.params as { dropId: string };
-      const { sample_size, min_pool } = (request.query || {}) as { sample_size?: number; min_pool?: number };
+
+      // Read thresholds from app_config (P10V.06 / Rule 39)
+      const configMinPool = await prisma.appConfig.findUnique({
+        where: { key: "antitwin.min_pool" },
+      });
+      const configSampleSize = await prisma.appConfig.findUnique({
+        where: { key: "antitwin.sample_size" },
+      });
+      const minPool = typeof configMinPool?.value === "number" ? configMinPool.value : 200;
+      const sampleSize = typeof configSampleSize?.value === "number" ? configSampleSize.value : 2000;
 
       // 3. Check Redis cache first (TTL 24h = 86400s)
       const cacheKey = `cache:antitwin:${dropId}:${player.id}`;
@@ -109,8 +115,8 @@ export const antiTwinRoutes: FastifyPluginAsyncZod = async (fastify) => {
         const result = await AntiTwinRepository.getOrComputeAntiTwin(
           dropId,
           player.id,
-          sample_size,
-          min_pool
+          sampleSize,
+          minPool
         );
 
         // 5. Cache successful result in Redis if pool was sufficient and result computed

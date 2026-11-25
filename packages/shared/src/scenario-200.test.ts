@@ -6,10 +6,11 @@
  */
 
 import { describe, expect, it } from "vitest";
+// @ts-expect-error - Tool script does not provide .d.ts types
 import { run200Scenario, SCENARIO_QUESTIONS, computeSim } from "../../../tools/seed-200-scenario.mjs";
 
 describe("Stage B0 Slice A14: 200-Player Scenario Verification", () => {
-  const { result, players, pairs, playerScores, playerTieGroups } = run200Scenario();
+  const { result, players, pairs, playerScores } = run200Scenario();
 
   it("seeds exactly 200 players with valid 5-question answer profiles", () => {
     expect(players.length).toBe(200);
@@ -49,10 +50,6 @@ describe("Stage B0 Slice A14: 200-Player Scenario Verification", () => {
     const p1 = players[0];
     const p2 = players[1];
 
-    let wSum = 0;
-    let simSum1 = 0;
-    let simSum2 = 0;
-
     for (const q of SCENARIO_QUESTIONS) {
       const sim1 = computeSim(q, p1.answers[q.id], p2.answers[q.id]);
       const sim2 = computeSim(q, p2.answers[q.id], p1.answers[q.id]);
@@ -64,8 +61,8 @@ describe("Stage B0 Slice A14: 200-Player Scenario Verification", () => {
     const topPair = pairs[0];
     expect(topPair).toBeDefined();
 
-    const playerU = players.find((p) => p.id === topPair.u);
-    const playerV = players.find((p) => p.id === topPair.v);
+    const playerU = players.find((p: any) => p.id === topPair.u);
+    const playerV = players.find((p: any) => p.id === topPair.v);
 
     expect(playerU).toBeDefined();
     expect(playerV).toBeDefined();

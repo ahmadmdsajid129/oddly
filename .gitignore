@@ -29,6 +29,7 @@ Thumbs.db
 !.vscode/extensions.json
 !.vscode/settings.json
 .idea
+.claude
 
 # Testing and coverage
 coverage

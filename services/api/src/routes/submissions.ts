@@ -93,6 +93,21 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       const { drop_id, player_id, request_id, timing_ms } = req.body;
 
+      // Check server 18+ age confirmation (P10V.05 / product §0.1)
+      const submittingPlayer = await prisma.player.findUnique({
+        where: { id: player_id },
+        select: { id: true, age_confirmed_at: true },
+      });
+
+      if (!submittingPlayer || !submittingPlayer.age_confirmed_at) {
+        reply.status(403).send({
+          ok: false,
+          error: "AGE_CONFIRMATION_REQUIRED",
+          message: "18+ age confirmation is required before submitting answers.",
+        });
+        return;
+      }
+
       if (!Array.isArray(req.body.answers) || req.body.answers.length !== 5) {
         reply.status(400).send({
           ok: false,
@@ -405,13 +420,27 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       // 9. Instant Bounded Stage A Matching (R1.2)
       const maxCandidates = Number(process.env.MAX_MATCH_CANDIDATES) || 2000;
       const otherSubmissions = await SubmissionsRepository.listByDrop(drop_id, maxCandidates);
-      const pool: SubmissionForMatching[] = otherSubmissions.map((s) => ({
-        submission_id: s.id,
-        player_id: s.player_id,
-        drop_id: s.drop_id,
-        answers: s.answers as unknown as StoredAnswer[],
-        submitted_at: s.submitted_at,
-      }));
+
+      // Filter out blocked pairs in both directions (P10V.04 / Rule 38)
+      const blocks = await prisma.block.findMany({
+        where: {
+          OR: [{ blocker_id: player_id }, { blocked_id: player_id }],
+        },
+        select: { blocker_id: true, blocked_id: true },
+      });
+      const blockedPlayerIds = new Set(
+        blocks.map((b) => (b.blocker_id === player_id ? b.blocked_id : b.blocker_id))
+      );
+
+      const pool: SubmissionForMatching[] = otherSubmissions
+        .filter((s) => s.player_id !== player_id && !blockedPlayerIds.has(s.player_id))
+        .map((s) => ({
+          submission_id: s.id,
+          player_id: s.player_id,
+          drop_id: s.drop_id,
+          answers: s.answers as unknown as StoredAnswer[],
+          submitted_at: s.submitted_at,
+        }));
 
       const optionMap = new Map<string, string[]>();
       for (const q of drop.questions) {

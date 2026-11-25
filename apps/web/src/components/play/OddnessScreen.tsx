@@ -72,11 +72,7 @@ export function OddnessScreen({
     return () => clearInterval(interval);
   }, [targetPercentile, shouldReduceMotion]);
 
-  const rarestPick = oddness.rarest_pick ?? {
-    prompt: "Pick the colour that best describes your energy",
-    value_label: "Luminous Violet",
-    frequency_pct: 3.1,
-  };
+  const rarestPick = oddness.rarest_pick ?? null;
 
   return (
     <div
@@ -140,28 +136,30 @@ export function OddnessScreen({
         </div>
 
         {/* Rarest Pick Card - Section 4: paper, outline 2.5px solid ink, shadow-sticker */}
-        <div className="w-full p-5 text-left space-y-3 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker">
-          <div className="flex items-center gap-2">
-            <Flame className="w-4 h-4 text-coral stroke-[2.5]" />
-            <span className="text-caption font-display font-extrabold uppercase tracking-wider text-coral">
-              Your Rarest Pick Today
-            </span>
-          </div>
+        {rarestPick && (
+          <div className="w-full p-5 text-left space-y-3 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker">
+            <div className="flex items-center gap-2">
+              <Flame className="w-4 h-4 text-coral stroke-[2.5]" />
+              <span className="text-caption font-display font-extrabold uppercase tracking-wider text-coral">
+                Your Rarest Pick Today
+              </span>
+            </div>
 
-          <p className="text-body-s font-body text-muted leading-tight">
-            {rarestPick.prompt}
-          </p>
+            <p className="text-body-s font-body text-muted leading-tight">
+              {rarestPick.prompt}
+            </p>
 
-          <div className="p-3.5 rounded-m bg-cream border-[1.5px] border-ink flex items-center justify-between gap-3">
-            <span className="font-display font-extrabold text-sm sm:text-base text-ink truncate">
-              {rarestPick.value_label}
-            </span>
-            {/* Audit fix: Mint is fill with ink text, never mint text on light! */}
-            <span className="text-caption font-display font-extrabold text-ink bg-mint border-[1.5px] border-ink px-2.5 py-1 rounded-pill shrink-0">
-              Only {rarestPick.frequency_pct}%
-            </span>
+            <div className="p-3.5 rounded-m bg-cream border-[1.5px] border-ink flex items-center justify-between gap-3">
+              <span className="font-display font-extrabold text-sm sm:text-base text-ink truncate">
+                {rarestPick.value_label}
+              </span>
+              {/* Audit fix: Mint is fill with ink text, never mint text on light! */}
+              <span className="text-caption font-display font-extrabold text-ink bg-mint border-[1.5px] border-ink px-2.5 py-1 rounded-pill shrink-0">
+                Only {rarestPick.frequency_pct}%
+              </span>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Share & Challenge CTAs */}
         <div className="w-full space-y-3 pt-2">

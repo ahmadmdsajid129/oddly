@@ -55,7 +55,7 @@ const DEFAULT_RECAP_DATA: RecapData = {
   dropId: "yesterday-drop-sealed",
   matchedPicks: 4,
   totalPicks: 5,
-  twinCity: "Tokyo, Japan",
+  twinCity: "Matched Region",
   percentile: 84.6,
   tier: "Rare",
   globalMatchRate: 4.8,

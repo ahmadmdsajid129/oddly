@@ -9,14 +9,22 @@ Purpose of this file: Persistent institutional memory across coding sessions: sy
 
 **Oddly** (working title _Twin_) is a daily five-pick game web application designed to deliver a genuine moment of unexpected human connection in under 30 seconds. Every day at 07:00 IST, Oddly drops five instinct-driven questions (text, number, colour, image, word). Players answer with zero sign-up barrier. Immediately upon submission, Oddly matches the player with their **Twin** (the closest matching stranger in the world today) and calculates their **Oddness** (an information-theoretic rarity score based on real observed probability $p(a)$). The app prohibits profiles, leaderboards and fake data; the result itself is the product. Chat may only unlock inside a mutual Orbit (unlock flow only; see `product.md §0`). **Current product definition: `product.md §0` (2026-11-25).**
 
-- **Current Stage:** Stage B0: Lanes-First Build, From First Screen to Chat Unlock — COMPLETE & FULLY VERIFIED.
-- **Current Target:** Reviewer handoff with `docs/build-b0-report.md`, `docs/build-b0-progress.md`, and `docs/build-b0-inventory.json`. Tag: `stage-B0-complete`.
+- **Current Stage:** Phase 10V: Stage C0, Make the Core Real (from 2026-11-25 deep dive). Batch 1 complete (P10V.01–06, P10V.21–23).
+- **Current Target:** Stage C0 Batch 2 (Honest UI flow, P10V.07–14) and Batch 3 (Honest pipeline and matching, P10V.15–19).
 
 ---
 
 ## 2. Current State
 
 - **What works now:**
+  - **Stage C0 (Make the Core Real — Phase 10V) Batch 1 is COMPLETE & VERIFIED:**
+    1. **Rule 36 (No Invented Data — P10V.01, P10V.02):** Removed stand-in locations, mock counts, and fake offline results from `page.tsx`, `TwinRevealScreen.tsx`, `FlipCard.tsx`, `ShareSheet.tsx`, `OddnessScreen.tsx`, and `ChallengeClientView.tsx`. Created and verified build-fail test `apps/web/src/honesty-rule36.test.ts` (8/8 passing) which scans player source code for literal stand-ins.
+    2. **Signed Session Security (Rule 39 — P10V.03):** `/v1/results` and `/v1/me` strictly enforce signed session cookie `oddly_at`. Unsigned/missing cookies return 401; querying another player's results returns 403 `FORBIDDEN`.
+    3. **Absolute Block Exclusion (Rule 38 — P10V.04):** Bidirectional block filtering active across `submissions.ts`, candidate matching pool, `antitwin.repo.ts`, and `keeps.ts` (throwing 403 / `PARTNER_BLOCKED`).
+    4. **Server 18+ Confirmation (Product §0.1 — P10V.05):** Added `age_confirmed_at` column (migration 016), route `POST /v1/identity/confirm-age`, and server-side gate on `POST /v1/submissions` refusing answer submissions without server timestamp.
+    5. **Config-Driven Anti-Twin (Rule 39 — P10V.06):** Removed client query parameter overrides (`sample_size`, `min_pool`) from `GET /v1/anti-twin`; parameters read strictly from `app_config`.
+    6. **Honest Lane Drops & Definitions (P10V.21, P10V.22):** Removed `FALLBACK_QUESTIONS` and fake initial drop. Created `packages/shared/src/lane-definitions.ts` resolving lane metadata. `/v1/lanes` and `/v1/lanes/:id` agree on status (e.g. "resting" when drop has fewer than 5 questions).
+    7. **Memes Drop Key Prefix Hygiene (P10V.23):** Added `laneDrop` and `lanePlayersToday` to `RedisKeys` with compliant role prefixes (`cache:` and `counter:`), resolving the 500 error on `/v1/drops/today?lane=memes`. Seeded 14-day Memes runway for current dates.
   - **Stage B0 (Lanes-First Build, From First Screen to Chat Unlock) is FULLY COMPLETE & VERIFIED:**
     1. **Pre-flight & Foundation (Slice A0):** Applied migration `014_stage_b0_foundation.sql`, verified demo mode guardrails, synthetic isolation, and preflight checklist.
     2. **Lanes Foundation & First Screen Lane Picker (Slice A1):** Implemented Decision D1 (18+ confirmation gate followed immediately by first-screen Lane Picker on `/`), "Continue in Last Lane" localStorage card, per-lane status badges ("Played today" vs "Play now").

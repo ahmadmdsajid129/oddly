@@ -88,79 +88,8 @@ const ShareSheet = dynamic(
   { ssr: false }
 );
 import type { AnswerPayload, ShareFormat } from "@oddly/shared";
-import { Sun, Moon, Sparkles, Trophy, ArrowRight, User, LogOut, Settings } from "lucide-react";
+import { Sun, Moon, Sparkles, Trophy, ArrowRight, User, LogOut, Settings, RefreshCw, AlertCircle } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
-
-// Fallback launch questions for offline or initial zero-db states
-const FALLBACK_QUESTIONS: QuestionData[] = [
-  {
-    id: "q-001-text",
-    order: 1,
-    type: "text",
-    payload: {
-      type: "text",
-      prompt: "A pizza that is always cold, or a soda that is always flat?",
-      options: [
-        { label: "Always cold pizza", value: "cold_pizza" },
-        { label: "Always flat soda", value: "flat_soda" },
-      ],
-    },
-  },
-  {
-    id: "q-002-num",
-    order: 2,
-    type: "number",
-    payload: {
-      type: "number",
-      prompt: "How many tabs do you currently have open in your browser?",
-      min: 1,
-      max: 99,
-      unit: "tabs",
-    },
-  },
-  {
-    id: "q-003-col",
-    order: 3,
-    type: "colour",
-    payload: {
-      type: "colour",
-      prompt: "Pick the colour that best describes your energy right now:",
-    },
-  },
-  {
-    id: "q-004-img",
-    order: 4,
-    type: "image",
-    payload: {
-      type: "image",
-      prompt: "Pick the late-night snack that calls to your soul:",
-      illustrations: [
-        { label: "Instant Ramen", value: "snack_ramen", illustration_key: "chai" },
-        { label: "Midnight Cereal", value: "snack_cereal", illustration_key: "curry" },
-        { label: "Toasted Sandwich", value: "snack_sandwich", illustration_key: "monsoon" },
-        { label: "Cold Leftovers", value: "snack_leftovers", illustration_key: "cricket" },
-      ],
-    },
-  },
-  {
-    id: "q-005-wrd",
-    order: 5,
-    type: "word",
-    payload: {
-      type: "word",
-      prompt: "Choose the three words you care about most in a close friend:",
-      max_selections: 3,
-      chips: [
-        { label: "Loyalty", value: "loyalty" },
-        { label: "Humour", value: "humour" },
-        { label: "Honesty", value: "honesty" },
-        { label: "Spontaneity", value: "spontaneity" },
-        { label: "Empathy", value: "empathy" },
-        { label: "Ambition", value: "ambition" },
-      ],
-    },
-  },
-];
 
 type FlowStep =
   | "landing"
@@ -245,43 +174,29 @@ function HomePageInner() {
   const degradationLevel: DegradationLevel =
     (publicConfig?.degradation_level as DegradationLevel) || "L0";
 
-  // Fetch today's drop for active lane
-  const { data: dropData, isLoading } = useQuery({
+  // Fetch today's drop for active lane (P10V.21)
+  const { data: dropData, isLoading: isDropLoading, isError: isDropError, refetch: refetchDrop } = useQuery({
     queryKey: ["today-drop", currentLane.slug],
     queryFn: async () => {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 2000);
         const res = await api.drops.getToday(currentLane.slug);
-        clearTimeout(timeoutId);
         return res;
-      } catch {
-        // Fallback to local data if backend is offline
-        return {
-          id: "drop-today-local",
-          drop_number: 1,
-          date: new Date().toISOString().slice(0, 10),
-          status: "live",
-          questions: FALLBACK_QUESTIONS,
-        };
+      } finally {
+        clearTimeout(timeoutId);
       }
     },
-    initialData: {
-      id: "drop-today-local",
-      drop_number: 1,
-      date: new Date().toISOString().slice(0, 10),
-      status: "live",
-      questions: FALLBACK_QUESTIONS,
-    },
     staleTime: 60 * 1000,
+    retry: 1,
   });
 
-  const activeDropId = dropData?.id ?? "drop-today-local";
+  const activeDropId = dropData?.id ?? `drop-${currentLane.slug}-today`;
   const dropStatus = dropData?.status ?? "live";
   const questions: QuestionData[] =
-    dropData?.questions && dropData.questions.length > 0
-      ? (dropData.questions as QuestionData[])
-      : FALLBACK_QUESTIONS;
+    dropData?.questions && Array.isArray(dropData.questions)
+      ? (dropData.questions as unknown as QuestionData[])
+      : [];
 
   // Restore saved draft, completed state, or replay pending submission on load (R1.5)
   useEffect(() => {
@@ -311,20 +226,16 @@ function HomePageInner() {
                 matched_picks: Math.round((res.match?.similarity_score ?? 0.8) * 5),
                 total_picks: 5,
                 dice_coefficient: res.match?.similarity_score ?? 0.8,
-                twin_location: "Berlin, Germany",
-                twin_age_band: "25 to 34",
+                twin_location: (res.match as any)?.twin_location || (res.match as any)?.twin_region || "",
+                twin_age_band: (res.match as any)?.twin_age_band,
                 is_provisional: res.match?.is_provisional ?? true,
-                total_players_today: 3482,
+                total_players_today: (res.match as any)?.total_players_today,
               },
               oddness: {
-                percentile: res.oddness?.percentile ?? 84,
-                tier: (res.oddness?.tier as any) ?? "Rare",
-                raw_score: res.oddness?.raw_score,
-                rarest_pick: {
-                  prompt: "Pick the colour that best describes your energy right now:",
-                  value_label: "Luminous Violet",
-                  frequency_pct: 3.1,
-                },
+                percentile: res.oddness?.percentile ?? 50,
+                tier: (res.oddness?.tier as any) ?? "Common",
+                raw_score: (res.oddness as any)?.raw_score,
+                rarest_pick: (res.oddness as any)?.rarest_pick,
               },
             };
             saveCompletedResult(activeDropId, restored);
@@ -366,26 +277,24 @@ function HomePageInner() {
     },
     onModeBPersisted: (status) => {
       if (status.status === "persisted") {
+        const matchObj = (status.match || {}) as any;
+        const oddnessObj = (status.oddness || {}) as any;
         const persistedResult: StoredPlayResult = {
           submission_id: status.submission_id || pendingRequestId || "",
           match: {
-            matched_picks: Math.round(((status.match?.similarity_score as number) ?? 0.8) * 5),
+            matched_picks: Math.round(((matchObj.similarity_score as number) ?? 0.8) * 5),
             total_picks: 5,
-            dice_coefficient: (status.match?.similarity_score as number) ?? 0.8,
-            twin_location: "Berlin, Germany",
-            twin_age_band: "25 to 34",
-            is_provisional: status.match?.is_provisional ?? false,
-            total_players_today: 3482,
+            dice_coefficient: (matchObj.similarity_score as number) ?? 0.8,
+            twin_location: matchObj.twin_location || matchObj.twin_region || "",
+            twin_age_band: matchObj.twin_age_band,
+            is_provisional: matchObj.is_provisional ?? false,
+            total_players_today: matchObj.total_players_today,
           },
           oddness: {
-            percentile: status.oddness?.percentile ?? 84,
-            tier: (status.oddness?.tier as any) ?? "Rare",
-            raw_score: status.oddness?.raw_score,
-            rarest_pick: {
-              prompt: "Pick the colour that best describes your energy right now:",
-              value_label: "Luminous Violet",
-              frequency_pct: 3.1,
-            },
+            percentile: oddnessObj.percentile ?? 50,
+            tier: (oddnessObj.tier as any) ?? "Common",
+            raw_score: oddnessObj.raw_score,
+            rarest_pick: oddnessObj.rarest_pick,
           },
         };
         saveCompletedResult(activeDropId, persistedResult);
@@ -407,7 +316,7 @@ function HomePageInner() {
   const beginQuestionFlow = () => {
     feedback.playSound("chime");
     setStartTime(Date.now());
-    // Auto-initialize guest profile in background
+    // Auto-initialize guest profile in background with confirmed age
     api.identity.createGuest().catch(() => {});
     setStep("question");
   };
@@ -415,6 +324,8 @@ function HomePageInner() {
   const handleAgeConfirm = () => {
     setAdultConfirmed();
     setAgeGateOpen(false);
+    // Persist 18+ confirmation on server with timestamp (P10V.05)
+    api.identity.confirmAge().catch(() => {});
     setStep("lane_picker");
   };
 
@@ -516,20 +427,16 @@ function HomePageInner() {
           matched_picks: Math.round((res.match?.similarity_score ?? 0.8) * 5),
           total_picks: 5,
           dice_coefficient: res.match?.similarity_score ?? 0.8,
-          twin_location: "Berlin, Germany",
-          twin_age_band: "25 to 34",
+          twin_location: (res.match as any)?.twin_location || (res.match as any)?.twin_region || "",
+          twin_age_band: (res.match as any)?.twin_age_band,
           is_provisional: res.match?.is_provisional ?? true,
-          total_players_today: 3482,
+          total_players_today: (res.match as any)?.total_players_today,
         },
         oddness: {
-          percentile: res.oddness?.percentile ?? 84,
-          tier: (res.oddness?.tier as any) ?? "Rare",
-          raw_score: res.oddness?.raw_score,
-          rarest_pick: {
-            prompt: "Pick the colour that best describes your energy right now:",
-            value_label: "Luminous Violet",
-            frequency_pct: 3.1,
-          },
+          percentile: res.oddness?.percentile ?? 50,
+          tier: (res.oddness?.tier as any) ?? "Common",
+          raw_score: (res.oddness as any)?.raw_score,
+          rarest_pick: (res.oddness as any)?.rarest_pick,
         },
       };
 
@@ -539,35 +446,10 @@ function HomePageInner() {
       setSubmissionResult(processedResult);
       setStep("searching");
     } catch {
-      // Offline fallback mock
-      const fallbackResult: StoredPlayResult = {
-        submission_id: "sub_" + Math.random().toString(36).slice(2),
-        match: {
-          matched_picks: 4,
-          total_picks: 5,
-          dice_coefficient: 0.8,
-          twin_location: "Berlin, Germany",
-          twin_age_band: "25 to 34",
-          is_provisional: true,
-          total_players_today: 3482,
-        },
-        oddness: {
-          percentile: 84,
-          tier: "Rare",
-          raw_score: 11.2,
-          rarest_pick: {
-            prompt: "Pick the colour that best describes your energy right now:",
-            value_label: "Luminous Violet",
-            frequency_pct: 3.1,
-          },
-        },
-      };
-
-      clearPendingSubmission(activeDropId);
-      saveCompletedResult(activeDropId, fallbackResult);
-      clearDraft(activeDropId);
-      setSubmissionResult(fallbackResult);
-      setStep("searching");
+      // Offline honest state (Rule 36 / P10V.01): do not fabricate mock result!
+      // Pending submission is preserved in local storage and will replay upon reconnect.
+      toast("Answers saved on device. Reconnecting to find your twin...", "info");
+      setStep("landing");
     } finally {
       setIsSubmitting(false);
     }
@@ -578,36 +460,102 @@ function HomePageInner() {
     return <Under18Screen onBack={() => setStep("landing")} />;
   }
 
-  // 2. Question Play Screen (S3)
-  if (step === "question" && questions[currentQuestionIndex]) {
-    const currentQ = questions[currentQuestionIndex];
-    const currentAns = answers.find((a) => a.question_id === currentQ.id);
+  // 2. Question Play Screen (S3) or Honest Resting / Error / Loading States (P10V.21)
+  if (step === "question") {
+    if (isDropLoading) {
+      return (
+        <div className="min-h-screen bg-cream flex flex-col justify-center items-center p-4">
+          <div className="bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-6 max-w-md w-full text-center space-y-4 animate-pulse">
+            <div className="h-6 w-32 bg-paper/60 rounded-pill mx-auto border-[1.5px] border-ink" />
+            <p className="font-display text-sm font-bold text-muted">Loading today's 5 questions...</p>
+          </div>
+        </div>
+      );
+    }
 
-    return (
-      <>
-        <OfflineBanner isOnline={isOnline} />
-        <QuestionScreen
-          question={currentQ}
-          currentIndex={currentQuestionIndex}
-          totalQuestions={questions.length}
-          currentAnswer={currentAns}
-          answers={answers}
-          onAnswer={handleAnswer}
-          onNext={handleNextQuestion}
-          onBack={handlePrevQuestion}
-          onExit={() => setExitDialogOpen(true)}
-          onJumpToIndex={(idx) => setCurrentQuestionIndex(idx)}
-        />
-        <ExitConfirmDialog
-          open={exitDialogOpen}
-          onOpenChange={setExitDialogOpen}
-          onConfirmExit={() => {
-            setExitDialogOpen(false);
-            setStep("landing");
-          }}
-        />
-      </>
-    );
+    if (isDropError) {
+      return (
+        <div className="min-h-screen bg-cream flex flex-col justify-center items-center p-4">
+          <div className="bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-6 max-w-md w-full text-center space-y-4">
+            <AlertCircle className="w-8 h-8 text-coral mx-auto stroke-[2.5]" />
+            <h2 className="font-display text-xl font-extrabold text-ink">Could Not Load Drop</h2>
+            <p className="text-xs text-muted">
+              We couldn't reach today's questions for {currentLane.name_key}. Please check your connection and retry.
+            </p>
+            <div className="flex justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => refetchDrop()}
+                className="px-4 py-2 bg-sun text-ink font-display text-xs font-bold rounded-pill border-[2px] border-ink shadow-sticker sticker-press flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>Retry</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep("lane_picker")}
+                className="px-4 py-2 bg-paper text-ink font-display text-xs font-bold rounded-pill border-[2px] border-ink shadow-sticker sticker-press"
+              >
+                Pick Lane
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (dropData?.is_resting || (dropData?.status as string) === "resting" || questions.length === 0) {
+      return (
+        <div className="min-h-screen bg-cream flex flex-col justify-center items-center p-4">
+          <div className="bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-6 max-w-md w-full text-center space-y-4">
+            <h2 className="font-display text-xl font-extrabold text-ink">This Lane is Resting Today</h2>
+            <p className="text-xs text-muted">
+              {(dropData as any)?.message || "Today's 5 picks are resting. Fresh questions drop daily at 07:00 IST."}
+            </p>
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={() => setStep("lane_picker")}
+                className="px-4 py-2 bg-sun text-ink font-display text-xs font-bold rounded-pill border-[2px] border-ink shadow-sticker sticker-press"
+              >
+                Choose Another Lane
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (questions[currentQuestionIndex]) {
+      const currentQ = questions[currentQuestionIndex];
+      const currentAns = answers.find((a) => a.question_id === currentQ.id);
+
+      return (
+        <>
+          <OfflineBanner isOnline={isOnline} />
+          <QuestionScreen
+            question={currentQ}
+            currentIndex={currentQuestionIndex}
+            totalQuestions={questions.length}
+            currentAnswer={currentAns}
+            answers={answers}
+            onAnswer={handleAnswer}
+            onNext={handleNextQuestion}
+            onBack={handlePrevQuestion}
+            onExit={() => setExitDialogOpen(true)}
+            onJumpToIndex={(idx) => setCurrentQuestionIndex(idx)}
+          />
+          <ExitConfirmDialog
+            open={exitDialogOpen}
+            onOpenChange={setExitDialogOpen}
+            onConfirmExit={() => {
+              setExitDialogOpen(false);
+              setStep("landing");
+            }}
+          />
+        </>
+      );
+    }
   }
 
   // 3. Final Review Screen (S4)

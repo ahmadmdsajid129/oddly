@@ -116,7 +116,7 @@ export class HistoryRepository {
             sharerScore: match ? Math.round(match.similarity_score * 5) : 3,
             sharerTier: sub.oddnessScore?.tier ?? "Common",
             sharerPercentile: sub.oddnessScore?.percentile ?? 50,
-            twinCity: "Tokyo, Japan",
+            twinCity: "Nearby Region",
             shareCardUrl: sub.shareCards?.[0]?.storage_key
               ? `http://localhost:3000/cards/${sub.shareCards[0].storage_key}`
               : null,

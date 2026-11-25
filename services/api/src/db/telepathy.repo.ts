@@ -76,6 +76,20 @@ export class TelepathyRepository {
     }
 
     const partnerId = orbit.player_a_id === playerId ? orbit.player_b_id : orbit.player_a_id;
+
+    // Invariant: Block check in both directions (P10V.04 / Rule 38)
+    const isBlocked = await prisma.block.findFirst({
+      where: {
+        OR: [
+          { blocker_id: playerId, blocked_id: partnerId },
+          { blocker_id: partnerId, blocked_id: playerId },
+        ],
+      },
+    });
+    if (isBlocked) {
+      throw new Error("PARTNER_BLOCKED");
+    }
+
     const dateStr = targetDateStr || getTwinDay(new Date());
     const dropDateObj = new Date(`${dateStr}T00:00:00.000Z`);
 
@@ -285,6 +299,20 @@ export class TelepathyRepository {
     }
 
     const partnerId = orbit.player_a_id === playerId ? orbit.player_b_id : orbit.player_a_id;
+
+    // Invariant: Block check in both directions (P10V.04 / Rule 38)
+    const isBlocked = await prisma.block.findFirst({
+      where: {
+        OR: [
+          { blocker_id: playerId, blocked_id: partnerId },
+          { blocker_id: partnerId, blocked_id: playerId },
+        ],
+      },
+    });
+    if (isBlocked) {
+      throw new Error("PARTNER_BLOCKED");
+    }
+
     const dateStr = targetDateStr || getTwinDay(new Date());
     const dropDateObj = new Date(`${dateStr}T00:00:00.000Z`);
 

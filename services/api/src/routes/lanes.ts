@@ -17,11 +17,13 @@ import { prisma } from "../db/client.js";
 import { redis } from "../lib/redis.js";
 import { handleConditionalRequest } from "../cache/etag.js";
 import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
-import { getTwinDay } from "@oddly/shared";
+import { getTwinDay, getLaneDefinition, RedisKeys } from "@oddly/shared";
 
 const LaneSchema = z.object({
   id: z.string(),
   slug: z.string(),
+  name: z.string().optional(),
+  description: z.string().optional(),
   name_key: z.string(),
   description_key: z.string(),
   accent_token: z.string(),
@@ -58,17 +60,32 @@ export const lanesRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       reply.header("Cache-Control", "public, max-age=60");
 
+      const todayStr = getTwinDay(new Date());
+      const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
+
       const lanes = await prisma.lane.findMany({
         orderBy: { sort_order: "asc" },
       });
+
+      // Batch load today's drops to evaluate resting status consistently across /v1/lanes and /v1/lanes/:id
+      const todayDrops = await prisma.drop.findMany({
+        where: { drop_date: todayDate },
+        include: { _count: { select: { questions: true } } },
+      });
+      const dropsByLaneId = new Map(todayDrops.map((d) => [d.lane_id, d]));
 
       const enrichedLanes = await Promise.all(
         lanes.map(async (lane) => {
           let playersToday = 0;
           let subscribersCount = 0;
+          let effectiveStatus = lane.status;
 
           if (lane.status === "open" || lane.status === "preview") {
-            const liveCount = await redis.get(`lane:${lane.slug}:players_today`);
+            const drop = dropsByLaneId.get(lane.id);
+            if (!drop || drop._count.questions !== 5) {
+              effectiveStatus = "resting";
+            }
+            const liveCount = await redis.get(RedisKeys.counter.lanePlayersToday(lane.slug));
             playersToday = liveCount ? parseInt(liveCount, 10) : 0;
           }
 
@@ -78,14 +95,18 @@ export const lanesRoutes: FastifyPluginAsyncZod = async (app) => {
             });
           }
 
+          const def = getLaneDefinition(lane.slug, lane.name_key, lane.description_key);
+
           return {
             id: lane.id,
             slug: lane.slug,
+            name: def.name,
+            description: def.description,
             name_key: lane.name_key,
             description_key: lane.description_key,
             accent_token: lane.accent_token,
             icon_key: lane.icon_key,
-            status: lane.status as "planned" | "preview" | "open" | "resting" | "retired",
+            status: effectiveStatus as "planned" | "preview" | "open" | "resting" | "retired",
             sort_order: lane.sort_order,
             age_rating: lane.age_rating,
             formats_allowed: (Array.isArray(lane.formats_allowed)
@@ -211,13 +232,17 @@ export const lanesRoutes: FastifyPluginAsyncZod = async (app) => {
 
       const livePlayers =
         lane.status === "open" || lane.status === "preview"
-          ? parseInt((await redis.get(`lane:${lane.slug}:players_today`)) || "0", 10)
+          ? parseInt((await redis.get(RedisKeys.counter.lanePlayersToday(lane.slug))) || "0", 10)
           : 0;
+
+      const def = getLaneDefinition(lane.slug, lane.name_key, lane.description_key);
 
       const responsePayload = {
         lane: {
           id: lane.id,
           slug: lane.slug,
+          name: def.name,
+          description: def.description,
           name_key: lane.name_key,
           description_key: lane.description_key,
           accent_token: lane.accent_token,

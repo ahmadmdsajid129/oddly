@@ -66,8 +66,10 @@ export const RedisKeys = {
     statsToday: () => "cache:stats:today" as const,
     rateLimit: (identifier: string) => `cache:rate:${identifier}` as const,
     lockStampede: (resource: string) => `cache:lock:stampede:${resource}` as const,
+    laneDrop: (laneSlug: string, dateOrId: string) => `cache:lane:${laneSlug}:drop:${dateOrId}` as const,
   },
   counter: {
+    lanePlayersToday: (laneSlug: string) => `counter:lane:${laneSlug}:players_today` as const,
     answer: (dropId: string, questionId: string, value: string) =>
       `counter:drop:${dropId}:q:${questionId}:v:${encodeURIComponent(value)}` as const,
     bucket: (dropId: string, hash: string) =>

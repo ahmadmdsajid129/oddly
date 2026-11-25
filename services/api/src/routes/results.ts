@@ -30,20 +30,40 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      let playerId: string | undefined = req.query.player_id;
-      if (!playerId && req.cookies.oddly_at) {
-        const unsigned = req.unsignCookie(req.cookies.oddly_at);
-        playerId = (unsigned.valid ? unsigned.value : req.cookies.oddly_at) || undefined;
-      }
-
-      if (!playerId) {
-        reply.status(400).send({
+      // Enforce signed session (P10V.03 / Rule 39)
+      const rawCookie = req.cookies.oddly_at;
+      if (!rawCookie) {
+        reply.status(401).send({
           ok: false,
-          error: "PLAYER_ID_REQUIRED",
-          message: "A player_id query parameter or session cookie is required.",
+          error: "SESSION_REQUIRED",
+          message: "A signed session cookie is required to access results.",
         });
         return;
       }
+
+      const unsigned = req.unsignCookie(rawCookie);
+      if (!unsigned.valid || !unsigned.value) {
+        reply.status(401).send({
+          ok: false,
+          error: "INVALID_SESSION",
+          message: "Session cookie is unsigned or signature is invalid.",
+        });
+        return;
+      }
+
+      const sessionPlayerId = unsigned.value;
+
+      // Reject player_id query parameter for other players
+      if (req.query.player_id && req.query.player_id !== sessionPlayerId) {
+        reply.status(403).send({
+          ok: false,
+          error: "FORBIDDEN",
+          message: "Access forbidden: cannot query results for another player.",
+        });
+        return;
+      }
+
+      const playerId = sessionPlayerId;
 
       const submission = await SubmissionsRepository.findByPlayerAndDrop(
         playerId,

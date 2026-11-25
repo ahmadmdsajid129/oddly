@@ -92,6 +92,7 @@ model Player {
   age_band        String    @db.VarChar(10)   // "18-24", "25-34", etc.
   push_token_enc  String?   @db.Text          // AES-256-GCM encrypted push token
   created_at      DateTime  @default(now())
+  age_confirmed_at DateTime?
   is_synthetic    Boolean?  @default(false)
 
   submissions      Submission[]

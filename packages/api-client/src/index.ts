@@ -642,10 +642,19 @@ export class OddlyApiClient {
     did: string;
     region?: string;
     age_band?: string;
+    age_confirmed?: boolean;
   }): Promise<GuestRegistrationResponse> {
     return this.request<GuestRegistrationResponse>("/v1/identity/guest", {
       method: "POST",
       body: JSON.stringify(data),
+    });
+  }
+
+  /** Confirm 18+ age requirement and record server timestamp (P10V.05) */
+  async confirmAge(data?: { did?: string }): Promise<{ ok: boolean; player_id: string; confirmed_at: string }> {
+    return this.request<{ ok: boolean; player_id: string; confirmed_at: string }>("/v1/identity/confirm-age", {
+      method: "POST",
+      body: JSON.stringify(data || {}),
     });
   }
 
