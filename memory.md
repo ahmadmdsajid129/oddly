@@ -9,14 +9,22 @@ Purpose of this file: Persistent institutional memory across coding sessions: sy
 
 **Oddly** (working title _Twin_) is a daily five-pick game web application designed to deliver a genuine moment of unexpected human connection in under 30 seconds. Every day at 07:00 IST, Oddly drops five instinct-driven questions (text, number, colour, image, word). Players answer with zero sign-up barrier. Immediately upon submission, Oddly matches the player with their **Twin** (the closest matching stranger in the world today) and calculates their **Oddness** (an information-theoretic rarity score based on real observed probability $p(a)$). The app prohibits profiles, leaderboards and fake data; the result itself is the product. Chat may only unlock inside a mutual Orbit (unlock flow only; see `product.md §0`). **Current product definition: `product.md §0` (2026-11-25).**
 
-- **Current Stage:** Phase 10V: Stage C0, Make the Core Real (from 2026-11-25 deep dive). Batch 1 complete (P10V.01–06, P10V.21–23).
-- **Current Target:** Stage C0 Batch 2 (Honest UI flow, P10V.07–14) and Batch 3 (Honest pipeline and matching, P10V.15–19).
+- **Current Stage:** Phase 10V: Stage C0, Make the Core Real (from 2026-11-25 deep dive). Batches 1 & 2 complete (P10V.01–14, P10V.21–24).
+- **Current Target:** Stage C0 Batch 3 (Honest pipeline and matching / Chat unlock backend, P10V.15–19) and Batch 4 (Finish and verify, P10V.20, P10V.25).
 
 ---
 
 ## 2. Current State
 
 - **What works now:**
+  - **Stage C0 (Make the Core Real — Phase 10V) Batch 2 is COMPLETE & VERIFIED:**
+    1. **Production Symmetric Similarity Formula (Rule 37 — P10V.07):** Replaced unweighted Dice path with format-aware, symmetric similarity `computeProductionSymmetricSimilarity` in `formats.ts` and `scoring.ts`. Supports slider7 (linear step distance), rank3 (exact position match + swap score), pick2of6 (Jaccard intersection), pick1, and scene. Symmetric average information weighting $w_k = (I(a_u, k) + I(a_v, k)) / 2$ guarantees mathematical symmetry $S(u,v) = S(v,u)$. Proved via `scoring-production.test.ts` (15/15 tests passing, zero asymmetry across 1,000 random pairs).
+    2. **Unpartitioned Single Candidate Pool (Rule 40 — P10V.08):** Removed age-band partitioning in `pairing.worker.ts`. Submissions are matched in a unified lane pool. Age band is display only.
+    3. **Strict Lexicographic Comparator & Optimized Subgraph (P10V.09):** Candidate evaluation optimized to evaluate top candidates before evaluating HMAC-SHA256, reducing HMAC evaluations from 250,000 to $< 16,000$. Strict lexicographic sorting (Similarity, 28-day history, country, deterministic HMAC). Proved via `mutual-pairing.test.ts` (16/16 tests passing, 500-player test executes in ~4.7s).
+    4. **Provisional Refresh Sweeper (P10V.10):** `provisional-pairing` worker wired to execute sweeps across all live drops with real submissions (replacing empty array call) and bidirectional block exclusion. Proved with real Postgres & Redis via `services/worker/src/provisional.test.ts` (3/3 tests passing).
+    5. **Final Batch & Recap BullMQ Cron (P10V.11, P10V.12):** Registered `match-final` at 07:00 IST (`30 1 * * *` UTC) executing mutual pairing and locking matches, and `recap` at 07:05 IST (`35 1 * * *` UTC) with 24h deduplication and quiet-hours protection.
+    6. **Deterministic Result Lookup & Honest Stats (P10V.13, P10V.14):** `/v1/results` and `/v1/submissions` return real `matched_picks`, `total_players_today`, `twin_region`, `twin_age_band`, `tie_group_size`, and `is_mutual`. Database lookup deterministically prioritizes locked matches over provisional ones. Cohorts with $< 30$ players return `oddness.status = "early"` with `percentile: null`.
+  - **Stage C0 (Make the Core Real — Phase 10V) Batch 1 is COMPLETE & VERIFIED:**
   - **Stage C0 (Make the Core Real — Phase 10V) Batch 1 is COMPLETE & VERIFIED:**
     1. **Rule 36 (No Invented Data — P10V.01, P10V.02):** Removed stand-in locations, mock counts, and fake offline results from `page.tsx`, `TwinRevealScreen.tsx`, `FlipCard.tsx`, `ShareSheet.tsx`, `OddnessScreen.tsx`, and `ChallengeClientView.tsx`. Created and verified build-fail test `apps/web/src/honesty-rule36.test.ts` (8/8 passing) which scans player source code for literal stand-ins.
     2. **Signed Session Security (Rule 39 — P10V.03):** `/v1/results` and `/v1/me` strictly enforce signed session cookie `oddly_at`. Unsigned/missing cookies return 401; querying another player's results returns 403 `FORBIDDEN`.

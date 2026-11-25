@@ -65,6 +65,11 @@ export class MatchesRepository {
           drop_id: dropId,
           OR: [{ player_a_id: playerId }, { player_b_id: playerId }],
         },
+        orderBy: [
+          { is_provisional: "asc" }, // Locked matches take precedence over provisional
+          { finalized_at: "desc" },
+          { matched_at: "desc" },
+        ],
         include: {
           player_a: true,
           player_b: true,

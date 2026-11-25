@@ -377,6 +377,75 @@ export function computeWeightedPolymorphicSimilarity(
   };
 }
 
+/**
+ * Authoritative production symmetric similarity function (P10V.07 / Rule 37).
+ * Format-aware, strictly symmetric, and weighted by average information content.
+ */
+export function computeProductionSymmetricSimilarity(
+  answersA: Array<{ question_id: string; value: unknown }> | Map<string, unknown>,
+  answersB: Array<{ question_id: string; value: unknown }> | Map<string, unknown>,
+  questionFormats?: Map<string, QuestionFormat | string> | Array<{ id: string; format?: string; weight?: number }>,
+  answerWeightsA?: Map<string, number>,
+  answerWeightsB?: Map<string, number>
+): number {
+  const mapA: Map<string, unknown> =
+    answersA instanceof Map ? answersA : new Map(answersA.map((a) => [a.question_id, a.value]));
+  const mapB: Map<string, unknown> =
+    answersB instanceof Map ? answersB : new Map(answersB.map((b) => [b.question_id, b.value]));
+
+  const formatsMap = new Map<string, QuestionFormat | string>();
+  if (questionFormats) {
+    if (questionFormats instanceof Map) {
+      for (const [k, v] of questionFormats.entries()) {
+        formatsMap.set(k, v);
+      }
+    } else {
+      for (const q of questionFormats) {
+        if (q.format) formatsMap.set(q.id, q.format as QuestionFormat);
+      }
+    }
+  }
+
+  // Get union of question IDs from both answers
+  const qIds = Array.from(new Set([...mapA.keys(), ...mapB.keys()]));
+  if (qIds.length === 0) return 0.0;
+
+  let weightedSum = 0.0;
+  let totalWeight = 0.0;
+
+  for (const qId of qIds) {
+    const valA = mapA.get(qId);
+    const valB = mapB.get(qId);
+    if (valA === undefined || valB === undefined || valA === null || valB === null) continue;
+
+    let format = formatsMap.get(qId);
+    if (!format) {
+      // Format inference from answer value shape
+      if (typeof valA === "number" || typeof valB === "number") {
+        format = "slider7";
+      } else if (Array.isArray(valA) && Array.isArray(valB)) {
+        format = valA.length === 3 && valB.length === 3 ? "rank3" : "pick2of6";
+      } else {
+        format = "pick1";
+      }
+    }
+
+    const sim = computeQuestionSimilarity(format, valA, valB);
+
+    let weight = 1.0;
+    if (answerWeightsA && answerWeightsB) {
+      const wA = answerWeightsA.get(qId) ?? 1.0;
+      const wB = answerWeightsB.get(qId) ?? 1.0;
+      weight = (wA + wB) / 2.0;
+    }
+
+    weightedSum += sim * weight;
+    totalWeight += weight;
+  }
+
+  return totalWeight > 0 ? Math.max(0.0, Math.min(1.0, weightedSum / totalWeight)) : 0.0;
+}
+
 // ---------------------------------------------------------------------------
 // 3. Entropy & Tie-Risk Estimator Utility Functions (P10M.06)
 // ---------------------------------------------------------------------------

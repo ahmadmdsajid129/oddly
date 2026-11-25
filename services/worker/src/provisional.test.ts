@@ -21,6 +21,7 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
   const redis = getRedisClient("counters");
   const testDropId = "11111111-4444-5555-6666-777777777777";
   const testDropDate = new Date("2026-11-20T00:00:00.000Z");
+  let laneId = "00000000-0000-0000-0000-000000000001";
 
   const qids = [
     "20000000-0000-0000-0000-000000000001",
@@ -41,9 +42,13 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
     await prisma.drop.deleteMany({ where: { drop_date: testDropDate } });
 
     // Create live drop with 5 questions
+    const lane = await prisma.lane.findFirst({ where: { slug: "everyday" } });
+    if (lane?.id) laneId = lane.id;
+
     await prisma.drop.create({
       data: {
         id: testDropId,
+        lane_id: laneId,
         drop_date: testDropDate,
         opens_at: new Date(Date.now() - 3600000),
         closes_at: new Date(Date.now() + 3600000),
@@ -51,6 +56,7 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
         questions: {
           create: qids.map((qid, idx) => ({
             id: qid,
+            lane_id: laneId,
             position: idx + 1,
             type: "text",
             payload: {},
@@ -106,6 +112,7 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
     const sub1 = await prisma.submission.create({
       data: {
         drop_id: testDropId,
+        lane_id: laneId,
         drop_date: testDropDate,
         player_id: player1,
         request_id: `req_${Date.now()}_1`,
@@ -125,6 +132,7 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
     const sub2 = await prisma.submission.create({
       data: {
         drop_id: testDropId,
+        lane_id: laneId,
         drop_date: testDropDate,
         player_id: player2,
         request_id: `req_${Date.now()}_2`,
@@ -148,6 +156,7 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
     await prisma.match.create({
       data: {
         drop_id: testDropId,
+        lane_id: laneId,
         drop_date: testDropDate,
         player_a_id: player1,
         player_b_id: player2,
@@ -162,6 +171,7 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
     await prisma.submission.create({
       data: {
         drop_id: testDropId,
+        lane_id: laneId,
         drop_date: testDropDate,
         player_id: player3,
         request_id: `req_${Date.now()}_3`,

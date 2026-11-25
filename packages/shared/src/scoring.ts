@@ -14,6 +14,7 @@
  */
 
 import type { AnswerFrequency, Tier } from "./types.js";
+import { computeProductionSymmetricSimilarity } from "./formats.js";
 
 // ---------------------------------------------------------------------------
 // 1. Dice Coefficient (Sørensen–Dice)
@@ -254,40 +255,30 @@ export function buildAnswerVector(
 
 /**
  * Compute the overall similarity between two submissions (5 questions).
+ * Format-aware, symmetric, and weighted (P10V.07 / Rule 37).
  *
  * @param answersA    - Stored answers for player A ({question_id, value}[])
  * @param answersB    - Stored answers for player B
- * @param optionMap   - Map from question_id → array of all possible values
- * @returns Dice similarity in [0, 1]
+ * @param _optionMap  - Retained for signature compatibility
+ * @param questionFormats - Optional map of question_id -> format
+ * @param answerWeightsA - Optional Map of question_id -> weight
+ * @param answerWeightsB - Optional Map of question_id -> weight
+ * @returns Symmetric similarity in [0, 1]
  */
 export function submissionSimilarity(
   answersA: Array<{ question_id: string; value: string | number | string[] }>,
   answersB: Array<{ question_id: string; value: string | number | string[] }>,
-  optionMap: Map<string, string[]>
+  _optionMap?: Map<string, string[]>,
+  questionFormats?: Map<string, string>,
+  answerWeightsA?: Map<string, number>,
+  answerWeightsB?: Map<string, number>
 ): number {
-  const questionIds = [...new Set(answersA.map((a) => a.question_id))];
-  if (questionIds.length === 0) return 0;
-
-  const lookupA = new Map(answersA.map((a) => [a.question_id, a.value]));
-  const lookupB = new Map(answersB.map((a) => [a.question_id, a.value]));
-
-  let totalDice = 0;
-  let counted = 0;
-
-  for (const qid of questionIds) {
-    const options = optionMap.get(qid);
-    if (!options || options.length === 0) continue;
-
-    const valA = lookupA.get(qid);
-    const valB = lookupB.get(qid);
-    if (valA === undefined || valB === undefined) continue;
-
-    const vecA = buildAnswerVector(valA, options);
-    const vecB = buildAnswerVector(valB, options);
-    totalDice += diceCoefficient(vecA, vecB);
-    counted++;
-  }
-
-  return counted === 0 ? 0 : totalDice / counted;
+  return computeProductionSymmetricSimilarity(
+    answersA as any,
+    answersB as any,
+    questionFormats,
+    answerWeightsA,
+    answerWeightsB
+  );
 }
 

@@ -71,12 +71,22 @@ export class DailyScheduler {
       {
         name: "provisional-pairing",
         cron: this.timelineConfig.pairingCron,
-        description: "5-min sweep: Run provisional pairing across age bands",
+        description: "5-min sweep: Run provisional pairing across live open lanes (P10V.10)",
       },
       {
         name: "close-drop",
         cron: this.timelineConfig.archiveCron,
         description: "06:59 IST: Archive drop, freeze distributions p(a), and update streaks",
+      },
+      {
+        name: "match-final",
+        cron: this.timelineConfig.matchFinalCron,
+        description: "07:00 IST: Execute final mutual pairing and lock twins (P10V.11)",
+      },
+      {
+        name: "recap",
+        cron: this.timelineConfig.recapCron,
+        description: "07:05 IST: Recap generation and push delivery (P10V.12)",
       },
     ];
   }

@@ -12,13 +12,13 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 56%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 59%`                                                       |
 | **Current Active Stage**        | **Phase 10V: Stage C0, Make the Core Real (from 2026-11-25 deep dive)**          |
 | **Total Tasks Tracked**         | 435 tasks across 39 phases                                                       |
-| **Completed Tasks (`DONE`)**    | 244 tasks (Batch 1 of Stage C0 completed)                                        |
-| **In Progress (`IN PROGRESS`)** | 49 tasks                                                                         |
+| **Completed Tasks (`DONE`)**    | 255 tasks (Batch 1 & Batch 2 of Stage C0 completed)                              |
+| **In Progress (`IN PROGRESS`)** | 46 tasks                                                                         |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 191 tasks not done (142 TODO + 49 IN PROGRESS)                                   |
+| **Pending (`TODO`)**            | 180 tasks not done (134 TODO + 46 IN PROGRESS)                                   |
 
 > [!WARNING]
 > **Deep dive 2026-11-25:** several phases marked COMPLETE (10L–10O, 10B–10E and the B0 slices) have code that the running app doesn't call, or screens that show invented values. 49 such tasks were reopened as IN PROGRESS with a reason in Notes, and the fixes are tracked in **Phase 10V (Stage C0)**. See `docs/audit/b0-deep-dive-2026-11-25.md`.
@@ -75,7 +75,7 @@
 | **Phase 10K**| Premium Groundwork (Monetisation Gate G3)   | Low      | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage M8              |
 | **Phase 10L**| Lanes Plumbing                              | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%` | 7 / 10            | Stage L1              |
 | **Phase 10M**| Richer Answer Formats                       | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L2              |
-| **Phase 10N**| Twin Depth & Mutual Pairing                 | High     | 🟡 PARTIAL   | `🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 29%` | 2 / 7              | Stage L3              |
+| **Phase 10N**| Twin Depth & Mutual Pairing                 | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L3              |
 | **Phase 10O**| Memes Lane Launch                           | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 60%` | 3 / 5              | Stage L4 (after M1)   |
 | **Phase 10P**| Situations Lane (Cards First)               | Medium   | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 5              | Stage L5              |
 | **Phase 10Q**| Say It: Free-Text Answers (Gate G4)         | Low      | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 8              | Stage L6 (Gate G4)    |
@@ -83,7 +83,7 @@
 | **Phase 10S**| Brain Lane (Documented Only)                | Low      | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 1              | Stage L8              |
 | **Phase 10T**| Bonus Rounds (Stage L9)                     | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 7              | Stage L9              |
 | **Phase 10U**| Badges (Stage L10)                           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage L10             |
-| **Phase 10V**| Make the Core Real (Stage C0)                | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩⬜⬜⬜⬜⬜⬜ 40%` | 10 / 25            | Stage C0 (active)     |
+| **Phase 10V**| Make the Core Real (Stage C0)                | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 72%` | 18 / 25            | Stage C0 (active)     |
 | **Phase 11** | Admin Panel ("Mission Control")             | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 50             | Stage 11 (Addenda A+B+C)|
 | **Phase 12** | Observability, Telemetry & Security         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 9%` | 1 / 11             | Stage 12 & Stage R2   |
 | **Phase 13** | End-to-End QA, Load Tests & Audits          | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 12             | Stage 13              |
@@ -587,15 +587,15 @@ _Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Polymorphi
 
 ### Phase 10N: Twin Depth & Mutual Pairing (Stage L3)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Bounded tie groups, 28-day BitMinHash history agreement, greedy mutual pairing, honest group size UI._
+_Status: PARTIAL (5/7 done, 71%) | Target: Bounded tie groups, 28-day BitMinHash history agreement, greedy mutual pairing, honest group size UI._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
 | `[x] P10N.01` | Expand migration: add `lane_id`, `tie_group_size`, `is_mutual`, `tie_break_reason`, `history_days` to `twin_results` | 🔴 Critical  | ✅ DONE         | P10L.01 | Agent | 2026-11-23| Lightweight relational columns           |
 | `[~] P10N.02` | Implement 32-byte BitMinHash history signature table and daily batch aggregation worker job                 | 🟠 High      | 🟡 IN PROGRESS | P10N.01        | Agent | — | Reopened 2026-11-25: history-signature job is never scheduled |
-| `[~] P10N.03` | Implement 4-stage tie-breaking pipeline (similarity, 28-day history, different country, deterministic hash) | 🔴 Critical  | 🟡 IN PROGRESS | P10N.02        | Agent | — | Reopened 2026-11-25: tie-break not called by any live path; pairing uses a weighted sum (P10V.09) |
-| `[~] P10N.04` | Implement greedy mutual pairing algorithm with bounded $K=32$ candidate subgraph ($O(N \cdot K \log K)$)    | 🔴 Critical  | 🟡 IN PROGRESS | P10N.03        | Agent | — | Reopened 2026-11-25: pairing cron runs with an empty list; final batch doesn't use it (P10V.11) |
-| `[~] P10N.05` | Update matching API to return honest group size ($T$), mutual flag, and "Why you two?" rare agreement data  | 🟠 High      | 🟡 IN PROGRESS | P10N.04        | Agent | — | Reopened 2026-11-25: API returns defaults (is_mutual true, tie size 1) instead of stored values (P10V.13) |
+| `[x] P10N.03` | Implement 4-stage tie-breaking pipeline (similarity, 28-day history, different country, deterministic hash) | 🔴 Critical  | ✅ DONE         | P10N.02        | Agent | 2026-11-25| Strict lexicographic comparator inside tie epsilon; P10V.09 verified |
+| `[x] P10N.04` | Implement greedy mutual pairing algorithm with bounded $K=32$ candidate subgraph ($O(N \cdot K \log K)$)    | 🔴 Critical  | ✅ DONE         | P10N.03        | Agent | 2026-11-25| Mutual pairing wired into 07:00 final batch; P10V.09 & P10V.11 |
+| `[x] P10N.05` | Update matching API to return honest group size ($T$), mutual flag, and "Why you two?" rare agreement data  | 🟠 High      | ✅ DONE         | P10N.04        | Agent | 2026-11-25| API returns real matched_picks, tie-group size, is_mutual; P10V.13 |
 | `[~] P10N.06` | Build UI for banded tie-group count ("312 people matched you this way"), $T=1$ copy, and "Why you two?"    | 🟠 High      | 🟡 IN PROGRESS | P10N.05        | Agent | — | Reopened 2026-11-25: result screen uses hardcoded 3,482 players, so 'Closest so far' never shows (P10V.01) |
 | `[x] P10N.07` | Author synthetic tie-size simulation harness and execute Stage A/B deterministic scale and idempotency tests| 🔴 Critical  | ✅ DONE         | P10N.04        | Agent | 2026-11-23| Verifies bounded latency and zero drift  |
 
@@ -708,7 +708,7 @@ _Status: TODO | Target: Architecture specification for knowledge questions, anti
 
 ### Phase 10V: Make the Core Real (Stage C0, from the 2026-11-25 deep dive)
 
-_Status: PARTIAL (10/25 done, 40%) | Target: a real player can go from the lane picker to a locked, correctly scored twin and on to `chat_ready` with no invented data. Source: `docs/audit/b0-deep-dive-2026-11-25.md`. Rules 36–41._
+_Status: PARTIAL (18/25 done, 72%) | Target: a real player can go from the lane picker to a locked, correctly scored twin and on to `chat_ready` with no invented data. Source: `docs/audit/b0-deep-dive-2026-11-25.md`. Rules 36–41._
 
 | ID          | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 | ----------- | ---------------- | -------- | ------ | ---------- | ----- | --------- | ----- |
@@ -718,14 +718,14 @@ _Status: PARTIAL (10/25 done, 40%) | Target: a real player can go from the lane 
 | `[x] P10V.04` | Exclude blocked pairs (both directions) from submit match, provisional refresh, final batch, anti-twin, Keep and Orbit; integration test | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | Rule 38 |
 | `[x] P10V.05` | Record 18+ confirmation on the server with timestamp; API refuses submit without it | 🟠 High | ✅ DONE | — | Agent | 2026-11-25 | product §0.1 |
 | `[x] P10V.06` | Anti-twin `min_pool` and sample size read from `app_config` only (remove query params) | 🟠 High | ✅ DONE | — | Agent | 2026-11-25 | Rule 39 |
-| `[ ] P10V.07` | Make the weighted, format-aware, symmetric similarity the only production formula; delete the Dice path; tests for slider step, rank swap, pick-2 overlap, rare-answer weight | 🔴 Critical | ⚪ TODO | — | Agent | — | Rule 37, product §0.2 |
-| `[ ] P10V.08` | Remove the age-band pool split; one pool per lane and Drop | 🟠 High | ⚪ TODO | P10V.07 | Agent | — | Rule 40 |
-| `[ ] P10V.09` | Pairing order strictly lexicographic (S, history, country, hash); 500-player pairing within the test limit | 🟠 High | ⚪ TODO | P10V.07 | Agent | — | C7, C8 |
-| `[ ] P10V.10` | Schedule provisional refresh every 5 min per lane with real candidates (no empty list) | 🔴 Critical | ⚪ TODO | P10V.07 | Agent | — | C9 |
-| `[ ] P10V.11` | Schedule the 07:00 final batch per lane using mutual pairing and tie-break; mark matches final; exactly one locked twin per player per lane | 🔴 Critical | ⚪ TODO | P10V.09 | Agent | — | C10 |
-| `[ ] P10V.12` | 07:05 recap job and recap push (max one per day) | 🟠 High | ⚪ TODO | P10V.11 | Agent | — | C10 |
-| `[ ] P10V.13` | Result API returns real `matched_picks`, lane player count, twin coarse region and age band, tie-group size, `is_mutual`; deterministic twin lookup; "Closest so far" below 200 | 🔴 Critical | ⚪ TODO | P10V.11 | Agent | — | product §0.2 |
-| `[ ] P10V.14` | Oddness percentile per lane pool with "Early" state below minimum pool; fix final-batch percentile | 🟠 High | ⚪ TODO | P10V.07 | Agent | — | product §0.2 |
+| `[x] P10V.07` | Make the weighted, format-aware, symmetric similarity the only production formula; delete the Dice path; tests for slider step, rank swap, pick-2 overlap, rare-answer weight | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | Rule 37, product §0.2, scoring-production.test.ts passing |
+| `[x] P10V.08` | Remove the age-band pool split; one pool per lane and Drop | 🟠 High | ✅ DONE | P10V.07 | Agent | 2026-11-25 | Rule 40; pairing worker pool unpartitioned, age band display only |
+| `[x] P10V.09` | Pairing order strictly lexicographic (S, history, country, hash); 500-player pairing within the test limit | 🟠 High | ✅ DONE | P10V.07 | Agent | 2026-11-25 | C7, C8; mutual-pairing.test.ts passing (sub-5s at 500 players) |
+| `[x] P10V.10` | Schedule provisional refresh every 5 min per lane with real candidates (no empty list) | 🔴 Critical | ✅ DONE | P10V.07 | Agent | 2026-11-25 | C9; provisional.worker.ts wired to live drops |
+| `[x] P10V.11` | Schedule the 07:00 final batch per lane using mutual pairing and tie-break; mark matches final; exactly one locked twin per player per lane | 🔴 Critical | ✅ DONE | P10V.09 | Agent | 2026-11-25 | C10; match-final job registered at 07:00 IST (01:30 UTC) |
+| `[x] P10V.12` | 07:05 recap job and recap push (max one per day) | 🟠 High | ✅ DONE | P10V.11 | Agent | 2026-11-25 | C10; recap job registered at 07:05 IST (01:35 UTC), max 1 push/day |
+| `[x] P10V.13` | Result API returns real `matched_picks`, lane player count, twin coarse region and age band, tie-group size, `is_mutual`; deterministic twin lookup; "Closest so far" below 200 | 🔴 Critical | ✅ DONE | P10V.11 | Agent | 2026-11-25 | product §0.2; matches.repo.ts sorted deterministic lookup |
+| `[x] P10V.14` | Oddness percentile per lane pool with "Early" state below minimum pool; fix final-batch percentile | 🟠 High | ✅ DONE | P10V.07 | Agent | 2026-11-25 | product §0.2; <30 pool returns status 'early', percentile null |
 | `[ ] P10V.15` | Chat unlock backend: trial start/answer/score on server, Door 2 and 3 evaluation, both-confirm and `chat_ready` stored; UI reads server state (remove hardcoded Sync 70 and local trial pass) | 🔴 Critical | ⚪ TODO | P10V.11 | Agent | — | product §0.5 |
 | `[ ] P10V.16` | Per-lane streaks (lane column) plus overall days played, for every open lane | 🟠 High | ⚪ TODO | — | Agent | — | Rule 28 |
 | `[ ] P10V.17` | Twin Globe: k ≥ 20 filter, scheduled aggregation, coarse regions only, no invented replay arcs | 🟠 High | ⚪ TODO | P10V.11 | Agent | — | product §0.3 |

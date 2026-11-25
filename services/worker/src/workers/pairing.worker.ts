@@ -54,24 +54,21 @@ export class PairingWorker {
   }
 
   /**
-   * Generates a safe, human-readable twin location alias without exposing device ID or exact IP.
+   * Generates a safe, coarse twin location alias without exposing exact city, device ID, or IP (Rule 36 / P10V.19).
    */
-  static formatTwinLocation(city?: string, country?: string, region?: string): string {
-    if (city && country) {
-      return `Stranger in ${city}, ${country}`;
-    }
+  static formatTwinLocation(_city?: string, country?: string, region?: string): string {
     if (country) {
       return `Stranger in ${country}`;
     }
     if (region && region !== "UNKNOWN") {
-      return `Stranger in ${region}`;
+      return `Stranger in Region ${region}`;
     }
-    return "Stranger in the World";
+    return "Your Twin";
   }
 
   /**
    * Executes a pairing sweep over candidate submissions for a drop.
-   * Enforces strict age band partitioning.
+   * Single pool per lane and drop (Rule 40 / P10V.08 — zero age band partitioning).
    */
   static async runPairingSweep(
     dropId: string,
@@ -86,63 +83,48 @@ export class PairingWorker {
       return { matchedPairsCount: 0, unmatchedCount: 0, matches: [] };
     }
 
-    // 1. Partition submissions strictly by age band
-    const ageBands = new Map<string, PairingCandidate[]>();
-    for (const c of candidates) {
-      const band = c.age_band || "18-24";
-      if (!ageBands.has(band)) {
-        ageBands.set(band, []);
-      }
-      ageBands.get(band)!.push(c);
-    }
-
     const createdMatches: StoredMatchRecord[] = [];
-    let totalUnmatched = 0;
 
-    // 2. Perform mutual matching within each age band independently
-    for (const [, bandCandidates] of ageBands.entries()) {
-      const { matches, unmatchedIds } = executeMutualPairing(bandCandidates, dropId, optionMap);
-      totalUnmatched += unmatchedIds.length;
+    // Single pool per lane and drop (Rule 40 / P10V.08)
+    const { matches, unmatchedIds } = executeMutualPairing(candidates, dropId, optionMap);
+    const candidateMap = new Map(candidates.map((c) => [c.submission_id, c]));
 
-      const candidateMap = new Map(bandCandidates.map((c) => [c.submission_id, c]));
+    for (const m of matches) {
+      const subA = candidateMap.get(m.submission_a_id);
+      const subB = candidateMap.get(m.submission_b_id);
 
-      for (const m of matches) {
-        const subA = candidateMap.get(m.submission_a_id);
-        const subB = candidateMap.get(m.submission_b_id);
+      const locForA = PairingWorker.formatTwinLocation(undefined, subB?.country, subB?.region);
+      const locForB = PairingWorker.formatTwinLocation(undefined, subA?.country, subA?.region);
 
-        const locForA = PairingWorker.formatTwinLocation(subB?.city, subB?.country, subB?.region);
-        const locForB = PairingWorker.formatTwinLocation(subA?.city, subA?.country, subA?.region);
+      // Calculate matched picks count
+      const matchedPicks = Math.round(m.similarity_score * 5);
 
-        // Calculate matched picks count (similarity_score is out of 1.0 or count of matching answers)
-        const matchedPicks = Math.round(m.similarity_score * 5);
+      const matchRecord: StoredMatchRecord = {
+        id: `match_${m.submission_a_id}_${m.submission_b_id}`,
+        drop_id: dropId,
+        player_a_id: m.player_a_id,
+        player_b_id: m.player_b_id,
+        submission_a_id: m.submission_a_id,
+        submission_b_id: m.submission_b_id,
+        matched_picks: matchedPicks,
+        similarity_score: m.similarity_score,
+        twin_location_a: locForA,
+        twin_location_b: locForB,
+        is_provisional: true,
+        tie_group_size: m.tie_group_size,
+        is_mutual: m.is_mutual,
+        tie_break_reason: m.tie_break_reason,
+        history_days: m.history_days,
+        matched_at: new Date(),
+      };
 
-        const matchRecord: StoredMatchRecord = {
-          id: `match_${m.submission_a_id}_${m.submission_b_id}`,
-          drop_id: dropId,
-          player_a_id: m.player_a_id,
-          player_b_id: m.player_b_id,
-          submission_a_id: m.submission_a_id,
-          submission_b_id: m.submission_b_id,
-          matched_picks: matchedPicks,
-          similarity_score: m.similarity_score,
-          twin_location_a: locForA,
-          twin_location_b: locForB,
-          is_provisional: true,
-          tie_group_size: m.tie_group_size,
-          is_mutual: m.is_mutual,
-          tie_break_reason: m.tie_break_reason,
-          history_days: m.history_days,
-          matched_at: new Date(),
-        };
-
-        inMemoryMatches.set(matchRecord.id, matchRecord);
-        createdMatches.push(matchRecord);
-      }
+      inMemoryMatches.set(matchRecord.id, matchRecord);
+      createdMatches.push(matchRecord);
     }
 
     return {
       matchedPairsCount: createdMatches.length,
-      unmatchedCount: totalUnmatched,
+      unmatchedCount: unmatchedIds.length,
       matches: createdMatches,
     };
   }

@@ -11,6 +11,8 @@ export interface ScheduleTimelineConfig {
   stageCron: string;    // 06:30 IST -> 01:00 UTC
   openCron: string;     // 07:00 IST -> 01:30 UTC
   archiveCron: string;  // 06:59 IST -> 01:29 UTC
+  matchFinalCron: string; // 07:00 IST -> 01:30 UTC (P10V.11)
+  recapCron: string;    // 07:05 IST -> 01:35 UTC (P10V.12)
   pairingCron: string;  // Every 5 minutes
   isAccelerated: boolean;
   cycleLengthSeconds: number;
@@ -29,6 +31,8 @@ export function getTimelineConfig(): ScheduleTimelineConfig {
       stageCron: "*/10 * * * *",
       openCron: "1-59/10 * * * *",
       archiveCron: "9-59/10 * * * *",
+      matchFinalCron: "1-59/10 * * * *",
+      recapCron: "2-59/10 * * * *",
       pairingCron: "*/1 * * * *",
       isAccelerated: true,
       cycleLengthSeconds: 600,
@@ -39,10 +43,13 @@ export function getTimelineConfig(): ScheduleTimelineConfig {
   // 06:30 IST = 01:00 UTC
   // 07:00 IST = 01:30 UTC
   // 06:59 IST = 01:29 UTC
+  // 07:05 IST = 01:35 UTC
   return {
     stageCron: "0 1 * * *",      // 06:30 IST (01:00 UTC)
     openCron: "30 1 * * *",      // 07:00 IST (01:30 UTC)
     archiveCron: "29 1 * * *",   // 06:59 IST (01:29 UTC)
+    matchFinalCron: "30 1 * * *", // 07:00 IST (01:30 UTC)
+    recapCron: "35 1 * * *",     // 07:05 IST (01:35 UTC)
     pairingCron: "*/5 * * * *",  // Every 5 minutes
     isAccelerated: false,
     cycleLengthSeconds: 86400,

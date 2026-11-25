@@ -218,13 +218,25 @@ export function executeMutualPairing(
       country: target.country,
     };
 
+    // 1. Fast similarity scan across candidate pool
+    const candidateSims: Array<{ candFull: CandidateWithHistory; sim: number }> = [];
     for (const cand of candidatePool) {
       if (cand.player_id === target.player_id) continue;
       const candFull = playerMap.get(cand.player_id) || (cand as CandidateWithHistory);
 
       const sim = computePairSimilarity(target.answers, candFull.answers, optionMap);
       simScores.push(sim);
+      candidateSims.push({ candFull, sim });
+    }
 
+    const peakSim = simScores.length > 0 ? Math.max(...simScores) : 0;
+    playerSimScores.set(target.player_id, simScores);
+
+    // 2. Only top candidates (by similarity) need tie-break weighting
+    candidateSims.sort((a, b) => b.sim - a.sim);
+    const topCandidatesToScore = candidateSims.slice(0, K);
+
+    for (const { candFull, sim } of topCandidatesToScore) {
       const profileCand: CandidateHistoryProfile = {
         signature: candFull.historySignature,
         historyDays: candFull.historyDays,
@@ -246,9 +258,6 @@ export function executeMutualPairing(
         ...scoreData,
       });
     }
-
-    const peakSim = simScores.length > 0 ? Math.max(...simScores) : 0;
-    playerSimScores.set(target.player_id, simScores);
 
     // Sort all candidates lexicographically descending
     scoredCandidates.sort((a, b) => compareTieCandidates(b, a, TIE_EPSILON));
@@ -287,9 +296,9 @@ export function executeMutualPairing(
     }
   }
 
-  // 2. Sort all unique edges descending by weight
+  // 2. Sort all unique edges descending strictly by lexicographic preference (P10V.09)
   const sortedEdges = Array.from(uniqueEdges.values()).sort(
-    (a, b) => b.weight - a.weight
+    (a, b) => compareTieCandidates(b, a, TIE_EPSILON)
   );
 
   // 3. Greedy Matching pass

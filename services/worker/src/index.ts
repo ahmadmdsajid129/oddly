@@ -10,7 +10,8 @@ import { Worker, type Job } from "bullmq";
 import { processRenderCardJob } from "./jobs/render-card.js";
 import { DailyScheduler } from "./scheduler.js";
 import { PipelineWorker } from "./workers/pipeline.worker.js";
-import { PairingWorker } from "./workers/pairing.worker.js";
+import { ProvisionalRefreshWorker } from "./provisional.worker.js";
+import { prisma } from "./db.js";
 import { dlqManager } from "./dlq.js";
 
 export * from "./clock.js";
@@ -87,10 +88,44 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
       return PipelineWorker.executeOpenDrop(redis);
     case "close-drop":
       return PipelineWorker.executeCloseDrop(redis);
-    case "match-final":
-      return PipelineWorker.executeMatchFinal(redis, job.data?.dropId);
-    case "provisional-pairing":
-      return PairingWorker.runPairingSweep(job.data?.dropId || "today", []);
+    case "match-final": {
+      if (job.data?.dropId) {
+        return PipelineWorker.executeMatchFinal(redis, job.data.dropId);
+      }
+      const drops = await prisma.drop.findMany({
+        where: { status: { in: ["closed", "live"] } },
+        select: { id: true },
+      });
+      const results = [];
+      for (const d of drops) {
+        const res = await PipelineWorker.executeMatchFinal(redis, d.id);
+        results.push(res);
+      }
+      return { finalMatches: results };
+    }
+    case "provisional-pairing": {
+      if (job.data?.dropId) {
+        return ProvisionalRefreshWorker.runSweep({
+          dropId: job.data.dropId,
+          dropDate: job.data.dropDate ? new Date(job.data.dropDate) : new Date(),
+        });
+      }
+      const liveDrops = await prisma.drop.findMany({
+        where: { status: "live" },
+        select: { id: true, drop_date: true },
+      });
+      const results = [];
+      for (const drop of liveDrops) {
+        const sweepResult = await ProvisionalRefreshWorker.runSweep({
+          dropId: drop.id,
+          dropDate: drop.drop_date,
+        });
+        results.push({ dropId: drop.id, ...sweepResult });
+      }
+      return { provisionalRuns: results };
+    }
+    case "recap":
+      return PipelineWorker.executeRecap(redis);
     default:
       console.warn(`[Oddly Worker] Unknown pipeline job type: ${job.name}`);
       return { skipped: true, reason: "unknown_job" };

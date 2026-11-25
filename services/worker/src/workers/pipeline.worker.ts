@@ -11,6 +11,7 @@
  */
 
 import { Redis } from "ioredis";
+import { Queue } from "bullmq";
 import {
   getTwinDay,
   oddnessScore,
@@ -25,6 +26,7 @@ import {
 } from "@oddly/shared";
 import { prisma } from "../db.js";
 import { getDropLifecyclePhase } from "../clock.js";
+import { isQuietHours } from "../provisional.worker.js";
 
 export interface StageDropResult {
   ok: boolean;
@@ -818,12 +820,23 @@ export class PipelineWorker {
         }
 
         // 2. Compute finalized oddness scores in memory (fast vectorized O(N))
-        const scoreRecords = chunkSubmissions.map((sub) => {
+        // Calculate true empirical percentile from cohort raw scores (P10V.14)
+        const allRawScores = chunkSubmissions.map((sub) => {
           const storedAnswers = sub.answers as unknown as StoredAnswer[];
           const qids = storedAnswers.map((a) => a.question_id);
           const vals = storedAnswers.map((a) => a.value);
-          const rawScore = oddnessScore(qids, vals, frequencies);
-          const pct = Math.min(99.9, Math.max(1.0, Math.round(rawScore * 1000) / 10));
+          return oddnessScore(qids, vals, frequencies);
+        });
+        const sortedCohortScores = [...allRawScores].sort((a, b) => a - b);
+
+        const scoreRecords = chunkSubmissions.map((sub, idx) => {
+          const rawScore = allRawScores[idx];
+          // Empirical percentile rank: count of cohort scores <= rawScore / N * 100
+          const rank = sortedCohortScores.filter((s) => s <= rawScore).length;
+          const pct = Math.min(
+            99.9,
+            Math.max(1.0, Math.round((rank / sortedCohortScores.length) * 1000) / 10)
+          );
           const tier = classifyTier(pct);
 
           return {
@@ -1031,5 +1044,62 @@ export class PipelineWorker {
     }
 
     return { caughtUp: false, stepsExecuted };
+  }
+
+  /**
+   * 07:05 Recap Generation and Push Notification Delivery (P10V.12).
+   * Enqueues max 1 recap notification per player per day, respecting quiet hours.
+   */
+  static async executeRecap(
+    redis: Redis
+  ): Promise<{ dropsProcessed: number; notificationsEnqueued: number }> {
+    const today = new Date();
+    // Query recently closed drops across all lanes
+    const closedDrops = await prisma.drop.findMany({
+      where: { status: "closed" },
+      orderBy: { drop_date: "desc" },
+      take: 5,
+    });
+
+    let notificationsEnqueued = 0;
+    const isQuiet = isQuietHours(today);
+
+    for (const drop of closedDrops) {
+      const submissions = await prisma.submission.findMany({
+        where: { drop_id: drop.id },
+        select: { player_id: true },
+      });
+
+      for (const sub of submissions) {
+        if (isQuiet) continue;
+
+        // Dedup / max 1 recap push per day (P10V.12)
+        const key = `push:recap:sent:${sub.player_id}:${drop.id}`;
+        const alreadySent = await redis.get(key);
+        if (alreadySent) continue;
+
+        try {
+          const pushQueue = new Queue("push-notifications", { connection: redis });
+          await pushQueue.add("send-push", {
+            playerId: sub.player_id,
+            channel: "recap",
+            title: "Yesterday's Recap Ready 📊",
+            body: "Your drop has sealed! Tap to reveal yesterday's locked twin and shared choices.",
+            url: "/recap",
+            tag: "oddly-recap",
+          });
+
+          await redis.set(key, "1", "EX", 86400); // 24h dedup window
+          notificationsEnqueued++;
+        } catch (err) {
+          console.error(`[Recap] Failed to enqueue push for player ${sub.player_id}:`, err);
+        }
+      }
+    }
+
+    return {
+      dropsProcessed: closedDrops.length,
+      notificationsEnqueued,
+    };
   }
 }

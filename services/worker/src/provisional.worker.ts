@@ -132,8 +132,19 @@ export class ProvisionalRefreshWorker {
           ? existingMatch?.player_b_id
           : existingMatch?.player_a_id;
 
-      // Re-evaluate against the current pool with newly arrived players
-      const bestCandidateResult = matcher.findBestMatch(target, pool, optionMap);
+      // Blocked pair exclusion (Rule 38 / P10V.04)
+      const blocks = await prisma.block.findMany({
+        where: {
+          OR: [{ blocker_id: target.player_id }, { blocked_id: target.player_id }],
+        },
+      });
+      const blockedPartnerIds = new Set(
+        blocks.map((b) => (b.blocker_id === target.player_id ? b.blocked_id : b.blocker_id))
+      );
+      const eligiblePool = pool.filter((c) => !blockedPartnerIds.has(c.player_id));
+
+      // Re-evaluate against the current eligible pool with newly arrived players
+      const bestCandidateResult = matcher.findBestMatch(target, eligiblePool, optionMap);
       if (!bestCandidateResult) continue;
 
       const newScore = bestCandidateResult.similarity_score;
@@ -167,6 +178,7 @@ export class ProvisionalRefreshWorker {
           await prisma.match.create({
             data: {
               drop_id: dropId,
+              lane_id: drop.lane_id || "00000000-0000-0000-0000-000000000001",
               drop_date: dropDate,
               player_a_id: target.player_id,
               player_b_id: newPartnerId,

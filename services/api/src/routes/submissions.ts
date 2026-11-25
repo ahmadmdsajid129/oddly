@@ -189,6 +189,8 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
                   drop_id
                 ),
                 similarity_score: existingMatch.similarity_score,
+                matched_picks: Math.round(existingMatch.similarity_score * 5),
+                total_picks: 5,
                 is_provisional: existingMatch.is_provisional,
               }
             : null,
@@ -465,10 +467,21 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       let twinToken: string | null = null;
       let similarityScore = 0;
+      let twinRegion = "Global";
+      let twinAgeBand = "18-24";
+      let matchedPicks = 0;
 
       if (matchResult) {
         similarityScore = matchResult.similarity_score;
+        matchedPicks = Math.round(similarityScore * 5);
         twinToken = hashTwinId(matchResult.player_b_id, drop_id);
+
+        const matchedPlayer = await prisma.player.findUnique({
+          where: { id: matchResult.player_b_id },
+          select: { region: true, age_band: true },
+        });
+        if (matchedPlayer?.region) twinRegion = `Region ${matchedPlayer.region}`;
+        if (matchedPlayer?.age_band) twinAgeBand = matchedPlayer.age_band;
 
         await MatchesRepository.createMatch({
           drop_id,
@@ -494,6 +507,11 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
             ? {
                 twin_token: twinToken,
                 similarity_score: similarityScore,
+                matched_picks: matchedPicks,
+                total_picks: 5,
+                twin_region: twinRegion,
+                twin_age_band: twinAgeBand,
+                total_players_today: totalSubs,
                 is_provisional: true,
               }
             : null,

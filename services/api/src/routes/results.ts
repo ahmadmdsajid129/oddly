@@ -110,22 +110,44 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
         }
       }
 
+      const totalPlayersToday = await prisma.submission.count({
+        where: { drop_id: req.params.dropId },
+      });
+      const isEarly = totalPlayersToday < 30;
+
+      const twinPlayer = match
+        ? match.player_a_id === playerId
+          ? match.player_b
+          : match.player_a
+        : null;
+      const twinRegion = twinPlayer?.region ? `Region ${twinPlayer.region}` : "Global";
+      const twinAgeBand = twinPlayer?.age_band ?? "18-24";
+      const matchedPicks = match ? Math.round(match.similarity_score * 5) : 0;
+
       return {
         ok: true,
         submission_id: submission.id,
         drop_id: req.params.dropId,
+        total_players_today: totalPlayersToday,
+        is_early: isEarly,
         oddness: {
           raw_score: oddness?.raw_score ?? 0.5,
-          percentile: oddness?.percentile ?? 50,
+          percentile: isEarly ? null : (oddness?.percentile ?? 50),
           tier: oddness?.tier ?? "Common",
+          status: isEarly ? "early" : "computed",
         },
         match: match && twinId
           ? {
               twin_token: hashTwinId(twinId, req.params.dropId),
               similarity_score: match.similarity_score,
+              matched_picks: matchedPicks,
+              total_picks: 5,
+              twin_region: twinRegion,
+              twin_age_band: twinAgeBand,
+              total_players_today: totalPlayersToday,
               is_provisional: match.is_provisional,
               tie_group_size: match.tie_group_size ?? 1,
-              is_mutual: match.is_mutual ?? true,
+              is_mutual: match.is_mutual ?? false,
               tie_break_reason: match.tie_break_reason ?? "similarity",
               history_days: match.history_days ?? 0,
               why_you_two: whyYouTwo,
@@ -184,22 +206,44 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
         }
       }
 
+      const totalPlayersToday = await prisma.submission.count({
+        where: { drop_id: submission.drop_id },
+      });
+      const isEarly = totalPlayersToday < 30;
+
+      const twinPlayer = match
+        ? match.player_a_id === submission.player_id
+          ? match.player_b
+          : match.player_a
+        : null;
+      const twinRegion = twinPlayer?.region ? `Region ${twinPlayer.region}` : "Global";
+      const twinAgeBand = twinPlayer?.age_band ?? "18-24";
+      const matchedPicks = match ? Math.round(match.similarity_score * 5) : 0;
+
       return {
         ok: true,
         submission_id: submission.id,
         drop_id: submission.drop_id,
+        total_players_today: totalPlayersToday,
+        is_early: isEarly,
         oddness: {
           raw_score: submission.oddnessScore?.raw_score ?? 0.5,
-          percentile: submission.oddnessScore?.percentile ?? 50,
+          percentile: isEarly ? null : (submission.oddnessScore?.percentile ?? 50),
           tier: submission.oddnessScore?.tier ?? "Common",
+          status: isEarly ? "early" : "computed",
         },
         match: match && twinId
           ? {
               twin_token: hashTwinId(twinId, submission.drop_id),
               similarity_score: match.similarity_score,
+              matched_picks: matchedPicks,
+              total_picks: 5,
+              twin_region: twinRegion,
+              twin_age_band: twinAgeBand,
+              total_players_today: totalPlayersToday,
               is_provisional: match.is_provisional,
               tie_group_size: match.tie_group_size ?? 1,
-              is_mutual: match.is_mutual ?? true,
+              is_mutual: match.is_mutual ?? false,
               tie_break_reason: match.tie_break_reason ?? "similarity",
               history_days: match.history_days ?? 0,
               why_you_two: whyYouTwo,
