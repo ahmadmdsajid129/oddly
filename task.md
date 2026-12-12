@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 66%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 67%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 305 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 310 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 5 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 163 tasks not done (150 `[ ]` TODO + 5 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
+| **Pending (`TODO`)**            | 158 tasks not done (145 `[ ]` TODO + 5 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-305
+310
 5
-150
+145
 8
-Active total = 305 + 5 + 150 = 460 (305/460 = 66.3%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 310 + 5 + 145 = 460 (310/460 = 67.4%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -91,7 +91,7 @@ Active total = 305 + 5 + 150 = 460 (305/460 = 66.3%). Roadmap (Phase R = 8) excl
 | **Phase 10M**| Richer Answer Formats                       | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 7 / 7              | Stage L2              |
 | **Phase 10N**| Twin Depth & Mutual Pairing                 | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 7 / 7              | Stage L3              |
 | **Phase 10O**| Memes Lane Launch                           | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage L4 (after M1)   |
-| **Phase 10P**| Situations Lane (Cards First)               | Medium   | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 5              | Stage L5              |
+| **Phase 10P**| Situations Lane (Cards First)               | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage L5              |
 | **Phase 10Q**| Say It: Free-Text Answers (Gate G4)         | Low      | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 8              | Stage L6 (Gate G4)    |
 | **Phase 10R**| Super Twin & Lane-Aware Connection Features | Medium   | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage L7              |
 | **Phase 10S**| Brain Lane (Documented Only)                | Low      | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 1              | Stage L8              |
@@ -637,15 +637,15 @@ _Status: COMPLETE (5/5 done, 100%) | Target: End-to-end Memes lane launch, mixed
 
 ### Phase 10P: Situations Lane (Stage L5, Card Version First)
 
-_Status: TODO | Target: Illustrated scenario cards, Rule L7 safety enforcement, 8 closed style archetypes, share card._
+_Status: COMPLETE (5/5 done, 100%) | Target: Illustrated scenario cards, Rule L7 safety enforcement, 8 closed style archetypes, share card._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
-| `[ ] P10P.01` | Database migrations: `text_archetypes` and `style_tags` with 8 closed non-evaluative archetypes          | 🟠 High      | ⚪ TODO         | P10L.01        | Agent | —         | Calm, Playful, Shy, Bold, Guarded, etc.  |
-| `[ ] P10P.02` | Implement `scene` question authoring and Rule L7 editorial safety validation engine                         | 🔴 Critical  | ⚪ TODO         | P10P.01        | Agent | —         | Gender-neutral, zero shaming/ranking     |
-| `[ ] P10P.03` | Build Situations card-matching engine mapping player reaction patterns to dominant style archetype          | 🟠 High      | ⚪ TODO         | P10P.02        | Agent | —         | Dominant centroid mapping                |
-| `[ ] P10P.04` | Build Situations result reveal and tactile share card featuring archetype style label (no rank, no percent) | 🟠 High      | ⚪ TODO         | P10P.03        | Agent | —         | Kind, non-evaluative style description   |
-| `[ ] P10P.05` | Author seed batch of 10 Rule L7 compliant Situations Drops and safety checklist verification suite          | 🟠 High      | ⚪ TODO         | P10P.01-P10P.04| Agent | —         | Mandatory safety sign-off                |
+| `[x] P10P.01` | Database migrations: `text_archetypes` and `style_tags` with 8 closed non-evaluative archetypes          | 🟠 High      | ✅ DONE         | P10L.01        | Agent | 2026-12-12 | Migration `017_situations_archetypes.sql` + `schema.prisma`; 8 rows verified in Postgres |
+| `[x] P10P.02` | Implement `scene` question authoring and Rule L7 editorial safety validation engine                         | 🔴 Critical  | ✅ DONE         | P10P.01        | Agent | 2026-12-12 | `validateRuleL7Safety` & `validateSituationsDrop` in `situations-lane.ts`; rejects all 5 disallowed patterns |
+| `[x] P10P.03` | Build Situations card-matching engine mapping player reaction patterns to dominant style archetype          | 🟠 High      | ✅ DONE         | P10P.02        | Agent | 2026-12-12 | `computeDominantStyleArchetype` & `formatSituationsMatchHighlight` (zero numerical scores/ranks) |
+| `[x] P10P.04` | Build Situations result reveal and tactile share card featuring archetype style label (no rank, no percent) | 🟠 High      | ✅ DONE         | P10P.03        | Agent | 2026-12-12 | `renderSituationsShareCardPng` in `share-cards.ts` + `SituationsRevealCard.tsx` |
+| `[x] P10P.05` | Author seed batch of 10 Rule L7 compliant Situations Drops and safety checklist verification suite          | 🟠 High      | ✅ DONE         | P10P.01-P10P.04| Agent | 2026-12-12 | `SEED_SITUATIONS_LANE_DROPS` (10 Drops, 50 `scene` questions) + `situations-lane.test.ts` (6/6) |
 
 ---
 
@@ -1255,12 +1255,12 @@ _Status: TODO | Target: Tier certifications (T1, T2, T3), breaking point measure
   - [x] Test Telepathy isolation within Memes lane.
 - **Stage L5 Checklist (Phase 10P: Situations Lane — Cards First):**
   <!-- visual:start -stage-l5-checklist-phase-10p-situations-lane-cards-first--bar -->
-  > ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ **0%** (0/4 verification items verified)
+  > 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 **100%** (4/4 verification items verified)
   <!-- visual:end -stage-l5-checklist-phase-10p-situations-lane-cards-first--bar -->
-  - [ ] Run migration for `text_archetypes` and `style_tags` with 8 closed non-evaluative archetypes.
-  - [ ] Verify Rule L7 safety linter: gender-neutral scenes, no pursuit/pressure, kind style labels only.
-  - [ ] Test Situations matching engine mapping response patterns to dominant style archetype.
-  - [ ] Verify Situations result reveal and share card displaying style label (zero rank, zero percent).
+  - [x] Run migration for `text_archetypes` and `style_tags` with 8 closed non-evaluative archetypes.
+  - [x] Verify Rule L7 safety linter: gender-neutral scenes, no pursuit/pressure, kind style labels only.
+  - [x] Test Situations matching engine mapping response patterns to dominant style archetype.
+  - [x] Verify Situations result reveal and share card displaying style label (zero rank, zero percent).
 - **Stage L6 Checklist (Phase 10Q: Say It: Free-Text Answers — Gate G4):**
   <!-- visual:start -stage-l6-checklist-phase-10q-say-it-free-text-answers-gate-g4--bar -->
   > ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ **0%** (0/6 verification items verified)
