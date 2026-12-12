@@ -102,7 +102,13 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req, reply) => {
       const auth = await getAuthAccount(req);
-      let playerId = req.cookies.oddly_session;
+      let playerId: string | undefined;
+      if (req.cookies.oddly_at) {
+        const unsignedAt = req.unsignCookie(req.cookies.oddly_at);
+        if (unsignedAt.valid && unsignedAt.value) {
+          playerId = unsignedAt.value;
+        }
+      }
       if (!playerId && auth?.accountId) {
         const linked = await prisma.player.findFirst({
           where: { account_id: auth.accountId },
@@ -110,17 +116,21 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         if (linked) playerId = linked.id;
       }
       if (!playerId && req.cookies.oddly_did) {
-        const guest = await prisma.player.findFirst({
-          where: { did: req.cookies.oddly_did },
-        });
-        if (guest) playerId = guest.id;
+        const unsignedDid = req.unsignCookie(req.cookies.oddly_did);
+        const didVal = unsignedDid.valid && unsignedDid.value ? unsignedDid.value : undefined;
+        if (didVal) {
+          const guest = await prisma.player.findFirst({
+            where: { did: didVal },
+          });
+          if (guest) playerId = guest.id;
+        }
       }
 
       const today = getTwinDay(new Date());
       const lanes: Record<string, { current: number; longest: number; total_played: number; next_milestone: number }> = {};
 
       const dbLanes = await prisma.lane.findMany({
-        where: { status: { in: ["active", "resting"] } },
+        where: { status: { in: ["open", "resting"] } },
       });
 
       const allDates = new Set<string>();
