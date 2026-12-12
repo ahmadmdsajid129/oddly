@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 69%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 318 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 324 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 5 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 150 tasks not done (137 `[ ]` TODO + 5 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
+| **Pending (`TODO`)**            | 144 tasks not done (131 `[ ]` TODO + 5 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-318
+324
 5
-137
+131
 8
-Active total = 318 + 5 + 137 = 460 (318/460 = 69.1%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 324 + 5 + 131 = 460 (324/460 = 70.4%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -93,7 +93,7 @@ Active total = 318 + 5 + 137 = 460 (318/460 = 69.1%). Roadmap (Phase R = 8) excl
 | **Phase 10O**| Memes Lane Launch                           | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage L4 (after M1)   |
 | **Phase 10P**| Situations Lane (Cards First)               | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage L5              |
 | **Phase 10Q**| Say It: Free-Text Answers (Gate G4)         | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 8 / 8              | Stage L6 (Gate G4)    |
-| **Phase 10R**| Super Twin & Lane-Aware Connection Features | Medium   | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage L7              |
+| **Phase 10R**| Super Twin & Lane-Aware Connection Features | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 6 / 6              | Stage L7              |
 | **Phase 10S**| Brain Lane (Documented Only)                | Low      | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 1              | Stage L8              |
 | **Phase 10T**| Bonus Rounds (Stage L9)                     | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 7              | Stage L9              |
 | **Phase 10U**| Badges (Stage L10)                           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage L10             |
@@ -668,16 +668,16 @@ _Status: COMPLETE (8/8 done, 100%; feature.say_it remains OFF until Founder Gate
 
 ### Phase 10R: Super Twin & Lane-Aware Connection Features (Stage L7)
 
-_Status: TODO | Target: Cross-lane Super Twin detection, dual-accent card, lane-filtered Globe, lane-tagged Orbits._
+_Status: COMPLETE (6/6 done, 100%) | Target: Cross-lane Super Twin detection, dual-accent card, lane-filtered Globe, lane-tagged Orbits._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
-| `[ ] P10R.01` | Database migrations: `super_twin_results` and lane foreign keys on connection tables                        | 🟠 High      | ⚪ TODO         | P10L.01, P10A.01| Agent | —        | Rare cross-lane alignment table          |
-| `[ ] P10R.02` | Implement Super Twin detection worker job evaluating same-day cross-lane twin alignments ($\ge 2$ lanes)     | 🟠 High      | ⚪ TODO         | P10R.01, P10N.04| Agent | —        | $\ge 0.80$ similarity in $\ge 2$ lanes   |
-| `[ ] P10R.03` | Build Super Twin tactile card face with dual-accent split border celebrating both lanes                     | 🟠 High      | ⚪ TODO         | P10R.02, P6.01 | Agent | —         | Rare by construction; distinct card face |
-| `[ ] P10R.04` | Update Twin Globe (F19) with interactive lane filter chips and $k$-anonymity enforcement                    | 🟠 High      | ⚪ TODO         | P10B.01, P10L.06| Agent | —        | Everyday default; hides small lanes      |
-| `[ ] P10R.05` | Update Keep and Orbit (F18) to tag Orbits with originating lane and support lane-based sync breakdown       | 🟠 High      | ⚪ TODO         | P10A.01, P10L.01| Agent | —        | Retains global active Orbit cap          |
-| `[ ] P10R.06` | Update Telepathy (F20) and Anti-Twin (F22) engines to execute strictly within lane boundaries              | 🟡 Medium    | ⚪ TODO         | P10C.01, P10D.01| Agent | —        | Rule L2 lane isolation                   |
+| `[x] P10R.01` | Database migrations: `super_twin_results` and lane foreign keys on connection tables                        | 🟠 High      | ✅ DONE         | P10L.01, P10A.01| Agent | 2026-12-12 | Migration `019_super_twin_results.sql` + `schema.prisma` (`SuperTwinResult`) |
+| `[x] P10R.02` | Implement Super Twin detection worker job evaluating same-day cross-lane twin alignments ($\ge 2$ lanes)     | 🟠 High      | ✅ DONE         | P10R.01, P10N.04| Agent | 2026-12-12 | `SuperTwinJob.detectForDate` scheduled in `DailyScheduler`; `super-twin.job.test.ts` (1/1) |
+| `[x] P10R.03` | Build Super Twin tactile card face with dual-accent split border celebrating both lanes                     | 🟠 High      | ✅ DONE         | P10R.02, P6.01 | Agent | 2026-12-12 | `renderSuperTwinShareCardPng` + `SuperTwinCard.tsx` (`super-twin.test.ts` 4/4, `super-twin-card.test.tsx` 1/1) |
+| `[x] P10R.04` | Update Twin Globe (F19) with interactive lane filter chips and $k$-anonymity enforcement                    | 🟠 High      | ✅ DONE         | P10B.01, P10L.06| Agent | 2026-12-12 | `?lane=` filter in `globe.ts` + interactive chips on `/globe` + $k \ge 20$ (`phase10r-lane-isolation.integration.test.ts` 1/1) |
+| `[x] P10R.05` | Update Keep and Orbit (F18) to tag Orbits with originating lane and support lane-based sync breakdown       | 🟠 High      | ✅ DONE         | P10A.01, P10L.01| Agent | 2026-12-12 | `orbits.repo.ts` lane tagging + `orbit_subject_sync` + global cap `<= 3` |
+| `[x] P10R.06` | Update Telepathy (F20) and Anti-Twin (F22) engines to execute strictly within lane boundaries              | 🟡 Medium    | ✅ DONE         | P10C.01, P10D.01| Agent | 2026-12-12 | `telepathy.repo.ts` `dropWhere.lane_id` + `antitwin.repo.ts` `lane_id` persistence |
 
 ---
 
@@ -1273,14 +1273,14 @@ _Status: TODO | Target: Tier certifications (T1, T2, T3), breaking point measure
   - [x] Verify automated lifecycle purge jobs: 7-day raw text deletion and 28-day embedding deletion.
 - **Stage L7 Checklist (Phase 10R: Super Twin & Lane-Aware Connection Features):**
   <!-- visual:start -stage-l7-checklist-phase-10r-super-twin-lane-aware-connection-features--bar -->
-  > ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ **0%** (0/6 verification items verified)
+  > 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 **100%** (6/6 verification items verified)
   <!-- visual:end -stage-l7-checklist-phase-10r-super-twin-lane-aware-connection-features--bar -->
-  - [ ] Run migrations for `super_twin_results` and lane foreign keys.
-  - [ ] Test Super Twin detection worker job (twinned in $\ge 2$ lanes on same date).
-  - [ ] Verify Super Twin card face with dual-accent split border.
-  - [ ] Test Twin Globe interactive lane filter chips and $k$-anonymity enforcement.
-  - [ ] Test Keep & Orbit lane tagging and subject sync breakdown.
-  - [ ] Verify Telepathy and Anti-Twin isolation within lane boundaries.
+  - [x] Run migrations for `super_twin_results` and lane foreign keys.
+  - [x] Test Super Twin detection worker job (twinned in $\ge 2$ lanes on same date).
+  - [x] Verify Super Twin card face with dual-accent split border.
+  - [x] Test Twin Globe interactive lane filter chips and $k$-anonymity enforcement.
+  - [x] Test Keep & Orbit lane tagging and subject sync breakdown.
+  - [x] Verify Telepathy and Anti-Twin isolation within lane boundaries.
 - **Stage L8 Checklist (Phase 10S: Brain Lane — Documented Only):**
   <!-- visual:start -stage-l8-checklist-phase-10s-brain-lane-documented-only--bar -->
   > ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ **0%** (0/1 verification items verified)
