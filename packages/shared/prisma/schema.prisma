@@ -189,6 +189,7 @@ model Question {
   telepathyGuesses   TelepathyGuess[]
   questionTags       QuestionTag[]
   statsDaily         QuestionStatsDaily[]
+  styleTags          StyleTag[]
 
   @@unique([drop_id, position])
   @@index([drop_id])
@@ -1505,6 +1506,46 @@ model AuditLog {
   @@index([action])
   @@index([target_type, target_id])
   @@map("audit_logs")
+}
+
+// ---------------------------------------------------------------------------
+// 67. text_archetypes — 8 closed non-evaluative behavioral style archetypes (Stage L5 / P10P.01)
+// ---------------------------------------------------------------------------
+model TextArchetype {
+  id             String     @id @default(uuid())
+  archetype_key  String     @unique @db.VarChar(40)
+  label          String     @db.VarChar(80)
+  description    String
+  tone_guidance  String
+  example_phrase String
+  accent_token   String     @default("lavender") @db.VarChar(30)
+  sort_order     Int        @default(0)
+  is_active      Boolean    @default(true)
+  created_at     DateTime   @default(now())
+
+  styleTags      StyleTag[]
+
+  @@index([is_active, sort_order])
+  @@map("text_archetypes")
+}
+
+// ---------------------------------------------------------------------------
+// 68. style_tags — maps scene question reaction options to text_archetypes (Stage L5 / P10P.01)
+// ---------------------------------------------------------------------------
+model StyleTag {
+  id           String        @id @default(uuid())
+  question_id  String
+  question     Question      @relation(fields: [question_id], references: [id], onDelete: Cascade)
+  option_value String        @db.VarChar(120)
+  archetype_id String
+  archetype    TextArchetype @relation(fields: [archetype_id], references: [id], onDelete: Cascade)
+  weight       Float         @default(1.0)
+  created_at   DateTime      @default(now())
+
+  @@unique([question_id, option_value, archetype_id])
+  @@index([question_id])
+  @@index([archetype_id])
+  @@map("style_tags")
 }
 
 
