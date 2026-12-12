@@ -406,4 +406,43 @@ describe("Stage 7: Authentication & Login Integration Tests (P7.01 – P7.09)", 
       expect(res.tighterRateLimitRequired).toBe(true);
     });
   });
+
+  describe("P7.03: Signed Session Cookie Enforcement (identity.ts)", () => {
+    it("GET /v1/me rejects unsigned or tampered oddly_at cookies", async () => {
+      const unsignedRes = await app.inject({
+        method: "GET",
+        url: "/v1/me",
+        headers: { cookie: "oddly_at=player_forged_123" },
+      });
+      expect(unsignedRes.statusCode).toBe(200);
+      expect(JSON.parse(unsignedRes.body)).toEqual({
+        authenticated: false,
+        player_id: null,
+        streak: 0,
+      });
+
+      const tamperedRes = await app.inject({
+        method: "GET",
+        url: "/v1/me",
+        headers: { cookie: "oddly_at=player_forged_123.invalidsignature" },
+      });
+      expect(tamperedRes.statusCode).toBe(200);
+      expect(JSON.parse(tamperedRes.body).authenticated).toBe(false);
+    });
+
+    it("POST /v1/identity/confirm-age ignores unsigned oddly_at and oddly_did cookies", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/v1/identity/confirm-age",
+        headers: {
+          cookie: "oddly_at=forged_player_id; oddly_did=forged_did_value",
+        },
+        payload: {},
+      });
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body.ok).toBe(true);
+      expect(body.player_id).not.toBe("forged_player_id");
+    });
+  });
 });
