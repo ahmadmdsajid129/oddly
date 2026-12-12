@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 324 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 325 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 5 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 144 tasks not done (131 `[ ]` TODO + 5 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
+| **Pending (`TODO`)**            | 143 tasks not done (130 `[ ]` TODO + 5 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-324
+325
 5
-131
+130
 8
-Active total = 324 + 5 + 131 = 460 (324/460 = 70.4%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 325 + 5 + 130 = 460 (325/460 = 70.7%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -94,7 +94,7 @@ Active total = 324 + 5 + 131 = 460 (324/460 = 70.4%). Roadmap (Phase R = 8) excl
 | **Phase 10P**| Situations Lane (Cards First)               | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage L5              |
 | **Phase 10Q**| Say It: Free-Text Answers (Gate G4)         | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 8 / 8              | Stage L6 (Gate G4)    |
 | **Phase 10R**| Super Twin & Lane-Aware Connection Features | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 6 / 6              | Stage L7              |
-| **Phase 10S**| Brain Lane (Documented Only)                | Low      | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 1              | Stage L8              |
+| **Phase 10S**| Brain Lane (Documented Only)                | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 1 / 1              | Stage L8              |
 | **Phase 10T**| Bonus Rounds (Stage L9)                     | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 7              | Stage L9              |
 | **Phase 10U**| Badges (Stage L10)                           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage L10             |
 | **Phase 10V**| Make the Core Real (Stage C0)                | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80%` | 20 / 25            | Stage C0 (active)     |
@@ -683,11 +683,11 @@ _Status: COMPLETE (6/6 done, 100%) | Target: Cross-lane Super Twin detection, du
 
 ### Phase 10S: Brain Lane (Stage L8, Documented Only)
 
-_Status: TODO | Target: Architecture specification for knowledge questions, anti-cheat, and shared mistake matching._
+_Status: COMPLETE (1/1 done, 100%; documented only, unscheduled for build) | Target: Architecture specification for knowledge questions, anti-cheat, and shared mistake matching._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
-| `[ ] P10S.01` | Architecture specification for knowledge question format, right/wrong answer matching, and anti-cheat design | 🟢 Low       | ⚪ TODO         | P10M.01        | Agent | —         | Documented only; unscheduled for build   |
+| `[x] P10S.01` | Architecture specification for knowledge question format, right/wrong answer matching, and anti-cheat design | 🟢 Low       | ✅ DONE         | P10M.01        | Agent | 2026-12-12 | Authored `docs/brain-lane-spec.md`; unscheduled for build |
 
 ---
 
@@ -1283,9 +1283,9 @@ _Status: TODO | Target: Tier certifications (T1, T2, T3), breaking point measure
   - [x] Verify Telepathy and Anti-Twin isolation within lane boundaries.
 - **Stage L8 Checklist (Phase 10S: Brain Lane — Documented Only):**
   <!-- visual:start -stage-l8-checklist-phase-10s-brain-lane-documented-only--bar -->
-  > ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ **0%** (0/1 verification items verified)
+  > 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 **100%** (1/1 verification items verified)
   <!-- visual:end -stage-l8-checklist-phase-10s-brain-lane-documented-only--bar -->
-  - [ ] Verify architecture documentation for knowledge format, right/wrong matching, and anti-cheat design.
+  - [x] Verify architecture documentation for knowledge format, right/wrong matching, and anti-cheat design.
 - **Stage L9 Checklist (Phase 10T: Bonus Rounds — Stage L9):**
   <!-- visual:start -stage-l9-checklist-phase-10t-bonus-rounds-stage-l9--bar -->
   > ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ **0%** (0/7 verification items verified)
