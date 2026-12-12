@@ -18,20 +18,20 @@
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 66%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 303 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 7 tasks (`[~]`)                                                                  |
+| **Completed Tasks (`DONE`)**    | 305 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 5 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 165 tasks not done (150 `[ ]` TODO + 7 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
+| **Pending (`TODO`)**            | 163 tasks not done (150 `[ ]` TODO + 5 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-303
-7
+305
+5
 150
 8
-Active total = 303 + 7 + 150 = 460 (303/460 = 65.9%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 305 + 5 + 150 = 460 (305/460 = 66.3%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -90,7 +90,7 @@ Active total = 303 + 7 + 150 = 460 (303/460 = 65.9%). Roadmap (Phase R = 8) excl
 | **Phase 10L**| Lanes Plumbing                              | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage L1              |
 | **Phase 10M**| Richer Answer Formats                       | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 7 / 7              | Stage L2              |
 | **Phase 10N**| Twin Depth & Mutual Pairing                 | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 7 / 7              | Stage L3              |
-| **Phase 10O**| Memes Lane Launch                           | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 60%` | 3 / 5              | Stage L4 (after M1)   |
+| **Phase 10O**| Memes Lane Launch                           | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage L4 (after M1)   |
 | **Phase 10P**| Situations Lane (Cards First)               | Medium   | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 5              | Stage L5              |
 | **Phase 10Q**| Say It: Free-Text Answers (Gate G4)         | Low      | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 8              | Stage L6 (Gate G4)    |
 | **Phase 10R**| Super Twin & Lane-Aware Connection Features | Medium   | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage L7              |
@@ -623,15 +623,15 @@ _Status: COMPLETE (7/7 done, 100%) | Target: Bounded tie groups, 28-day BitMinHa
 
 ### Phase 10O: Memes Lane Launch (Stage L4)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: End-to-end Memes lane launch, mixed-format Drops, lane-aware meme share card, Telepathy in Memes._
+_Status: COMPLETE (5/5 done, 100%) | Target: End-to-end Memes lane launch, mixed-format Drops, lane-aware meme share card, Telepathy in Memes._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
 | `[x] P10O.01` | Configure Memes lane content flow feeding approved meme templates and captions from Meme Lab (F24)          | 🟠 High      | ✅ DONE         | P10E.01, P10L.10| Agent | 2026-11-24| Core launch lane; feeds from Meme Lab    |
-| `[~] P10O.02` | Build mixed-format Memes Drops combining `pick1`, `pick2of6`, and `rank3` meme questions                 | 🟠 High      | 🟡 IN PROGRESS | P10M.01, P10O.01| Agent | — | Reopened 2026-11-25: Memes lane serves no Drop today; the page shows built-in fallback questions instead (P10V.21) |
+| `[x] P10O.02` | Build mixed-format Memes Drops combining `pick1`, `pick2of6`, and `rank3` meme questions                 | 🟠 High      | ✅ DONE        | P10M.01, P10O.01| Agent | 2026-12-12 | Exposed `format` & `render_variant` in `drops.ts`; verified via `memes-lane-drop.integration.test.ts` |
 | `[x] P10O.03` | Build dedicated Memes Share Card face with hero template frame and sticker ink outline                      | 🟠 High      | ✅ DONE         | P10O.01, P6.01 | Agent | 2026-11-24| Distinct tactile card face               |
 | `[x] P10O.04` | Enable lane-isolated Telepathy for Memes lane questions with $\le 4$ options                                 | 🟡 Medium    | ✅ DONE         | P10C.01, P10O.01| Agent | 2026-11-24| Rule L2 isolation                        |
-| `[~] P10O.05` | Author seed batch of 14 approved Memes Drops and end-to-end integration test suite                          | 🟠 High      | 🟡 IN PROGRESS | P10O.01-P10O.04| Agent | — | Reopened 2026-11-25: no Memes Drop for current dates; no end-to-end test through the browser |
+| `[x] P10O.05` | Author seed batch of 14 approved Memes Drops and end-to-end integration test suite                          | 🟠 High      | ✅ DONE        | P10O.01-P10O.04| Agent | 2026-12-12 | Updated `seed.ts` to seed 14-day runway from `getTwinDay()` + `telepathy_question_id`; `memes-lane.test.ts` (11/11) & `memes-lane-drop.integration.test.ts` (1/1) passing |
 
 ---
 
