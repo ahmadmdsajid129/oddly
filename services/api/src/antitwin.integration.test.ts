@@ -68,11 +68,38 @@ describe("Stage F4 (Phase 10D): Anti-Twin Integration Tests", () => {
     });
     candidate2Id = cand2.id;
 
+    // Ensure Everyday lane exists & default antitwin.min_pool=200
+    const everydayLane = await prisma.lane.upsert({
+      where: { slug: "everyday" },
+      update: {},
+      create: {
+        slug: "everyday",
+        name_key: "lane.everyday.name",
+        description_key: "lane.everyday.desc",
+        status: "open",
+        accent_token: "violet",
+        icon_key: "sparkles",
+        sort_order: 1,
+      },
+    });
+    await prisma.appConfig.upsert({
+      where: { key: "antitwin.min_pool" },
+      update: { value: 200 },
+      create: { key: "antitwin.min_pool", value: 200 },
+    });
+
     // 2. Create test drop
     const dropDate = new Date("2026-11-20T00:00:00.000Z");
+    await prisma.antiTwinResult.deleteMany({ where: { drop_date: dropDate } });
+    await prisma.submission.deleteMany({ where: { drop_date: dropDate } });
+    await prisma.answerOption.deleteMany({ where: { question: { drop: { drop_date: dropDate } } } });
+    await prisma.question.deleteMany({ where: { drop: { drop_date: dropDate } } });
+    await prisma.drop.deleteMany({ where: { drop_date: dropDate } });
+
     const drop = await prisma.drop.create({
       data: {
         drop_date: dropDate,
+        lane_id: everydayLane.id,
         opens_at: new Date("2026-11-20T01:30:00.000Z"),
         closes_at: new Date("2026-11-20T18:29:00.000Z"),
         status: "live",
@@ -94,6 +121,7 @@ describe("Stage F4 (Phase 10D): Anti-Twin Integration Tests", () => {
       const q = await prisma.question.create({
         data: {
           drop_id: dropId,
+          lane_id: everydayLane.id,
           position: qd.pos,
           type: "text",
           payload: { prompt: qd.prompt, options: qd.opts },
@@ -115,6 +143,7 @@ describe("Stage F4 (Phase 10D): Anti-Twin Integration Tests", () => {
       data: {
         drop_id: dropId,
         drop_date: dropDate,
+        lane_id: everydayLane.id,
         player_id: targetPlayerId,
         request_id: `req-target-${randomUUID().slice(0, 8)}`,
         answers: questions.map((q) => ({ question_id: q.id, value: "opt_0" })),
@@ -126,6 +155,7 @@ describe("Stage F4 (Phase 10D): Anti-Twin Integration Tests", () => {
       data: {
         drop_id: dropId,
         drop_date: dropDate,
+        lane_id: everydayLane.id,
         player_id: candidate1Id,
         request_id: `req-cand1-${randomUUID().slice(0, 8)}`,
         answers: questions.map((q, idx) => ({
@@ -140,6 +170,7 @@ describe("Stage F4 (Phase 10D): Anti-Twin Integration Tests", () => {
       data: {
         drop_id: dropId,
         drop_date: dropDate,
+        lane_id: everydayLane.id,
         player_id: candidate2Id,
         request_id: `req-cand2-${randomUUID().slice(0, 8)}`,
         answers: questions.map((q) => ({ question_id: q.id, value: "opt_1" })),
@@ -148,6 +179,12 @@ describe("Stage F4 (Phase 10D): Anti-Twin Integration Tests", () => {
   });
 
   afterAll(async () => {
+    // Restore default antitwin.min_pool
+    await prisma.appConfig.upsert({
+      where: { key: "antitwin.min_pool" },
+      update: { value: 200 },
+      create: { key: "antitwin.min_pool", value: 200 },
+    }).catch(() => {});
     // Clean up test data
     if (dropId) {
       await prisma.antiTwinResult.deleteMany({ where: { drop_date: new Date("2026-11-20T00:00:00.000Z") } }).catch(() => {});
@@ -165,10 +202,10 @@ describe("Stage F4 (Phase 10D): Anti-Twin Integration Tests", () => {
     await app.close();
   });
 
-  it("gracefully hides Anti-Twin when pool is below min_pool threshold (< 200)", async () => {
+  it("gracefully hides Anti-Twin when pool is below min_pool threshold (< 200) and ignores query param", async () => {
     const res = await app.inject({
       method: "GET",
-      url: `/v1/results/${dropId}/anti-twin`,
+      url: `/v1/results/${dropId}/anti-twin?min_pool=1&sample_size=10`,
       headers: {
         "x-device-id": targetDeviceId,
       },
@@ -185,11 +222,16 @@ describe("Stage F4 (Phase 10D): Anti-Twin Integration Tests", () => {
     expect(body.opposite).toBeUndefined();
   });
 
-  it("computes bounded opposite when threshold is lowered to current pool size", async () => {
-    // Override min_pool query param to 2 to test the computation path
+  it("computes bounded opposite when app_config antitwin.min_pool is lowered to pool size", async () => {
+    await prisma.appConfig.upsert({
+      where: { key: "antitwin.min_pool" },
+      update: { value: 2 },
+      create: { key: "antitwin.min_pool", value: 2 },
+    });
+
     const res = await app.inject({
       method: "GET",
-      url: `/v1/results/${dropId}/anti-twin?min_pool=2&sample_size=100`,
+      url: `/v1/results/${dropId}/anti-twin`,
       headers: {
         "x-device-id": targetDeviceId,
       },
