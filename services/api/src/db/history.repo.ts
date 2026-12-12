@@ -61,12 +61,17 @@ export class HistoryRepository {
           }
         }
 
-        // Target lane ID
+        // Target lane ID resolved dynamically by slug
         let targetLaneId: string | undefined;
-        if (laneFilter === "memes") {
-          targetLaneId = "00000000-0000-4000-a000-000000000002";
-        } else if (laneFilter === "everyday") {
-          targetLaneId = "00000000-0000-4000-a000-000000000001";
+        if (laneFilter) {
+          const laneRow = await db.lane.findUnique({
+            where: { slug: laneFilter },
+            select: { id: true },
+          });
+          if (!laneRow) {
+            return { items: [], total: 0 };
+          }
+          targetLaneId = laneRow.id;
         }
 
         const whereCondition: any = {
@@ -74,11 +79,15 @@ export class HistoryRepository {
           ...(targetLaneId ? { lane_id: targetLaneId } : {}),
         };
 
-        // 2. Query submissions with drop, oddnessScore, and shareCards
+        // 2. Query submissions with drop (and its lane), oddnessScore, and shareCards
         const submissions = await db.submission.findMany({
           where: whereCondition,
           include: {
-            drop: true,
+            drop: {
+              include: {
+                lane: { select: { slug: true } },
+              },
+            },
             oddnessScore: true,
             shareCards: true,
           },
@@ -91,7 +100,7 @@ export class HistoryRepository {
           where: whereCondition,
         });
 
-        // 3. Map into HistoryItem
+        // 3. Map into HistoryItem (preferring locked final matches over provisional)
         const items: HistoryItem[] = [];
         for (const sub of submissions) {
           const match = await db.match.findFirst({
@@ -99,24 +108,38 @@ export class HistoryRepository {
               drop_id: sub.drop_id,
               OR: [{ player_a_id: sub.player_id }, { player_b_id: sub.player_id }],
             },
+            orderBy: [
+              { is_provisional: "asc" },
+              { finalized_at: "desc" },
+              { matched_at: "desc" },
+            ],
+            include: {
+              player_a: { select: { region: true } },
+              player_b: { select: { region: true } },
+            },
           });
+
+          const twinPlayer = match
+            ? match.player_a_id === sub.player_id
+              ? match.player_b
+              : match.player_a
+            : null;
 
           const dropDateStr = sub.drop?.drop_date
             ? sub.drop.drop_date.toISOString().slice(0, 10)
             : sub.submitted_at.toISOString().slice(0, 10);
 
-          const laneSlug =
-            sub.lane_id === "00000000-0000-4000-a000-000000000002" ? "memes" : "everyday";
+          const laneSlug = sub.drop?.lane?.slug ?? "everyday";
 
           items.push({
             submissionId: sub.id,
             dropId: sub.drop_id,
             dropDate: dropDateStr,
             completedAt: sub.submitted_at.toISOString(),
-            sharerScore: match ? Math.round(match.similarity_score * 5) : 3,
+            sharerScore: match ? Math.round(match.similarity_score * 5) : 0,
             sharerTier: sub.oddnessScore?.tier ?? "Common",
-            sharerPercentile: sub.oddnessScore?.percentile ?? 50,
-            twinCity: "Nearby Region",
+            sharerPercentile: sub.oddnessScore?.percentile ?? 0,
+            twinCity: twinPlayer?.region ? `Region ${twinPlayer.region}` : "Somewhere nearby",
             shareCardUrl: sub.shareCards?.[0]?.storage_key
               ? `http://localhost:3000/cards/${sub.shareCards[0].storage_key}`
               : null,
