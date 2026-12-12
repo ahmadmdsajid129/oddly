@@ -75,8 +75,14 @@ export const historyRoutes: FastifyPluginAsyncZod = async (app) => {
       reply.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
       reply.header("x-oddly-routed-to", isReplicaConfigured() ? "replica" : "primary");
 
-      // 1. Resolve player ID from auth or guest cookies
-      let playerId = req.cookies.oddly_session;
+      // 1. Resolve player ID from signed session or auth cookies
+      let playerId: string | undefined;
+      if (req.cookies.oddly_at) {
+        const unsignedAt = req.unsignCookie(req.cookies.oddly_at);
+        if (unsignedAt.valid && unsignedAt.value) {
+          playerId = unsignedAt.value;
+        }
+      }
 
       if (!playerId) {
         const auth = await getAuthAccount(req);
@@ -87,8 +93,11 @@ export const historyRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       if (!playerId && req.cookies.oddly_did) {
-        const guest = await PlayersRepository.findByDid(req.cookies.oddly_did);
-        if (guest) playerId = guest.id;
+        const unsignedDid = req.unsignCookie(req.cookies.oddly_did);
+        if (unsignedDid.valid && unsignedDid.value) {
+          const guest = await PlayersRepository.findByDid(unsignedDid.value);
+          if (guest) playerId = guest.id;
+        }
       }
 
       const limit = Math.min(Number(req.query.limit) || 30, 100);
