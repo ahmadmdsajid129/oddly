@@ -108,6 +108,40 @@ interface StoredPlayResult {
   oddness: OddnessData;
 }
 
+function buildStoredPlayResult(
+  submissionId: string,
+  matchObj: Record<string, any> | null | undefined,
+  oddnessObj: Record<string, any> | null | undefined,
+  defaultProvisional: boolean,
+  isEarlyFlag?: boolean
+): StoredPlayResult {
+  const sim = typeof matchObj?.similarity_score === "number" ? matchObj.similarity_score : 0;
+  const percentile = typeof oddnessObj?.percentile === "number" ? oddnessObj.percentile : null;
+  const isEarly =
+    typeof isEarlyFlag === "boolean"
+      ? isEarlyFlag
+      : oddnessObj?.status === "early" || percentile === null;
+  return {
+    submission_id: submissionId,
+    match: {
+      matched_picks: matchObj ? Math.round(sim * 5) : 0,
+      total_picks: 5,
+      dice_coefficient: sim,
+      twin_location: matchObj?.twin_location || matchObj?.twin_region || "",
+      twin_age_band: matchObj?.twin_age_band,
+      is_provisional: matchObj?.is_provisional ?? defaultProvisional,
+      total_players_today: matchObj?.total_players_today,
+    },
+    oddness: {
+      percentile,
+      tier: (oddnessObj?.tier as any) ?? "Common",
+      is_early: isEarly,
+      raw_score: oddnessObj?.raw_score,
+      rarest_pick: oddnessObj?.rarest_pick,
+    },
+  };
+}
+
 function HomePageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -220,24 +254,13 @@ function HomePageInner() {
           .then((res) => {
             clearPendingSubmission(activeDropId);
             clearDraft(activeDropId);
-            const restored: StoredPlayResult = {
-              submission_id: res.submission_id ?? res.request_id ?? "",
-              match: {
-                matched_picks: Math.round((res.match?.similarity_score ?? 0.8) * 5),
-                total_picks: 5,
-                dice_coefficient: res.match?.similarity_score ?? 0.8,
-                twin_location: (res.match as any)?.twin_location || (res.match as any)?.twin_region || "",
-                twin_age_band: (res.match as any)?.twin_age_band,
-                is_provisional: res.match?.is_provisional ?? true,
-                total_players_today: (res.match as any)?.total_players_today,
-              },
-              oddness: {
-                percentile: res.oddness?.percentile ?? 50,
-                tier: (res.oddness?.tier as any) ?? "Common",
-                raw_score: (res.oddness as any)?.raw_score,
-                rarest_pick: (res.oddness as any)?.rarest_pick,
-              },
-            };
+            const restored = buildStoredPlayResult(
+              res.submission_id ?? res.request_id ?? "",
+              res.match as any,
+              res.oddness as any,
+              true,
+              (res as any).is_early
+            );
             saveCompletedResult(activeDropId, restored);
             setSubmissionResult(restored);
           })
@@ -277,26 +300,13 @@ function HomePageInner() {
     },
     onModeBPersisted: (status) => {
       if (status.status === "persisted") {
-        const matchObj = (status.match || {}) as any;
-        const oddnessObj = (status.oddness || {}) as any;
-        const persistedResult: StoredPlayResult = {
-          submission_id: status.submission_id || pendingRequestId || "",
-          match: {
-            matched_picks: Math.round(((matchObj.similarity_score as number) ?? 0.8) * 5),
-            total_picks: 5,
-            dice_coefficient: (matchObj.similarity_score as number) ?? 0.8,
-            twin_location: matchObj.twin_location || matchObj.twin_region || "",
-            twin_age_band: matchObj.twin_age_band,
-            is_provisional: matchObj.is_provisional ?? false,
-            total_players_today: matchObj.total_players_today,
-          },
-          oddness: {
-            percentile: oddnessObj.percentile ?? 50,
-            tier: (oddnessObj.tier as any) ?? "Common",
-            raw_score: oddnessObj.raw_score,
-            rarest_pick: oddnessObj.rarest_pick,
-          },
-        };
+        const persistedResult = buildStoredPlayResult(
+          status.submission_id || pendingRequestId || "",
+          status.match as any,
+          status.oddness as any,
+          false,
+          (status as any).is_early
+        );
         saveCompletedResult(activeDropId, persistedResult);
         setSubmissionResult(persistedResult);
         setStep("reveal");
@@ -421,24 +431,13 @@ function HomePageInner() {
         return;
       }
 
-      const processedResult: StoredPlayResult = {
-        submission_id: res.submission_id ?? res.request_id ?? "",
-        match: {
-          matched_picks: Math.round((res.match?.similarity_score ?? 0.8) * 5),
-          total_picks: 5,
-          dice_coefficient: res.match?.similarity_score ?? 0.8,
-          twin_location: (res.match as any)?.twin_location || (res.match as any)?.twin_region || "",
-          twin_age_band: (res.match as any)?.twin_age_band,
-          is_provisional: res.match?.is_provisional ?? true,
-          total_players_today: (res.match as any)?.total_players_today,
-        },
-        oddness: {
-          percentile: res.oddness?.percentile ?? 50,
-          tier: (res.oddness?.tier as any) ?? "Common",
-          raw_score: (res.oddness as any)?.raw_score,
-          rarest_pick: (res.oddness as any)?.rarest_pick,
-        },
-      };
+      const processedResult = buildStoredPlayResult(
+        res.submission_id ?? res.request_id ?? "",
+        res.match as any,
+        res.oddness as any,
+        true,
+        (res as any).is_early
+      );
 
       clearPendingSubmission(activeDropId);
       saveCompletedResult(activeDropId, processedResult);
@@ -613,6 +612,7 @@ function HomePageInner() {
         )}
         <TwinRevealScreen
           match={submissionResult.match}
+          oddnessTier={submissionResult.oddness.tier}
           lane={{
             name: currentLane.name_key,
             slug: currentLane.slug,
