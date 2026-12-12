@@ -318,7 +318,7 @@ model Match {
 
   @@id([id, drop_date])
   @@unique([drop_date, player_a_id])
-  @@unique([drop_date, player_b_id])
+  // Partial unique index matches_drop_player_b_final_uniq enforced in migration 021 (WHERE is_provisional = false)
   @@index([drop_date])
   @@index([drop_id])
   @@index([player_a_id])
