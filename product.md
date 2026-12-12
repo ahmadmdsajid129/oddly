@@ -1,7 +1,18 @@
 # Product Specification — Oddly v1
 
-Project: Oddly v1 | Last updated: 2026-11-25 | Owner: Founder + AI agent
-Purpose of this file: Definitive product blueprint, scope, user personas, brand identity, matching mechanics, feature definitions (F1–F17), edge cases, and legal/safety boundaries.
+Project: Oddly v1 | Last updated: 2026-12-12 | Owner: Founder + AI agent
+Purpose of this file: Definitive product blueprint, scope, user personas, brand identity, matching mechanics, feature definitions, edge cases, and legal/safety boundaries.
+
+### Change Log (2026-12-12)
+- Replaced §0 with the **Founder-confirmed 2026-12-12** v1 definition (all §7 numbers & §8 defaults).
+- Resolved "straight into Everyday / no lane picker" -> lane picker is the first screen after 18+ tick, with "Continue in <last lane>" (D1).
+- Resolved "no chat" -> Three Doors unlock to `chat_ready` is in v1; the chat message screen itself is NOT in v1 (D7, §7.11).
+- Resolved single global streak -> streak per lane plus an overall "days played" counter (D4).
+- Resolved bonus round `bonus.min_tie_size` / `bonus.min_participants` 2 -> 3 (D6, §7.8).
+- Unified Oddness tier definitions -> one canonical rule: percentile within the lane, with "Early" shown below 30 players (§7.4).
+- Updated Telepathy and Super Twin glossary definitions to match §7.2 / §7.3 / §7.4.
+- Removed age-band pool splitting -> one pool per lane; age band is display-only (§7.3).
+- Moved Meme Lab, ML ranker, Premium, Oddly Deck, and Friend-invite Orbit to **Parked (flag OFF, not v1)** and added a dedicated **Not in v1 (Roadmap Only)** section.
 
 ---
 
@@ -15,84 +26,65 @@ Purpose of this file: Definitive product blueprint, scope, user personas, brand 
 > - **Tactile Pop:** Physical paper sticker aesthetic on warm cream desk (`#FFF8F0`) with ink outlines and hard shadows.
 <!-- visual:end product-at-a-glance -->
 
-## 0. Product Definition (Founder-confirmed, 2026-11-25): read this first
+## 0. Product Definition (Founder-confirmed 2026-12-12): read this first
 
 > [!IMPORTANT]
-> This section is the current definition of the product up to chat unlock. Where any later section of this file, `rules.md`, `architecture.md` or a stage report disagrees, **this section wins**. Sources: the Oddly Walkthrough (24 Nov 2026), founder decisions D1–D8 (`docs/build-b0-conflicts.md`), and the code deep dive `docs/audit/b0-deep-dive-2026-11-25.md`.
+> This section is the authoritative v1 definition. Where any older section disagrees, **this section wins**.
 
-### 0.1 How the app is organised
+### 0.1 One-line product & journey
+Oddly is a daily game where you answer 5 quick questions in a lane you pick, and at 07:00 IST you find out which stranger answered most like you: your twin.
 
-1. Player opens the web app → confirms 18+ (recorded on the server with a timestamp) → **lane picker is the first screen** (returning players also see "Continue in <last lane>").
-2. A lane is the whole structure, not a feature. **Every lane has its own daily Drop of 5 questions at 07:00 IST**, its own twin, its own recap and its own streak.
-3. A player may play several lanes on the same day: one Drop per lane per day.
-4. **Memes is a lane** (`slug = memes`). Meme content lives only in the Memes lane. There are no meme questions inside other lanes and no "themed Drops".
-5. Open lanes today: Everyday, Memes. Others are planned.
+1. **Landing & 18+ gate:** One page, one promise, one button. 18+ tick is required (DPDP Act 2023) and stored server-side with a timestamp.
+2. **Lane picker (first screen after the tick):** A grid of lanes (9 exist; Everyday and Memes are live). Each card shows lane name, Drop status (`Open` / `Resting` / `Closed`), time left or time to open, and today's player count only when $\ge 20$. Returning players also see a **"Continue in \<last lane\>"** card at the top. A player may play several lanes the same day (D5).
+3. **Daily Drop:** 5 questions. Opens 07:00 IST, closes 06:59:59 the next day. One Drop per lane per day. Formats: `pick1`, `pick2of6`, `rank3`, `slider7`, `scene`, `colour`, `word`, and legacy `number` 1–50. Answers save on the server; guest play uses an alias and a signed anonymous session.
+4. **Provisional twin ("Closest so far"):** After submitting, the player sees the closest match among players so far (refreshed ~every 5 minutes; upgrade push only for $\ge +0.10$ or $3 \to 4$ picks, max once/day). Below 200 players in the lane it is labelled **"Closest so far"**, never "Your twin".
+5. **07:00 IST lock & 07:05 IST recap:** The final batch locks 1:1 mutual twins at 07:00 IST (never changes afterward). At 07:05 IST recap, the player sees twin alias, similarity %, per-question comparison, "why you matched" bits, and Oddness tier.
 
-### 0.2 How a twin is found (inside one lane)
+### 0.2 Lanes & matching maths (canonical)
+- **Lane isolation:** One lane = one Drop = one pool. No age-band split of the pool; age band is display-only. Memes is a lane (`slug = memes`) and meme content lives only there.
+- **Streaks:** One streak per lane, plus one overall "days played" counter.
+- **Similarity:** $S(u, v) = \frac{\sum_q w_q \cdot s_q(u, v)}{\sum_q w_q}$ over the 5 questions (skipping any pulled question).
+  - Weight $w_q = \frac{I(a_{u,q}) + I(a_{v,q})}{2}$, where $I(a) = \min(\log_2(1 / p(a)), 3.5)$ with Laplace smoothing (`match.weight_cap` = 3.5 bits). Because both players' surprise values are averaged, $S(u, v) = S(v, u)$ is symmetric.
+  - Per-format $s_q$: `pick1` and `scene` exact match $\{0,1\}$; `pick2of6` Jaccard $|A \cap B| / |A \cup B|$; `rank3` $= 1 - d_K / 3$; `slider7` $= 1 - |\text{diff}| / 6$; legacy `number` 1–50 scores `1.0 / 0.5 / 0.25` by distance ($0, \le 1, \le 2$); `colour` exact; `word` Jaccard.
+- **Candidates & Tie-Break:** $K = 32$ candidates per player. Tie group $\epsilon = 0.01$ from best $S$. Inside the tie group only, break ties strictly lexicographically: (1) 28-day BitMinHash history agreement ($\ge 5$ shared days), (2) different country, (3) HMAC-SHA256 hash. Pairing is greedy mutual in lexicographic order (not a weighted sum); odd leftover keeps best non-mutual twin.
+- **Exclusions & Floors:** Self, same device/network, blocked in either direction, or flagged accounts are excluded. Alone in lane $\to$ no twin. Fewer than 20 players in a region $\to$ widen region ($k \ge 20$). Below 200 players $\to$ "Closest so far" only.
+- **Oddness:** Percentile within the lane; shows **"Early"** below 30 players.
 
-- **Pool:** only players of the same lane and the same Drop. No age-band split: age band is shown on the twin card but never splits the pool *(default; founder may override)*.
-- **Score per question** (0 to 1): pick-one same = 1, else 0. Slider loses 1/6 per step. Pick-2-of-6 uses overlap. Rank-3 loses 1/3 per swapped pair.
-- **Weight:** each question is weighted by how rare the answers are, I = log2(1/share), averaged over both players' answers so S(u,v) = S(v,u). **S = Σ(w·s) / Σw.** Sharing a rare answer counts more than sharing a popular one. This weighted formula is the only one production may use.
-- **Conditions, in order:**
-  - C1: alone in the lane → no twin, nothing invented.
-  - C2: fewer than 20 players, or fewer than 20 in a region → region widened.
-  - C3: fewer than 200 → "Closest so far", no "1 in N".
-  - C4: never a candidate: yourself, same device or network, blocked either way, flagged.
-  - C5: a question is pulled → compare on the rest.
-  - C6: highest S wins.
-  - C7: everyone within 0.01 of the best is a tie group (up to 32). Break the tie in strict order: 28-day lane history (at least 5 shared days), then a different country, then a reproducible hash.
-  - C8: mutual pairs; with an odd number, one player keeps the best non-mutual twin.
-  - C9: the provisional twin refreshes about every 5 minutes. An upgrade push goes out only for +0.10 or for 3→4 of 5 matched picks, at most once a day.
-  - C10: the 07:00 batch locks every twin, the recap arrives at 07:05, and a locked twin never changes.
-- **Result screen shows only real data:** the real count of exact matches ("N of 5"), the lane's real player count, the twin's coarse region and age band, the real tie-group size and the real mutual flag. **Never a placeholder, a default number or a sample city.**
-- **Oddness tier:** percentile of today's pool in that lane; shows "Early" until the pool reaches the minimum size *(default; founder may override)*.
+### 0.3 Connection, Three Doors to `chat_ready`, Globe, Anti-twin, Bonus, Badges
+- **Keep & Orbit:** One Keep per Drop (to locked twin only; Google sign-in required). Max 3 active Orbits. Alias only; 1-tap end anytime. Unanswered Keep expires after 48 hours (`orbit.request_expiry_hours` = 48). Rejected or expired request cannot be repeated for 30 days (`orbit.rerequest_block_days` = 30). Inside Orbit: one-tap sticker Expressions (the Wave), Telepathy (1 designated question/Drop; Sync baseline = mean of per-round chance probabilities), Sync by subject ($\ge 5$ shared tagged questions).
+- **Three Doors to `chat_ready` (no chat message screen in v1):** Both players must open any one of the Three Doors (all three shown):
+  - **Door 1 (Duo Trial):** 8 two-option prompts, pass mark 5 easing by 1 per failed attempt down to floor 3, 10-minute cooldown, 24-hour window, scored on server.
+  - **Door 2 (Streak):** 3 days where both play the lane and each sends one expression.
+  - **Door 3 (Sync):** Sync $\ge 0.60$ over 5 Telepathy rounds.
+  Then both confirm to reach `chat_ready`. No paid lives, ever (D7).
+- **Anti-twin:** Sampled from 2,000, hidden below 200 players, zero partner picks shown.
+- **Twin Globe:** Flat SVG map, delayed display, regions with $\ge 20$ players (`privacy.k_anonymity_min_size` = 20), labelled as replay of aggregate data, never invented arcs.
+- **Super twin:** Matched as twin in 2+ lanes on the same day (or mean $S \ge 0.80$ across 2+ lanes).
+- **Bonus rounds (D6):** Additive tie-breaker; never replaces locked twin. Offered when tie group $\ge 3$ (`bonus.min_tie_size` = 3) and needs $\ge 3$ participants (`bonus.min_participants` = 3). Closes and computes at 07:01 IST.
+- **Collector badges (D8):** Private by default, opt-in sharing. Rarity % shown only when real population $\ge 500$; otherwise "Early badge". No leaderboards in v1 (D9).
 
-### 0.3 After the twin (all lane-tagged)
+### 0.4 Privacy, Safety, Parked & Roadmap
+- **DPDP & Safety:** 18+ server-confirmed; $k \ge 20$; absolute bidirectional blocks; report categories reviewable by admin; `DELETE /v1/me` and `POST /v1/me/export` cover ALL tables; deletion removes account and raw answers while keeping only anonymised aggregates *(default, founder may change)*.
+- **Parked (flag OFF, not v1):** Oddly Deck, Friend-invite Orbit, Friends Compare, Meme Lab, ML ranker, Premium.
+- **Not in v1 (Roadmap Only):** Chat messaging screen, profiles, games, party rooms, leaderboards, own AI, advertising, native apps (each requires a docs-only design stage first; see §17).
 
-Share card (no name, photo or exact city) · per-lane streak plus an overall "days played" count · play another lane · **Keep** (one per Drop, only to your own locked twin, Google sign-in, a decline is silent) · **Orbit** (aliases, max 3, end with one tap, unlocks on Day 1/3/7/14/30, stickers, 30-day re-request cooldown) · **Telepathy** (one question per Drop, guess the partner, Sync score after 5 rounds) · **Sync by subject** (counting by tag inside the Orbit; at least 5 shared questions) · **Anti-twin** (sample up to 2,000, hidden below 200 players, no contact path) · **Twin Globe** (flat map, coarse regions, delayed, k ≥ 20, empty state or clearly labelled real replay, never invented arcs) · **Super twin** (same twin in 2 lanes, or S ≥ 0.8 in two lanes).
-Documented only (not to be switched on): Meme Lab, Oddly Deck, Friend-invite Orbit and Friends Compare.
-
-### 0.4 Bonus round (additive)
-
-Offered at the 07:05 recap when the tie group is at least `bonus.min_tie_size` (default 3). It has 3 questions from an evergreen pool of about 40 per lane, chosen by a seeded draw. It is open for 24 hours. Questions that at least half of the tie group answered in the last 28 days are skipped. Results come at 07:01 the next day and need `bonus.min_participants` (default 3). At most 2 rounds. The result is an extra line, "Closest in your group", and **never changes the locked twin**. No Keep to the bonus person. Answers are deleted after 28 days.
-
-### 0.5 Chat unlock (up to "Chat is ready", no messaging screen)
-
-Twin locked → Keep → Orbit formed → **any one of the Three Doors** → both tap "Start chatting?" → `chat_ready` (stored on the server).
-- **Door 1, Duo Trial:** both answer 8 two-option prompts within 24 hours. Pass = at least 5 of 8 the same; the pass mark drops by 1 after each fail, down to 3. Unlimited attempts, 10-minute cooldown, progress saved. **Scored on the server.**
-- **Door 2, Streak:** 3 days where both play the lane's Drop and each sends a sticker. A missed day pauses the count; it doesn't reset it.
-- **Door 3, Sync:** Sync score of at least 0.60 over 5 Telepathy rounds.
-- **Blockers:** the Orbit ended, a block or report, a flagged account, not 18+, the kill switch, guests. No countdown, no pressure copy, **no payment or lives of any kind**.
-
-### 0.6 Badges
-
-Collector (twins in 2, 3 or 5 lanes with S ≥ 0.6), All-Lanes, Super-twin badge. **Private by default, shared only by opt-in** through a flip card with your alias. "Earned by X%" appears only from real counts above a minimum group; otherwise the card says "Early badge". Never ranked, bought or shown in a public list.
-
-### 0.7 Later stages (not now)
-
-Chat messaging screen → party rooms and games (Room Twins, Odd One Wins, Rank Together, Who Picked It?, Pin the Pick, Hot Seat; twin games; solo games). Leaderboards only as room, Orbit or friend boards and "top X% today" bands, unless the founder changes the rule.
-
-### 0.8 Open founder decisions (defaults in force until answered)
-
-| # | Question | Default used |
+### 0.5 Open founder decisions (defaults in force)
+| # | Question | Default in force |
 |---|---|---|
-| 1 | Age bands split the pool? | No: one pool per lane |
-| 2 | Oddness tiers | Percentile per lane, "Early" below minimum pool |
-| 3 | Erasure: delete answers too, or only the account? | Not decided: currently account soft-delete only |
-| 4 | Profile contents | Alias, region, age band, badges, no photo |
-
-### 0.9 Superseded statements
-
-- §4.2 "NO chat": amended. Chat may unlock inside a mutual Orbit (D7). Handle/contact exchange remains not planned.
-- F9 single streak: superseded by per-lane streaks plus overall days played (D4).
-- F24 "meme questions inside other Drops / themed Drops": superseded. Memes is its own lane (D3).
-- Rule L10 "new player goes straight into Everyday": superseded. The lane picker comes first (D1).
+| 1 | Account erasure scope (`DELETE /v1/me`) | Delete account and raw answers; keep only anonymised aggregates *(default, founder may change)* |
+| 2 | Oddness tiers | Percentile per lane; "Early" below 30 players *(default, founder may change)* |
+| 3 | Provisional `player_b_id` uniqueness | Drop `UNIQUE(drop_date, player_b_id)` for provisional rows; keep for final rows *(default, founder may change)* |
+| 4 | Direct `/result/[lane]/[date]` URL on new device | Fall back to `GET /v1/results/:dropId` when `localStorage` is empty *(default, founder may change)* |
+| 5 | v1.5 Deck & Friend-invite Orbit | Stay Library-only (flags OFF) until after v1 *(default, founder may change)* |
+| 6 | Profile contents (when designed post-v1) | Alias, region, age band, badges, no photo *(default, founder may change)* |
+| 7 | Party room size (when designed post-v1) | 12 *(default, founder may change)* |
+| 8 | Chat message screen launch gate | No chat message screen until a docs-only safety design stage is approved *(default, founder may change)* |
 
 ---
 
 ## 1. What We Are Making
 
-**Oddly** (working title: _Twin_) is a daily five-pick game web app designed to give every person a daily moment of unexpected human connection in under 30 seconds. Every day at 07:00 IST, Oddly drops five instinct-based questions—identical for everyone on Earth. Players answer on intuition without profiles, feeds, chat, or followers. Immediately upon submission, Oddly computes your **Twin**: the one stranger anywhere in the world who answered most like you today. It also computes your **Oddness**: an information-theoretic rarity percentile revealing how singular your combination of picks was compared to everyone else who played.
+**Oddly** (working title: _Twin_) is a daily five-pick game web app designed to give every person a daily moment of unexpected human connection in under 30 seconds. Every day at 07:00 IST, each open lane drops five instinct-based questions—identical for everyone playing that lane. Players pick a lane after confirming 18+, answer on intuition without profiles, feeds, or followers, and can unlock chat up to `chat_ready` inside a mutual Orbit (no chat messaging screen in v1). Immediately upon submission, Oddly computes your provisional **Twin** (or **"Closest so far"** below 200 players) and your **Oddness** rarity percentile within that lane.
 
 - **Working Title:** Twin
 - **Brand Name:** Oddly (trademark, domain, app store, and social handle availability NOT yet verified; candidate alternates: _Twinly_, _SameHere_).
@@ -172,7 +164,7 @@ Oddly turns the **result itself into the entire product**. By stripping away cha
 
 ### 4.2 Non-Goals for v1.0 (Strictly Out of Scope)
 
-- **NO chat, DMs, or handle/contact exchange:** Users cannot message their twin or exchange contact info. Handle swap, DMs, and external contact exchange are **Permanently Not Planned** (preventing abuse and stalking by design).
+- **NO chat messaging screen, DMs, or handle/contact exchange in v1:** Mutual Orbits can unlock up to the `chat_ready` state via the Three Doors, but the chat messaging UI itself is **Not in v1** (roadmap only). Handle swap, DMs, and external contact exchange remain out of scope.
 - **NO user profiles or avatars:** No profile bios, photos, or public user profiles.
 - **NO public leaderboards:** No ranking players by "popularity", "oddness", or "sync score".
 - **NO real-money prizes or betting:** Free-to-play, zero gambling mechanics (compliant with 2025 Indian online gaming regulations).
@@ -185,8 +177,7 @@ Oddly turns the **result itself into the entire product**. By stripping away cha
 - **Scope approvals recorded on 2026-11-14 & 2026-11-15:**
   - Founder approved adding F18 (Twin Globe), F19 (Keep this twin & Orbit), F20 (Telepathy), and F21 (Anti-twin) to v1.0. F22 (Oddly Deck) and F23 (Friend-invite Orbit) are approved for documentation only (v1.5). F12 (Wave) is superseded by F19.
   - Founder approved adding F24 (Meme questions & themed Drops, Stage M1) and F25 (Signals foundation, Stage M2) to v1.0.
-  - F26 (Meme Lab, Stage M3), F27 (Insights engine, Stage M4), F28 (Taste dimension: Sync by subject, Stage M5), and F29 (Recognition, Stage M6) are documented fully and will be built only upon Founder command.
-  - F30 (ML ranker, Stage M7) and F31 (Premium groundwork, Stage M8) are documented only.
+  - **PARKED (code exists, flag must stay OFF, not v1):** F26 (Meme Lab, Stage M3), F27 (Insights engine, Stage M4), F29 (Creator Badges, Stage M6), F30 (ML ranker, Stage M7), and F31 (Premium groundwork, Stage M8). F28 (Sync by subject, Stage M5) is in v1 inside mutual Orbits (§0.3).
   - All other Non-Goals remain strictly immutable.
 
 - **Politics is NOT a lane:** Oddly will never host a Politics lane or allow political, electoral, party, religious, or caste questions anywhere in the product. "Hot Takes" is strictly limited to non-sensitive lifestyle debates (e.g. food, daily habits).
@@ -324,7 +315,7 @@ flowchart TD
 - **Super Twin:** Rare cross-lane occurrence where two players are twinned in 2 or more distinct lanes on the same calendar day.
 - **Say It:** Free-text question format (up to 80 chars) compared via semantic embeddings, gated behind Gate G4.
 - **Style Archetype:** Descriptive behavioral style label in the Situations lane (e.g. Calm, Playful, Shy), never an evaluative rank.
-- **Bonus Round:** An optional, asynchronous tie-break round (3 questions) offered after final recap to players in tie groups of `bonus.min_tie_size` (>= 2) members to find the closest twin.
+- **Bonus Round:** An optional, asynchronous tie-break round (3 questions) offered after final recap to players in tie groups of `bonus.min_tie_size` (>= 3) members to find the closest in their group (additive, never replaces the locked twin).
 - **Lane Twin:** A verified final twin result earned in a specific open lane on a day with >= 200 players and similarity >= 0.6 (`badge.min_similarity`).
 - **Collector:** A cumulative badge recognizing players who have earned lane twins across multiple distinct open lanes (Tiers I, II, III, All-Lanes).
 - **Super Twin Badge:** A rare badge recognizing players who achieve a Super Twin across >= 2 lanes within a rolling 7-day window.
@@ -349,8 +340,8 @@ Oddly operates on a fast, tactile daily habit loop designed for rapid completion
 
 ```
 1. DISCOVERY & FIRST RUN
-   First visit -> Age gate check (18+) -> Straight into Everyday Drop (Rule L10)
-   (No login wall, no onboarding survey, no lane picker screen)
+   First visit -> Age gate check (18+, stored on server) -> Lane Picker (D1)
+   (Returning players also see "Continue in <last lane>"; no login wall)
    
 2. LANE DROP PLAY (Everyday or Player-Chosen Lane)
    5 tactile questions -> One at a time -> Sticker pop UI -> Haptic feedback
@@ -484,23 +475,9 @@ $$S(u, v) = \frac{\sum_{q=1}^{5} w_q(u, v) \cdot s_q(u, v)}{\sum_{q=1}^{5} w_q(u
 
 The total oddness of player $u$'s five picks is the sum of their information contents:
 $$\text{Oddness}(u) = \sum_{q=1}^{5} I(a_{u,q})$$
-The player's **Rarity Percentile** is:
-$$\text{Percentile}(u) = 100 \times \frac{\#\{v \in \text{Players} \mid \text{Oddness}(v) < \text{Oddness}(u)\}}{N}$$
-**Rarity Tiers:**
-
-<!-- visual:start oddness-tier-chips -->
-| Tier | Percentile Range | Visual Accent & Indicator |
-|---|---|---|
-| **Common** | 0.0% – 49.9% | ⚪ Slate / Ink outline (`#5B5780`) |
-| **Uncommon** | 50.0% – 79.9% | 🟢 Mint (`#3DDBB0`) |
-| **Rare** | 80.0% – 94.9% | 🟣 Violet (`#6C4CF1`) |
-| **Mythic** | 95.0% – 100.0% | 🟡 Sun / Gold foil (`#FFD23F`) |
-<!-- visual:end oddness-tier-chips -->
-
-- **Common:** 0.0% – 49.9%
-- **Uncommon:** 50.0% – 79.9%
-- **Rare:** 80.0% – 94.9%
-- **Mythic:** 95.0% – 100.0%
+The player's **Rarity Percentile** within that lane is:
+$$\text{Percentile}(u) = 100 \times \frac{\#\{v \in \text{LanePlayers} \mid \text{Oddness}(v) < \text{Oddness}(u)\}}{N}$$
+- **Canonical Oddness Tier Rule (§0.2):** Percentile within the lane's pool for that day; displays **"Early"** when fewer than 30 players have submitted in that lane *(default, founder may change)*. Standard 4-tier labels (`Common`, `Uncommon`, `Rare`, `Mythic`) apply once $\ge 30$ players are in the pool (with runtime boundaries configured in `tier_definitions` / `scoring.ts`: 0–60 Common, 60–85 Uncommon, 85–97 Rare, 97–100 Mythic).
 
 ### 9.5 Scaling Stages for the Matching Engine
 
@@ -550,14 +527,14 @@ When thousands of players complete 5 questions, tie collisions naturally occur. 
    - Accounts sharing the same IP subnet, device fingerprint, or network signature are excluded by the anti-self engine.
    - Blocked players (via the Safety & Shield feature) are strictly excluded from mutual and provisional candidate pools.
 
-*(Optional Post-Recap Tie-Breaking: For tie groups with 2 or more members after Drop finalisation, players may optionally narrow their match via asynchronous Bonus Rounds [F40].)*
+*(Optional Post-Recap Tie-Breaking: For tie groups with 3 or more members after Drop finalisation, players may optionally find the closest in their group via additive Bonus Rounds [F40].)*
 
 ### 9.7 Privacy via $k$-Anonymity
 
 To prevent deanonymisation of players:
 
 - **Region Safeguard:** A player's country or state is displayed to their twin ONLY if $\ge 20$ players from that geographic unit completed today's Drop. Otherwise, generalize to a continent/macro-region (e.g., _"Somewhere in Asia"_).
-- **Age Band Safeguard:** Users are mapped into five standard bands: `18–24`, `25–34`, `35–44`, `45–54`, `55+`. If a band contains $< 20$ players today, merge with the adjacent band.
+- **Age Band Display Only:** Users are mapped into five standard bands (`18–24`, `25–34`, `35–44`, `45–54`, `55+`) for display on twin cards only; **age bands never split the matching pool** (one pool per lane).
 - **Zero Raw Vector Exposure:** Raw answer choices of other users are never queryable or exposed over public APIs.
 
 ---
@@ -632,16 +609,16 @@ To prevent deanonymisation of players:
 ### F14: Settings and Privacy
 
 - **In v1?** Yes.
-- **Specification:** Granular notification toggles, theme selector (System/Dark/Light), sound/haptic toggles, reduce-motion toggle, region visibility toggle, one-click JSON data export, and complete account deletion.
+- **Specification:** Granular notification toggles, warm cream-only desk UI (no dark mode in v1), sound/haptic toggles, reduce-motion toggle, region visibility toggle, one-click JSON data export, and complete account deletion.
 
-### F15: Premium
+### F15: Premium (Parked — flag OFF, not v1)
 
-- **In v1?** No (v1.5 / v2.0).
-- **Specification:** Paid perks: streak freeze tokens, historical archive access, custom share card themes.
+- **In v1?** No (Parked, flag OFF).
+- **Specification:** Deferred post-v1.
 
 ### F16: Report and Content Moderation
 
-- **In v1?** Yes (reporting); User block deferred to v1.5.
+- **In v1?** Yes (reporting and bidirectional user block are both in v1).
 - **Specification:** Kebab menu on cards/questions allows reporting for offensive, broken, or inappropriate content with an optional 140-character note. Reporting hides the question/card from the reporter and logs an admin queue entry.
 
 ### F17: Admin Question Tool
@@ -864,7 +841,7 @@ To prevent deanonymisation of players:
 
 ---
 
-### F26: Meme Lab (Stage M3 — Documented Fully, Build on Command)
+### F26: Meme Lab (Parked — code exists, flag must stay OFF, not v1)
 
 - **Purpose:** Community caption authoring engine where players submit text captions for curated Oddly vector templates, feeding a rated candidate queue for future Drops.
 - **Exact Behaviour:**
@@ -937,7 +914,7 @@ To prevent deanonymisation of players:
 
 ---
 
-### F30: ML Ranker for Optional Surfaces (Stage M7 — Documented Only)
+### F30: ML Ranker for Optional Surfaces (Parked — code exists, flag must stay OFF, not v1)
 
 - **Purpose:** Explore lightweight machine learning ranking for non-Drop optional surfaces (Meme Corner ordering, notification cohorting) once sufficient scale is reached.
 - **Prerequisites to Start:**
@@ -954,7 +931,7 @@ To prevent deanonymisation of players:
 
 ---
 
-### F31: Premium Groundwork (Stage M8 — Documented Only, After Gate G3)
+### F31: Premium Groundwork (Parked — code exists, flag must stay OFF, not v1)
 
 - **Purpose:** Architectural groundwork for optional subscriptions ("Oddly Plus") honoring the non-negotiable "No pressure to pay" standard.
 - **Prerequisites:** Must pass product Gate G3 (Monetisation Feasibility Review) and obtain explicit Founder authorization.
@@ -999,7 +976,7 @@ Oddly categorises daily play into distinct, thematic **Lanes**. Each lane is an 
 
 - **Purpose:** Allow players to choose the subject matter they enjoy, matching them exclusively with players who chose the same subject, while preserving the 30-second loop and no-login first run.
 - **Player Journey:**
-  1. *First Visit:* Age gate check (18+), then routed directly into the Everyday Drop. No lane picker or account creation screen (Rule L10).
+  1. *First Visit:* Age gate check (18+, stored on server), then **Lane Picker is the first screen** (D1). Returning players also see a **"Continue in \<last lane\>"** card at the top.
   2. *First Result:* After viewing results, a "Try another lane" carousel introduces open lanes (Memes) and planned lanes with a "Tell me when it opens" opt-in button.
   3. *Returning Visit:* The home screen presents today's lane cards: lane name, accent color, icon, status chip (Open, Early lane, Resting, Played, Closed), time remaining, and "Last played" hint. The last played lane appears first (Rule L1).
   4. *Playing a Lane:* Tap a lane card -> play that lane's 5 questions -> instant reveal with Universal Lane Chip, percentage match, honest group size, oddness tier, and share card.
@@ -1273,7 +1250,7 @@ Oddly categorises daily play into distinct, thematic **Lanes**. Each lane is an 
 
 - **Purpose:** Provide an optional, asynchronous mechanism for players in large tie groups to answer a few extra evergreen questions to find who is closest, transforming "meet one of them" into "meet the closest of them" without ever altering the daily Drop questions or experience.
 - **When a Bonus Round Exists:**
-  - After a lane's Drop is finalised (07:05 IST morning recap), a player whose tie group has at least `bonus.min_tie_size` (default 2) members and whose lane has at least `bonus.pool_min_per_lane` (default 40) approved evergreen questions is offered "Break the tie" on their result screen.
+  - After a lane's Drop is finalised (07:05 IST morning recap), a player whose tie group has at least `bonus.min_tie_size` (default 3) members and whose lane has at least `bonus.pool_min_per_lane` (default 40) approved evergreen questions is offered "Break the tie" on their result screen.
   - Never offered on lanes under `lane.closest_so_far_below` (200) players that day (nothing to break).
   - Never offered in the `say_it` format; never offered for provisional results.
   - A round has `bonus.questions_per_round` (default 3) questions. Maximum `bonus.max_rounds` (default 2) rounds per tie group per Drop. Maximum 6 bonus questions per player per Drop.
@@ -1303,7 +1280,7 @@ Oddly categorises daily play into distinct, thematic **Lanes**. Each lane is an 
   - Forbidden copy: No countdown timers, no "your twin is waiting", no "only X players left", no streak or reward attached to playing (Rules 17, "Never Do").
 - **Rules Invariants:** Rules B1, B2, B3, B4. Bonus answers do not change oddness, percentile, tier, streak, or badges. Retained only for `bonus.retention_days` (default 28) and purged under history signature deletion rules.
 - **Degradation:** If the bonus background job fails, the original twin stands and the offer is hidden (never show a broken round).
-- **Config & Flags:** `bonus.min_tie_size` (2), `bonus.questions_per_round` (3), `bonus.max_rounds` (2), `bonus.pool_min_per_lane` (40), `bonus.window_hours` (24), `bonus.retention_days` (28), `bonus.min_participants` (2), flag `feature.bonus_rounds` (default false).
+- **Config & Flags:** `bonus.min_tie_size` (3), `bonus.questions_per_round` (3), `bonus.max_rounds` (2), `bonus.pool_min_per_lane` (40), `bonus.window_hours` (24), `bonus.retention_days` (28), `bonus.min_participants` (3), flag `feature.bonus_rounds` (default false).
 - **Success Metrics & Guardrails:** Participation rate among offered players, median tie group size before and after, share of rounds with >1 participant. Guardrail: If participation falls below 10% for 14 days, flag for review rather than push harder (no growth tricks).
 
 ---
@@ -1427,7 +1404,7 @@ Oddly involves zero real-money stakes, zero entry fees, and zero financial payou
 | **Information Content ($I(a)$)** | The rarity metric of an answer option: $I(a) = \log_2(1 / p(a))$. Rarer answers carry higher matching weight. |
 | **Lane** | A dedicated thematic subject track (e.g. Everyday, Memes, Situations). All questions, Drops, twins, and stats are strictly lane-isolated. |
 | **Mutual Twin** | A twin relationship where player A is player B's top match and player B is player A's top match (`is_mutual = true`). |
-| **Oddness Tier** | The rarity percentile of a player's answer combination compared to all daily players in that lane (Tier 1: 0-20% Common through Tier 5: 95-100% Cosmic Unicorn). |
+| **Oddness Tier** | Canonical (§0.2): percentile within the lane for today's Drop; displays **"Early"** below 30 players (`Common`, `Uncommon`, `Rare`, `Mythic` once $\ge 30$). |
 | **Orbit** | A persistent mutual connection between two players formed via reciprocal Keeps, allowing ongoing mutual sync tracking. |
 | **Provisional Twin** | The best available twin match computed instantly upon Drop submission, refined during morning recap. |
 | **Resting Lane** | A lane that has no approved Drop scheduled for the current calendar day; displays countdown to next release. |
@@ -1436,7 +1413,7 @@ Oddly involves zero real-money stakes, zero entry fees, and zero financial payou
 | **Situations** | The reaction-style lane exploring social scenarios through illustrated cards and behavioral style archetypes. |
 | **Style Archetype** | A non-evaluative, descriptive behavioral style label in the Situations lane (e.g. Calm, Playful, Shy). |
 | **Super Twin** | The rare occurrence where two players match as twins in two or more distinct lanes on the exact same date. |
-| **Telepathy** | Real-time live synchronization reveal when two players in an active Orbit answer a question identically. |
+| **Telepathy** | Inside an active Orbit, once both partners have submitted today in that lane, each locks a blind guess of the partner's pick on the designated question; after locking, that single pick is revealed and builds a Sync score over 5+ rounds (baseline = mean of per-round chance probabilities). |
 | **Tie Group** | The cohort of players whose similarity score to a given player falls within $\epsilon = 0.01$ of the top match. |
 
 ---
@@ -1444,5 +1421,22 @@ Oddly involves zero real-money stakes, zero entry fees, and zero financial payou
 ## 16. Change Log
 
 - 2026-11-22: Added Section 11C features F40 (Bonus Rounds) and F41 (Badges), glossary additions (Bonus Round, Lane Twin, Collector, Super Twin Badge), and tie-breaking cross-reference in Section 9.6, Stage L0-ADD.
-- 2026-11-22: Founder-approved edit to 5.1, Stage L0-FIX.
+- 2026-12-12: Stage D0 rewrite — unified §0 around Founder-confirmed 2026-12-12 v1 definition, resolved all contradictions (lane picker first, Three Doors to `chat_ready`, per-lane streaks, bonus min tie/participants = 3, single Oddness definition, no age-band pool split, ML/Premium parked), and added §17 Roadmap Only.
+- 2026-12-12: Founder update — promoted **Meme Lab** (Phase 10G: `/memes/new`, `/v1/memes/*`, Wilson scoring, 80/20 exposure engine, banded Levenshtein dedup) into v1.
+
+---
+
+## 17. Not in v1 (Roadmap Only)
+
+> [!NOTE]
+> The items below are **strictly out of scope for v1**. Every item requires its own docs-only design stage before any code is written.
+
+- **Chat messaging screen:** v1 stops at `chat_ready`. No chat message screen until a docs-only safety design stage is approved *(default, founder may change)*.
+- **Profiles:** When designed post-v1: alias, region, age band, badges, no photo *(default, founder may change)*.
+- **Games and party rooms:** Hotspot room codes; true offline needs a native app; default party room size 12 *(default, founder may change)*.
+- **Leaderboards:** Recommended later only as room, Orbit, or friend boards and "top X%" bands; no global ranking.
+- **v1.5 flagged features (Library-only, flags OFF):** Oddly Deck, Friend-invite Orbit, Friends Compare *(default, founder may change)*.
+- **Parked backend/docs (flags OFF, not v1):** Insights Engine (F27), Creator Badges (F29), ML Ranker (F30), Premium (F31).
+- **In v1 (Founder-approved 2026-12-12):** Meme Lab (`/memes/new`, `/v1/memes/*`, Rule 18 100-char captions, Wilson scoring, 80/20 exposure engine, `feature.meme_lab` kill-switch).
+- **Later:** Own AI, advertising, native Android/iOS apps.
 
