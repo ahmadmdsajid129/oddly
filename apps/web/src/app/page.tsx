@@ -757,6 +757,10 @@ function HomePageInner() {
             About
           </button>
           <span>•</span>
+          <button type="button" onClick={() => router.push("/memes/new")} className="hover:text-ink cursor-pointer">
+            Meme Lab
+          </button>
+          <span>•</span>
           <button type="button" onClick={() => router.push("/history")} className="hover:text-ink cursor-pointer">
             Archive
           </button>
