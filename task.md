@@ -18,20 +18,20 @@
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 63%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (450 active + 18 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 282 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 16 tasks (`[~]`)                                                                 |
+| **Completed Tasks (`DONE`)**    | 284 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 14 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 186 tasks not done (152 `[ ]` TODO + 16 `[~]` IN PROGRESS + 18 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 184 tasks not done (152 `[ ]` TODO + 14 `[~]` IN PROGRESS + 18 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-282
-16
+284
+14
 152
 18
-Active total = 282 + 16 + 152 = 450 (282/450 = 62.7%). Parked (10J, 10K = 10) + Roadmap (Phase R = 8) = 18 excluded from completion %.
+Active total = 284 + 14 + 152 = 450 (284/450 = 63.1%). Parked (10J, 10K = 10) + Roadmap (Phase R = 8) = 18 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -84,7 +84,7 @@ Active total = 282 + 16 + 152 = 450 (282/450 = 62.7%). Parked (10J, 10K = 10) + 
 | **Phase 10F**| Signals Foundation                          | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage M2 (after M1)   |
 | **Phase 10G**| Meme Lab (User Captions & Moderation Queue) | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M3 (v1 Founder-approved 2026-12-12) |
 | **Phase 10H**| Insights Engine (Statistics Only)           | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M4 (v1 Founder-approved 2026-12-12) |
-| **Phase 10I**| Taste Dimension & Recognition (Badges)      | Medium   | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75%` | 6 / 8              | Stage M5/M6           |
+| **Phase 10I**| Taste Dimension & Recognition (Badges)      | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 8 / 8              | Stage M5/M6           |
 | **Phase 10J**| ML Ranker for Optional Surfaces             | Low      | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 5 (parked)     | Stage M7 (flag OFF, not v1) |
 | **Phase 10K**| Premium Groundwork (Monetisation Gate G3)   | Low      | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 5 (parked)     | Stage M8 (flag OFF, not v1) |
 | **Phase 10L**| Lanes Plumbing                              | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%` | 7 / 10            | Stage L1              |
@@ -523,12 +523,12 @@ _Status: COMPLETE (Promoted to v1 by Founder 2026-12-12) | Target: Consented tag
 
 ### Phase 10I: Taste Dimension & Recognition (Stage M5 & M6)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Orbit Subject Sync, creator badges, Satori achievement cards, featured memes showcase._
+_Status: COMPLETE | Target: Orbit Subject Sync, creator badges, Satori achievement cards, featured memes showcase._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
-| `[~] P10I.01` | Build Orbit Subject Sync API `GET /v1/orbits/:id/subject-sync` (min 5 shared questions threshold)          | 🟠 High      | 🟡 IN PROGRESS | P10A.04, P10E.01| Agent| —         | Reopened 2026-11-25: unreachable until Orbit works (P10V.11) |
-| `[~] P10I.02` | Build Orbit Subject Sync UI: agreement percentage progress row per tag inside Orbit detail view             | 🟡 Medium    | 🟡 IN PROGRESS | P10I.01        | Agent | —         | Reopened 2026-11-25: unreachable until Orbit works (P10V.11) |
+| `[x] P10I.01` | Build Orbit Subject Sync API `GET /v1/orbits/:id/subject-sync` (min 5 shared questions threshold)          | 🟠 High      | ✅ DONE         | P10A.04, P10E.01| Agent| 2026-12-12 | Keep & Orbit flow active (P10A); `recognition-invariants.integration.test.ts` (6/6) passing against `oddly_test` |
+| `[x] P10I.02` | Build Orbit Subject Sync UI: agreement percentage progress row per tag inside Orbit detail view             | 🟡 Medium    | ✅ DONE         | P10I.01        | Agent | 2026-12-12 | `SubjectSyncCard` mounted on `/orbit/[id]/page.tsx`; `@oddly/web` typecheck & tests passing |
 | `[x] P10I.03` | Database migrations: `badge_definitions`, `creator_badges`, `featured_memes`                               | 🟡 Medium    | ✅ DONE         | P10G.01        | Agent | 2026-11-21| 009_recognition_engine.sql & Prisma schema|
 | `[x] P10I.04` | Creator badge award worker: evaluate Wilson scores and rater benchmarks (e.g. 500 raters, 70% Funny)       | 🟡 Medium    | ✅ DONE         | P10I.03        | Agent | 2026-11-21| Superseded by product.md §0.3, §0.6 (Meme Lab creator badges superseded by collector/super-twin badges) |
 | `[x] P10I.05` | Build achievement card renderer: Satori 3D flip card with alias + macro-region ($k \ge 20$)                 | 🟠 High      | ✅ DONE         | P10I.04, P6.01 | Agent | 2026-11-21| Token palette; 3D flip Satori PNG card   |
