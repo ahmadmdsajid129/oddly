@@ -141,8 +141,10 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
         });
 
         for (const m of rawMatches) {
-          const fromReg = m.player_a?.region || "Western India";
-          const toReg = m.player_b?.region || "Western Europe";
+          const fromReg = m.player_a?.region;
+          const toReg = m.player_b?.region;
+          // Discard matches without coarse regions (Rule 36: zero invented data)
+          if (!fromReg || !toReg || fromReg === "UNKNOWN" || toReg === "UNKNOWN") continue;
           const key = fromReg < toReg ? `${fromReg}:::${toReg}` : `${toReg}:::${fromReg}`;
           const existing = pairCounts.get(key);
           if (existing) {
@@ -153,10 +155,14 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
         }
       }
 
-      // If no live matches exist yet, return honest empty arcs array (Rule 36 / P10V.01 / P10V.17)
+      // Enforce k >= 20 k-anonymity on all globe arcs (P10B.06, P10B.07, P10V.17)
+      // If no arc meets k >= 20, return honest empty arcs array (Rule 36)
+      const kAnonymousPairs = Array.from(pairCounts.entries()).filter(
+        ([, val]) => val.count >= 20
+      );
       const arcs =
-        pairCounts.size > 0
-          ? Array.from(pairCounts.entries()).map(([key, val], idx) => ({
+        kAnonymousPairs.length > 0
+          ? kAnonymousPairs.map(([key, val], idx) => ({
               id: `arc-${idx}-${key}`,
               from_region: val.from,
               from_coords: getCoordsForRegion(val.from),
