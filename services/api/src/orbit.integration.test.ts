@@ -31,6 +31,7 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
   let testDropId = "";
   let testProvisionalDropId = "";
   let testDropDate: Date;
+  let everydayLaneId = "";
 
   const accountAId = randomUUID();
   const accountBId = randomUUID();
@@ -93,10 +94,29 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
       ],
     });
 
+    // Ensure Everyday lane exists
+    const everydayLane = await prisma.lane.upsert({
+      where: { slug: "everyday" },
+      update: {},
+      create: {
+        slug: "everyday",
+        name_key: "lane.everyday.name",
+        description_key: "lane.everyday.desc",
+        status: "open",
+        accent_token: "violet",
+        icon_key: "sparkles",
+        sort_order: 1,
+      },
+    });
+    everydayLaneId = everydayLane.id;
+
     // Create dedicated test drops with valid UUIDs
     testDropDate = new Date("2025-05-10T00:00:00.000Z");
     const provisionalDate = new Date("2025-05-11T00:00:00.000Z");
 
+    await prisma.match.deleteMany({
+      where: { drop_date: { in: [testDropDate, provisionalDate] } },
+    });
     await prisma.drop.deleteMany({
       where: { drop_date: { in: [testDropDate, provisionalDate] } },
     });
@@ -105,6 +125,7 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
     await prisma.drop.create({
       data: {
         id: testDropId,
+        lane_id: everydayLane.id,
         drop_date: testDropDate,
         opens_at: new Date("2025-05-10T01:30:00.000Z"),
         closes_at: new Date("2025-05-10T18:29:59.000Z"),
@@ -116,6 +137,7 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
     await prisma.drop.create({
       data: {
         id: testProvisionalDropId,
+        lane_id: everydayLane.id,
         drop_date: provisionalDate,
         opens_at: new Date("2025-05-11T01:30:00.000Z"),
         closes_at: new Date("2025-05-11T18:29:59.000Z"),
@@ -132,6 +154,7 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
         id: randomUUID(),
         drop_id: testDropId,
         drop_date: testDropDate,
+        lane_id: everydayLane.id,
         player_a_id: pMin,
         player_b_id: pMax,
         similarity_score: 0.8,
@@ -145,6 +168,7 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
         id: randomUUID(),
         drop_id: testProvisionalDropId,
         drop_date: provisionalDate,
+        lane_id: everydayLane.id,
         player_a_id: pMin,
         player_b_id: pMax,
         similarity_score: 0.6,
@@ -365,6 +389,7 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
           id: randomUUID(),
           drop_id: testDropId,
           drop_date: testDropDate,
+          lane_id: everydayLaneId,
           player_id: playerAId,
           request_id: randomUUID(),
           answers: [],
@@ -373,6 +398,7 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
           id: randomUUID(),
           drop_id: testDropId,
           drop_date: testDropDate,
+          lane_id: everydayLaneId,
           player_id: playerBId,
           request_id: randomUUID(),
           answers: [],
