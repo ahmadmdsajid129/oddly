@@ -192,7 +192,7 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
         config.cooldownDays
       );
       if (inCooldown) {
-        return reply.status(400).send({
+        return reply.status(409).send({
           ok: false,
           error: "COOLDOWN_ACTIVE",
           message: "A cooldown period is active with this twin.",

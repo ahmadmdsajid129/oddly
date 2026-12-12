@@ -66,6 +66,7 @@ export async function getOrbitConfig(): Promise<OrbitConfig> {
             "orbit.max_active_per_player",
             "orbit.keep_expiry_hours",
             "orbit.cooldown_days",
+            "orbit.rerequest_block_days",
             "orbit.max_incoming_per_day",
             "orbit.expressions",
             "orbit.taste_sync_min_shared",
@@ -88,8 +89,13 @@ export async function getOrbitConfig(): Promise<OrbitConfig> {
         config.maxActivePerPlayer = Number(row.value) || 3;
       } else if (row.key === "orbit.keep_expiry_hours") {
         config.keepExpiryHours = Number(row.value) || 48;
-      } else if (row.key === "orbit.cooldown_days") {
+      } else if (row.key === "orbit.rerequest_block_days") {
         config.cooldownDays = Number(row.value) || 30;
+      } else if (row.key === "orbit.cooldown_days") {
+        // Fallback if orbit.rerequest_block_days is not set
+        if (!rows.some((r) => r.key === "orbit.rerequest_block_days")) {
+          config.cooldownDays = Number(row.value) || 30;
+        }
       } else if (row.key === "orbit.max_incoming_per_day") {
         config.maxIncomingPerDay = Number(row.value) || 3;
       } else if (row.key === "orbit.expressions" && Array.isArray(row.value)) {

@@ -91,7 +91,7 @@ export class KeepsRepository {
           { from_player_id: player1Id, to_player_id: player2Id },
           { from_player_id: player2Id, to_player_id: player1Id },
         ],
-        status: "declined",
+        status: { in: ["declined", "expired"] },
         decided_at: { gte: cooldownDate },
       },
     });

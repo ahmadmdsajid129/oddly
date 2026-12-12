@@ -123,6 +123,11 @@ export class DailyScheduler {
         cron: this.timelineConfig.recapCron,
         description: "07:05 IST: Evaluate Collector & Super Twin badges idempotently (P10U.02)",
       },
+      {
+        name: "keep-expiry",
+        cron: "0 * * * *",
+        description: "Hourly: Expire pending Keep requests older than 48 hours (D1.05)",
+      },
     ];
   }
 

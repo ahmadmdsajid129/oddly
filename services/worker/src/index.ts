@@ -155,6 +155,8 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
       return PipelineWorker.executeBonusOpen(job.data?.dropDate);
     case "collector-badges":
       return CollectorBadgesJob.evaluateForDate(job.data?.dropDate);
+    case "keep-expiry":
+      return { expiredCount: await PipelineWorker.expireStaleKeeps(48) };
     default:
       console.warn(`[Oddly Worker] Unknown pipeline job type: ${job.name}`);
       return { skipped: true, reason: "unknown_job" };
