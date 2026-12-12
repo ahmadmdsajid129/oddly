@@ -52,3 +52,4 @@ CREATE INDEX IF NOT EXISTS idx_style_tags_question ON style_tags(question_id);
 CREATE INDEX IF NOT EXISTS idx_style_tags_archetype ON style_tags(archetype_id);
 
 COMMIT;
+

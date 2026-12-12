@@ -52,3 +52,4 @@ export function formatTieGroupBadge(
   }
   return null;
 }
+

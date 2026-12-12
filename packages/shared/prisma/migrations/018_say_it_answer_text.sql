@@ -42,3 +42,4 @@ CREATE TABLE IF NOT EXISTS text_moderation_strikes (
 CREATE INDEX IF NOT EXISTS idx_text_mod_strikes_cooldown ON text_moderation_strikes(cooldown_until);
 
 COMMIT;
+

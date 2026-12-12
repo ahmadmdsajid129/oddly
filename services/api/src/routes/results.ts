@@ -6,11 +6,39 @@
  */
 
 import { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { hashTwinId, extractWhyYouTwo } from "@oddly/shared";
 import { prisma } from "../db/client.js";
 import { SubmissionsRepository } from "../db/submissions.repo.js";
 import { MatchesRepository } from "../db/matches.repo.js";
+
+function requireSignedSessionPlayerId(
+  req: FastifyRequest,
+  reply: FastifyReply
+): string | null {
+  const rawCookie = req.cookies.oddly_at;
+  if (!rawCookie) {
+    reply.status(401).send({
+      ok: false,
+      error: "SESSION_REQUIRED",
+      message: "A signed session cookie is required to access results.",
+    });
+    return null;
+  }
+
+  const unsigned = req.unsignCookie(rawCookie);
+  if (!unsigned.valid || !unsigned.value) {
+    reply.status(401).send({
+      ok: false,
+      error: "INVALID_SESSION",
+      message: "Session cookie is unsigned or signature is invalid.",
+    });
+    return null;
+  }
+
+  return unsigned.value;
+}
 
 export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
 
@@ -31,27 +59,8 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req, reply) => {
       // Enforce signed session (P10V.03 / Rule 39)
-      const rawCookie = req.cookies.oddly_at;
-      if (!rawCookie) {
-        reply.status(401).send({
-          ok: false,
-          error: "SESSION_REQUIRED",
-          message: "A signed session cookie is required to access results.",
-        });
-        return;
-      }
-
-      const unsigned = req.unsignCookie(rawCookie);
-      if (!unsigned.valid || !unsigned.value) {
-        reply.status(401).send({
-          ok: false,
-          error: "INVALID_SESSION",
-          message: "Session cookie is unsigned or signature is invalid.",
-        });
-        return;
-      }
-
-      const sessionPlayerId = unsigned.value;
+      const sessionPlayerId = requireSignedSessionPlayerId(req, reply);
+      if (!sessionPlayerId) return;
 
       // Reject player_id query parameter for other players
       if (req.query.player_id && req.query.player_id !== sessionPlayerId) {
@@ -121,7 +130,7 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
           : match.player_a
         : null;
       const twinRegion = twinPlayer?.region ? `Region ${twinPlayer.region}` : "Global";
-      const twinAgeBand = twinPlayer?.age_band ?? "18-24";
+      const twinAgeBand = twinPlayer?.age_band || null;
       const matchedPicks = match ? Math.round(match.similarity_score * 5) : 0;
 
       return {
@@ -171,6 +180,9 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
+      const sessionPlayerId = requireSignedSessionPlayerId(req, reply);
+      if (!sessionPlayerId) return;
+
       const submission = await SubmissionsRepository.getById(
         req.params.submissionId
       );
@@ -180,6 +192,15 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
           ok: false,
           error: "SUBMISSION_NOT_FOUND",
           message: "Submission does not exist.",
+        });
+        return;
+      }
+
+      if (submission.player_id !== sessionPlayerId) {
+        reply.status(403).send({
+          ok: false,
+          error: "FORBIDDEN",
+          message: "Access forbidden: cannot query results for another player.",
         });
         return;
       }
@@ -217,7 +238,7 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
           : match.player_a
         : null;
       const twinRegion = twinPlayer?.region ? `Region ${twinPlayer.region}` : "Global";
-      const twinAgeBand = twinPlayer?.age_band ?? "18-24";
+      const twinAgeBand = twinPlayer?.age_band || null;
       const matchedPicks = match ? Math.round(match.similarity_score * 5) : 0;
 
       return {
