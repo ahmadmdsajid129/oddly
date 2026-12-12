@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { evaluateSuperTwin } from "./super-twin.js";
+import { renderSuperTwinShareCardPng } from "./share-cards.js";
 
 describe("Stage B0 Slice B2: Super Twin Alignment (Stage L7 / F38)", () => {
   it("rejects pair when fewer than min_lanes (default 2) are shared", () => {
@@ -54,5 +55,17 @@ describe("Stage B0 Slice B2: Super Twin Alignment (Stage L7 / F38)", () => {
     expect(res.qualifies).toBe(true);
     expect(res.meanSimilarity).toBeCloseTo(0.86, 2);
     expect(res.sharedLanes).toEqual(["everyday", "memes"]);
+  });
+
+  it("P10R.03: renders Super Twin PNG share card with dual-accent split border", async () => {
+    const png = await renderSuperTwinShareCardPng({
+      shortId: "st123",
+      laneAName: "Everyday",
+      laneBName: "Memes",
+      meanSimilarityPct: 86,
+      laneCount: 2,
+    });
+    expect(Buffer.isBuffer(png)).toBe(true);
+    expect(png.subarray(0, 4).toString("hex")).toBe("89504e47");
   });
 });

@@ -10,6 +10,7 @@ import type { GlobeResponse } from "@oddly/api-client";
 
 export default function TwinGlobePage() {
   const [data, setData] = useState<GlobeResponse | null>(null);
+  const [selectedLane, setSelectedLane] = useState<string>("everyday");
   const [activeMode, setActiveMode] = useState<"live" | "replay">("live");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -17,7 +18,7 @@ export default function TwinGlobePage() {
     let isMounted = true;
     const fetchGlobe = async () => {
       try {
-        const res = await api.globe.get();
+        const res = await api.globe.get(selectedLane);
         if (isMounted && res && res.ok) {
           setData(res);
           setActiveMode(res.mode);
@@ -36,7 +37,7 @@ export default function TwinGlobePage() {
       isMounted = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [selectedLane]);
 
   const isLive = data?.mode === "live";
 
@@ -77,6 +78,31 @@ export default function TwinGlobePage() {
           )}
         </div>
       </header>
+
+      {/* Lane Filter Chips (P10R.04) */}
+      <div className="flex flex-wrap items-center gap-2 mb-4" role="tablist" aria-label="Filter globe by lane">
+        {[
+          { slug: "everyday", label: "Everyday" },
+          { slug: "memes", label: "Memes" },
+          { slug: "situations", label: "Situations" },
+        ].map((lane) => {
+          const active = selectedLane === lane.slug;
+          return (
+            <button
+              key={lane.slug}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setSelectedLane(lane.slug)}
+              className={`px-3 py-1.5 rounded-pill border-[2px] border-ink font-display text-xs font-extrabold cursor-pointer transition-transform ${
+                active ? "bg-violet text-paper shadow-sticker-flat" : "bg-paper text-ink shadow-sticker"
+              }`}
+            >
+              {lane.label}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Main Map View */}
       <div className="space-y-4">

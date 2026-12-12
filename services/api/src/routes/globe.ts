@@ -81,6 +81,9 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         tags: ["Globe"],
         summary: "Retrieve aggregated macro-region arcs and caller Orbit lines for Twin Globe",
+        querystring: z.object({
+          lane: z.string().optional(),
+        }),
         response: {
           200: GlobeResponseSchema,
         },
@@ -89,15 +92,21 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
     async (request, reply) => {
       // 1. Resolve current user if authenticated
       const player = await resolveAuthenticatedPlayer(request);
+      const laneSlug = ((request.query as { lane?: string } | undefined)?.lane || "everyday").toLowerCase();
+      const laneRecord = await prisma.lane.findFirst({
+        where: { OR: [{ slug: laneSlug }, { id: laneSlug }] },
+        select: { id: true, slug: true },
+      });
 
       // 2. Determine today's drop date in UTC/IST
       const now = new Date();
       const dropDateStr = now.toISOString().split("T")[0];
 
-      // 3. Count submissions today to determine live vs replay
+      // 3. Count submissions today in this lane to determine live vs replay
       const liveCount = await prisma.submission.count({
         where: {
           drop_date: new Date(dropDateStr),
+          ...(laneRecord ? { lane_id: laneRecord.id } : {}),
         },
       });
 
@@ -110,11 +119,15 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
         ? "Quiet right now. Replaying yesterday's twins."
         : "Replay of yesterday's twins";
 
-      // 4. Build regional arcs from pre-aggregated Redis cache (P10B.06) or fallback to matches
+      // 4. Build regional arcs from pre-aggregated Redis cache (P10B.06) or fallback to lane-scoped matches
       let cachedArcs: Array<{ from_region: string; to_region: string; count: number }> | null = null;
       try {
         if (redis.status === "ready") {
-          const raw = await redis.get("oddly:globe:aggregated_arcs");
+          const cacheKey =
+            laneSlug === "everyday"
+              ? "oddly:globe:aggregated_arcs"
+              : `oddly:globe:aggregated_arcs:${laneSlug}`;
+          const raw = await redis.get(cacheKey);
           if (raw) cachedArcs = JSON.parse(raw);
         }
       } catch {}
@@ -131,6 +144,7 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
             drop_date: isLive
               ? new Date(dropDateStr)
               : new Date(new Date(Date.now() - 86400000).toISOString().split("T")[0]),
+            ...(laneRecord ? { lane_id: laneRecord.id } : {}),
           },
           take: 100,
           select: {

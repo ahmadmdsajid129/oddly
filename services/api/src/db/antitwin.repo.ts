@@ -284,6 +284,7 @@ export class AntiTwinRepository {
         },
       },
       update: {
+        lane_id: drop.lane_id ?? null,
         opposite_submission_ref: result.opposite_submission_ref,
         differed_count: result.differed_count,
         sample_size: result.sample_size,
@@ -292,6 +293,7 @@ export class AntiTwinRepository {
       create: {
         drop_date: dropDate,
         player_id: playerId,
+        lane_id: drop.lane_id ?? null,
         opposite_submission_ref: result.opposite_submission_ref,
         differed_count: result.differed_count,
         sample_size: result.sample_size,

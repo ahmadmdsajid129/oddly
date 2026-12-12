@@ -1550,6 +1550,27 @@ model TextModerationStrike {
 }
 
 // ---------------------------------------------------------------------------
+// 71. super_twin_results — cross-lane twin alignments (>= 2 lanes, >= 0.80) (Stage L7 / P10R.01)
+// ---------------------------------------------------------------------------
+model SuperTwinResult {
+  id              String   @id @default(uuid())
+  drop_date       DateTime @db.Date
+  player_a_id     String
+  player_b_id     String
+  lane_ids        Json
+  lane_slugs      Json
+  lane_count      Int
+  mean_similarity Float
+  created_at      DateTime @default(now())
+
+  @@unique([drop_date, player_a_id, player_b_id])
+  @@index([drop_date])
+  @@index([player_a_id, drop_date])
+  @@index([player_b_id, drop_date])
+  @@map("super_twin_results")
+}
+
+// ---------------------------------------------------------------------------
 // 67. text_archetypes — 8 closed non-evaluative behavioral style archetypes (Stage L5 / P10P.01)
 // ---------------------------------------------------------------------------
 model TextArchetype {

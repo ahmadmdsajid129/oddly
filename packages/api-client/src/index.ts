@@ -1100,9 +1100,10 @@ export class OddlyApiClient {
     });
   }
 
-  /** Retrieve aggregated macro-region arcs and Orbit lines for Twin Globe (P10B.06) */
-  async getGlobe(): Promise<GlobeResponse> {
-    return this.request<GlobeResponse>("/v1/globe");
+  /** Retrieve aggregated macro-region arcs and Orbit lines for Twin Globe (P10B.06, P10R.04) */
+  async getGlobe(lane?: string): Promise<GlobeResponse> {
+    const qs = lane ? `?lane=${encodeURIComponent(lane)}` : "";
+    return this.request<GlobeResponse>(`/v1/globe${qs}`);
   }
 
   /** Get current Telepathy round state for an Orbit (P10C.04) */

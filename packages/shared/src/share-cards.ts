@@ -3444,4 +3444,184 @@ export async function renderSituationsShareCardPng(
   return resvg.render().asPng();
 }
 
+export interface SuperTwinShareCardData {
+  shortId: string;
+  laneAName: string;
+  laneBName: string;
+  meanSimilarityPct: number;
+  laneCount: number;
+  appDomain?: string;
+}
+
+export function buildSuperTwinCardFrontTree(
+  data: SuperTwinShareCardData,
+  qrDataUrl: string
+) {
+  return {
+    type: "div",
+    props: {
+      style: {
+        display: "flex",
+        flexDirection: "column",
+        width: "1080px",
+        height: "1490px",
+        backgroundColor: colors.cream,
+        padding: "64px",
+        fontFamily: "Noto Sans",
+        color: colors.ink,
+      },
+      children: [
+        {
+          type: "div",
+          props: {
+            style: {
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              width: "100%",
+              height: "100%",
+              backgroundColor: colors.paper,
+              borderTop: `10px solid ${colors.violet}`,
+              borderLeft: `10px solid ${colors.violet}`,
+              borderRight: `10px solid ${colors.sun}`,
+              borderBottom: `10px solid ${colors.sun}`,
+              borderRadius: "40px",
+              boxShadow: `12px 12px 0 ${colors.ink}`,
+              padding: "56px",
+            },
+            children: [
+              {
+                type: "div",
+                props: {
+                  style: { display: "flex", flexDirection: "column", gap: "28px" },
+                  children: [
+                    {
+                      type: "div",
+                      props: {
+                        style: { display: "flex", gap: "16px", alignItems: "center" },
+                        children: [
+                          {
+                            type: "div",
+                            props: {
+                              style: {
+                                backgroundColor: colors.lavender,
+                                border: `4px solid ${colors.ink}`,
+                                borderRadius: "999px",
+                                padding: "10px 24px",
+                                fontSize: "24px",
+                                fontWeight: 700,
+                              },
+                              children: data.laneAName,
+                            },
+                          },
+                          {
+                            type: "div",
+                            props: {
+                              style: {
+                                backgroundColor: colors.sun,
+                                border: `4px solid ${colors.ink}`,
+                                borderRadius: "999px",
+                                padding: "10px 24px",
+                                fontSize: "24px",
+                                fontWeight: 700,
+                              },
+                              children: data.laneBName,
+                            },
+                          },
+                        ],
+                      },
+                    },
+                    {
+                      type: "div",
+                      props: {
+                        style: { fontSize: "68px", fontWeight: 700, lineHeight: 1.1 },
+                        children: "SUPER TWIN",
+                      },
+                    },
+                    {
+                      type: "div",
+                      props: {
+                        style: { fontSize: "38px", fontWeight: 700, color: colors.violet },
+                        children: `${data.meanSimilarityPct}% aligned across ${data.laneCount} lanes today`,
+                      },
+                    },
+                  ],
+                },
+              },
+              {
+                type: "div",
+                props: {
+                  style: {
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    borderTop: `4px solid ${colors.ink}`,
+                    paddingTop: "36px",
+                  },
+                  children: [
+                    {
+                      type: "div",
+                      props: {
+                        style: { fontSize: "26px", color: colors.muted },
+                        children: `${data.appDomain || "oddly.app"}/c/${data.shortId}`,
+                      },
+                    },
+                    {
+                      type: "img",
+                      props: {
+                        src: qrDataUrl,
+                        width: "120",
+                        height: "120",
+                        style: {
+                          borderRadius: "16px",
+                          border: `3px solid ${colors.ink}`,
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  };
+}
+
+export async function renderSuperTwinShareCardPng(
+  data: SuperTwinShareCardData
+): Promise<Buffer> {
+  const fontBuffer = getFontBuffer();
+  const shortUrl = `https://${data.appDomain || "oddly.app"}/c/${data.shortId}`;
+  const qrDataUrl = await generateQrCodeDataUrl(shortUrl, {
+    width: 200,
+    color: {
+      dark: colors.ink,
+      light: "#00000000",
+    },
+  });
+
+  const vdom = buildSuperTwinCardFrontTree(data, qrDataUrl);
+
+  const svg = await satori(vdom as unknown as Parameters<typeof satori>[0], {
+    width: 1080,
+    height: 1490,
+    fonts: [
+      {
+        name: "Noto Sans",
+        data: fontBuffer,
+        weight: 400,
+        style: "normal",
+      },
+    ],
+  });
+
+  const resvg = new Resvg(svg, {
+    fitTo: { mode: "width", value: 1080 },
+  });
+
+  return resvg.render().asPng();
+}
+
 

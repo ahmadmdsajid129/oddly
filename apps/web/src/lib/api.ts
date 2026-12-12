@@ -174,7 +174,7 @@ export const api = {
     end: (id: string) => rawClient.endOrbit(id),
   },
   globe: {
-    get: () => rawClient.getGlobe(),
+    get: (lane?: string) => rawClient.getGlobe(lane),
   },
   telepathy: {
     get: (orbitId: string, dropDate?: string) => rawClient.getTelepathy(orbitId, dropDate),

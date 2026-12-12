@@ -108,6 +108,11 @@ export class DailyScheduler {
         cron: "0 3 * * *",
         description: "03:00 UTC: Purge 7-day raw_text and 28-day Say It embeddings (P10Q.06)",
       },
+      {
+        name: "super-twin",
+        cron: this.timelineConfig.recapCron,
+        description: "07:05 IST: Detect cross-lane Super Twin alignments (>= 2 lanes, >= 0.80) (P10R.02)",
+      },
     ];
   }
 
