@@ -143,4 +143,12 @@ describe("Stage M3: Meme Lab Core Utilities (Phase 10G)", () => {
       expect(isTurnstileValid("")).toBe(false);
     });
   });
+
+  describe("Banded 1D Levenshtein & L1 Pruning", () => {
+    it("computes exact distance and aborts early when exceeding maxDistance", () => {
+      expect(levenshteinDistance("monday mornings without chai", "monday mornings withut chai", 2)).toBe(1);
+      expect(levenshteinDistance("completely different caption here", "short", 2)).toBeGreaterThan(2);
+      expect(levenshteinDistance("abcdefghij", "klmnopqrst", 2)).toBeGreaterThan(2);
+    });
+  });
 });
