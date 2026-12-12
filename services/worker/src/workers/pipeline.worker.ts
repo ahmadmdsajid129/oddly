@@ -19,6 +19,7 @@ import {
   computeAnswerSubHashes,
   addToBucketWithReservoirCap,
   submissionSimilarity,
+  computeInformationWeight,
   isCandidatePreferred,
   evaluateBonusRound,
   type BonusParticipantAnswer,
@@ -532,14 +533,16 @@ export class PipelineWorker {
     }
     concurrency = concurrency && concurrency > 0 ? concurrency : 4;
 
-    // 5. Option map for question similarity scoring
+    // 5. Option map and question format map for polymorphic similarity scoring (P10M.02, P10M.03)
     const optionMap = new Map<string, string[]>();
+    const questionFormats = new Map<string, string>();
     const dropWithOptions = await prisma.drop.findUnique({
       where: { id: dropId },
       include: { questions: { include: { answerOptions: true } } },
     });
     if (dropWithOptions) {
       for (const q of dropWithOptions.questions) {
+        questionFormats.set(q.id, q.format || "pick1");
         if (q.answerOptions && q.answerOptions.length > 0) {
           optionMap.set(q.id, q.answerOptions.map((o) => o.value));
         }
@@ -598,6 +601,42 @@ export class PipelineWorker {
         bucketCounts.set(h4, c4);
         addToBucketWithReservoirCap(l4, entry, BUCKET_CAP, c4);
       }
+    }
+
+    // Precompute O(1) per-answer information weights (I(a) = min(3.5, log2(1/p))) for every submission
+    const freqProbMap = new Map<string, number>();
+    if (frequencies.length > 0) {
+      for (const f of frequencies) {
+        freqProbMap.set(`${f.question_id}:::${f.value}`, f.probability);
+      }
+    } else if (candidateSubmissions.length > 0) {
+      const counts = new Map<string, number>();
+      for (const s of candidateSubmissions) {
+        const ansArr = typeof s.answers === "string" ? JSON.parse(s.answers) : (s.answers as unknown as StoredAnswer[]);
+        if (!Array.isArray(ansArr)) continue;
+        for (const a of ansArr) {
+          const valKey = Array.isArray(a.value) ? JSON.stringify(a.value) : String(a.value);
+          const k = `${a.question_id}:::${valKey}`;
+          counts.set(k, (counts.get(k) ?? 0) + 1);
+        }
+      }
+      for (const [k, cnt] of counts.entries()) {
+        freqProbMap.set(k, cnt / candidateSubmissions.length);
+      }
+    }
+
+    const weightsBySubId = new Map<string, Map<string, number>>();
+    for (const s of candidateSubmissions) {
+      const ansArr = typeof s.answers === "string" ? JSON.parse(s.answers) : (s.answers as unknown as StoredAnswer[]);
+      const wMap = new Map<string, number>();
+      if (Array.isArray(ansArr)) {
+        for (const a of ansArr) {
+          const valKey = Array.isArray(a.value) ? JSON.stringify(a.value) : String(a.value);
+          const prob = freqProbMap.get(`${a.question_id}:::${valKey}`) ?? 1 / Math.max(1, totalSubmissions);
+          wMap.set(a.question_id, computeInformationWeight(prob, totalSubmissions));
+        }
+      }
+      weightsBySubId.set(s.id, wMap);
     }
 
     // Mutex to serialize bulk match inserts across parallel chunk workers,
@@ -763,8 +802,16 @@ export class PipelineWorker {
           let bestCandidate: CandidateEntry | null = null;
           let bestScore = -1;
 
+          const weightsA = weightsBySubId.get(sub.id);
           for (const cand of candidates) {
-            const score = submissionSimilarity(storedAnswers, cand.answers, optionMap);
+            const score = submissionSimilarity(
+              storedAnswers,
+              cand.answers,
+              optionMap,
+              questionFormats,
+              weightsA,
+              weightsBySubId.get(cand.id)
+            );
             if (
               bestCandidate === null ||
               score > bestScore ||
