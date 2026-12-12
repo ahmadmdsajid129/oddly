@@ -3240,4 +3240,208 @@ export async function renderMemeShareCardPng(data: MemeShareCardData): Promise<B
   return resvg.render().asPng();
 }
 
+export interface SituationsShareCardData {
+  shortId: string;
+  archetypeLabel: string;
+  styleDescription: string;
+  examplePhrase?: string;
+  twinSummary?: string;
+  appDomain?: string;
+}
+
+export function buildSituationsCardFrontTree(
+  data: SituationsShareCardData,
+  qrDataUrl: string
+) {
+  return {
+    type: "div",
+    props: {
+      style: {
+        display: "flex",
+        flexDirection: "column",
+        width: "1080px",
+        height: "1490px",
+        backgroundColor: colors.cream,
+        padding: "64px",
+        fontFamily: "Noto Sans",
+        color: colors.ink,
+      },
+      children: [
+        {
+          type: "div",
+          props: {
+            style: {
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              width: "100%",
+              height: "100%",
+              backgroundColor: colors.paper,
+              border: `6px solid ${colors.ink}`,
+              borderRadius: "40px",
+              boxShadow: `12px 12px 0 ${colors.ink}`,
+              padding: "56px",
+            },
+            children: [
+              {
+                type: "div",
+                props: {
+                  style: { display: "flex", flexDirection: "column", gap: "28px" },
+                  children: [
+                    {
+                      type: "div",
+                      props: {
+                        style: {
+                          display: "flex",
+                          alignSelf: "flex-start",
+                          backgroundColor: colors.lavender,
+                          border: `4px solid ${colors.ink}`,
+                          borderRadius: "999px",
+                          padding: "12px 28px",
+                          fontSize: "26px",
+                          fontWeight: 700,
+                        },
+                        children: "SITUATIONS LANE",
+                      },
+                    },
+                    {
+                      type: "div",
+                      props: {
+                        style: {
+                          fontSize: "64px",
+                          fontWeight: 700,
+                          lineHeight: 1.15,
+                        },
+                        children: data.archetypeLabel,
+                      },
+                    },
+                    {
+                      type: "div",
+                      props: {
+                        style: {
+                          fontSize: "34px",
+                          lineHeight: 1.45,
+                          color: colors.ink,
+                        },
+                        children: data.styleDescription,
+                      },
+                    },
+                    ...(data.examplePhrase
+                      ? [
+                          {
+                            type: "div",
+                            props: {
+                              style: {
+                                display: "flex",
+                                backgroundColor: colors.cream,
+                                border: `3px solid ${colors.ink}`,
+                                borderRadius: "24px",
+                                padding: "28px",
+                                fontSize: "28px",
+                                fontStyle: "italic",
+                              },
+                              children: `"${data.examplePhrase}"`,
+                            },
+                          },
+                        ]
+                      : []),
+                  ],
+                },
+              },
+              {
+                type: "div",
+                props: {
+                  style: {
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    borderTop: `4px solid ${colors.ink}`,
+                    paddingTop: "36px",
+                    gap: "24px",
+                  },
+                  children: [
+                    {
+                      type: "div",
+                      props: {
+                        style: { display: "flex", flexDirection: "column", gap: "10px", maxWidth: "700px" },
+                        children: [
+                          ...(data.twinSummary
+                            ? [
+                                {
+                                  type: "div",
+                                  props: {
+                                    style: { fontSize: "28px", fontWeight: 700 },
+                                    children: data.twinSummary,
+                                  },
+                                },
+                              ]
+                            : []),
+                          {
+                            type: "div",
+                            props: {
+                              style: { fontSize: "24px", color: colors.muted },
+                              children: `${data.appDomain || "oddly.app"}/c/${data.shortId}?lane=situations`,
+                            },
+                          },
+                        ],
+                      },
+                    },
+                    {
+                      type: "img",
+                      props: {
+                        src: qrDataUrl,
+                        width: "120",
+                        height: "120",
+                        style: {
+                          borderRadius: "16px",
+                          border: `3px solid ${colors.ink}`,
+                        },
+                      },
+                    },
+                  ],
+                },
+              },
+            ],
+          },
+        },
+      ],
+    },
+  };
+}
+
+export async function renderSituationsShareCardPng(
+  data: SituationsShareCardData
+): Promise<Buffer> {
+  const fontBuffer = getFontBuffer();
+  const shortUrl = `https://${data.appDomain || "oddly.app"}/c/${data.shortId}?lane=situations`;
+  const qrDataUrl = await generateQrCodeDataUrl(shortUrl, {
+    width: 200,
+    color: {
+      dark: colors.ink,
+      light: "#00000000",
+    },
+  });
+
+  const vdom = buildSituationsCardFrontTree(data, qrDataUrl);
+
+  const svg = await satori(vdom as unknown as Parameters<typeof satori>[0], {
+    width: 1080,
+    height: 1490,
+    fonts: [
+      {
+        name: "Noto Sans",
+        data: fontBuffer,
+        weight: 400,
+        style: "normal",
+      },
+    ],
+  });
+
+  const resvg = new Resvg(svg, {
+    fitTo: { mode: "width", value: 1080 },
+  });
+
+  return resvg.render().asPng();
+}
+
 
