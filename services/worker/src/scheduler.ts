@@ -98,6 +98,11 @@ export class DailyScheduler {
         cron: "1 1 * * *",
         description: "07:01 IST: Close open Bonus Rounds and compute additive results (P10V.18)",
       },
+      {
+        name: "history-signature",
+        cron: this.timelineConfig.recapCron,
+        description: "07:05 IST: Aggregate 28-day BitMinHash history signatures per lane (P10N.02)",
+      },
     ];
   }
 

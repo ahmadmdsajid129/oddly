@@ -12,6 +12,7 @@ import { DailyScheduler } from "./scheduler.js";
 import { PipelineWorker } from "./workers/pipeline.worker.js";
 import { ProvisionalRefreshWorker } from "./provisional.worker.js";
 import { aggregateGlobeArcs } from "./workers/globe.worker.js";
+import { UpdateLaneHistorySignatureJob } from "./jobs/lane-history-signature.job.js";
 import { prisma } from "./db.js";
 import { dlqManager } from "./dlq.js";
 
@@ -26,6 +27,7 @@ export * from "./jobs/player-taste.job.js";
 export * from "./jobs/notification-timing.job.js";
 export * from "./workers/submit-persist.worker.js";
 export * from "./jobs/persist-reconciliation.job.js";
+export * from "./jobs/lane-history-signature.job.js";
 export * from "./db.js";
 export * from "./dlq.js";
 
@@ -131,6 +133,11 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
       return aggregateGlobeArcs();
     case "bonus-close":
       return PipelineWorker.executeBonusClose();
+    case "history-signature":
+      return UpdateLaneHistorySignatureJob.runBatchAggregation(
+        job.data?.targetDate ? new Date(job.data.targetDate) : new Date(),
+        job.data?.laneId
+      );
     default:
       console.warn(`[Oddly Worker] Unknown pipeline job type: ${job.name}`);
       return { skipped: true, reason: "unknown_job" };
