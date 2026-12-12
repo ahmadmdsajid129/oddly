@@ -1422,7 +1422,7 @@ Oddly involves zero real-money stakes, zero entry fees, and zero financial payou
 
 - 2026-11-22: Added Section 11C features F40 (Bonus Rounds) and F41 (Badges), glossary additions (Bonus Round, Lane Twin, Collector, Super Twin Badge), and tie-breaking cross-reference in Section 9.6, Stage L0-ADD.
 - 2026-12-12: Stage D0 rewrite — unified §0 around Founder-confirmed 2026-12-12 v1 definition, resolved all contradictions (lane picker first, Three Doors to `chat_ready`, per-lane streaks, bonus min tie/participants = 3, single Oddness definition, no age-band pool split, ML/Premium parked), and added §17 Roadmap Only.
-- 2026-12-12: Founder update — promoted **Meme Lab** (Phase 10G: `/memes/new`, `/v1/memes/*`, Wilson scoring, 80/20 exposure engine, banded Levenshtein dedup) into v1.
+- 2026-12-12: Founder update — promoted **Meme Lab** (Phase 10G: `/memes/new`, `/v1/memes/*`, Wilson scoring, 80/20 exposure engine, banded Levenshtein dedup) and **Insights Engine** (Phase 10H: consented `player_taste`, category analytics, question quality flags, editor suggestions) into v1.
 
 ---
 
@@ -1436,7 +1436,7 @@ Oddly involves zero real-money stakes, zero entry fees, and zero financial payou
 - **Games and party rooms:** Hotspot room codes; true offline needs a native app; default party room size 12 *(default, founder may change)*.
 - **Leaderboards:** Recommended later only as room, Orbit, or friend boards and "top X%" bands; no global ranking.
 - **v1.5 flagged features (Library-only, flags OFF):** Oddly Deck, Friend-invite Orbit, Friends Compare *(default, founder may change)*.
-- **Parked backend/docs (flags OFF, not v1):** Insights Engine (F27), Creator Badges (F29), ML Ranker (F30), Premium (F31).
-- **In v1 (Founder-approved 2026-12-12):** Meme Lab (`/memes/new`, `/v1/memes/*`, Rule 18 100-char captions, Wilson scoring, 80/20 exposure engine, `feature.meme_lab` kill-switch).
+- **Parked backend/docs (flags OFF, not v1):** Creator Badges (F29), ML Ranker (F30), Premium (F31).
+- **In v1 (Founder-approved 2026-12-12):** Meme Lab (`/memes/new`, `/v1/memes/*`, Rule 18 100-char captions, Wilson scoring, 80/20 exposure engine, `feature.meme_lab` kill-switch) and Insights Engine (`/v1/admin/insights/*`, consented `player_taste`, category performance, quality flags, editor suggestions).
 - **Later:** Own AI, advertising, native Android/iOS apps.
 
