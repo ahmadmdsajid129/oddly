@@ -110,9 +110,16 @@ export const identityRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       if (!player) {
+        let cookieDid: string | undefined;
+        if (req.cookies.oddly_did) {
+          const unsignedDid = req.unsignCookie(req.cookies.oddly_did);
+          if (unsignedDid.valid && unsignedDid.value) {
+            cookieDid = unsignedDid.value;
+          }
+        }
         const did =
           req.body?.did ||
-          req.cookies.oddly_did ||
+          cookieDid ||
           `did_${Math.random().toString(36).slice(2).padEnd(16, "0")}`;
         player = await PlayersRepository.upsertGuest(did, "IN", "18-24", true);
         reply.setCookie("oddly_did", player.did, {
