@@ -17,6 +17,7 @@ export interface RenderCardJobData {
   total?: number;
   tier: Tier;
   percentile: number;
+  twinRegion?: string;
   twinCity?: string;
   rarestPickTitle?: string;
   streak?: number;
@@ -44,12 +45,19 @@ export async function processRenderCardJob(
   const format = data.format || "story";
   const theme = data.theme || "dark";
 
+  // P6.02 / P10V.19: Enforce coarse region only on share cards (never exact city)
+  const safeLocation = data.twinRegion
+    ? `Region ${data.twinRegion}`
+    : data.twinCity && data.twinCity.startsWith("Region ")
+      ? data.twinCity
+      : "Somewhere nearby";
+
   const cardData: ShareCardData = {
     score: data.score,
     total: data.total ?? 5,
     tier: data.tier,
     percentile: data.percentile,
-    twinCity: data.twinCity,
+    twinCity: safeLocation,
     rarestPickTitle: data.rarestPickTitle,
     streak: data.streak,
     dateStr: data.dateStr,
