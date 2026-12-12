@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 55%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 56%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (432 active + 36 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 239 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 41 tasks (`[~]`)                                                                 |
+| **Completed Tasks (`DONE`)**    | 240 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 40 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 229 tasks not done (152 `[ ]` TODO + 41 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 228 tasks not done (152 `[ ]` TODO + 40 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-239
-41
+240
+40
 152
 36
-Active total = 239 + 41 + 152 = 432 (239/432 = 55.3%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
+Active total = 240 + 40 + 152 = 432 (240/432 = 55.6%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -72,7 +72,7 @@ Active total = 239 + 41 + 152 = 432 (239/432 = 55.3%). Parked (10G, 10H, 10J, 10
 | **Phase 4**  | Play Flow Frontend (PWA)                    | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 15 / 15            | Stage 4 & Stage 0.5   |
 | **Phase 5**  | Reveal, Matching UX & Oddness               | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 5 & Stage 0.5   |
 | **Phase 6**  | Server-Rendered Share Cards & Links         | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 12 / 12            | Stage 6 & Stage 0.5   |
-| **Phase 7**  | Authentication & Guest Merge                | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 91%` | 10 / 11            | Stage 7 & Stage 0.5   |
+| **Phase 7**  | Authentication & Guest Merge                | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 7 & Stage 0.5   |
 | **Phase 8**  | Streaks, History, Settings & Privacy        | Medium   | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 83%` | 10 / 12            | Stage 8 & Stage R2    |
 | **Phase 9**  | Daily Pipeline & BullMQ Scheduler           | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 73%` | 11 / 15            | Stage 9 & Stage R2    |
 | **Phase 10** | Web Push Notifications & PWA Caching        | Medium   | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 10 & Stage R2   |
@@ -291,13 +291,13 @@ _Status: COMPLETE | Target: Satori/Resvg PNG generator, R2 storage, `/c/:shortId
 
 ### Phase 7: Authentication & Guest Merge (Stage 7)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Google Identity, soft sign-in modal, guest submission merge, L3 guest mode._
+_Status: COMPLETE | Target: Google Identity, soft sign-in modal, guest submission merge, L3 guest mode._
 
 | ID          | Task Description                                                                            | Priority | Status | Depends On  | Owner | Done Date   | Notes                           |
 | ----------- | ------------------------------------------------------------------------------------------- | -------- | ------ | ----------- | ----- | ----------- | ------------------------------- |
 | `[x] P7.01` | Scaffold Google Identity Services (GIS) button and credential receiver on client           | 🟠 High      | ✅ DONE         | P4.01       | Agent | 2026-11-09  | Client-side Google SSO          |
 | `[x] P7.02` | Implement `POST /v1/auth/oauth` verifying Google ID tokens with `google-auth-library`       | 🔴 Critical  | ✅ DONE         | P3.01       | Agent | 2026-11-09  | Token verification endpoint     |
-| `[~] P7.03` | Issue 15-minute access JWTs and rotating 30-day refresh tokens via secure httpOnly cookies   | 🔴 Critical  | 🟡 IN PROGRESS | P7.02       | Agent | —           | Reopened 2026-11-25: unsigned or invalid session cookies accepted in identity.ts:102 (P10V.03) |
+| `[x] P7.03` | Issue 15-minute access JWTs and rotating 30-day refresh tokens via secure httpOnly cookies   | 🔴 Critical  | ✅ DONE         | P7.02       | Agent | 2026-12-12  | Signed `oddly_at` & `oddly_did` cookies verified in `identity.ts`; `auth.test.ts` (20/20) passing |
 | `[x] P7.04` | Implement `POST /v1/auth/merge-guest` seamlessly linking anonymous guest history to account | 🔴 Critical  | ✅ DONE         | P7.02       | Agent | 2026-11-09  | History preservation engine     |
 | `[x] P7.05` | Build soft sign-in modal (Login Panel) triggered contextually from results and streak views | 🟠 High      | ✅ DONE         | P1.05, P7.01| Agent | 2026-11-09  | Non-blocking auth entry point   |
 | `[x] P7.06` | Build `POST /v1/auth/refresh` rotating refresh tokens and issuing fresh access tokens       | 🟠 High      | ✅ DONE         | P7.03       | Agent | 2026-11-09  | Transparent session renewal     |
