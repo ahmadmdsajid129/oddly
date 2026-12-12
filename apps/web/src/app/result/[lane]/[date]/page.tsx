@@ -46,9 +46,38 @@ export default function ResultLaneDatePage() {
   const [bonusSubmitted, setBonusSubmitted] = useState(false);
   const [bonusResult, setBonusResult] = useState<BonusResultResponse | null>(null);
 
-  // Retrieve stored result from local play-store for this lane
-  const stored = (getCompletedResult<any>(lane) ||
+  // Retrieve stored result from local play-store for this lane, or fall back to server (D1.07)
+  const localStored = (getCompletedResult<any>(lane) ||
     getCompletedResult<any>(date)) as any;
+  const [serverStored, setServerStored] = useState<any>(null);
+  const [isLoadingFallback, setIsLoadingFallback] = useState<boolean>(!localStored);
+  const stored = localStored || serverStored;
+
+  useEffect(() => {
+    if (localStored) return;
+    let active = true;
+    (async () => {
+      try {
+        const drop = await api.drops.getToday(lane);
+        if (!active || !drop?.id) return;
+        const res = await api.results.get(drop.id);
+        if (active && res && (res as any).ok) {
+          setServerStored({
+            drop_id: drop.id,
+            match: (res as any).match ?? null,
+            oddness: (res as any).oddness ?? null,
+          });
+        }
+      } catch {
+        // Fallback failed or unauthenticated; show honest empty state
+      } finally {
+        if (active) setIsLoadingFallback(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [lane, localStored]);
 
   const isMemes = lane.toLowerCase() === "memes";
   const laneDisplayName = isMemes ? "Memes" : "Everyday";
@@ -94,6 +123,17 @@ export default function ResultLaneDatePage() {
   };
 
   if (!stored) {
+    if (isLoadingFallback) {
+      return (
+        <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-xl mx-auto pb-16">
+          <div className="p-6 rounded-l bg-paper border-[2.5px] border-ink shadow-card text-center">
+            <p className="font-display text-sm font-bold text-muted">
+              Loading your {laneDisplayName} result...
+            </p>
+          </div>
+        </main>
+      );
+    }
     return (
       <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-xl mx-auto pb-16">
         <header className="flex items-center justify-between py-2 mb-6">
