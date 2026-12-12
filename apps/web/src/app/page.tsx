@@ -334,8 +334,8 @@ function HomePageInner() {
   const handleAgeConfirm = () => {
     setAdultConfirmed();
     setAgeGateOpen(false);
-    // Persist 18+ confirmation on server with timestamp (P10V.05)
-    api.identity.confirmAge().catch(() => {});
+    // Persist guest identity & 18+ confirmation on server with timestamp (P10V.05)
+    api.identity.createGuest().catch(() => {});
     setStep("lane_picker");
   };
 

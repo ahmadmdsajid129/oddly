@@ -46,7 +46,15 @@ export const api = {
           // ignore
         }
       }
-      return rawClient.registerGuest({ did, age_confirmed: true });
+      const res = await rawClient.registerGuest({ did, age_confirmed: true });
+      if (typeof window !== "undefined" && res?.player_id) {
+        try {
+          localStorage.setItem("oddly_player_id", res.player_id);
+        } catch {
+          // ignore
+        }
+      }
+      return res;
     },
     confirmAge: async () => {
       let did = "";
@@ -70,12 +78,29 @@ export const api = {
       },
       maxRetries = 2
     ): Promise<Awaited<ReturnType<typeof rawClient.submitAnswers>>> => {
+      let resolvedPlayerId = data.player_id;
+      if (!resolvedPlayerId && typeof window !== "undefined") {
+        try {
+          resolvedPlayerId = localStorage.getItem("oddly_player_id") || undefined;
+        } catch {
+          // ignore
+        }
+      }
+      if (!resolvedPlayerId) {
+        try {
+          const guest = await api.identity.createGuest();
+          resolvedPlayerId = guest?.player_id;
+        } catch {
+          // ignore; backend validation will reject if still missing
+        }
+      }
+
       let attempt = 0;
       while (true) {
         try {
           return await rawClient.submitAnswers({
             drop_id: data.drop_id,
-            player_id: data.player_id || "guest",
+            player_id: resolvedPlayerId || "guest",
             request_id: data.request_id,
             timing_ms: data.duration_ms ?? 30000,
             answers: data.answers,
