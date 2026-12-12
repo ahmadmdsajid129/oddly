@@ -16,7 +16,7 @@ import { PrismaClient, DropStatus, QuestionType, TierEnum } from "../generated/c
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { dropOpensAt, dropClosesAt } from "../src/dates.js";
+import { dropOpensAt, dropClosesAt, getTwinDay, offsetDate } from "../src/dates.js";
 import { SEED_MEMES_LANE_DROPS } from "../src/seeds/memes-lane-drops.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -197,13 +197,17 @@ async function main() {
   }
 
   // 5. Seed Memes Lane Runway Drops (P10V.23 / P10O.05)
-  console.log(`  Seeding ${SEED_MEMES_LANE_DROPS.length} Memes lane drops...`);
+  const todayStr = getTwinDay(new Date());
+  console.log(`  Seeding ${SEED_MEMES_LANE_DROPS.length} Memes lane drops starting ${todayStr}...`);
   const memesLane = await prisma.lane.findUnique({ where: { slug: "memes" } });
   if (memesLane) {
-    for (const mDrop of SEED_MEMES_LANE_DROPS) {
-      const dropDate = new Date(`${mDrop.drop_date}T00:00:00.000Z`);
-      const opensAt = dropOpensAt(mDrop.drop_date);
-      const closesAt = dropClosesAt(mDrop.drop_date);
+    for (let idx = 0; idx < SEED_MEMES_LANE_DROPS.length; idx++) {
+      const mDrop = SEED_MEMES_LANE_DROPS[idx];
+      const dropDateStr = offsetDate(todayStr, idx);
+      const dropDate = new Date(`${dropDateStr}T00:00:00.000Z`);
+      const opensAt = dropOpensAt(dropDateStr);
+      const closesAt = dropClosesAt(dropDateStr);
+      const status = idx === 0 ? DropStatus.live : DropStatus.pending;
       const drop = await prisma.drop.upsert({
         where: {
           lane_id_drop_date: {
@@ -212,14 +216,14 @@ async function main() {
           },
         },
         update: {
-          status: DropStatus.live,
+          status,
           opens_at: opensAt,
           closes_at: closesAt,
         },
         create: {
           lane_id: memesLane.id,
           drop_date: dropDate,
-          status: DropStatus.live,
+          status,
           opens_at: opensAt,
           closes_at: closesAt,
         },
@@ -280,20 +284,40 @@ async function main() {
           }
         }
       }
+
+      // Assign designated Telepathy question for Memes lane (P10O.04)
+      const memeQuestions = await prisma.question.findMany({
+        where: { drop_id: drop.id },
+        include: { answerOptions: true },
+        orderBy: { position: "asc" },
+      });
+      const memeTelepathyCandidate =
+        memeQuestions.find(
+          (q) => q.format === "pick1" && q.answerOptions.length >= 2 && q.answerOptions.length <= 4 && q.position === 5
+        ) ||
+        memeQuestions.find(
+          (q) => q.format === "pick1" && q.answerOptions.length >= 2 && q.answerOptions.length <= 4
+        ) ||
+        memeQuestions[0];
+      if (memeTelepathyCandidate) {
+        await prisma.drop.update({
+          where: { id: drop.id },
+          data: { telepathy_question_id: memeTelepathyCandidate.id },
+        });
+      }
     }
   }
 
-  // 6. Ensure Everyday Lane has today's drop (2026-11-25) seeded
+  // 6. Ensure Everyday Lane has today's drop seeded
   const everydayLane = await prisma.lane.findUnique({ where: { slug: "everyday" } });
   if (everydayLane) {
-    const todayStr = "2026-11-25";
     const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
     const existingToday = await prisma.drop.findFirst({
       where: { lane_id: everydayLane.id, drop_date: todayDate },
       include: { questions: true },
     });
     if (!existingToday || existingToday.questions.length !== 5) {
-      console.log("  Seeding today's Everyday drop (2026-11-25)...");
+      console.log(`  Seeding today's Everyday drop (${todayStr})...`);
       const sampleDrop = await prisma.drop.findFirst({
         where: { lane_id: everydayLane.id },
         include: { questions: { include: { answerOptions: true }, orderBy: { position: "asc" } } },

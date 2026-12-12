@@ -78,6 +78,8 @@ export const dropsRoutes: FastifyPluginAsyncZod = async (app) => {
             id: q.id,
             position: q.position,
             type: q.type,
+            format: q.format,
+            render_variant: q.render_variant,
             payload: q.payload,
             answer_options: q.answerOptions.map((opt) => ({
               id: opt.id,
@@ -176,6 +178,8 @@ export const dropsRoutes: FastifyPluginAsyncZod = async (app) => {
               id: q.id,
               position: q.position,
               type: q.type,
+              format: q.format,
+              render_variant: q.render_variant,
               payload: q.payload,
               answer_options: q.answerOptions.map((opt) => ({
                 id: opt.id,
