@@ -466,7 +466,7 @@ function HomePageInner() {
         <div className="min-h-screen bg-cream flex flex-col justify-center items-center p-4">
           <div className="bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-6 max-w-md w-full text-center space-y-4 animate-pulse">
             <div className="h-6 w-32 bg-paper/60 rounded-pill mx-auto border-[1.5px] border-ink" />
-            <p className="font-display text-sm font-bold text-muted">Loading today's 5 questions...</p>
+            <p className="font-display text-sm font-bold text-muted">Loading today&apos;s 5 questions...</p>
           </div>
         </div>
       );
@@ -479,7 +479,7 @@ function HomePageInner() {
             <AlertCircle className="w-8 h-8 text-coral mx-auto stroke-[2.5]" />
             <h2 className="font-display text-xl font-extrabold text-ink">Could Not Load Drop</h2>
             <p className="text-xs text-muted">
-              We couldn't reach today's questions for {currentLane.name_key}. Please check your connection and retry.
+              We couldn&apos;t reach today&apos;s questions for {currentLane.name_key}. Please check your connection and retry.
             </p>
             <div className="flex justify-center gap-3 pt-2">
               <button
