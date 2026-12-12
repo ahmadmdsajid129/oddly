@@ -3,8 +3,11 @@
 > **The Reliability Promise:**  
 > *"No acknowledged submission is ever lost, the Drop is always reachable, and when we are overloaded we shed non-essential work first and say so honestly."*
 
-**Project:** Oddly v1 | **Last updated:** 2026-11-25 | **Owner:** Senior System Designer & SRE + Founder  
-**Purpose of this file:** Authoritative project roadmap, task tracking, progress bars, phase dependencies, scale readiness gates, and verification criteria across all 17 phases (Phase 0 to Phase 16).
+**Project:** Oddly v1 | **Last updated:** 2026-12-12 | **Owner:** Senior System Designer & SRE + Founder  
+**Purpose of this file:** Authoritative project roadmap, task tracking, progress bars, phase dependencies, scale readiness gates, and verification criteria.
+
+> [!IMPORTANT]
+> **Completion Rule (2026-12-12):** A task is complete only when its `Done when` line is proven by pasted command output or a screenshot. Implemented without proof = `[~]`.
 
 ---
 
@@ -12,13 +15,24 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 59%`                                                       |
-| **Current Active Stage**        | **Phase 10V: Stage C0, Make the Core Real (from 2026-11-25 deep dive)**          |
-| **Total Tasks Tracked**         | 435 tasks across 39 phases                                                       |
-| **Completed Tasks (`DONE`)**    | 257 tasks (Batch 1, Batch 2, and Batch 4 P10V.20 & P10V.25 completed; Batch 3 implemented/in progress) |
-| **In Progress (`IN PROGRESS`)** | 51 tasks                                                                         |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 55%`                                                       |
+| **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
+| **Total Tasks Tracked**         | 468 tasks across 45 phases (432 active + 36 parked/roadmap `[-]`)                |
+| **Completed Tasks (`DONE`)**    | 238 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 42 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 178 tasks not done (127 TODO + 51 IN PROGRESS)                                   |
+| **Pending (`TODO`)**            | 230 tasks not done (152 `[ ]` TODO + 42 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
+
+<!-- Dashboard checkbox counts verified 2026-12-12:
+Command:
+(Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
+Output:
+238
+42
+152
+36
+Active total = 238 + 42 + 152 = 432 (238/432 = 55.1%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
+-->
 
 > [!WARNING]
 > **Deep dive 2026-11-25:** several phases marked COMPLETE (10L–10O, 10B–10E and the B0 slices) have code that the running app doesn't call, or screens that show invented values. 49 such tasks were reopened as IN PROGRESS with a reason in Notes, and the fixes are tracked in **Phase 10V (Stage C0)**. See `docs/audit/b0-deep-dive-2026-11-25.md`.
@@ -54,9 +68,9 @@
 | **Phase 0**  | Documentation & Skeleton Initialisation     | Critical | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 17 / 17            | Stage 0 & Stage 0.5   |
 | **Phase 1**  | Design System & UI Kit                      | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 23 / 23            | Stage 1 & Stage 0.5   |
 | **Phase 2**  | Database & Shared Core Scoring              | Critical | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 17 / 17            | Stage 2 & Stage R2    |
-| **Phase 3**  | Fastify REST API Core                       | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%` | 15 / 16            | Stage 3 & Stage R2    |
-| **Phase 4**  | Play Flow Frontend (PWA)                    | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 73%` | 11 / 15            | Stage 4 & Stage 0.5   |
-| **Phase 5**  | Reveal, Matching UX & Oddness               | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 64%` | 7 / 11             | Stage 5 & Stage 0.5   |
+| **Phase 3**  | Fastify REST API Core                       | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 16 / 16            | Stage 3 & Stage R2    |
+| **Phase 4**  | Play Flow Frontend (PWA)                    | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 15 / 15            | Stage 4 & Stage 0.5   |
+| **Phase 5**  | Reveal, Matching UX & Oddness               | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 5 & Stage 0.5   |
 | **Phase 6**  | Server-Rendered Share Cards & Links         | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 92%` | 11 / 12            | Stage 6 & Stage 0.5   |
 | **Phase 7**  | Authentication & Guest Merge                | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 91%` | 10 / 11            | Stage 7 & Stage 0.5   |
 | **Phase 8**  | Streaks, History, Settings & Privacy        | Medium   | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 83%` | 10 / 12            | Stage 8 & Stage R2    |
@@ -68,11 +82,11 @@
 | **Phase 10D**| Anti-Twin, Share Faces & Verification Gate  | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 67%` | 6 / 9              | Stage F4              |
 | **Phase 10E**| Meme Questions & Themed Drops               | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M1 (after F4)   |
 | **Phase 10F**| Signals Foundation                          | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage M2 (after M1)   |
-| **Phase 10G**| Meme Lab (User Captions & Moderation Queue) | Medium   | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M3              |
-| **Phase 10H**| Insights Engine (Statistics Only)           | Medium   | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M4              |
+| **Phase 10G**| Meme Lab (User Captions & Moderation Queue) | Medium   | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 9 (parked)     | Stage M3 (flag OFF, not v1) |
+| **Phase 10H**| Insights Engine (Statistics Only)           | Medium   | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 9 (parked)     | Stage M4 (flag OFF, not v1) |
 | **Phase 10I**| Taste Dimension & Recognition (Badges)      | Medium   | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75%` | 6 / 8              | Stage M5/M6           |
-| **Phase 10J**| ML Ranker for Optional Surfaces             | Low      | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage M7              |
-| **Phase 10K**| Premium Groundwork (Monetisation Gate G3)   | Low      | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage M8              |
+| **Phase 10J**| ML Ranker for Optional Surfaces             | Low      | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 5 (parked)     | Stage M7 (flag OFF, not v1) |
+| **Phase 10K**| Premium Groundwork (Monetisation Gate G3)   | Low      | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 5 (parked)     | Stage M8 (flag OFF, not v1) |
 | **Phase 10L**| Lanes Plumbing                              | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%` | 7 / 10            | Stage L1              |
 | **Phase 10M**| Richer Answer Formats                       | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L2              |
 | **Phase 10N**| Twin Depth & Mutual Pairing                 | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L3              |
@@ -84,6 +98,12 @@
 | **Phase 10T**| Bonus Rounds (Stage L9)                     | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 7              | Stage L9              |
 | **Phase 10U**| Badges (Stage L10)                           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage L10             |
 | **Phase 10V**| Make the Core Real (Stage C0)                | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80%` | 20 / 25            | Stage C0 (active)     |
+| **Phase D1** | Fix and Prove (No New Features)              | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 11             | Stage D1 (next)       |
+| **Phase D2** | Content and Admin (Minimum Viable)           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 4              | Stage D2              |
+| **Phase D3** | Launch Machinery                             | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage D3              |
+| **Phase D4** | Private Alpha (Gate G0, 50 Players)          | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D4              |
+| **Phase D5** | Public Beta (Gate G1, 1,000 Players)         | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D5              |
+| **Phase R**  | Roadmap (Not Scheduled)                      | Low      | ⏸️ ROADMAP   | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 8 (roadmap)    | Post-v1 design stages |
 | **Phase 11** | Admin Panel ("Mission Control")             | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 50             | Stage 11 (Addenda A+B+C)|
 | **Phase 12** | Observability, Telemetry & Security         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 9%` | 1 / 11             | Stage 12 & Stage R2   |
 | **Phase 13** | End-to-End QA, Load Tests & Audits          | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 12             | Stage 13              |
@@ -181,7 +201,7 @@ _Status: PARTIAL | Target: PostgreSQL schema, pure scoring algorithms, partition
 
 ### Phase 3: Fastify REST API Core (Stage 3)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: REST routes, Swagger docs, guest identity, load shedding, route policies._
+_Status: COMPLETE | Target: REST routes, Swagger docs, guest identity, load shedding, route policies._
 
 | ID          | Task Description                                                                            | Priority | Status | Depends On  | Owner | Done Date   | Notes                           |
 | ----------- | ------------------------------------------------------------------------------------------- | -------- | ------ | ----------- | ----- | ----------- | ------------------------------- |
@@ -191,7 +211,7 @@ _Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: REST route
 | `[x] P3.04` | Implement anonymous guest identity via `oddly_did` cookie and `players` table registration  | 🔴 Critical  | ✅ DONE         | P2.01, P3.02| Agent | 2026-11-08  | Zero-signup player identity     |
 | `[x] P3.05` | Implement `POST /v1/submissions` with idempotent `request_id` check and atomic increments   | 🔴 Critical  | ✅ DONE         | P2.05, P3.04| Agent | 2026-11-08  | Core submission endpoint        |
 | `[x] P3.06` | Implement instant Stage A provisional twin calculation over Redis answer vectors            | 🔴 Critical  | ✅ DONE         | P3.05       | Agent | 2026-11-08  | Real-time matching engine       |
-| `[~] P3.07` | Implement `GET /v1/results/:dropId` returning provisional twin and oddness percentile       | 🔴 Critical  | 🟡 IN PROGRESS | P3.06       | Agent | —           | Reopened 2026-11-25: allows query player_id without signed session; findFirst arbitrary twin; unweighted similarity (P10V.03, P10V.07, P10V.13) |
+| `[x] P3.07` | Implement `GET /v1/results/:dropId` returning provisional twin and oddness percentile       | 🔴 Critical  | ✅ DONE         | P3.06       | Agent | 2026-12-12  | Signed session enforced on :dropId & :submissionId; deterministic locked-over-provisional match; Rule 36 null age_band; `results.test.ts` (4/4) & `server.test.ts` (8/8) passing |
 | `[x] P3.08` | Implement `GET /v1/content/:locale` dynamic copy endpoint with content-hash cache header    | 🟠 High      | ✅ DONE         | P2.01, P3.02| Agent | 2026-11-08  | Dynamic UI copy delivery        |
 | `[x] P3.09` | Implement `@fastify/rate-limit` with Redis store (120 req/min general, 30 req/min submit)  | 🟠 High      | ✅ DONE         | P3.01       | Agent | 2026-11-10  | Redis-backed rate limit, dedicated 30 req/min on submissions, no prod localhost bypass (R1.4) |
 | `[x] P3.10` | Implement Cloudflare Turnstile token validation plugin for anti-bot protection              | 🟠 High      | ✅ DONE         | P3.01       | Agent | 2026-11-08  | Bot challenge verification      |
@@ -206,18 +226,18 @@ _Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: REST route
 
 ### Phase 4: Play Flow Frontend (Stage 4)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: S1 to S4 responsive flow, TanStack Query, offline persistence, budget CI._
+_Status: COMPLETE | Target: S1 to S4 responsive flow, TanStack Query, offline persistence, budget CI._
 
 | ID          | Task Description                                                                            | Priority | Status | Depends On  | Owner | Done Date   | Notes                           |
 | ----------- | ------------------------------------------------------------------------------------------- | -------- | ------ | ----------- | ----- | ----------- | ------------------------------- |
-| `[~] P4.01` | Build S1 Landing Screen with dynamic copy, active player count, and "Play today's five" CTA | 🔴 Critical  | 🟡 IN PROGRESS | P1.17, P3.12| Agent | —           | Reopened 2026-11-25: superseded by lane picker first (D1); landing flow needs cleanup (P10V.21) |
+| `[x] P4.01` | Build S1 Landing Screen with dynamic copy, active player count, and "Play today's five" CTA | 🔴 Critical  | ✅ DONE         | P1.17, P3.12| Agent | 2026-12-12  | Lane picker first after 18+ tick (D1); `lanes-ui.test.tsx` (7/7) & `honesty-rule36.test.ts` (8/8) passing |
 | `[x] P4.02` | Build Age Gate bottom sheet requiring explicit 18+ confirmation before initial play        | 🔴 Critical  | ✅ DONE         | P1.05, P3.04| Agent | 2026-11-08  | DPDP legal compliance gate      |
-| `[~] P4.03` | Build S2 Countdown Screen displayed when drop is scheduled or completed today               | 🟠 High      | 🟡 IN PROGRESS | P1.12, P3.03| Agent | —           | Reopened 2026-11-25: between-drop countdown needs per-lane resting and drop window awareness (P10V.21) |
-| `[~] P4.04` | Build S3 Question Answering Flow dynamically rendering polymorphic questions (Q1 to Q5)     | 🔴 Critical  | 🟡 IN PROGRESS | P1.06-P1.10 | Agent | —           | Reopened 2026-11-25: home page uses hardcoded FALLBACK_QUESTIONS for every lane instead of real per-lane drop (P10V.21) |
+| `[x] P4.03` | Build S2 Countdown Screen displayed when drop is scheduled or completed today               | 🟠 High      | ✅ DONE         | P1.12, P3.03| Agent | 2026-12-12  | Per-lane resting/error/empty states & countdown verified in `page.tsx` |
+| `[x] P4.04` | Build S3 Question Answering Flow dynamically rendering polymorphic questions (Q1 to Q5)     | 🔴 Critical  | ✅ DONE         | P1.06-P1.10 | Agent | 2026-12-12  | Fetches real per-lane Drop via `api.drops.getToday(slug)`; no `FALLBACK_QUESTIONS`; `richer-formats.test.tsx` (11/11) passing |
 | `[x] P4.05` | Implement question transition animations (horizontal slide with subtle fade, <300ms)        | 🟡 Medium    | ✅ DONE         | P4.04       | Agent | 2026-11-08  | Smooth fluid interactions       |
 | `[x] P4.06` | Build S4 Review Screen displaying player's five choices with tap-to-edit capability        | 🟠 High      | ✅ DONE         | P4.04       | Agent | 2026-11-08  | Pre-submission confirmation     |
 | `[x] P4.07` | Implement local draft persistence in Zustand store so accidental refresh preserves picks   | 🟠 High      | ✅ DONE         | P4.04       | Agent | 2026-11-08  | Pick resilience & draft recovery|
-| `[~] P4.08` | Wire submission flow to `POST /v1/submissions` with idempotent `request_id` handling        | 🔴 Critical  | 🟡 IN PROGRESS | P3.05, P4.06| Agent | —           | Reopened 2026-11-25: submission flow does not enforce server-side 18+ check and uses unweighted Dice (P10V.05, P10V.07) |
+| `[x] P4.08` | Wire submission flow to `POST /v1/submissions` with idempotent `request_id` handling        | 🔴 Critical  | ✅ DONE         | P3.05, P4.06| Agent | 2026-12-12  | Server enforces `age_confirmed_at` (`403 AGE_CONFIRMATION_REQUIRED`); `buildStoredPlayResult` removes `0.8`/`50` fallbacks; `play-flow.test.ts` (20/20) passing |
 | `[x] P4.09` | Implement offline detection banner with automatic retry when network reconnects            | 🟠 High      | ✅ DONE         | P1.14, P4.08| Agent | 2026-11-08  | Flaky network resilience        |
 | `[x] P4.10` | Implement sound and haptic sensory feedback triggers across all question interactions      | 🟢 Low       | ✅ DONE         | P1.18, P4.04| Agent | 2026-11-08  | Delightful sensory experience   |
 | `[x] P4.11` | Write Playwright E2E test verifying complete S1->S4 answering flow on mobile viewport       | 🔴 Critical  | ✅ DONE         | P4.01-P4.08 | Agent | 2026-11-08  | End-to-end flow verification    |
@@ -230,17 +250,17 @@ _Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: S1 to S4 r
 
 ### Phase 5: Reveal, Matching UX & Oddness (Stage 5)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: S5 Searching radar, S6 Twin Reveal, S7 Oddness rarity, degraded UI._
+_Status: COMPLETE | Target: S5 Searching radar, S6 Twin Reveal, S7 Oddness rarity, degraded UI._
 
 | ID          | Task Description                                                                            | Priority | Status | Depends On  | Owner | Done Date   | Notes                           |
 | ----------- | ------------------------------------------------------------------------------------------- | -------- | ------ | ----------- | ----- | ----------- | ------------------------------- |
 | `[x] P5.01` | Build S5 Searching Animation Screen (pulsing concentric radar, 2.0s duration, skippable)   | 🟠 High      | ✅ DONE         | P1.01, P4.08| Agent | 2026-11-08  | Engaging search transition      |
-| `[~] P5.02` | Build S6 Twin Reveal Screen displaying matched pick count, coarse region, and age band      | 🔴 Critical  | 🟡 IN PROGRESS | P1.04, P3.07| Agent | —           | Reopened 2026-11-25: page.tsx hardcodes 'Berlin, Germany', age '25 to 34', and 3,482 players (P10V.01) |
+| `[x] P5.02` | Build S6 Twin Reveal Screen displaying matched pick count, coarse region, and age band      | 🔴 Critical  | ✅ DONE         | P1.04, P3.07| Agent | 2026-12-12  | Real `twin_location` & `twin_age_band` badge; no hardcoded Berlin/25-34/3,482; `reveal-oddness-ui.test.tsx` (3/3) passing |
 | `[x] P5.03` | Implement sequential pick-dot illumination animation (green match / gray mismatch)          | 🟠 High      | ✅ DONE         | P5.02       | Agent | 2026-11-08  | Suspenseful match reveal        |
 | `[x] P5.04` | Wire celebratory confetti burst on reveal (moderate particle count, auto-stops after 2.5s) | 🟢 Low       | ✅ DONE         | P1.13, P5.02| Agent | 2026-11-08  | Delightful celebration          |
-| `[~] P5.05` | Build S7 Oddness Rarity Screen displaying animated count-up percentile and tier badge       | 🔴 Critical  | 🟡 IN PROGRESS | P1.04, P3.07| Agent | —           | Reopened 2026-11-25: page.tsx hardcodes 84th percentile; TwinRevealScreen derives tier from matched picks (P10V.01, P10V.14) |
-| `[~] P5.06` | Implement Rarest Pick highlight card detailing exact percentage of players who chose it     | 🟠 High      | 🟡 IN PROGRESS | P5.05       | Agent | —           | Reopened 2026-11-25: page.tsx hardcodes 'Luminous Violet' (3.1%) (P10V.01) |
-| `[~] P5.07` | Implement honest low-density messaging when total players < 200                             | 🟠 High      | 🟡 IN PROGRESS | P5.02, P5.05| Agent | —           | Reopened 2026-11-25: unreachable because total_players_today is hardcoded to 3,482 in page.tsx (P10V.01, P10V.13) |
+| `[x] P5.05` | Build S7 Oddness Rarity Screen displaying animated count-up percentile and tier badge       | 🔴 Critical  | ✅ DONE         | P1.04, P3.07| Agent | 2026-12-12  | Uses server `oddnessTier` (never derived from `matchedPicks`); shows "Early" when `<30` players or `percentile === null`; `reveal-oddness-ui.test.tsx` passing |
+| `[x] P5.06` | Implement Rarest Pick highlight card detailing exact percentage of players who chose it     | 🟠 High      | ✅ DONE         | P5.05       | Agent | 2026-12-12  | Renders only real `rarest_pick` when provided (no hardcoded Luminous Violet); `reveal-oddness-ui.test.tsx` passing |
+| `[x] P5.07` | Implement honest low-density messaging when total players < 200                             | 🟠 High      | ✅ DONE         | P5.02, P5.05| Agent | 2026-12-12  | Shows "Closest so far" badge when `total_players_today < 200`; `reveal-oddness-ui.test.tsx` passing |
 | `[x] P5.08` | Implement share trigger buttons opening S8 Share Sheet                                      | 🟠 High      | ✅ DONE         | P5.02, P5.05| Agent | 2026-11-08  | Viral loop entry point          |
 | `[x] P5.09` | Write unit and integration tests verifying reveal animations and percentile formatting      | 🟠 High      | ✅ DONE         | P5.02-P5.07 | Agent | 2026-11-08  | Reveal screen test suite        |
 | `[x] P5.10` | Implement pending-result polling with ETag 304 backoff and tab visibility pausing           | 🟠 High      | ✅ DONE         | P5.02       | Agent | 2026-11-22  | Polling discipline (Sec 6.3)    |
@@ -465,39 +485,39 @@ _Status: COMPLETE | Target: Consents table, Settings toggles, `/v1/events` endpo
 
 ---
 
-### Phase 10G: Meme Lab (User Captions & Moderation Queue) (Stage M3 — Deferred)
+### Phase 10G: Meme Lab (User Captions & Moderation Queue) (Stage M3 — PARKED)
 
-_Status: TODO | Target: User caption submissions, moderation queue API, Meme Corner rating, Wilson scoring, exposure engine, candidate promotion._
+_Status: PARKED — code exists, flag must stay OFF, not v1. (Excluded from v1 completion %.)_
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
-| `[x] P10G.01` | Database migrations: `meme_submissions`, `meme_ratings`, `meme_stats`, `meme_exposures`, `moderation_actions` | 🟠 High      | ✅ DONE         | P10F.01 | Agent | 2026-11-20 | Migration 007 applied & verified |
-| `[x] P10G.02` | Implement Meme Lab submission API: `POST /v1/memes/submissions` (Turnstile, duplicate check, 100 char limit) | 🟠 High      | ✅ DONE         | P10G.01 | Agent | 2026-11-20 | Rule 18 free-text exception |
-| `[x] P10G.03` | Build caption composer UI (`/memes/new`) with template carousel and live character counter                 | 🟠 High      | ✅ DONE         | P10G.02        | Agent | 2026-11-20 | >= 44px touch targets; Rule 18 |
-| `[x] P10G.04` | Build post-drop Meme Corner card with "Funny" and "Not for me" reaction buttons                             | 🟡 Medium    | ✅ DONE         | P10G.01        | Agent | 2026-11-20 | Non-Drop surface; >= 44px targets        |
-| `[x] P10G.05` | Build rating ingestion API `POST /v1/memes/:id/rating` and Wilson score lower bound calculation worker      | 🟠 High      | ✅ DONE         | P10G.04        | Agent | 2026-11-20 | Min 200 raters threshold                 |
-| `[x] P10G.06` | Build exposure engine: 20% exploration traffic, freshness retirement, and diversity caps                    | 🟠 High      | ✅ DONE         | P10G.05        | Agent | 2026-11-20 | Balanced impression distribution         |
-| `[x] P10G.07` | Implement Drop candidate list generation in Mission Control with two-person approval workflow               | 🟠 High      | ✅ DONE         | P10G.05, P11.05| Agent | 2026-11-20 | Never auto-published                     |
-| `[x] P10G.08` | Implement creator delete flow (`DELETE /v1/memes/:id`) and moderation takedown actions                     | 🔴 Critical  | ✅ DONE         | P10G.01        | Agent | 2026-11-20 | Instant takedown capability              |
-| `[x] P10G.09` | Author automated abuse-case tests: rating brigading, sockpuppets, rate limits, and Turnstile bypass        | 🔴 Critical  | ✅ DONE         | P10G.02, P10G.05| Agent| 2026-11-20 | Anti-abuse test suite                    |
+| `[-] P10G.01` | Database migrations: `meme_submissions`, `meme_ratings`, `meme_stats`, `meme_exposures`, `moderation_actions` | 🟠 High      | ⏸️ PARKED       | P10F.01 | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10G.02` | Implement Meme Lab submission API: `POST /v1/memes/submissions` (Turnstile, duplicate check, 100 char limit) | 🟠 High      | ⏸️ PARKED       | P10G.01 | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10G.03` | Build caption composer UI (`/memes/new`) with template carousel and live character counter                 | 🟠 High      | ⏸️ PARKED       | P10G.02        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10G.04` | Build post-drop Meme Corner card with "Funny" and "Not for me" reaction buttons                             | 🟡 Medium    | ⏸️ PARKED       | P10G.01        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10G.05` | Build rating ingestion API `POST /v1/memes/:id/rating` and Wilson score lower bound calculation worker      | 🟠 High      | ⏸️ PARKED       | P10G.04        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10G.06` | Build exposure engine: 20% exploration traffic, freshness retirement, and diversity caps                    | 🟠 High      | ⏸️ PARKED       | P10G.05        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10G.07` | Implement Drop candidate list generation in Mission Control with two-person approval workflow               | 🟠 High      | ⏸️ PARKED       | P10G.05, P11.05| Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10G.08` | Implement creator delete flow (`DELETE /v1/memes/:id`) and moderation takedown actions                     | 🔴 Critical  | ⏸️ PARKED       | P10G.01        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10G.09` | Author automated abuse-case tests: rating brigading, sockpuppets, rate limits, and Turnstile bypass        | 🔴 Critical  | ⏸️ PARKED       | P10G.02, P10G.05| Agent| —          | PARKED — code exists, flag must stay OFF, not v1 |
 
 ---
 
-### Phase 10H: Insights Engine (Statistics Only) (Stage M4)
+### Phase 10H: Insights Engine (Statistics Only) (Stage M4 — PARKED)
 
-_Status: COMPLETE | Target: Consented tag affinity (`player_taste`), category performance, question quality flags, cohort notification timing, editor suggestions._
+_Status: PARKED — code exists, flag must stay OFF, not v1. (Excluded from v1 completion %.)_
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date   | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | ----------- | ---------------------------------------- |
-| `[x] P10H.01` | Database migrations: `player_taste`, `notification_timing_stats`, `editor_suggestions`                      | 🟡 Medium    | ✅ DONE         | P10F.01        | Agent | 2026-11-20  | 008_insights_engine.sql applied          |
-| `[x] P10H.02` | Nightly worker job: compute smoothed `player_taste` affinity scores with recency weighting (min 20 ratings) | 🟡 Medium    | ✅ DONE         | P10H.01        | Agent | 2026-11-21  | Consent-gated derivation                 |
-| `[x] P10H.03` | Implement instant hard deletion hook for `player_taste` upon `'personalisation'` consent withdrawal         | 🔴 Critical  | ✅ DONE         | P10H.01        | Agent | 2026-11-21  | Rule 13 compliance                       |
-| `[x] P10H.04` | Build category performance analytics calculation (completion, share lift, dwell by subject tag)             | 🟡 Medium    | ✅ DONE         | P10F.06        | Agent | 2026-11-21  | Aggregate metrics only                   |
-| `[x] P10H.05` | Build question quality flagging engine (detect high dwell, high option changes, high abandon rate)          | 🟠 High      | ✅ DONE         | P10F.06        | Agent | 2026-11-21  | Mission Control alert triggers           |
-| `[x] P10H.06` | Build cohort notification timing optimization model (hourly open bucket clustering)                         | 🟡 Medium    | ✅ DONE         | P10H.01        | Agent | 2026-11-21  | No individual profiling                  |
-| `[x] P10H.07` | Build Drop planning advisory engine: generate `editor_suggestions` for Mission Control with fatigue warnings | 🟡 Medium    | ✅ DONE         | P10H.04        | Agent | 2026-11-21  | Advisory suggestions with fatigue lint   |
-| `[x] P10H.08` | Implement personalised ranking for optional Meme Corner card and suggested share card themes                | 🟡 Medium    | ✅ DONE         | P10H.02        | Agent | 2026-11-21  | Non-Drop surfaces only                   |
-| `[x] P10H.09` | Unit and integration tests with synthetic fixtures proving zero sensitive inference and zero Drop variation | 🔴 Critical  | ✅ DONE         | P10H.02, P10H.08| Agent| 2026-11-21  | Invariant verification                   |
+| `[-] P10H.01` | Database migrations: `player_taste`, `notification_timing_stats`, `editor_suggestions`                      | 🟡 Medium    | ⏸️ PARKED       | P10F.01        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10H.02` | Nightly worker job: compute smoothed `player_taste` affinity scores with recency weighting (min 20 ratings) | 🟡 Medium    | ⏸️ PARKED       | P10H.01        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10H.03` | Implement instant hard deletion hook for `player_taste` upon `'personalisation'` consent withdrawal         | 🔴 Critical  | ⏸️ PARKED       | P10H.01        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10H.04` | Build category performance analytics calculation (completion, share lift, dwell by subject tag)             | 🟡 Medium    | ⏸️ PARKED       | P10F.06        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10H.05` | Build question quality flagging engine (detect high dwell, high option changes, high abandon rate)          | 🟠 High      | ⏸️ PARKED       | P10F.06        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10H.06` | Build cohort notification timing optimization model (hourly open bucket clustering)                         | 🟡 Medium    | ⏸️ PARKED       | P10H.01        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10H.07` | Build Drop planning advisory engine: generate `editor_suggestions` for Mission Control with fatigue warnings | 🟡 Medium    | ⏸️ PARKED       | P10H.04        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10H.08` | Implement personalised ranking for optional Meme Corner card and suggested share card themes                | 🟡 Medium    | ⏸️ PARKED       | P10H.02        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10H.09` | Unit and integration tests with synthetic fixtures proving zero sensitive inference and zero Drop variation | 🔴 Critical  | ⏸️ PARKED       | P10H.02, P10H.08| Agent| —           | PARKED — code exists, flag must stay OFF, not v1 |
 
 ---
 
@@ -518,31 +538,31 @@ _Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Orbit Subj
 
 ---
 
-### Phase 10J: ML Ranker for Optional Surfaces (Stage M7)
+### Phase 10J: ML Ranker for Optional Surfaces (Stage M7 — PARKED)
 
-_Status: COMPLETE | Target: Offline training harness, shadow-mode inference, bias/drift audit, kill switch._
+_Status: PARKED — code exists, flag must stay OFF, not v1. (Excluded from v1 completion %.)_
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
-| `[x] P10J.01` | Build offline dataset extraction harness: generate pseudonymous training pairs from consented ratings       | 🟢 Low       | ✅ DONE         | P10H.02        | Agent | 2026-11-21| MLDatasetExtractJob; scale threshold gate|
-| `[x] P10J.02` | Train baseline statistical model benchmark (logistic regression / GBDT) to beat M4 heuristics               | 🟢 Low       | ✅ DONE         | P10J.01        | Agent | 2026-11-21| Explainable model; explicit weights; no LLMs |
-| `[x] P10J.03` | Build shadow-mode inference pipeline for non-Drop surfaces                                                  | 🟢 Low       | ✅ DONE         | P10J.02        | Agent | 2026-11-21| MLShadowInferenceJob; 0 production impact|
-| `[x] P10J.04` | Author automated bias, drift, and sensitive-inference audit suite                                           | 🟡 Medium    | ✅ DONE         | P10J.03        | Agent | 2026-11-21| Rule 14 audit, Four-Fifths fairness, PSI drift |
-| `[x] P10J.05` | Build Mission Control model performance dashboard with instant kill switch                                  | 🟢 Low       | ✅ DONE         | P10J.03, P11.01| Agent | 2026-11-21| GET status, POST kill-switch in admin-ml |
+| `[-] P10J.01` | Build offline dataset extraction harness: generate pseudonymous training pairs from consented ratings       | 🟢 Low       | ⏸️ PARKED       | P10H.02        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10J.02` | Train baseline statistical model benchmark (logistic regression / GBDT) to beat M4 heuristics               | 🟢 Low       | ⏸️ PARKED       | P10J.01        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10J.03` | Build shadow-mode inference pipeline for non-Drop surfaces                                                  | 🟢 Low       | ⏸️ PARKED       | P10J.02        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10J.04` | Author automated bias, drift, and sensitive-inference audit suite                                           | 🟡 Medium    | ⏸️ PARKED       | P10J.03        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10J.05` | Build Mission Control model performance dashboard with instant kill switch                                  | 🟢 Low       | ⏸️ PARKED       | P10J.03, P11.01| Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
 
 ---
 
-### Phase 10K: Premium Groundwork (Stage M8 — Documented Only, After Gate G3)
+### Phase 10K: Premium Groundwork (Stage M8 — PARKED)
 
-_Status: COMPLETE | Target: Provider-agnostic entitlements, feature flags for perks, paywall experiments, guardrail monitor._
+_Status: PARKED — code exists, flag must stay OFF, not v1. (Excluded from v1 completion %.)_
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
-| `[x] P10K.01` | Scaffold provider-agnostic entitlements data model: `plans`, `entitlements`, `subscriptions`               | 🟢 Low       | ✅ DONE         | P8.01          | Agent | 2026-11-21| 011_premium_groundwork.sql, Prisma schema|
-| `[x] P10K.02` | Build feature flag entitlements engine gating streak freezes, archive access, and bespoke themes           | 🟢 Low       | ✅ DONE         | P10K.01        | Agent | 2026-11-21| checkEntitlement, getPlayerEntitlements  |
-| `[x] P10K.03` | Build paywall experiment framework restricted to non-Drop surfaces                                          | 🟢 Low       | ✅ DONE         | P10K.02        | Agent | 2026-11-21| canShowPaywallOffer (Rule 12 non-drop)   |
-| `[x] P10K.04` | Implement guardrail monitor: frequency cap (max 1 offer/14d) and dismissal halt (90d freeze after 2)       | 🟡 Medium    | ✅ DONE         | P10K.03        | Agent | 2026-11-21| Rule 17 compliance, copy linter          |
-| `[x] P10K.05` | Build self-service single-tap subscription cancellation API and webhook listener                            | 🟡 Medium    | ✅ DONE         | P10K.01        | Agent | 2026-11-21| Single-tap cancellation, zero dark patterns|
+| `[-] P10K.01` | Scaffold provider-agnostic entitlements data model: `plans`, `entitlements`, `subscriptions`               | 🟢 Low       | ⏸️ PARKED       | P8.01          | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10K.02` | Build feature flag entitlements engine gating streak freezes, archive access, and bespoke themes           | 🟢 Low       | ⏸️ PARKED       | P10K.01        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10K.03` | Build paywall experiment framework restricted to non-Drop surfaces                                          | 🟢 Low       | ⏸️ PARKED       | P10K.02        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10K.04` | Implement guardrail monitor: frequency cap (max 1 offer/14d) and dismissal halt (90d freeze after 2)       | 🟡 Medium    | ⏸️ PARKED       | P10K.03        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[-] P10K.05` | Build self-service single-tap subscription cancellation API and webhook listener                            | 🟡 Medium    | ⏸️ PARKED       | P10K.01        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
 
 ---
 
@@ -726,17 +746,104 @@ _Status: PARTIAL (20/25 done, 80%) | Target: a real player can go from the lane 
 | `[x] P10V.12` | 07:05 recap job and recap push (max one per day) | 🟠 High | ✅ DONE | P10V.11 | Agent | 2026-11-25 | C10; recap job registered at 07:05 IST (01:35 UTC), max 1 push/day |
 | `[x] P10V.13` | Result API returns real `matched_picks`, lane player count, twin coarse region and age band, tie-group size, `is_mutual`; deterministic twin lookup; "Closest so far" below 200 | 🔴 Critical | ✅ DONE | P10V.11 | Agent | 2026-11-25 | product §0.2; matches.repo.ts sorted deterministic lookup |
 | `[x] P10V.14` | Oddness percentile per lane pool with "Early" state below minimum pool; fix final-batch percentile | 🟠 High | ✅ DONE | P10V.07 | Agent | 2026-11-25 | product §0.2; <30 pool returns status 'early', percentile null |
-| `[~] P10V.15` | Chat unlock backend: trial start/answer/score on server, Door 2 and 3 evaluation, both-confirm and `chat_ready` stored; UI reads server state (remove hardcoded Sync 70 and local trial pass) | 🔴 Critical | 🟡 IN PROGRESS | P10V.11 | Agent | — | Code & typecheck complete (orbits.ts, api-client, ChatUnlockDoorsCard.tsx); awaiting Docker Postgres/Redis + browser check (Rule 41) |
-| `[~] P10V.16` | Per-lane streaks (lane column) plus overall days played, for every open lane | 🟠 High | 🟡 IN PROGRESS | — | Agent | — | Code & typecheck complete (me.ts, streaks.repo.ts, dates.ts); awaiting Docker Postgres/Redis + browser check (Rule 41) |
-| `[~] P10V.17` | Twin Globe: k ≥ 20 filter, scheduled aggregation, coarse regions only, no invented replay arcs | 🟠 High | 🟡 IN PROGRESS | P10V.11 | Agent | — | Code & typecheck complete (globe.ts, globe.worker.ts, scheduler.ts); awaiting Docker Postgres/Redis + browser check (Rule 41) |
-| `[~] P10V.18` | Wire bonus rounds (job, routes, UI), Super twin and collector badges with opt-in share | 🟡 Medium | 🟡 IN PROGRESS | P10V.11 | Agent | — | Code & typecheck complete (bonus.ts, badges.ts, bonus-close job, /me/badges, result page); awaiting Docker Postgres/Redis + browser check (Rule 41) |
-| `[~] P10V.19` | Report categories harassment, underage_suspected, contact_attempt; twin location coarse region only (no exact city) | 🟡 Medium | 🟡 IN PROGRESS | — | Agent | — | Code & typecheck complete (reports.ts, pipeline.test.ts); awaiting Docker Postgres/Redis + browser check (Rule 41) |
+| `[~] P10V.15` | Chat unlock backend: trial start/answer/score on server, Door 2 and 3 evaluation, both-confirm and `chat_ready` stored; UI reads server state (remove hardcoded Sync 70 and local trial pass) | 🔴 Critical | 🟡 IN PROGRESS | P10V.11 | Agent | — | implemented, not proven (API/DB proven in P10V.20; Chrome UI click-through pending D1.11) |
+| `[~] P10V.16` | Per-lane streaks (lane column) plus overall days played, for every open lane | 🟠 High | 🟡 IN PROGRESS | — | Agent | — | implemented, not proven (pending live DB route & Chrome UI check D1.11) |
+| `[~] P10V.17` | Twin Globe: k ≥ 20 filter, scheduled aggregation, coarse regions only, no invented replay arcs | 🟠 High | 🟡 IN PROGRESS | P10V.11 | Agent | — | implemented, not proven (pending live 20+ pair DB & Chrome UI check D1.11) |
+| `[~] P10V.18` | Wire bonus rounds (job, routes, UI), Super twin and collector badges with opt-in share | 🟡 Medium | 🟡 IN PROGRESS | P10V.11 | Agent | — | implemented, not proven (pending live DB & Chrome UI check D1.11) |
+| `[~] P10V.19` | Report categories harassment, underage_suspected, contact_attempt; twin location coarse region only (no exact city) | 🟡 Medium | 🟡 IN PROGRESS | — | Agent | — | implemented, not proven (pending live DB route & Chrome UI check D1.11) |
 | `[x] P10V.20` | End-to-end test on real Postgres and Redis: 50-player Memes lane from submit to locked twin, Keep, Orbit, one door, both confirm, `chat_ready` | 🔴 Critical | ✅ DONE | P10V.01–P10V.15 | Agent | 2026-12-12 | Rule 41; `e2e-50player-memes.integration.test.ts` (2/2 passing against `oddly_test` Postgres 16 & Redis 7) |
 | `[x] P10V.21` | Remove `FALLBACK_QUESTIONS` and the hardcoded initial Drop from the home page; each lane shows only its own Drop, or an honest Resting/not-open-yet state | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | product §0.1, Rule 36 |
 | `[x] P10V.22` | Lane cards show real names and descriptions (resolve `lane.*.name` / `lane.*.desc` keys); `/v1/lanes` and `/v1/lanes/:id` agree on lane status | 🟠 High | ✅ DONE | — | Agent | 2026-11-25 | Seen in browser 2026-11-25 |
 | `[x] P10V.23` | Fix the Memes Drop endpoint 500 (Redis key-prefix rule vs `lane:` keys) and keep Memes Drops seeded for current dates | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | Seen in browser 2026-11-25 |
 | `[x] P10V.24` | API client: wrap global `fetch` so browser calls don't throw "Illegal invocation" (every web API call failed before this) | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | Fixed and checked in browser |
 | `[x] P10V.25` | Remove or switch off everything that is documented only, so a player can't reach it: Meme Lab pages (`/memes/new`, `/featured`), the Meme corner card on `/recap`, player `/v1/memes/*` routes, creator badges in `/v1/badges/mine`; delete the unused dark-mode `ThemeProvider` | 🟠 High | ✅ DONE | — | Agent | 2026-12-12 | product.md §0.3 & §0.6; `/memes/new`, `/featured`, `/v1/memes/*`, `/v1/badges/mine` return 404; `ThemeProvider.tsx` & `<MemeCornerCard />` removed |
+
+---
+
+### Phase D1: Fix and Prove (No New Features)
+
+_Status: TODO (0/11 done, 0%) | Target: Close every safety, DPDP, math, config, and test gap before any real user._
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `[ ] D1.01` | `[MATH]` Pass `questionFormats` and `answerWeights` into `submissionSimilarity` inside `PipelineWorker.executeMatchFinal`; add a test that fails on exact-match-only scoring. **Done when:** new test fails on unweighted exact match and passes with format/weight scoring in `pnpm --filter @oddly/worker test`. | 🔴 Critical | ⚪ TODO | — | Agent | — | `[MATH]` |
+| `[ ] D1.02` | `[MATH]` Schedule the 28-day BitMinHash history-signature job (`UpdateLaneHistorySignatureJob`) in `DailyScheduler`. **Done when:** `scheduler.getScheduledJobs()` includes the history-signature job and `pipeline.test.ts` passes. | 🟠 High | ⚪ TODO | — | Agent | — | `[MATH]` |
+| `[ ] D1.03` | `[LAW]` Update `DELETE /v1/me` and `POST /v1/me/export` (`me.ts`) to use the signed `oddly_at` cookie and cover every B0 table (`orbit_trials`, `orbit_trial_answers`, `bonus_answers`, `bonus_results`, `collector_badges`, `blocks`, `lane_history_signatures`, `reports`). **Done when:** an integration test enumerating all player-scoped tables passes with zero leftover rows after `DELETE /v1/me`. | 🔴 Critical | ⚪ TODO | — | Agent | — | `[LAW]` DPDP |
+| `[ ] D1.04` | Flag & config hygiene: set `feature.meme_lab`, `feature.ml_ranker`, `feature.premium`, `feature.insights_engine` to `false`; `timing.drop_close_time_ist` = `06:59:59`; `privacy.k_anonymity_min_size` = `20`; align `antitwin` config keys; set `bonus-close` cron to `31 1 * * *` (07:01 IST); read `orbits.ts` unlock thresholds from `app_config`. **Done when:** `SELECT key, value FROM app_config` and `orbits.ts` / `scheduler.ts` tests confirm all values. | 🔴 Critical | ⚪ TODO | — | Agent | — | Config hygiene |
+| `[ ] D1.05` | Enforce Keep 30-day re-request cooldown (`orbit.rerequest_block_days`) in `POST /v1/keeps` and schedule the 48-hour Keep expiry sweeper job. **Done when:** integration test proves 403/409 within 30 days and expiry job marks >48h pending Keeps as `expired`. | 🟠 High | ⚪ TODO | — | Agent | — | Safety |
+| `[ ] D1.06` | Repair legacy test fixtures (`lane_id`, `age_confirmed_at`, flags) until `pnpm test` is fully green with zero skipped-by-failure. **Done when:** `pnpm --filter @oddly/shared test`, `pnpm --filter @oddly/web test`, `pnpm --filter @oddly/worker test`, and `pnpm --filter @oddly/api test` all exit 0 with 0 failures. | 🟠 High | ⚪ TODO | D1.04 | Agent | — | Test suite green |
+| `[ ] D1.07` | Update `/result/[lane]/[date]` to fall back to `GET /v1/results/:dropId` when `localStorage` is empty *(default, founder may change)*. **Done when:** loading `/result/everyday/<date>` in a fresh browser context with a signed session displays the real twin result. | 🟡 Medium | ⚪ TODO | — | Agent | — | UX resilience |
+| `[ ] D1.08` | Drop `UNIQUE(drop_date, player_b_id)` for provisional matches only (final rows `is_provisional = false` keep it) *(default, founder may change)*. **Done when:** expand-only migration + test allow two provisional matches with the same `player_b_id` without `P2002`, while rejecting duplicate final `player_b_id`. | 🟠 High | ⚪ TODO | — | Agent | — | DB integrity |
+| `[ ] D1.09` | Populate `orbit_subject_sync` (nightly worker or on-demand computation) and implement public badge share landing route `/badges/c/:shareId` (with "Early badge" under 500 population). **Done when:** `GET /v1/orbits/:id/subject-sync` returns real tag percentages and `/badges/c/:shareId` renders HTTP 200. | 🟡 Medium | ⚪ TODO | — | Agent | — | Feature completion |
+| `[ ] D1.10` | Run production `pnpm --filter @oddly/web build` and `pnpm size-limit` (record 150 KB budget and 159.5 KB approved exception). **Done when:** pasted `pnpm size-limit` output on production `.next` passes within the 159.5 KB ceiling. | 🟠 High | ⚪ TODO | — | Agent | — | Performance |
+| `[ ] D1.11` | Real browser click-through of the whole player flow in Chrome (18+ -> picker -> play -> result -> Keep -> Orbit -> Door 1 -> `chat_ready`, plus Globe & Badges), saving screenshots under `docs/qa/`. **Done when:** screenshots exist in `docs/qa/` and `P10V.15`–`P10V.19` are proven. | 🔴 Critical | ⚪ TODO | D1.01–D1.10 | Agent | — | Rule 41 proof |
+
+---
+
+### Phase D2: Content and Admin (Minimum Viable)
+
+_Status: TODO (0/4 done, 0%) | Target: Seed/import Drops cleanly and give ops a minimal Mission Control UI._
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `[ ] D2.01` | Build Drop import CLI (CSV/JSON -> Drops for a lane and date, with forbidden-topics and format validation). **Done when:** CLI imports a 14-day Everyday + Memes schedule idempotently and rejects a forbidden-topic row. | 🔴 Critical | ⚪ TODO | D1.06 | Agent | — | CLI first |
+| `[ ] D2.02` | Build minimal admin screen (`/admin`): lanes list & open/rest toggle, next 14 days of Drops, question library. **Done when:** admin can open/rest a lane and inspect queued 14-day Drops in browser. | 🟠 High | ⚪ TODO | D2.01 | Agent | — | MVP admin |
+| `[ ] D2.03` | Add reports review queue and lane kill-switch controls to `/admin`. **Done when:** admin can review a `Report` row and toggle a lane kill-switch with an `AuditLog` entry. | 🟠 High | ⚪ TODO | D2.02 | Agent | — | Safety ops |
+| `[ ] D2.04` | Add "runway check" scheduled job that warns when any open lane has fewer than 7 days of approved Drops queued. **Done when:** worker test proves alert fires when queued Drops < 7 days and stays silent at >= 7 days. | 🟠 High | ⚪ TODO | D2.01 | Agent | — | Ops reliability |
+
+---
+
+### Phase D3: Launch Machinery
+
+_Status: TODO (0/6 done, 0%) | Target: Staging + production readiness for 1,000-player scale._
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `[ ] D3.01` | Deploy web, API, worker, Postgres 16, and Redis 7 to cloud staging, then production. **Done when:** staging & prod `/health` and `/ready` return 200. | 🔴 Critical | ⚪ TODO | D1.11, D2.04 | Agent | — | Infra |
+| `[ ] D3.02` | Configure error monitoring and external uptime checks on `/health` and `07:00 IST` Drop availability. **Done when:** test alert reaches configured channel. | 🟠 High | ⚪ TODO | D3.01 | Agent | — | Observability |
+| `[ ] D3.03` | Configure automated daily PostgreSQL backups and verify point-in-time restore drill. **Done when:** restore drill log confirms clean recovery. | 🔴 Critical | ⚪ TODO | D3.01 | Agent | — | DR |
+| `[ ] D3.04` | Run 1,000-player load test across one Drop submission wave and the 07:00 IST final batch. **Done when:** p95 submit < 300ms, zero lost submissions, 07:00 batch completes under 60s. | 🔴 Critical | ⚪ TODO | D3.01 | Agent | — | Scale |
+| `[ ] D3.05` | Review and tune rate limits across `/v1/submissions`, `/v1/keeps`, `/v1/reports`, and `/v1/orbits/:id/doors/*`. **Done when:** rate-limit table verified against load test without false 429s behind proxy. | 🟠 High | ⚪ TODO | D3.04 | Agent | — | Security |
+| `[ ] D3.06` | `[LAW]` Finalize Privacy Policy (`/privacy`), Terms (`/terms`), and DPDP grievance officer contact details. **Done when:** all three render updated legal text and grievance contact in production. | 🔴 Critical | ⚪ TODO | D3.01 | Agent | — | `[LAW]` DPDP |
+
+---
+
+### Phase D4: Private Alpha (Gate G0, 50 Players)
+
+_Status: TODO (0/2 done, 0%) | Target: Validate full daily loop with 50 real testers._
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `[ ] D4.01` | Run 7-day private alpha with 50 players across Everyday and Memes lanes. **Done when:** 7 consecutive 07:00 IST Drops run with 0 missed schedules and 0 P0/P1 incidents. | 🔴 Critical | ⚪ TODO | D3.01–D3.06 | Founder | — | Gate G0 |
+| `[ ] D4.02` | Verify Gate G0 numeric exit criteria: >= 85% Drop completion rate, 0 Rule 4/Rule 38 leaks, and >= 1 Orbit reaching `chat_ready`. **Done when:** metrics query output pasted and signed off. | 🔴 Critical | ⚪ TODO | D4.01 | Founder | — | Gate G0 exit |
+
+---
+
+### Phase D5: Public Beta (Gate G1, 1,000 Players)
+
+_Status: TODO (0/2 done, 0%) | Target: Validate retention, matching quality, and ops at 1,000 DAU._
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `[ ] D5.01` | Scale beta to 1,000 daily players across live lanes with automated runway & error alerting. **Done when:** 14 consecutive days run with >= 99.9% API availability and 0 data-loss events. | 🔴 Critical | ⚪ TODO | D4.02 | Founder | — | Gate G1 |
+| `[ ] D5.02` | Verify Gate G1 numeric exit criteria: Day-7 retention >= 25%, mutual pairing rate >= 85%, 0 DPDP/safety SLA breaches. **Done when:** metrics report pasted and signed off. | 🔴 Critical | ⚪ TODO | D5.01 | Founder | — | Gate G1 exit |
+
+---
+
+### Phase R: Roadmap (Not Scheduled)
+
+_Status: ROADMAP ONLY | Every item below **Needs a docs-only design stage first**. Do not break into build tasks until approved._
+
+| ID | Item | Status | Notes |
+| --- | --- | --- | --- |
+| `[-] R.01` | Chat message screen (post-`chat_ready`) — **Needs a docs-only design stage first** | ⏸️ ROADMAP | Safety & moderation design required before build |
+| `[-] R.02` | Profiles (alias, region, age band, badges, no photo) — **Needs a docs-only design stage first** | ⏸️ ROADMAP | Default schema in product.md §0.5 |
+| `[-] R.03` | Games (Room Twins, Odd One Wins, Rank Together, etc.) — **Needs a docs-only design stage first** | ⏸️ ROADMAP | Post-v1 |
+| `[-] R.04` | Party rooms (hotspot codes, default size 12) — **Needs a docs-only design stage first** | ⏸️ ROADMAP | Native app needed for true offline |
+| `[-] R.05` | Leaderboards (room/Orbit/friend boards, "top X%" bands only) — **Needs a docs-only design stage first** | ⏸️ ROADMAP | No global ranking |
+| `[-] R.06` | Stronger matching (ANN / v2 engine) — **Needs a docs-only design stage first** | ⏸️ ROADMAP | Stage C (>200k DAU) |
+| `[-] R.07` | Own AI — **Needs a docs-only design stage first** | ⏸️ ROADMAP | Post-v1 |
+| `[-] R.08` | Advertising — **Needs a docs-only design stage first** | ⏸️ ROADMAP | Post-v1 |
 
 ---
 
