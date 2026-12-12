@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 62%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 63%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
-| **Total Tasks Tracked**         | 468 tasks across 45 phases (441 active + 27 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 273 tasks                                                                        |
+| **Total Tasks Tracked**         | 468 tasks across 45 phases (450 active + 18 parked/roadmap `[-]`)                |
+| **Completed Tasks (`DONE`)**    | 282 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 16 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 195 tasks not done (152 `[ ]` TODO + 16 `[~]` IN PROGRESS + 27 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 186 tasks not done (152 `[ ]` TODO + 16 `[~]` IN PROGRESS + 18 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-273
+282
 16
 152
-27
-Active total = 273 + 16 + 152 = 441 (273/441 = 61.9%). Parked (10H, 10J, 10K = 19) + Roadmap (Phase R = 8) = 27 excluded from completion %.
+18
+Active total = 282 + 16 + 152 = 450 (282/450 = 62.7%). Parked (10J, 10K = 10) + Roadmap (Phase R = 8) = 18 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -83,7 +83,7 @@ Active total = 273 + 16 + 152 = 441 (273/441 = 61.9%). Parked (10H, 10J, 10K = 1
 | **Phase 10E**| Meme Questions & Themed Drops               | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M1 (after F4)   |
 | **Phase 10F**| Signals Foundation                          | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage M2 (after M1)   |
 | **Phase 10G**| Meme Lab (User Captions & Moderation Queue) | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M3 (v1 Founder-approved 2026-12-12) |
-| **Phase 10H**| Insights Engine (Statistics Only)           | Medium   | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 9 (parked)     | Stage M4 (flag OFF, not v1) |
+| **Phase 10H**| Insights Engine (Statistics Only)           | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M4 (v1 Founder-approved 2026-12-12) |
 | **Phase 10I**| Taste Dimension & Recognition (Badges)      | Medium   | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75%` | 6 / 8              | Stage M5/M6           |
 | **Phase 10J**| ML Ranker for Optional Surfaces             | Low      | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 5 (parked)     | Stage M7 (flag OFF, not v1) |
 | **Phase 10K**| Premium Groundwork (Monetisation Gate G3)   | Low      | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 5 (parked)     | Stage M8 (flag OFF, not v1) |
@@ -503,21 +503,21 @@ _Status: COMPLETE (Promoted to v1 by Founder 2026-12-12) | Target: User caption 
 
 ---
 
-### Phase 10H: Insights Engine (Statistics Only) (Stage M4 — PARKED)
+### Phase 10H: Insights Engine (Statistics Only) (Stage M4)
 
-_Status: PARKED — code exists, flag must stay OFF, not v1. (Excluded from v1 completion %.)_
+_Status: COMPLETE (Promoted to v1 by Founder 2026-12-12) | Target: Consented tag affinity (`player_taste`), category performance, question quality flags, cohort notification timing, editor suggestions._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date   | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | ----------- | ---------------------------------------- |
-| `[-] P10H.01` | Database migrations: `player_taste`, `notification_timing_stats`, `editor_suggestions`                      | 🟡 Medium    | ⏸️ PARKED       | P10F.01        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10H.02` | Nightly worker job: compute smoothed `player_taste` affinity scores with recency weighting (min 20 ratings) | 🟡 Medium    | ⏸️ PARKED       | P10H.01        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10H.03` | Implement instant hard deletion hook for `player_taste` upon `'personalisation'` consent withdrawal         | 🔴 Critical  | ⏸️ PARKED       | P10H.01        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10H.04` | Build category performance analytics calculation (completion, share lift, dwell by subject tag)             | 🟡 Medium    | ⏸️ PARKED       | P10F.06        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10H.05` | Build question quality flagging engine (detect high dwell, high option changes, high abandon rate)          | 🟠 High      | ⏸️ PARKED       | P10F.06        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10H.06` | Build cohort notification timing optimization model (hourly open bucket clustering)                         | 🟡 Medium    | ⏸️ PARKED       | P10H.01        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10H.07` | Build Drop planning advisory engine: generate `editor_suggestions` for Mission Control with fatigue warnings | 🟡 Medium    | ⏸️ PARKED       | P10H.04        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10H.08` | Implement personalised ranking for optional Meme Corner card and suggested share card themes                | 🟡 Medium    | ⏸️ PARKED       | P10H.02        | Agent | —           | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10H.09` | Unit and integration tests with synthetic fixtures proving zero sensitive inference and zero Drop variation | 🔴 Critical  | ⏸️ PARKED       | P10H.02, P10H.08| Agent| —           | PARKED — code exists, flag must stay OFF, not v1 |
+| `[x] P10H.01` | Database migrations: `player_taste`, `notification_timing_stats`, `editor_suggestions`                      | 🟡 Medium    | ✅ DONE         | P10F.01        | Agent | 2026-12-12  | 008_insights_engine.sql applied          |
+| `[x] P10H.02` | Nightly worker job: compute smoothed `player_taste` affinity scores with recency weighting (min 20 ratings) | 🟡 Medium    | ✅ DONE         | P10H.01        | Agent | 2026-12-12  | `player-taste.test.ts` (6/6) passing against `oddly_test` |
+| `[x] P10H.03` | Implement instant hard deletion hook for `player_taste` upon `'personalisation'` consent withdrawal         | 🔴 Critical  | ✅ DONE         | P10H.01        | Agent | 2026-12-12  | `consent-taste.integration.test.ts` (1/1) passing |
+| `[x] P10H.04` | Build category performance analytics calculation (completion, share lift, dwell by subject tag)             | 🟡 Medium    | ✅ DONE         | P10F.06        | Agent | 2026-12-12  | `insights-invariants.integration.test.ts` (6/6) passing |
+| `[x] P10H.05` | Build question quality flagging engine (detect high dwell, high option changes, high abandon rate)          | 🟠 High      | ✅ DONE         | P10F.06        | Agent | 2026-12-12  | `insights-invariants.integration.test.ts` passing |
+| `[x] P10H.06` | Build cohort notification timing optimization model (hourly open bucket clustering)                         | 🟡 Medium    | ✅ DONE         | P10H.01        | Agent | 2026-12-12  | `notification-timing.test.ts` (2/2) passing |
+| `[x] P10H.07` | Build Drop planning advisory engine: generate `editor_suggestions` for Mission Control with fatigue warnings | 🟡 Medium    | ✅ DONE         | P10H.04        | Agent | 2026-12-12  | Fatigue warning verified in `insights-invariants.integration.test.ts` |
+| `[x] P10H.08` | Implement personalised ranking for optional Meme Corner card and suggested share card themes                | 🟡 Medium    | ✅ DONE         | P10H.02        | Agent | 2026-12-12  | Non-Drop surfaces only; `memes-exposure.integration.test.ts` (7/7) passing |
+| `[x] P10H.09` | Unit and integration tests with synthetic fixtures proving zero sensitive inference and zero Drop variation | 🔴 Critical  | ✅ DONE         | P10H.02, P10H.08| Agent| 2026-12-12  | All 15/15 Phase 10H tests passing across API & Worker |
 
 ---
 
