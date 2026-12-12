@@ -13,6 +13,7 @@ import { PipelineWorker } from "./workers/pipeline.worker.js";
 import { ProvisionalRefreshWorker } from "./provisional.worker.js";
 import { aggregateGlobeArcs } from "./workers/globe.worker.js";
 import { UpdateLaneHistorySignatureJob } from "./jobs/lane-history-signature.job.js";
+import { PurgeTextLifecycleJob } from "./jobs/purge-text-lifecycle.job.js";
 import { prisma } from "./db.js";
 import { dlqManager } from "./dlq.js";
 
@@ -28,6 +29,8 @@ export * from "./jobs/notification-timing.job.js";
 export * from "./workers/submit-persist.worker.js";
 export * from "./jobs/persist-reconciliation.job.js";
 export * from "./jobs/lane-history-signature.job.js";
+export * from "./jobs/purge-text-lifecycle.job.js";
+export * from "./workers/text-embedding.worker.js";
 export * from "./db.js";
 export * from "./dlq.js";
 
@@ -137,6 +140,10 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
       return UpdateLaneHistorySignatureJob.runBatchAggregation(
         job.data?.targetDate ? new Date(job.data.targetDate) : new Date(),
         job.data?.laneId
+      );
+    case "purge-text-lifecycle":
+      return PurgeTextLifecycleJob.runNightlyPurge(
+        job.data?.now ? new Date(job.data.now) : new Date()
       );
     default:
       console.warn(`[Oddly Worker] Unknown pipeline job type: ${job.name}`);

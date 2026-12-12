@@ -103,6 +103,11 @@ export class DailyScheduler {
         cron: this.timelineConfig.recapCron,
         description: "07:05 IST: Aggregate 28-day BitMinHash history signatures per lane (P10N.02)",
       },
+      {
+        name: "purge-text-lifecycle",
+        cron: "0 3 * * *",
+        description: "03:00 UTC: Purge 7-day raw_text and 28-day Say It embeddings (P10Q.06)",
+      },
     ];
   }
 
