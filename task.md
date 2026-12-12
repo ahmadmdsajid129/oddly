@@ -17,21 +17,21 @@
 | ------------------------------- | -------------------------------------------------------------------------------- |
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 64%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
-| **Total Tasks Tracked**         | 468 tasks across 45 phases (455 active + 13 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 289 tasks                                                                        |
+| **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
+| **Completed Tasks (`DONE`)**    | 294 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 14 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 179 tasks not done (152 `[ ]` TODO + 14 `[~]` IN PROGRESS + 13 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 174 tasks not done (152 `[ ]` TODO + 14 `[~]` IN PROGRESS + 8 `[-]` roadmap)     |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-289
+294
 14
 152
-13
-Active total = 289 + 14 + 152 = 455 (289/455 = 63.5%). Parked (10K = 5) + Roadmap (Phase R = 8) = 13 excluded from completion %.
+8
+Active total = 294 + 14 + 152 = 460 (294/460 = 63.9%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -86,7 +86,7 @@ Active total = 289 + 14 + 152 = 455 (289/455 = 63.5%). Parked (10K = 5) + Roadma
 | **Phase 10H**| Insights Engine (Statistics Only)           | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M4 (v1 Founder-approved 2026-12-12) |
 | **Phase 10I**| Taste Dimension & Recognition (Badges)      | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 8 / 8              | Stage M5/M6           |
 | **Phase 10J**| ML Ranker for Optional Surfaces             | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage M7 (v1 Founder-approved 2026-12-12) |
-| **Phase 10K**| Premium Groundwork (Monetisation Gate G3)   | Low      | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 5 (parked)     | Stage M8 (flag OFF, not v1) |
+| **Phase 10K**| Premium Groundwork (Monetisation Gate G3)   | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage M8 (v1 Founder-approved 2026-12-12) |
 | **Phase 10L**| Lanes Plumbing                              | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%` | 7 / 10            | Stage L1              |
 | **Phase 10M**| Richer Answer Formats                       | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L2              |
 | **Phase 10N**| Twin Depth & Mutual Pairing                 | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L3              |
@@ -552,17 +552,17 @@ _Status: COMPLETE (Promoted to v1 by Founder 2026-12-12) | Target: Offline train
 
 ---
 
-### Phase 10K: Premium Groundwork (Stage M8 — PARKED)
+### Phase 10K: Premium Groundwork (Stage M8)
 
-_Status: PARKED — code exists, flag must stay OFF, not v1. (Excluded from v1 completion %.)_
+_Status: COMPLETE (Promoted to v1 by Founder 2026-12-12) | Target: Provider-agnostic entitlements, feature flags for perks, paywall experiments, guardrail monitor._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
-| `[-] P10K.01` | Scaffold provider-agnostic entitlements data model: `plans`, `entitlements`, `subscriptions`               | 🟢 Low       | ⏸️ PARKED       | P8.01          | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10K.02` | Build feature flag entitlements engine gating streak freezes, archive access, and bespoke themes           | 🟢 Low       | ⏸️ PARKED       | P10K.01        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10K.03` | Build paywall experiment framework restricted to non-Drop surfaces                                          | 🟢 Low       | ⏸️ PARKED       | P10K.02        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10K.04` | Implement guardrail monitor: frequency cap (max 1 offer/14d) and dismissal halt (90d freeze after 2)       | 🟡 Medium    | ⏸️ PARKED       | P10K.03        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10K.05` | Build self-service single-tap subscription cancellation API and webhook listener                            | 🟡 Medium    | ⏸️ PARKED       | P10K.01        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[x] P10K.01` | Scaffold provider-agnostic entitlements data model: `plans`, `entitlements`, `subscriptions`               | 🟢 Low       | ✅ DONE         | P8.01          | Agent | 2026-12-12| `011_premium_groundwork.sql`, Prisma schema; `subscriptions-invariants.integration.test.ts` (10/10) passing |
+| `[x] P10K.02` | Build feature flag entitlements engine gating streak freezes, archive access, and bespoke themes           | 🟢 Low       | ✅ DONE         | P10K.01        | Agent | 2026-12-12| `checkEntitlement`, `getPlayerEntitlements` verified (10/10) |
+| `[x] P10K.03` | Build paywall experiment framework restricted to non-Drop surfaces                                          | 🟢 Low       | ✅ DONE         | P10K.02        | Agent | 2026-12-12| `canShowPaywallOffer` (Rule 12 non-drop) verified (10/10) |
+| `[x] P10K.04` | Implement guardrail monitor: frequency cap (max 1 offer/14d) and dismissal halt (90d freeze after 2)       | 🟡 Medium    | ✅ DONE         | P10K.03        | Agent | 2026-12-12| Rule 17 compliance, copy linter verified (10/10) |
+| `[x] P10K.05` | Build self-service single-tap subscription cancellation API and webhook listener                            | 🟡 Medium    | ✅ DONE         | P10K.01        | Agent | 2026-12-12| Single-tap cancellation, zero dark patterns verified (10/10) |
 
 ---
 
