@@ -40,15 +40,15 @@ import {
 } from "@oddly/shared";
 
 export const memeRoutes: FastifyPluginAsyncZod = async (app) => {
-  // P10V.25: Disable player-facing /v1/memes/* routes unless feature.meme_lab is explicitly enabled
+  // Meme Lab v1: enabled by default unless feature.meme_lab kill switch is explicitly OFF
   app.addHook("onRequest", async (req, reply) => {
     if (req.url.startsWith("/v1/memes")) {
       const flag = await prisma.appConfig.findUnique({ where: { key: "feature.meme_lab" } });
-      if (!flag || (flag.value !== "true" && flag.value !== "1")) {
+      if (flag && (flag.value === false || flag.value === "false" || flag.value === "0")) {
         return reply.status(404).send({
           ok: false,
           error: "FEATURE_DISABLED",
-          message: "Meme Lab is not available in this release.",
+          message: "Meme Lab is currently disabled.",
         });
       }
     }
