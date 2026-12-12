@@ -412,5 +412,76 @@ export const badgesRoutes: FastifyPluginAsyncZod = async (app) => {
       });
     }
   );
+
+  /**
+   * GET /v1/badges/c/:shareId
+   * Public shared collector badge endpoint (D1.09 / D8).
+   * Shows real rarity percentage when total earned >= 500, otherwise "Early badge".
+   */
+  app.get<{ Params: { shareId: string } }>(
+    "/v1/badges/c/:shareId",
+    {
+      schema: {
+        tags: ["Badges"],
+        summary: "Retrieve a publicly shared collector badge by shareId",
+        params: z.object({ shareId: z.string() }),
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            share_id: z.string(),
+            badge: z.object({
+              id: z.string(),
+              name: z.string(),
+              description: z.string(),
+              icon_key: z.string(),
+              awarded_at: z.string(),
+              rarity_label: z.string(),
+              rarity_pct: z.number().nullable(),
+            }),
+          }),
+          404: z.object({ ok: z.literal(false), error: z.string() }),
+        },
+      },
+    },
+    async (req, reply) => {
+      const { shareId } = req.params;
+      const badge = await prisma.collectorBadge.findFirst({
+        where: { share_id: shareId, is_shared: true, revoked_at: null },
+        include: { definition: true },
+      });
+
+      if (!badge) {
+        return reply.status(404).send({ ok: false, error: "BADGE_NOT_FOUND" });
+      }
+
+      const [earnedCount, totalPlayers] = await Promise.all([
+        prisma.collectorBadge.count({
+          where: { definition_id: badge.definition_id, revoked_at: null },
+        }),
+        prisma.player.count(),
+      ]);
+
+      const minPop = 500;
+      const rarityPct =
+        totalPlayers >= minPop && earnedCount >= minPop
+          ? Math.max(1, Math.round((earnedCount / totalPlayers) * 100))
+          : null;
+      const rarityLabel = rarityPct !== null ? `${rarityPct}% of players` : "Early badge";
+
+      return reply.send({
+        ok: true,
+        share_id: shareId,
+        badge: {
+          id: badge.definition_id,
+          name: badge.definition.name,
+          description: badge.definition.description,
+          icon_key: badge.definition.icon_key,
+          awarded_at: badge.awarded_at.toISOString(),
+          rarity_label: rarityLabel,
+          rarity_pct: rarityPct,
+        },
+      });
+    }
+  );
 };
 

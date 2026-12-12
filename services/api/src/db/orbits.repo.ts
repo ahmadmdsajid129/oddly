@@ -302,6 +302,28 @@ export class OrbitsRepository {
       ORDER BY t.category ASC, t.key ASC
     `;
 
+    // Populate orbit_subject_sync table on-demand (D1.09)
+    for (const r of rows) {
+      await prisma.orbitSubjectSync.upsert({
+        where: {
+          orbit_id_tag_slug: {
+            orbit_id: orbitId,
+            tag_slug: r.tag_key,
+          },
+        },
+        update: {
+          agreed: r.agreement_count,
+          total: r.shared_questions,
+        },
+        create: {
+          orbit_id: orbitId,
+          tag_slug: r.tag_key,
+          agreed: r.agreement_count,
+          total: r.shared_questions,
+        },
+      });
+    }
+
     return rows.map((r) => {
       const isUnlocked = r.shared_questions >= minThreshold;
       const tagLabel =
