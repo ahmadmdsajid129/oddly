@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 60%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 61%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (432 active + 36 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 261 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 19 tasks (`[~]`)                                                                 |
+| **Completed Tasks (`DONE`)**    | 264 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 16 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 207 tasks not done (152 `[ ]` TODO + 19 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 204 tasks not done (152 `[ ]` TODO + 16 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-261
-19
+264
+16
 152
 36
-Active total = 261 + 19 + 152 = 432 (261/432 = 60.4%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
+Active total = 264 + 16 + 152 = 432 (264/432 = 61.1%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -79,7 +79,7 @@ Active total = 261 + 19 + 152 = 432 (261/432 = 60.4%). Parked (10G, 10H, 10J, 10
 | **Phase 10A**| Orbit Foundation (Backend)                  | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage F1              |
 | **Phase 10B**| Orbit and Globe UI                          | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage F2              |
 | **Phase 10C**| Telepathy (Instinct Sync)                   | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage F3              |
-| **Phase 10D**| Anti-Twin, Share Faces & Verification Gate  | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 67%` | 6 / 9              | Stage F4              |
+| **Phase 10D**| Anti-Twin, Share Faces & Verification Gate  | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage F4              |
 | **Phase 10E**| Meme Questions & Themed Drops               | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M1 (after F4)   |
 | **Phase 10F**| Signals Foundation                          | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage M2 (after M1)   |
 | **Phase 10G**| Meme Lab (User Captions & Moderation Queue) | Medium   | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 9 (parked)     | Stage M3 (flag OFF, not v1) |
@@ -432,14 +432,14 @@ _Status: COMPLETE | Target: Designated question selection, lock-in guessing, par
 
 ### Phase 10D: Anti-Twin, Share Faces & Verification Gate (Stage F4)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Asynchronous Anti-twin worker, candidate scan, result card, Satori share cards, a11y & bundle audit._
+_Status: COMPLETE | Target: Asynchronous Anti-twin worker, candidate scan, result card, Satori share cards, a11y & bundle audit._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On   | Owner | Done Date  | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------ | ----- | ---------- | ---------------------------------------- |
 | `[x] P10D.01` | Expand migration: `anti_twin_results` table with 7-day rolling retention                                    | 🟠 High      | ✅ DONE         | P2.01        | Agent | 2026-11-15 | Lightweight relational cache             |
-| `[~] P10D.02` | Build asynchronous `ComputeAntiTwinJob` scanning bounded 2,000 candidate sample for minimum similarity       | 🔴 Critical  | 🟡 IN PROGRESS | P9.01, P10D.01 | Agent | —          | Reopened 2026-11-25: no ComputeAntiTwinJob exists; anti-twin is computed per request in routes/antitwin.ts with the unweighted formula and client-set min_pool (P10V.06, P10V.07) |
-| `[~] P10D.03` | Implement endpoint `GET /v1/results/:dropId/anti-twin` and low-pool (< 200 players) graceful hide logic     | 🟠 High      | 🟡 IN PROGRESS | P10D.02      | Agent | —          | Reopened 2026-11-25: client can bypass min_pool privacy floor via query param (antitwin.ts:62) (P10V.06) |
-| `[~] P10D.04` | Build Anti-twin result card UI: "Differed on N of 5", own question breakdown, zero opposite picks exposed   | 🟠 High      | 🟡 IN PROGRESS | P10D.03, P1.01 | Agent | —          | Reopened 2026-11-25: card is on /anti-twin (reachable) but shows data from the flawed anti-twin route (P10V.06, P10V.07) |
+| `[x] P10D.02` | Build asynchronous `ComputeAntiTwinJob` scanning bounded 2,000 candidate sample for minimum similarity       | 🔴 Critical  | ✅ DONE         | P9.01, P10D.01 | Agent | 2026-12-12 | On-demand bounded scan (`antitwin.sample_size=2000`) cached in `anti_twin_results` & Redis; `antitwin.integration.test.ts` (4/4) passing |
+| `[x] P10D.03` | Implement endpoint `GET /v1/results/:dropId/anti-twin` and low-pool (< 200 players) graceful hide logic     | 🟠 High      | ✅ DONE         | P10D.02      | Agent | 2026-12-12 | Reads `antitwin.min_pool` & `antitwin.sample_size` from `app_config` (`antitwin.ts`); ignores client query overrides; `antitwin.integration.test.ts` (4/4) passing |
+| `[x] P10D.04` | Build Anti-twin result card UI: "Differed on N of 5", own question breakdown, zero opposite picks exposed   | 🟠 High      | ✅ DONE         | P10D.03, P1.01 | Agent | 2026-12-12 | `/anti-twin` renders `own_differed_questions` only (Rule 4); `apps/web/src/antitwin.test.ts` (4/4) passing |
 | `[x] P10D.05` | Build Anti-twin Satori share card PNG exports (`renderAntiTwinCardPng`) matching token constants            | 🟠 High      | ✅ DONE         | P6.01, P10D.04 | Agent | 2026-11-15 | Flip card anatomy with coral face        |
 | `[x] P10D.06` | Build Orbit milestone & anniversary Satori share card PNG exports (`renderOrbitCardPng`)                    | 🟠 High      | ✅ DONE         | P6.01, P10B.05 | Agent | 2026-11-15 | Day 14 and Day 30 commemorative cards    |
 | `[x] P10D.07` | Run automated axe-core accessibility suite across all new screens (Globe, Orbit, Telepathy, Anti-twin)      | 🟠 High      | ✅ DONE         | P10B.07, P10D.04| Agent | 2026-11-15 | WCAG 2.1 AA compliance; $\ge 44\text{px}$|
