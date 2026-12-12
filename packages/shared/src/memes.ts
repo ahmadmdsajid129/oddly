@@ -27,40 +27,96 @@ export function isTurnstileValid(token: string): boolean {
 }
 
 /**
- * Standard Levenshtein edit distance between two strings
+ * Space-optimized (O(min(m, n))) Levenshtein edit distance with optional
+ * Ukkonen-style banded pruning (O(n * maxDistance)) when a threshold is given.
  */
-export function levenshteinDistance(s1: string, s2: string): number {
-  const a = s1.toLowerCase().trim();
-  const b = s2.toLowerCase().trim();
+export function levenshteinDistance(
+  s1: string,
+  s2: string,
+  maxDistance?: number
+): number {
+  let a = s1.toLowerCase().trim();
+  let b = s2.toLowerCase().trim();
 
   if (a === b) return 0;
   if (a.length === 0) return b.length;
   if (b.length === 0) return a.length;
 
-  const matrix: number[][] = [];
-
-  for (let i = 0; i <= b.length; i++) {
-    matrix[i] = [i];
-  }
-  for (let j = 0; j <= a.length; j++) {
-    matrix[0]![j] = j;
+  // Ensure `a` is the shorter string for O(min(m, n)) space
+  if (a.length > b.length) {
+    const tmp = a;
+    a = b;
+    b = tmp;
   }
 
-  for (let i = 1; i <= b.length; i++) {
-    for (let j = 1; j <= a.length; j++) {
-      if (b.charAt(i - 1) === a.charAt(j - 1)) {
-        matrix[i]![j] = matrix[i - 1]![j - 1]!;
-      } else {
-        matrix[i]![j] = Math.min(
-          matrix[i - 1]![j - 1]! + 1, // substitution
-          matrix[i]![j - 1]! + 1,     // insertion
-          matrix[i - 1]![j]! + 1      // deletion
-        );
-      }
+  const m = a.length;
+  const n = b.length;
+
+  if (maxDistance !== undefined && n - m > maxDistance) {
+    return maxDistance + 1;
+  }
+
+  let prev = new Int32Array(m + 1);
+  let curr = new Int32Array(m + 1);
+  for (let j = 0; j <= m; j++) {
+    prev[j] = j;
+  }
+
+  const INF = m + n + 1;
+
+  for (let i = 1; i <= n; i++) {
+    const lo = maxDistance !== undefined ? Math.max(1, i - maxDistance) : 1;
+    const hi = maxDistance !== undefined ? Math.min(m, i + maxDistance) : m;
+
+    curr.fill(INF);
+    curr[0] = i;
+    if (lo > 1) curr[lo - 1] = INF;
+
+    let rowMin = curr[0]!;
+    const bi = b.charCodeAt(i - 1);
+
+    for (let j = lo; j <= hi; j++) {
+      const cost = bi === a.charCodeAt(j - 1) ? 0 : 1;
+      const val = Math.min(
+        prev[j]! + 1,      // deletion
+        curr[j - 1]! + 1,  // insertion
+        prev[j - 1]! + cost // substitution
+      );
+      curr[j] = val;
+      if (val < rowMin) rowMin = val;
     }
+
+    if (maxDistance !== undefined && rowMin > maxDistance) {
+      return maxDistance + 1;
+    }
+
+    const tmp = prev;
+    prev = curr;
+    curr = tmp;
   }
 
-  return matrix[b.length]![a.length]!;
+  return prev[m]!;
+}
+
+/**
+ * O(L) character-frequency L1 lower bound:
+ * Edit distance between `a` and `b` is at least ceil(L1(freq(a), freq(b)) / 2).
+ */
+function exceedsCharFreqBound(a: string, b: string, maxEditDistance: number): boolean {
+  const counts = new Map<number, number>();
+  for (let i = 0; i < a.length; i++) {
+    const c = a.charCodeAt(i);
+    counts.set(c, (counts.get(c) ?? 0) + 1);
+  }
+  for (let i = 0; i < b.length; i++) {
+    const c = b.charCodeAt(i);
+    counts.set(c, (counts.get(c) ?? 0) - 1);
+  }
+  let l1 = 0;
+  for (const v of counts.values()) {
+    l1 += v < 0 ? -v : v;
+  }
+  return l1 > maxEditDistance * 2;
 }
 
 /**
@@ -75,7 +131,8 @@ export function normalizeCaption(caption: string): string {
 }
 
 /**
- * Check if a new caption is a duplicate or near-duplicate of existing captions
+ * Check if a new caption is a duplicate or near-duplicate of existing captions.
+ * Uses O(1) exact hash lookup + length/char-frequency bounds + banded O(L*k) Levenshtein.
  */
 export function isDuplicateOrNearDuplicate(
   newCaption: string,
@@ -83,20 +140,25 @@ export function isDuplicateOrNearDuplicate(
   maxEditDistance = 2
 ): { isDuplicate: boolean; reason?: "exact" | "near_duplicate"; matchedCaption?: string } {
   const normNew = normalizeCaption(newCaption);
+  const normPairs: Array<{ raw: string; norm: string }> = [];
 
   for (const existing of existingCaptions) {
     const normExisting = normalizeCaption(existing);
-
-    // Exact normalized match
     if (normNew === normExisting) {
       return { isDuplicate: true, reason: "exact", matchedCaption: existing };
     }
+    normPairs.push({ raw: existing, norm: normExisting });
+  }
 
-    // Levenshtein distance check for short distances on strings of reasonable length
-    if (normNew.length >= 8 && normExisting.length >= 8) {
-      const dist = levenshteinDistance(normNew, normExisting);
+  if (normNew.length >= 8) {
+    for (const { raw, norm } of normPairs) {
+      if (norm.length < 8) continue;
+      if (Math.abs(normNew.length - norm.length) > maxEditDistance) continue;
+      if (exceedsCharFreqBound(normNew, norm, maxEditDistance)) continue;
+
+      const dist = levenshteinDistance(normNew, norm, maxEditDistance);
       if (dist <= maxEditDistance) {
-        return { isDuplicate: true, reason: "near_duplicate", matchedCaption: existing };
+        return { isDuplicate: true, reason: "near_duplicate", matchedCaption: raw };
       }
     }
   }
