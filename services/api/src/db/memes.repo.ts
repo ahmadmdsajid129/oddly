@@ -50,32 +50,35 @@ export class MemesRepository {
     const cooldownDate = new Date();
     cooldownDate.setDate(cooldownDate.getDate() - templateCooldownDays);
 
-    // 1. Find template IDs the player has already seen within templateCooldownDays
-    const recentExposures = await this.prisma.memeExposure.findMany({
-      where: {
-        player_id: playerId,
-        shown_at: { gte: cooldownDate },
-      },
-      select: {
-        submission: {
-          select: { template_id: true },
+    // 1. Fetch exclusions, cooldowns, and taste profile in parallel (single DB round-trip)
+    const [recentExposures, allSeenExposures, ratedSubmissions, playerTastes] = await Promise.all([
+      this.prisma.memeExposure.findMany({
+        where: {
+          player_id: playerId,
+          shown_at: { gte: cooldownDate },
         },
-      },
-    });
+        select: {
+          submission: {
+            select: { template_id: true },
+          },
+        },
+      }),
+      this.prisma.memeExposure.findMany({
+        where: { player_id: playerId },
+        select: { submission_id: true },
+      }),
+      this.prisma.memeRating.findMany({
+        where: { rater_player_id: playerId },
+        select: { submission_id: true },
+      }),
+      this.prisma.playerTaste.findMany({
+        where: { player_id: playerId },
+        select: { tag_id: true, affinity_score: true, sample_size: true },
+      }),
+    ]);
 
     const recentTemplateIds = recentExposures.map((e) => e.submission.template_id);
-
-    // 2. Find submission IDs the player has already been exposed to or rated
-    const allSeenExposures = await this.prisma.memeExposure.findMany({
-      where: { player_id: playerId },
-      select: { submission_id: true },
-    });
     const seenSubmissionIds = new Set(allSeenExposures.map((e) => e.submission_id));
-
-    const ratedSubmissions = await this.prisma.memeRating.findMany({
-      where: { rater_player_id: playerId },
-      select: { submission_id: true },
-    });
     ratedSubmissions.forEach((r) => seenSubmissionIds.add(r.submission_id));
 
     const excludedSubmissionIds = Array.from(seenSubmissionIds);
@@ -94,12 +97,6 @@ export class MemesRepository {
     };
 
     const isExploration = Math.random() < explorationRate;
-
-    // Check if player has consented taste profiles for personalized ranking (P10H.08)
-    const playerTastes = await this.prisma.playerTaste.findMany({
-      where: { player_id: playerId },
-      select: { tag_id: true, affinity_score: true, sample_size: true },
-    });
 
     let candidate = await this.queryCandidate(
       isExploration,
