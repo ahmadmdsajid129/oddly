@@ -9,6 +9,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
 import { getAuthAccount, clearAuthCookies } from "../auth/tokens.js";
+import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
 import { StreaksRepository } from "../db/streaks.repo.js";
 import { calculateStreak, calculateLongestStreak, getTwinDay } from "@oddly/shared";
 
@@ -287,13 +288,28 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
               longestStreak: z.number(),
               totalActiveDays: z.number(),
             }),
+            orbit_trials: z.array(z.any()),
+            orbit_trial_answers: z.array(z.any()),
+            bonus_answers: z.array(z.any()),
+            bonus_results: z.array(z.any()),
+            collector_badges: z.array(z.any()),
+            blocks: z.array(z.any()),
+            lane_history_signatures: z.array(z.any()),
+            reports: z.array(z.any()),
           }),
+          401: z.object({ ok: z.literal(false), error: z.string() }),
         },
       },
     },
     async (req, reply) => {
       const auth = await getAuthAccount(req);
-      const playerId = req.cookies.oddly_session || req.cookies.oddly_did;
+      const resolvedPlayer = await resolveAuthenticatedPlayer(req);
+      if (!auth?.accountId && !resolvedPlayer?.id) {
+        return reply.status(401).send({ ok: false, error: "UNAUTHORIZED" });
+      }
+
+      const playerIdSet = new Set<string>();
+      if (resolvedPlayer?.id) playerIdSet.add(resolvedPlayer.id);
 
       let accountData: {
         id: string;
@@ -318,55 +334,92 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
       };
 
       if (auth?.accountId) {
-        try {
-          const acc = await prisma.account.findUnique({
-            where: { id: auth.accountId },
-            include: {
-              players: {
-                include: {
-                  submissions: {
-                    include: { drop: true, oddnessScore: true },
-                  },
+        const acc = await prisma.account.findUnique({
+          where: { id: auth.accountId },
+          include: {
+            players: {
+              include: {
+                submissions: {
+                  include: { drop: true, oddnessScore: true },
                 },
               },
             },
-          });
+          },
+        });
 
-          if (acc) {
-            accountData = {
-              id: acc.id,
-              displayName: acc.display_name,
-              emailHash: acc.email_hash,
-              createdAt: acc.created_at.toISOString(),
-            };
+        if (acc) {
+          accountData = {
+            id: acc.id,
+            displayName: acc.display_name,
+            emailHash: acc.email_hash,
+            createdAt: acc.created_at.toISOString(),
+          };
 
-            for (const p of acc.players) {
-              for (const sub of p.submissions) {
-                submissions.push({
-                  id: sub.id,
-                  dropId: sub.drop_id,
-                  dropDate: sub.drop?.drop_date?.toISOString().slice(0, 10),
-                  completedAt: sub.submitted_at.toISOString(),
-                  percentile: sub.oddnessScore?.percentile,
-                  tier: sub.oddnessScore?.tier,
-                });
-              }
+          for (const p of acc.players) {
+            playerIdSet.add(p.id);
+            for (const sub of p.submissions) {
+              submissions.push({
+                id: sub.id,
+                dropId: sub.drop_id,
+                dropDate: sub.drop?.drop_date?.toISOString().slice(0, 10),
+                completedAt: sub.submitted_at.toISOString(),
+                percentile: sub.oddnessScore?.percentile,
+                tier: sub.oddnessScore?.tier,
+              });
             }
           }
-        } catch {
-          // offline mock
-          accountData = {
-            id: auth.accountId,
-            displayName: auth.displayName,
-            emailHash: auth.emailHash,
-            createdAt: new Date().toISOString(),
-          };
+        }
+      } else if (resolvedPlayer?.id) {
+        const subs = await prisma.submission.findMany({
+          where: { player_id: resolvedPlayer.id },
+          include: { drop: true, oddnessScore: true },
+        });
+        for (const sub of subs) {
+          submissions.push({
+            id: sub.id,
+            dropId: sub.drop_id,
+            dropDate: sub.drop?.drop_date?.toISOString().slice(0, 10),
+            completedAt: sub.submitted_at.toISOString(),
+            percentile: sub.oddnessScore?.percentile,
+            tier: sub.oddnessScore?.tier,
+          });
         }
       }
 
-      if (playerId) {
-        streakSummary = await StreaksRepository.getStreakSummary(playerId);
+      const playerIds = Array.from(playerIdSet);
+      if (playerIds.length > 0) {
+        streakSummary = await StreaksRepository.getStreakSummary(playerIds[0]!);
       }
+
+      const [
+        orbitTrials,
+        orbitTrialAnswers,
+        bonusAnswers,
+        bonusResults,
+        collectorBadges,
+        blocks,
+        laneHistorySignatures,
+        reports,
+      ] =
+        playerIds.length > 0
+          ? await Promise.all([
+              prisma.orbitTrial.findMany({ where: { started_by: { in: playerIds } } }),
+              prisma.orbitTrialAnswer.findMany({ where: { player_id: { in: playerIds } } }),
+              prisma.bonusAnswer.findMany({ where: { player_id: { in: playerIds } } }),
+              prisma.bonusResult.findMany({ where: { player_id: { in: playerIds } } }),
+              prisma.collectorBadge.findMany({ where: { player_id: { in: playerIds } } }),
+              prisma.block.findMany({
+                where: {
+                  OR: [{ blocker_id: { in: playerIds } }, { blocked_id: { in: playerIds } }],
+                },
+              }),
+              prisma.laneHistorySignature.findMany({
+                where: { player_id: { in: playerIds } },
+                select: { lane_id: true, days_active: true, updated_at: true },
+              }),
+              prisma.report.findMany({ where: { reporter_id: { in: playerIds } } }),
+            ])
+          : [[], [], [], [], [], [], [], []];
 
       return reply.send({
         ok: true,
@@ -379,13 +432,21 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
           longestStreak: streakSummary.longestStreak,
           totalActiveDays: streakSummary.totalActiveDays,
         },
+        orbit_trials: orbitTrials,
+        orbit_trial_answers: orbitTrialAnswers,
+        bonus_answers: bonusAnswers,
+        bonus_results: bonusResults,
+        collector_badges: collectorBadges,
+        blocks,
+        lane_history_signatures: laneHistorySignatures,
+        reports,
       });
     }
   );
 
   /**
    * DELETE /v1/me
-   * Right to erasure per DPDP Act: disassociates data and clears cookies (P8.06).
+   * Right to erasure per DPDP Act: deletes/anonymizes all player-scoped data and clears cookies (P8.06, D1.03).
    */
   app.delete(
     "/v1/me",
@@ -398,84 +459,130 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
             ok: z.boolean(),
             message: z.string(),
           }),
+          401: z.object({ ok: z.literal(false), error: z.string() }),
         },
       },
     },
     async (req, reply) => {
       const auth = await getAuthAccount(req);
-
-      if (auth?.accountId) {
-        try {
-          // Soft-delete account per DPDP retention schedule
-          await prisma.account.update({
-            where: { id: auth.accountId },
-            data: {
-              deleted_at: new Date(),
-              display_name: "Erased Player",
-              google_sub: `erased_${Date.now()}`,
-            },
-          });
-        } catch {
-          // Non-blocking in mock
-        }
+      const resolvedPlayer = await resolveAuthenticatedPlayer(req);
+      if (!auth?.accountId && !resolvedPlayer?.id) {
+        return reply.status(401).send({ ok: false, error: "UNAUTHORIZED" });
       }
 
-      const playerId = req.cookies.oddly_session;
-      if (playerId) {
-        try {
-          // DPDP Orbit Hook (Task P10A.09): Sever active orbits and expire pending keeps
-          await prisma.orbit.updateMany({
-            where: {
-              OR: [{ player_a_id: playerId }, { player_b_id: playerId }],
-              status: "active",
-            },
-            data: {
-              status: "ended",
-              ended_on: new Date(),
-              ended_by: "dpdp_erasure",
-            },
-          });
+      const playerIdSet = new Set<string>();
+      if (resolvedPlayer?.id) playerIdSet.add(resolvedPlayer.id);
+      if (auth?.accountId) {
+        const linkedPlayers = await prisma.player.findMany({
+          where: { account_id: auth.accountId },
+          select: { id: true },
+        });
+        for (const p of linkedPlayers) playerIdSet.add(p.id);
+      }
 
-          await prisma.twinKeep.updateMany({
-            where: {
-              OR: [{ from_player_id: playerId }, { to_player_id: playerId }],
-              status: "pending",
-            },
-            data: {
-              status: "expired",
-              decided_at: new Date(),
-            },
-          });
+      const playerIds = Array.from(playerIdSet);
 
-          await prisma.player.update({
-            where: { id: playerId },
-            data: {
-              account_id: null,
-              push_token_enc: null,
-            },
-          });
+      if (playerIds.length > 0) {
+        // 1. Orbits, Trials, Expressions, Telepathy, Keeps
+        const userOrbits = await prisma.orbit.findMany({
+          where: { OR: [{ player_a_id: { in: playerIds } }, { player_b_id: { in: playerIds } }] },
+          select: { id: true },
+        });
+        const orbitIds = userOrbits.map((o) => o.id);
 
-          // DPDP Signals Hook (P10F.08): Purge analytics_id, raw events, and consents on erasure
-          const aRec = await prisma.analyticsId.findUnique({
-            where: { player_id: playerId },
+        await prisma.orbitTrialAnswer.deleteMany({
+          where: { player_id: { in: playerIds } },
+        });
+        if (orbitIds.length > 0) {
+          await prisma.orbitTrial.deleteMany({
+            where: { OR: [{ started_by: { in: playerIds } }, { orbit_id: { in: orbitIds } }] },
           });
-          if (aRec) {
-            await prisma.eventRaw.deleteMany({
-              where: { analytics_id: aRec.analytics_id },
-            });
-            await prisma.playerTaste.deleteMany({
-              where: { player_id: playerId },
-            });
-            await prisma.analyticsId.delete({
-              where: { player_id: playerId },
-            });
-          }
-          await prisma.consent.deleteMany({
-            where: { player_id: playerId },
+          await prisma.orbitExpression.deleteMany({
+            where: { OR: [{ from_player_id: { in: playerIds } }, { orbit_id: { in: orbitIds } }] },
           });
-        } catch {
-          // Non-blocking in mock
+          await prisma.telepathyGuess.deleteMany({
+            where: { OR: [{ guesser_player_id: { in: playerIds } }, { orbit_id: { in: orbitIds } }] },
+          });
+          await prisma.orbitSubjectSync.deleteMany({
+            where: { orbit_id: { in: orbitIds } },
+          });
+        } else {
+          await prisma.orbitTrial.deleteMany({ where: { started_by: { in: playerIds } } });
+          await prisma.orbitExpression.deleteMany({ where: { from_player_id: { in: playerIds } } });
+          await prisma.telepathyGuess.deleteMany({ where: { guesser_player_id: { in: playerIds } } });
         }
+
+        await prisma.orbit.updateMany({
+          where: {
+            OR: [{ player_a_id: { in: playerIds } }, { player_b_id: { in: playerIds } }],
+            status: "active",
+          },
+          data: {
+            status: "ended",
+            ended_on: new Date(),
+            ended_by: "dpdp_erasure",
+          },
+        });
+        await prisma.twinKeep.deleteMany({
+          where: { OR: [{ from_player_id: { in: playerIds } }, { to_player_id: { in: playerIds } }] },
+        });
+
+        // 2. Bonus, Badges, Blocks, History Signatures, Reports, Say It
+        await prisma.bonusAnswer.deleteMany({ where: { player_id: { in: playerIds } } });
+        await prisma.bonusResult.deleteMany({ where: { player_id: { in: playerIds } } });
+        await prisma.bonusParticipant.deleteMany({ where: { player_id: { in: playerIds } } });
+        await prisma.collectorBadge.deleteMany({ where: { player_id: { in: playerIds } } });
+        await prisma.block.deleteMany({
+          where: { OR: [{ blocker_id: { in: playerIds } }, { blocked_id: { in: playerIds } }] },
+        });
+        await prisma.laneHistorySignature.deleteMany({ where: { player_id: { in: playerIds } } });
+        await prisma.report.deleteMany({ where: { reporter_id: { in: playerIds } } });
+        await prisma.answerText.deleteMany({ where: { player_id: { in: playerIds } } });
+        await prisma.textModerationStrike.deleteMany({ where: { player_id: { in: playerIds } } });
+
+        // 3. Core gameplay & analytics
+        await prisma.antiTwinResult.deleteMany({ where: { player_id: { in: playerIds } } });
+        await prisma.match.deleteMany({
+          where: { OR: [{ player_a_id: { in: playerIds } }, { player_b_id: { in: playerIds } }] },
+        });
+        await prisma.oddnessScore.deleteMany({
+          where: { submission: { player_id: { in: playerIds } } },
+        });
+        await prisma.submission.deleteMany({ where: { player_id: { in: playerIds } } });
+        await prisma.superTwinResult.deleteMany({
+          where: { OR: [{ player_a_id: { in: playerIds } }, { player_b_id: { in: playerIds } }] },
+        });
+        await prisma.consent.deleteMany({ where: { player_id: { in: playerIds } } });
+
+        const analyticsRows = await prisma.analyticsId.findMany({
+          where: { player_id: { in: playerIds } },
+          select: { analytics_id: true },
+        });
+        const analyticsIds = analyticsRows.map((a) => a.analytics_id);
+        if (analyticsIds.length > 0) {
+          await prisma.eventRaw.deleteMany({ where: { analytics_id: { in: analyticsIds } } });
+        }
+        await prisma.playerTaste.deleteMany({ where: { player_id: { in: playerIds } } });
+        await prisma.analyticsId.deleteMany({ where: { player_id: { in: playerIds } } });
+
+        await prisma.player.updateMany({
+          where: { id: { in: playerIds } },
+          data: {
+            account_id: null,
+            push_token_enc: null,
+          },
+        });
+      }
+
+      if (auth?.accountId) {
+        await prisma.account.update({
+          where: { id: auth.accountId },
+          data: {
+            deleted_at: new Date(),
+            display_name: "Erased Player",
+            google_sub: `erased_${Date.now()}_${auth.accountId.slice(0, 8)}`,
+          },
+        });
       }
 
       clearAuthCookies(reply);
