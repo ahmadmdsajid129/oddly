@@ -11,8 +11,9 @@ import { ArrowLeft, Share2, Users, Flame, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export interface OddnessData {
-  percentile: number;
+  percentile: number | null;
   tier: "Common" | "Uncommon" | "Rare" | "Mythic" | "Legendary";
+  is_early?: boolean;
   raw_score?: number;
   rarest_pick?: {
     prompt: string;
@@ -40,13 +41,15 @@ export function OddnessScreen({
 }: OddnessScreenProps) {
   const router = useRouter();
   const shouldReduceMotion = useReducedMotion();
-  const targetPercentile = Math.round(oddness.percentile);
+  const isEarly = Boolean(oddness.is_early) || oddness.percentile === null;
+  const targetPercentile = oddness.percentile !== null ? Math.round(oddness.percentile) : 0;
   const [displayPercentile, setDisplayPercentile] = useState<number>(
-    shouldReduceMotion ? targetPercentile : 0
+    shouldReduceMotion || isEarly ? targetPercentile : 0
   );
 
   // Animate percentile count-up
   useEffect(() => {
+    if (isEarly) return;
     if (shouldReduceMotion) {
       setDisplayPercentile(targetPercentile);
       return;
@@ -70,7 +73,7 @@ export function OddnessScreen({
     }, 35);
 
     return () => clearInterval(interval);
-  }, [targetPercentile, shouldReduceMotion]);
+  }, [targetPercentile, shouldReduceMotion, isEarly]);
 
   const rarestPick = oddness.rarest_pick ?? null;
 
@@ -83,7 +86,9 @@ export function OddnessScreen({
 
       {/* Screen Reader Summary */}
       <div aria-live="polite" className="sr-only">
-        Oddness Score: Rarer than {targetPercentile}% of today&apos;s players. Tier: {oddness.tier}.
+        {isEarly
+          ? `Oddness Score: Early. Tier: ${oddness.tier}.`
+          : `Oddness Score: Rarer than ${targetPercentile}% of today's players. Tier: ${oddness.tier}.`}
       </div>
 
       {/* Top Header Bar */}
@@ -125,14 +130,30 @@ export function OddnessScreen({
 
         {/* Big Percentile Display */}
         <div className="space-y-2">
-          <div
-            className="font-display text-6xl sm:text-7xl font-extrabold text-ink tracking-tight tabular-nums"
-          >
-            {displayPercentile}%
-          </div>
-          <p className="text-body font-body text-muted max-w-xs mx-auto">
-            Rarer than <strong className="text-ink font-bold">{targetPercentile}%</strong> of today&apos;s players worldwide.
-          </p>
+          {isEarly ? (
+            <>
+              <div
+                data-testid="oddness-early-label"
+                className="font-display text-5xl sm:text-6xl font-extrabold text-ink tracking-tight"
+              >
+                Early
+              </div>
+              <p className="text-body font-body text-muted max-w-xs mx-auto">
+                Collecting oddness scores — check back once 30+ players join this lane today.
+              </p>
+            </>
+          ) : (
+            <>
+              <div
+                className="font-display text-6xl sm:text-7xl font-extrabold text-ink tracking-tight tabular-nums"
+              >
+                {displayPercentile}%
+              </div>
+              <p className="text-body font-body text-muted max-w-xs mx-auto">
+                Rarer than <strong className="text-ink font-bold">{targetPercentile}%</strong> of today&apos;s players worldwide.
+              </p>
+            </>
+          )}
         </div>
 
         {/* Rarest Pick Card - Section 4: paper, outline 2.5px solid ink, shadow-sticker */}
