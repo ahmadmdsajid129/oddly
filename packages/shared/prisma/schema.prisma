@@ -1509,6 +1509,47 @@ model AuditLog {
 }
 
 // ---------------------------------------------------------------------------
+// 69. answer_text — Say It free-text answers (Stage L6 / P10Q.01, Gate G4)
+// ---------------------------------------------------------------------------
+model AnswerText {
+  id            String   @id @default(uuid())
+  submission_id String
+  player_id     String
+  question_id   String
+  lane_id       String?
+  drop_date     DateTime @db.Date
+  raw_text      String?  @db.VarChar(80)
+  embedding     Bytes?
+  archetype_key String?  @db.VarChar(40)
+  confidence    Float?
+  purge_raw_at  DateTime
+  purge_all_at  DateTime
+  created_at    DateTime @default(now())
+
+  @@unique([player_id, question_id, drop_date])
+  @@index([purge_raw_at])
+  @@index([purge_all_at])
+  @@index([lane_id, drop_date])
+  @@index([player_id])
+  @@map("answer_text")
+}
+
+// ---------------------------------------------------------------------------
+// 70. text_moderation_strikes — 3 strikes in 24h -> 7-day text cooldown (P10Q.02)
+// ---------------------------------------------------------------------------
+model TextModerationStrike {
+  id                String    @id @default(uuid())
+  player_id         String    @unique
+  strikes_24h       Int       @default(0)
+  window_started_at DateTime  @default(now())
+  cooldown_until    DateTime?
+  updated_at        DateTime  @default(now()) @updatedAt
+
+  @@index([cooldown_until])
+  @@map("text_moderation_strikes")
+}
+
+// ---------------------------------------------------------------------------
 // 67. text_archetypes — 8 closed non-evaluative behavioral style archetypes (Stage L5 / P10P.01)
 // ---------------------------------------------------------------------------
 model TextArchetype {
