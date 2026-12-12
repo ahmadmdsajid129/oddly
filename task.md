@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 61%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 62%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
-| **Total Tasks Tracked**         | 468 tasks across 45 phases (432 active + 36 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 264 tasks                                                                        |
+| **Total Tasks Tracked**         | 468 tasks across 45 phases (441 active + 27 parked/roadmap `[-]`)                |
+| **Completed Tasks (`DONE`)**    | 273 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 16 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 204 tasks not done (152 `[ ]` TODO + 16 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 195 tasks not done (152 `[ ]` TODO + 16 `[~]` IN PROGRESS + 27 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-264
+273
 16
 152
-36
-Active total = 264 + 16 + 152 = 432 (264/432 = 61.1%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
+27
+Active total = 273 + 16 + 152 = 441 (273/441 = 61.9%). Parked (10H, 10J, 10K = 19) + Roadmap (Phase R = 8) = 27 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -82,7 +82,7 @@ Active total = 264 + 16 + 152 = 432 (264/432 = 61.1%). Parked (10G, 10H, 10J, 10
 | **Phase 10D**| Anti-Twin, Share Faces & Verification Gate  | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage F4              |
 | **Phase 10E**| Meme Questions & Themed Drops               | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M1 (after F4)   |
 | **Phase 10F**| Signals Foundation                          | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage M2 (after M1)   |
-| **Phase 10G**| Meme Lab (User Captions & Moderation Queue) | Medium   | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 9 (parked)     | Stage M3 (flag OFF, not v1) |
+| **Phase 10G**| Meme Lab (User Captions & Moderation Queue) | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M3 (v1 Founder-approved 2026-12-12) |
 | **Phase 10H**| Insights Engine (Statistics Only)           | Medium   | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 9 (parked)     | Stage M4 (flag OFF, not v1) |
 | **Phase 10I**| Taste Dimension & Recognition (Badges)      | Medium   | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75%` | 6 / 8              | Stage M5/M6           |
 | **Phase 10J**| ML Ranker for Optional Surfaces             | Low      | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 5 (parked)     | Stage M7 (flag OFF, not v1) |
@@ -485,21 +485,21 @@ _Status: COMPLETE | Target: Consents table, Settings toggles, `/v1/events` endpo
 
 ---
 
-### Phase 10G: Meme Lab (User Captions & Moderation Queue) (Stage M3 — PARKED)
+### Phase 10G: Meme Lab (User Captions & Moderation Queue) (Stage M3)
 
-_Status: PARKED — code exists, flag must stay OFF, not v1. (Excluded from v1 completion %.)_
+_Status: COMPLETE (Promoted to v1 by Founder 2026-12-12) | Target: User caption submissions, moderation queue API, Meme Corner rating, Wilson scoring, 80/20 exposure engine, banded O(L*k) dedup, `/memes/new` UI._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
-| `[-] P10G.01` | Database migrations: `meme_submissions`, `meme_ratings`, `meme_stats`, `meme_exposures`, `moderation_actions` | 🟠 High      | ⏸️ PARKED       | P10F.01 | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10G.02` | Implement Meme Lab submission API: `POST /v1/memes/submissions` (Turnstile, duplicate check, 100 char limit) | 🟠 High      | ⏸️ PARKED       | P10G.01 | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10G.03` | Build caption composer UI (`/memes/new`) with template carousel and live character counter                 | 🟠 High      | ⏸️ PARKED       | P10G.02        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10G.04` | Build post-drop Meme Corner card with "Funny" and "Not for me" reaction buttons                             | 🟡 Medium    | ⏸️ PARKED       | P10G.01        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10G.05` | Build rating ingestion API `POST /v1/memes/:id/rating` and Wilson score lower bound calculation worker      | 🟠 High      | ⏸️ PARKED       | P10G.04        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10G.06` | Build exposure engine: 20% exploration traffic, freshness retirement, and diversity caps                    | 🟠 High      | ⏸️ PARKED       | P10G.05        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10G.07` | Implement Drop candidate list generation in Mission Control with two-person approval workflow               | 🟠 High      | ⏸️ PARKED       | P10G.05, P11.05| Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10G.08` | Implement creator delete flow (`DELETE /v1/memes/:id`) and moderation takedown actions                     | 🔴 Critical  | ⏸️ PARKED       | P10G.01        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10G.09` | Author automated abuse-case tests: rating brigading, sockpuppets, rate limits, and Turnstile bypass        | 🔴 Critical  | ⏸️ PARKED       | P10G.02, P10G.05| Agent| —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[x] P10G.01` | Database migrations: `meme_submissions`, `meme_ratings`, `meme_stats`, `meme_exposures`, `moderation_actions` | 🟠 High      | ✅ DONE         | P10F.01 | Agent | 2026-12-12 | Migration 007 applied & verified |
+| `[x] P10G.02` | Implement Meme Lab submission API: `POST /v1/memes/submissions` (Turnstile, duplicate check, 100 char limit) | 🟠 High      | ✅ DONE         | P10G.01 | Agent | 2026-12-12 | Banded 1D Levenshtein `O(L*k)` + L1 char-freq pruning; `memes.integration.test.ts` (17/17) passing |
+| `[x] P10G.03` | Build caption composer UI (`/memes/new`) with template carousel and live character counter                 | 🟠 High      | ✅ DONE         | P10G.02        | Agent | 2026-12-12 | Full Create / Rate / My Memes UI at `/memes/new` linked from home footer; `meme-composer.test.ts` (9/9) passing |
+| `[x] P10G.04` | Build post-drop Meme Corner card with "Funny" and "Not for me" reaction buttons                             | 🟡 Medium    | ✅ DONE         | P10G.01        | Agent | 2026-12-12 | `MemeCornerCard` embedded in `/memes/new` Rate tab; `meme-corner.test.ts` (5/5) passing |
+| `[x] P10G.05` | Build rating ingestion API `POST /v1/memes/:id/rating` and Wilson score lower bound calculation worker      | 🟠 High      | ✅ DONE         | P10G.04        | Agent | 2026-12-12 | `wilson-scoring.test.ts` (3/3) & `memes.test.ts` (13/13) passing |
+| `[x] P10G.06` | Build exposure engine: 20% exploration traffic, freshness retirement, and diversity caps                    | 🟠 High      | ✅ DONE         | P10G.05        | Agent | 2026-12-12 | Parallelized `Promise.all` queries in `memes.repo.ts`; `memes-exposure.integration.test.ts` (7/7) passing |
+| `[x] P10G.07` | Implement Drop candidate list generation in Mission Control with two-person approval workflow               | 🟠 High      | ✅ DONE         | P10G.05, P11.05| Agent | 2026-12-12 | `memes-candidate.integration.test.ts` (7/7) passing |
+| `[x] P10G.08` | Implement creator delete flow (`DELETE /v1/memes/:id`) and moderation takedown actions                     | 🔴 Critical  | ✅ DONE         | P10G.01        | Agent | 2026-12-12 | `memes-takedown.integration.test.ts` (7/7) passing |
+| `[x] P10G.09` | Author automated abuse-case tests: rating brigading, sockpuppets, rate limits, and Turnstile bypass        | 🔴 Critical  | ✅ DONE         | P10G.02, P10G.05| Agent| 2026-12-12 | `memes-abuse.integration.test.ts` (11/11) passing |
 
 ---
 
