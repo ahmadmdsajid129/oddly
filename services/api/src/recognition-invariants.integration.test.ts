@@ -86,6 +86,7 @@ describe("Stage M5 & M6: Recognition & Subject Sync Invariant Integration Tests"
     await prisma.orbit.create({
       data: {
         id: orbitId,
+        lane_id: EVERYDAY_LANE_ID,
         player_a_id: pA,
         player_b_id: pB,
         status: "active",
@@ -132,6 +133,7 @@ describe("Stage M5 & M6: Recognition & Subject Sync Invariant Integration Tests"
           player_id: playerAId,
           drop_id: testDropId,
           drop_date: testDropDate,
+          lane_id: EVERYDAY_LANE_ID,
           request_id: `req_a_${submissionAId}`,
           answers: [],
         },
@@ -140,6 +142,7 @@ describe("Stage M5 & M6: Recognition & Subject Sync Invariant Integration Tests"
           player_id: playerBId,
           drop_id: testDropId,
           drop_date: testDropDate,
+          lane_id: EVERYDAY_LANE_ID,
           request_id: `req_b_${submissionBId}`,
           answers: [],
         },
@@ -161,6 +164,7 @@ describe("Stage M5 & M6: Recognition & Subject Sync Invariant Integration Tests"
         data: {
           id: qId,
           drop_id: testDropId,
+          lane_id: EVERYDAY_LANE_ID,
           position: basePosition + i,
           type: "text",
           payload: { prompt: `Humour Question ${i}` },
@@ -205,6 +209,7 @@ describe("Stage M5 & M6: Recognition & Subject Sync Invariant Integration Tests"
         data: {
           id: qId,
           drop_id: testDropId,
+          lane_id: EVERYDAY_LANE_ID,
           position: basePosition + 5 + i,
           type: "text",
           payload: { prompt: `Food Question ${i}` },
@@ -400,7 +405,7 @@ describe("Stage M5 & M6: Recognition & Subject Sync Invariant Integration Tests"
     expect(body.current_week).not.toHaveProperty("leaderboard_position");
   });
 
-  it("GET /v1/badges/mine returns earned creator recognition badges for player", async () => {
+  it("GET /v1/badges/mine returns 404 FEATURE_DISABLED (creator badges superseded by collector badges in v1)", async () => {
     const res = await server.inject({
       method: "GET",
       url: "/v1/badges/mine",
@@ -409,15 +414,10 @@ describe("Stage M5 & M6: Recognition & Subject Sync Invariant Integration Tests"
       },
     });
 
-    expect(res.statusCode).toBe(200);
+    expect(res.statusCode).toBe(404);
     const body = JSON.parse(res.body);
-    expect(body.ok).toBe(true);
-    expect(body.badges.length).toBeGreaterThanOrEqual(1);
-
-    const badge = body.badges.find((b: { id: string }) => b.id === badgeAwardId);
-    expect(badge).toBeDefined();
-    expect(badge.badge.key).toBe("certified_wit");
-    expect(badge.badge.name_i18n.en).toBe("Certified Wit");
+    expect(body.ok).toBe(false);
+    expect(body.error).toBe("FEATURE_DISABLED");
   });
 
   it("GET /v1/cards/achievement/:badgeId renders valid PNG with macro-region privacy guard", async () => {
