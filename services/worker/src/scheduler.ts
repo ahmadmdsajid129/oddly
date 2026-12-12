@@ -88,6 +88,16 @@ export class DailyScheduler {
         cron: this.timelineConfig.recapCron,
         description: "07:05 IST: Recap generation and push delivery (P10V.12)",
       },
+      {
+        name: "globe-aggregation",
+        cron: this.timelineConfig.pairingCron,
+        description: "5-min sweep: Aggregate coarse k>=20 Globe arcs (P10V.17)",
+      },
+      {
+        name: "bonus-close",
+        cron: "1 1 * * *",
+        description: "07:01 IST: Close open Bonus Rounds and compute additive results (P10V.18)",
+      },
     ];
   }
 

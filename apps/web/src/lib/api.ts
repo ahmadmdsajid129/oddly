@@ -137,6 +137,15 @@ export const api = {
     exportData: () => rawClient.exportData(),
     deleteAccount: () => rawClient.deleteAccount(),
     getStreaks: () => rawClient.getStreaks(),
+    collectorBadges: () => rawClient.getCollectorBadges(),
+    shareCollectorBadge: (id: string) => rawClient.shareCollectorBadge(id),
+    superTwin: (date?: string) => rawClient.getSuperTwin(date),
+  },
+  bonus: {
+    get: (dropId: string) => rawClient.getBonusRound(dropId),
+    submitAnswers: (roundId: string, answers: Record<string, string>) =>
+      rawClient.submitBonusAnswers(roundId, answers),
+    getResult: (roundId: string) => rawClient.getBonusResult(roundId),
   },
   reports: {
     submit: (data: Parameters<typeof rawClient.submitReport>[0]) =>
@@ -152,6 +161,14 @@ export const api = {
     list: () => rawClient.getOrbits(),
     get: (id: string) => rawClient.getOrbit(id),
     subjectSync: (id: string) => rawClient.getOrbitSubjectSync(id),
+    getDoors: (id: string) => rawClient.getOrbitDoors(id),
+    startTrial: (id: string) => rawClient.startOrbitTrial(id),
+    submitTrialAnswers: (
+      id: string,
+      answers: Array<{ prompt_id: string; choice: string }>,
+      trialId?: string
+    ) => rawClient.submitOrbitTrialAnswers(id, answers, trialId),
+    confirmChat: (id: string) => rawClient.confirmChat(id),
     express: (id: string, expressionKey: string) =>
       rawClient.sendOrbitExpression(id, expressionKey),
     end: (id: string) => rawClient.endOrbit(id),

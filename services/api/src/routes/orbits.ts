@@ -18,6 +18,12 @@ import { DegradationManager } from "../resilience/degradation.js";
 import { sendOrbitNotification } from "../notifications/orbit-push.js";
 import { getOrbitConfig } from "../config/orbit.config.js";
 import { prisma } from "../db/client.js";
+import {
+  DEFAULT_TRIAL_PROMPTS,
+  scoreDuoTrial,
+  transitionChatConfirm,
+  calculateSyncScore,
+} from "@oddly/shared";
 
 export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
   /**
@@ -520,6 +526,610 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
         status: "ended",
         audit_id: `audit_sever_${Date.now()}`,
         message: "Orbit successfully severed by administrator.",
+      });
+    }
+  );
+
+  /**
+   * GET /v1/orbits/:id/doors
+   * Server evaluation of Three Doors and chat unlock state.
+   */
+  app.get<{
+    Params: { id: string };
+  }>(
+    "/v1/orbits/:id/doors",
+    {
+      schema: {
+        tags: ["Orbit"],
+        summary: "Get Three Doors evaluation and chat unlock state",
+        params: z.object({ id: z.string() }),
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            orbit_id: z.string(),
+            doors: z.object({
+              trial: z.object({
+                status: z.enum(["idle", "in_progress", "passed", "failed", "cooldown"]),
+                attempt_number: z.number(),
+                pass_mark: z.number(),
+                prompts: z.array(
+                  z.object({
+                    id: z.string(),
+                    prompt_text: z.string(),
+                    option_a: z.string(),
+                    option_b: z.string(),
+                    category: z.string(),
+                  })
+                ),
+                my_answers_count: z.number(),
+                partner_answered: z.boolean(),
+                passed: z.boolean(),
+                cooldown_until: z.string().nullable(),
+              }),
+              streak: z.object({
+                passed: z.boolean(),
+                current: z.number(),
+                required: z.number(),
+              }),
+              sync: z.object({
+                passed: z.boolean(),
+                current: z.number(),
+                rounds: z.number(),
+                required_score: z.number(),
+                required_rounds: z.number(),
+              }),
+            }),
+            is_unlocked: z.boolean(),
+            unlocked_by: z.string().nullable(),
+            chat_state: z.string(),
+            i_have_confirmed: z.boolean(),
+            can_chat: z.boolean(),
+          }),
+          401: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+          404: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+        },
+      },
+    },
+    async (req, reply) => {
+      const player = await resolveAuthenticatedPlayer(req);
+      if (!player) {
+        return reply.status(401).send({
+          ok: false,
+          error: "UNAUTHORIZED",
+          message: "Authentication required to view doors.",
+        });
+      }
+
+      const { id } = req.params;
+      const orbit = await OrbitsRepository.getOrbitForPlayer(id, player.id);
+      if (!orbit) {
+        return reply.status(404).send({
+          ok: false,
+          error: "ORBIT_NOT_FOUND",
+          message: "Orbit not found or access denied.",
+        });
+      }
+
+      const partnerId = orbit.player_a_id === player.id ? orbit.player_b_id : orbit.player_a_id;
+
+      // 1. Evaluate Door 2: Co-Streak (>= 3)
+      const streakPassed = orbit.co_streak_current >= 3;
+
+      // 2. Evaluate Door 3: Sync Score (>= 60% over 5 rounds)
+      const allGuesses = await prisma.telepathyGuess.findMany({
+        where: { orbit_id: orbit.id, guesser_player_id: player.id },
+        select: { hit: true, baseline_p: true },
+      });
+      const syncSummary = calculateSyncScore(
+        allGuesses.map((g) => ({ hit: g.hit, baseline_p: g.baseline_p })),
+        5
+      );
+      const syncScorePct = Math.round((syncSummary.sync_score ?? 0) * 100);
+      const syncPassed = syncSummary.total_rounds >= 5 && (syncSummary.sync_score ?? 0) >= 0.60;
+
+      // 3. Evaluate Door 1: Duo Trial
+      const trials = await prisma.orbitTrial.findMany({
+        where: { orbit_id: orbit.id },
+        orderBy: { attempt_number: "desc" },
+        include: { answers: true },
+      });
+
+      const failedAttemptsCount = trials.filter((t) => t.status === "completed" && t.passed === false).length;
+      const currentPassMark = Math.max(3, 5 - failedAttemptsCount);
+
+      const latestTrial = trials[0];
+      let trialStatus: "idle" | "in_progress" | "passed" | "failed" | "cooldown" = "idle";
+      let trialPassed = false;
+      let myAnswersCount = 0;
+      let partnerAnswered = false;
+      let cooldownUntil: string | null = null;
+
+      if (latestTrial) {
+        if (latestTrial.passed === true) {
+          trialStatus = "passed";
+          trialPassed = true;
+        } else if (latestTrial.status === "completed" && latestTrial.passed === false) {
+          // Check 10-minute cooldown
+          const cooldownEnd = new Date(latestTrial.started_at.getTime() + 10 * 60 * 1000);
+          if (new Date() < cooldownEnd) {
+            trialStatus = "cooldown";
+            cooldownUntil = cooldownEnd.toISOString();
+          } else {
+            trialStatus = "failed";
+          }
+        } else if (latestTrial.status === "pending") {
+          // Check if 24h window expired
+          if (new Date() > latestTrial.window_ends_at) {
+            trialStatus = "failed";
+          } else {
+            trialStatus = "in_progress";
+            const myAns = latestTrial.answers.filter((a) => a.player_id === player.id);
+            const partnerAns = latestTrial.answers.filter((a) => a.player_id === partnerId);
+            myAnswersCount = myAns.length;
+            partnerAnswered = partnerAns.length === DEFAULT_TRIAL_PROMPTS.length;
+          }
+        }
+      }
+
+      // Check if unlocked by any door
+      const isUnlocked = orbit.unlock_state === "unlocked" || trialPassed || streakPassed || syncPassed;
+      let unlockedBy = orbit.unlocked_by;
+
+      if (!unlockedBy && isUnlocked) {
+        if (trialPassed) unlockedBy = "trial";
+        else if (streakPassed) unlockedBy = "streak";
+        else if (syncPassed) unlockedBy = "sync";
+
+        // Update database if state changed
+        await prisma.orbit.update({
+          where: { id: orbit.id },
+          data: {
+            unlock_state: "unlocked",
+            unlocked_by: unlockedBy,
+            unlocked_at: orbit.unlocked_at ?? new Date(),
+          },
+        });
+      }
+
+      const iHaveConfirmed =
+        orbit.chat_state === "chat_ready" ||
+        (orbit.chat_state === "pending_confirm" && orbit.consent_player_id === player.id);
+
+      return reply.send({
+        ok: true,
+        orbit_id: orbit.id,
+        doors: {
+          trial: {
+            status: trialStatus,
+            attempt_number: latestTrial ? latestTrial.attempt_number : 1,
+            pass_mark: latestTrial ? latestTrial.pass_mark : currentPassMark,
+            prompts: DEFAULT_TRIAL_PROMPTS as any,
+            my_answers_count: myAnswersCount,
+            partner_answered: partnerAnswered,
+            passed: trialPassed,
+            cooldown_until: cooldownUntil,
+          },
+          streak: {
+            passed: streakPassed,
+            current: orbit.co_streak_current,
+            required: 3,
+          },
+          sync: {
+            passed: syncPassed,
+            current: syncScorePct,
+            rounds: syncSummary.total_rounds,
+            required_score: 60,
+            required_rounds: 5,
+          },
+        },
+        is_unlocked: isUnlocked,
+        unlocked_by: unlockedBy,
+        chat_state: orbit.chat_state,
+        i_have_confirmed: iHaveConfirmed,
+        can_chat: orbit.chat_state === "chat_ready",
+      });
+    }
+  );
+
+  /**
+   * POST /v1/orbits/:id/doors/trial/start
+   * Start a new Duo Trial attempt (Door 1).
+   */
+  app.post<{
+    Params: { id: string };
+  }>(
+    "/v1/orbits/:id/doors/trial/start",
+    {
+      schema: {
+        tags: ["Orbit"],
+        summary: "Start a Duo Trial attempt",
+        params: z.object({ id: z.string() }),
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            trial_id: z.string(),
+            attempt_number: z.number(),
+            pass_mark: z.number(),
+            window_ends_at: z.string(),
+            prompts: z.array(
+              z.object({
+                id: z.string(),
+                prompt_text: z.string(),
+                option_a: z.string(),
+                option_b: z.string(),
+                category: z.string(),
+              })
+            ),
+          }),
+          400: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+          401: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+          404: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+        },
+      },
+    },
+    async (req, reply) => {
+      const player = await resolveAuthenticatedPlayer(req);
+      if (!player) {
+        return reply.status(401).send({
+          ok: false,
+          error: "UNAUTHORIZED",
+          message: "Authentication required to start Duo Trial.",
+        });
+      }
+
+      const { id } = req.params;
+      const orbit = await OrbitsRepository.getOrbitForPlayer(id, player.id);
+      if (!orbit || orbit.status !== "active") {
+        return reply.status(404).send({
+          ok: false,
+          error: "ORBIT_NOT_FOUND",
+          message: "Active orbit not found.",
+        });
+      }
+
+      // Check existing trials
+      const trials = await prisma.orbitTrial.findMany({
+        where: { orbit_id: orbit.id },
+        orderBy: { attempt_number: "desc" },
+      });
+
+      const failedCount = trials.filter((t) => t.status === "completed" && t.passed === false).length;
+      const passMark = Math.max(3, 5 - failedCount);
+
+      const latest = trials[0];
+      if (latest) {
+        if (latest.passed) {
+          return reply.status(400).send({
+            ok: false,
+            error: "TRIAL_ALREADY_PASSED",
+            message: "Duo Trial is already passed.",
+          });
+        }
+        if (latest.status === "pending" && new Date() < latest.window_ends_at) {
+          return reply.send({
+            ok: true,
+            trial_id: latest.id,
+            attempt_number: latest.attempt_number,
+            pass_mark: latest.pass_mark,
+            window_ends_at: latest.window_ends_at.toISOString(),
+            prompts: DEFAULT_TRIAL_PROMPTS as any,
+          });
+        }
+        // If previous failed, check 10-minute cooldown
+        const cooldownEnd = new Date(latest.started_at.getTime() + 10 * 60 * 1000);
+        if (new Date() < cooldownEnd) {
+          return reply.status(400).send({
+            ok: false,
+            error: "COOLDOWN_ACTIVE",
+            message: `Trial cooldown active until ${cooldownEnd.toISOString()}`,
+          });
+        }
+      }
+
+      const nextAttempt = latest ? latest.attempt_number + 1 : 1;
+      const windowEndsAt = new Date(Date.now() + 24 * 3600 * 1000);
+
+      const trial = await prisma.orbitTrial.create({
+        data: {
+          orbit_id: orbit.id,
+          attempt_number: nextAttempt,
+          started_by: player.id,
+          window_ends_at: windowEndsAt,
+          status: "pending",
+          pass_mark: passMark,
+        },
+      });
+
+      return reply.send({
+        ok: true,
+        trial_id: trial.id,
+        attempt_number: trial.attempt_number,
+        pass_mark: trial.pass_mark,
+        window_ends_at: trial.window_ends_at.toISOString(),
+        prompts: DEFAULT_TRIAL_PROMPTS as any,
+      });
+    }
+  );
+
+  /**
+   * POST /v1/orbits/:id/doors/trial/answers
+   * Submit Duo Trial answers for scoring on the server.
+   */
+  app.post<{
+    Params: { id: string };
+    Body: {
+      trial_id?: string;
+      answers: Array<{ prompt_id: string; choice: string }>;
+    };
+  }>(
+    "/v1/orbits/:id/doors/trial/answers",
+    {
+      schema: {
+        tags: ["Orbit"],
+        summary: "Submit answers for Duo Trial",
+        params: z.object({ id: z.string() }),
+        body: z.object({
+          trial_id: z.string().optional(),
+          answers: z.array(
+            z.object({
+              prompt_id: z.string(),
+              choice: z.string(),
+            })
+          ),
+        }),
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            trial_id: z.string(),
+            answers_saved: z.number(),
+            both_completed: z.boolean(),
+            passed: z.boolean().nullable(),
+            matches: z.number().nullable(),
+            pass_mark: z.number(),
+            is_unlocked: z.boolean(),
+          }),
+          400: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+          401: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+          404: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+        },
+      },
+    },
+    async (req, reply) => {
+      const player = await resolveAuthenticatedPlayer(req);
+      if (!player) {
+        return reply.status(401).send({
+          ok: false,
+          error: "UNAUTHORIZED",
+          message: "Authentication required to submit answers.",
+        });
+      }
+
+      const { id } = req.params;
+      const orbit = await OrbitsRepository.getOrbitForPlayer(id, player.id);
+      if (!orbit || orbit.status !== "active") {
+        return reply.status(404).send({
+          ok: false,
+          error: "ORBIT_NOT_FOUND",
+          message: "Active orbit not found.",
+        });
+      }
+
+      const partnerId = orbit.player_a_id === player.id ? orbit.player_b_id : orbit.player_a_id;
+
+      let trial = req.body.trial_id
+        ? await prisma.orbitTrial.findUnique({
+            where: { id: req.body.trial_id },
+            include: { answers: true },
+          })
+        : await prisma.orbitTrial.findFirst({
+            where: { orbit_id: orbit.id, status: "pending" },
+            orderBy: { attempt_number: "desc" },
+            include: { answers: true },
+          });
+
+      if (!trial || trial.orbit_id !== orbit.id) {
+        return reply.status(404).send({
+          ok: false,
+          error: "TRIAL_NOT_FOUND",
+          message: "Active Duo Trial not found. Start one first.",
+        });
+      }
+
+      if (new Date() > trial.window_ends_at) {
+        await prisma.orbitTrial.update({
+          where: { id: trial.id },
+          data: { status: "expired" },
+        });
+        return reply.status(400).send({
+          ok: false,
+          error: "TRIAL_EXPIRED",
+          message: "Trial 24h window has expired.",
+        });
+      }
+
+      // Upsert caller's answers
+      for (const ans of req.body.answers) {
+        await prisma.orbitTrialAnswer.upsert({
+          where: {
+            trial_id_player_id_prompt_id: {
+              trial_id: trial.id,
+              player_id: player.id,
+              prompt_id: ans.prompt_id,
+            },
+          },
+          update: { choice: ans.choice },
+          create: {
+            trial_id: trial.id,
+            player_id: player.id,
+            prompt_id: ans.prompt_id,
+            choice: ans.choice,
+          },
+        });
+      }
+
+      const allAnswers = await prisma.orbitTrialAnswer.findMany({
+        where: { trial_id: trial.id },
+      });
+
+      const myAnswers = allAnswers.filter((a) => a.player_id === player.id);
+      const partnerAnswers = allAnswers.filter((a) => a.player_id === partnerId);
+
+      const bothCompleted =
+        myAnswers.length === DEFAULT_TRIAL_PROMPTS.length &&
+        partnerAnswers.length === DEFAULT_TRIAL_PROMPTS.length;
+
+      let passed: boolean | null = null;
+      let matches: number | null = null;
+      let isUnlocked = orbit.unlock_state === "unlocked";
+
+      if (bothCompleted) {
+        // Scored on the server (Rule 39 / product §0.5)
+        const scoreResult = scoreDuoTrial(
+          myAnswers.map((a) => ({ prompt_id: a.prompt_id, choice: a.choice })),
+          partnerAnswers.map((a) => ({ prompt_id: a.prompt_id, choice: a.choice })),
+          trial.pass_mark
+        );
+
+        passed = scoreResult.passed;
+        matches = scoreResult.matches;
+
+        await prisma.orbitTrial.update({
+          where: { id: trial.id },
+          data: {
+            status: "completed",
+            passed,
+            score: matches,
+          },
+        });
+
+        if (passed) {
+          isUnlocked = true;
+          await prisma.orbit.update({
+            where: { id: orbit.id },
+            data: {
+              unlock_state: "unlocked",
+              unlocked_by: "trial",
+              unlocked_at: new Date(),
+            },
+          });
+        }
+      }
+
+      return reply.send({
+        ok: true,
+        trial_id: trial.id,
+        answers_saved: req.body.answers.length,
+        both_completed: bothCompleted,
+        passed,
+        matches,
+        pass_mark: trial.pass_mark,
+        is_unlocked: isUnlocked,
+      });
+    }
+  );
+
+  /**
+   * POST /v1/orbits/:id/doors/confirm
+   * Both-confirm transition to chat_ready (terminal state).
+   */
+  app.post<{
+    Params: { id: string };
+  }>(
+    "/v1/orbits/:id/doors/confirm",
+    {
+      schema: {
+        tags: ["Orbit"],
+        summary: "Confirm desire to start chatting",
+        params: z.object({ id: z.string() }),
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            chat_state: z.string(),
+            is_ready: z.boolean(),
+            already_confirmed: z.boolean().optional(),
+          }),
+          400: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+          401: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+          404: z.object({ ok: z.boolean(), error: z.string(), message: z.string() }),
+        },
+      },
+    },
+    async (req, reply) => {
+      const player = await resolveAuthenticatedPlayer(req);
+      if (!player) {
+        return reply.status(401).send({
+          ok: false,
+          error: "UNAUTHORIZED",
+          message: "Authentication required to confirm chat.",
+        });
+      }
+
+      const { id } = req.params;
+      const orbit = await OrbitsRepository.getOrbitForPlayer(id, player.id);
+      if (!orbit || orbit.status !== "active") {
+        return reply.status(404).send({
+          ok: false,
+          error: "ORBIT_NOT_FOUND",
+          message: "Active orbit not found.",
+        });
+      }
+
+      let unlockState = orbit.unlock_state;
+      if (unlockState !== "unlocked") {
+        if (orbit.co_streak_current >= 3) {
+          unlockState = "unlocked";
+          await prisma.orbit.update({
+            where: { id: orbit.id },
+            data: { unlock_state: "unlocked", unlocked_by: "streak", unlocked_at: new Date() },
+          });
+        } else {
+          const allGuesses = await prisma.telepathyGuess.findMany({
+            where: { orbit_id: orbit.id, guesser_player_id: player.id },
+            select: { hit: true, baseline_p: true },
+          });
+          const syncSummary = calculateSyncScore(
+            allGuesses.map((g) => ({ hit: g.hit, baseline_p: g.baseline_p })),
+            5
+          );
+          if (syncSummary.total_rounds >= 5 && (syncSummary.sync_score ?? 0) >= 0.60) {
+            unlockState = "unlocked";
+            await prisma.orbit.update({
+              where: { id: orbit.id },
+              data: { unlock_state: "unlocked", unlocked_by: "sync", unlocked_at: new Date() },
+            });
+          }
+        }
+      }
+
+      const result = transitionChatConfirm({
+        currentChatState: orbit.chat_state,
+        callerPlayerId: player.id,
+        consentPlayerId: orbit.consent_player_id,
+        unlockState,
+      });
+
+      if (!result.ok) {
+        return reply.status(400).send({
+          ok: false,
+          error: result.error || "DOORS_LOCKED",
+          message: "Cannot confirm chat until at least one of the Three Doors is passed.",
+        });
+      }
+
+      await prisma.orbit.update({
+        where: { id: orbit.id },
+        data: {
+          chat_state: result.nextChatState,
+          consent_player_id: result.consentPlayerId,
+          consent_at: new Date(),
+        },
+      });
+
+      return reply.send({
+        ok: true,
+        chat_state: result.nextChatState,
+        is_ready: result.isReady,
+        already_confirmed: result.alreadyConfirmed,
       });
     }
   );

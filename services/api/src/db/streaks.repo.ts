@@ -7,7 +7,7 @@
  */
 
 import { prisma } from "./client.js";
-import { calculateStreak, getTwinDay } from "@oddly/shared";
+import { calculateStreak, calculateLongestStreak, getTwinDay } from "@oddly/shared";
 
 export const STREAK_MILESTONES = [7, 30, 100, 365] as const;
 export type StreakMilestone = (typeof STREAK_MILESTONES)[number];
@@ -117,7 +117,7 @@ export class StreaksRepository {
 
     return {
       currentStreak,
-      longestStreak: Math.max(currentStreak, datesList.length),
+      longestStreak: calculateLongestStreak(datesList),
       totalActiveDays: datesList.length,
       isMilestone,
       milestone,
@@ -151,14 +151,15 @@ export class StreaksRepository {
       if (mem) distinctDates.add(mem.date);
     }
 
-    const currentStreak = calculateStreak(Array.from(distinctDates), today);
+    const datesArray = Array.from(distinctDates);
+    const currentStreak = calculateStreak(datesArray, today);
     const nextMilestone =
       STREAK_MILESTONES.find((m) => m > currentStreak) ?? STREAK_MILESTONES[STREAK_MILESTONES.length - 1];
     const daysToNextMilestone = Math.max(0, nextMilestone - currentStreak);
 
     return {
       currentStreak,
-      longestStreak: Math.max(currentStreak, distinctDates.size),
+      longestStreak: calculateLongestStreak(datesArray),
       totalActiveDays: distinctDates.size,
       nextMilestone,
       daysToNextMilestone,

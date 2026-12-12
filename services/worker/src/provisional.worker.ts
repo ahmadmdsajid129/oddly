@@ -157,38 +157,45 @@ export class ProvisionalRefreshWorker {
         upgradesFound++;
         provisionalUpgradesTotal.inc();
 
-        // Update matches table with improved twin
-        if (existingMatch) {
-          await prisma.match.update({
-            where: {
-              id_drop_date: {
-                id: existingMatch.id,
-                drop_date: dropDate,
+        // Update matches table with improved twin (guard against UNIQUE(drop_date, player_b_id) race/collision)
+        try {
+          if (existingMatch) {
+            await prisma.match.update({
+              where: {
+                id_drop_date: {
+                  id: existingMatch.id,
+                  drop_date: dropDate,
+                },
               },
-            },
-            data: {
-              player_b_id: newPartnerId,
-              submission_b_id: bestCandidateResult.submission_b_id,
-              similarity_score: newScore,
-              is_provisional: true,
-              matched_at: now,
-            },
-          });
-        } else {
-          await prisma.match.create({
-            data: {
-              drop_id: dropId,
-              lane_id: drop.lane_id || "00000000-0000-0000-0000-000000000001",
-              drop_date: dropDate,
-              player_a_id: target.player_id,
-              player_b_id: newPartnerId,
-              submission_a_id: target.submission_id,
-              submission_b_id: bestCandidateResult.submission_b_id,
-              similarity_score: newScore,
-              is_provisional: true,
-              matched_at: now,
-            },
-          });
+              data: {
+                player_b_id: newPartnerId,
+                submission_b_id: bestCandidateResult.submission_b_id,
+                similarity_score: newScore,
+                is_provisional: true,
+                matched_at: now,
+              },
+            });
+          } else {
+            await prisma.match.create({
+              data: {
+                drop_id: dropId,
+                lane_id: drop.lane_id,
+                drop_date: dropDate,
+                player_a_id: target.player_id,
+                player_b_id: newPartnerId,
+                submission_a_id: target.submission_id,
+                submission_b_id: bestCandidateResult.submission_b_id,
+                similarity_score: newScore,
+                is_provisional: true,
+                matched_at: now,
+              },
+            });
+          }
+        } catch (err: unknown) {
+          if ((err as { code?: string })?.code === "P2002") {
+            continue;
+          }
+          throw err;
         }
 
         // 4. Evaluate Twin Upgrade Notification Rule (ΔS ≥ 0.10 or picks jump)

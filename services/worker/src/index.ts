@@ -11,6 +11,7 @@ import { processRenderCardJob } from "./jobs/render-card.js";
 import { DailyScheduler } from "./scheduler.js";
 import { PipelineWorker } from "./workers/pipeline.worker.js";
 import { ProvisionalRefreshWorker } from "./provisional.worker.js";
+import { aggregateGlobeArcs } from "./workers/globe.worker.js";
 import { prisma } from "./db.js";
 import { dlqManager } from "./dlq.js";
 
@@ -126,6 +127,10 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
     }
     case "recap":
       return PipelineWorker.executeRecap(redis);
+    case "globe-aggregation":
+      return aggregateGlobeArcs();
+    case "bonus-close":
+      return PipelineWorker.executeBonusClose();
     default:
       console.warn(`[Oddly Worker] Unknown pipeline job type: ${job.name}`);
       return { skipped: true, reason: "unknown_job" };

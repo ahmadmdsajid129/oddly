@@ -1,12 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { TierBadge } from "@/components/ui/Card";
 import { LaneChip } from "@/components/lanes/LaneChip";
 import { ShareSheet } from "@/components/share/ShareSheet";
 import { getCompletedResult } from "@/lib/play-state";
+import { api } from "@/lib/api";
+import type { BonusQuestionDto, BonusResultResponse } from "@oddly/api-client";
 import {
   ArrowLeft,
   Share2,
@@ -37,6 +39,11 @@ export default function ResultLaneDatePage() {
 
   const [isWhyOpen, setIsWhyOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const [bonusRoundId, setBonusRoundId] = useState<string | null>(null);
+  const [bonusQuestions, setBonusQuestions] = useState<BonusQuestionDto[]>([]);
+  const [bonusAnswers, setBonusAnswers] = useState<Record<string, string>>({});
+  const [bonusSubmitted, setBonusSubmitted] = useState(false);
+  const [bonusResult, setBonusResult] = useState<BonusResultResponse | null>(null);
 
   // Retrieve stored result from local play-store for this lane
   const stored = (getCompletedResult<any>(lane) ||
@@ -45,27 +52,76 @@ export default function ResultLaneDatePage() {
   const isMemes = lane.toLowerCase() === "memes";
   const laneDisplayName = isMemes ? "Memes" : "Everyday";
 
-  const oddness = stored?.oddness || {
-    raw_score: 0.72,
-    percentile: 78,
-    tier: "Rare",
+  useEffect(() => {
+    const dropId = stored?.drop_id;
+    if (!dropId) return;
+    let active = true;
+    api.bonus
+      .get(dropId)
+      .then((res) => {
+        if (!active || !res.ok || !res.available || !res.round_id) return;
+        setBonusRoundId(res.round_id);
+        setBonusQuestions(res.questions ?? []);
+        setBonusSubmitted(Boolean(res.has_submitted));
+        if (res.has_submitted) {
+          api.bonus
+            .getResult(res.round_id)
+            .then((r) => {
+              if (active && r.ok) setBonusResult(r);
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [stored?.drop_id]);
+
+  const handleSubmitBonus = async () => {
+    if (!bonusRoundId) return;
+    try {
+      const res = await api.bonus.submitAnswers(bonusRoundId, bonusAnswers);
+      if (res.ok) {
+        setBonusSubmitted(true);
+        const r = await api.bonus.getResult(bonusRoundId).catch(() => null);
+        if (r?.ok) setBonusResult(r);
+      }
+    } catch {
+      // ignore
+    }
   };
 
-  const match = stored?.match || {
-    twin_token: "stranger_twin",
-    similarity_score: 0.8,
-    is_mutual: true,
-    is_provisional: false,
-    tie_group_size: 1,
-    history_days: 0,
-    why_you_two: [
-      { question_id: "q1", value: "Midnight Instant Noodles", rarity_percent: 14 },
-      { question_id: "q3", value: "Phone in Airplane Mode", rarity_percent: 22 },
-    ],
-  };
+  if (!stored) {
+    return (
+      <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-xl mx-auto pb-16">
+        <header className="flex items-center justify-between py-2 mb-6">
+          <Button variant="secondary" size="sm" onClick={() => router.push("/")}>
+            <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+            <span>Lanes</span>
+          </Button>
+          <LaneChip name={laneDisplayName} slug={lane} accent={isMemes ? "sun" : "violet"} />
+          <div className="w-12" />
+        </header>
+        <div className="p-6 rounded-l bg-paper border-[2.5px] border-ink shadow-card text-center space-y-3">
+          <h2 className="font-display text-display-m font-extrabold text-ink">
+            No {laneDisplayName} result yet
+          </h2>
+          <p className="font-body text-body-s text-muted">
+            Play today&apos;s five questions in {laneDisplayName} to see your real twin and oddness score.
+          </p>
+          <Button variant="primary" size="md" onClick={() => router.push("/")}>
+            Go to Lanes
+          </Button>
+        </div>
+      </main>
+    );
+  }
 
-  const matchedPicks = Math.round((match.similarity_score ?? 0.8) * 5);
-  const likenessPct = Math.round((match.similarity_score ?? 0.8) * 100);
+  const oddness = stored.oddness ?? null;
+  const match = stored.match ?? null;
+  const matchedPicks = match?.matched_picks ?? (match?.similarity_score != null ? Math.round(match.similarity_score * 5) : null);
+  const likenessPct = match?.similarity_score != null ? Math.round(match.similarity_score * 100) : null;
 
   return (
     <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-xl mx-auto pb-16">
@@ -109,10 +165,12 @@ export default function ResultLaneDatePage() {
             </span>
             <div className="font-display text-display-m font-extrabold text-ink flex items-center gap-2">
               <Sparkles className="w-5 h-5 text-violet stroke-[2.5]" />
-              <span>{oddness.percentile}% Odd</span>
+              <span>
+                {oddness?.percentile != null ? `${oddness.percentile}% Odd` : "Early pool"}
+              </span>
             </div>
           </div>
-          <TierBadge tier={oddness.tier} />
+          {oddness?.tier && <TierBadge tier={oddness.tier} />}
         </div>
 
         {/* Twin Reveal Card */}
@@ -122,37 +180,41 @@ export default function ResultLaneDatePage() {
               {laneDisplayName} Twin Match
             </span>
             <h2 className="font-display text-display-l font-extrabold text-ink">
-              {likenessPct}% Aligned
+              {likenessPct != null ? `${likenessPct}% Aligned` : "Waiting for pool"}
             </h2>
-            <p className="font-body text-body-s text-muted">
-              {matchedPicks} of 5 instincts mirrored exactly today
-            </p>
+            {matchedPicks != null && (
+              <p className="font-body text-body-s text-muted">
+                {matchedPicks} of 5 instincts mirrored exactly today
+              </p>
+            )}
           </div>
 
           {/* Badges Strip */}
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-            {match.is_mutual && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-mint text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat">
-                <CheckCircle className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Mutual Twin</span>
-              </span>
-            )}
+          {match && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+              {match.is_mutual && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-mint text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat">
+                  <CheckCircle className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>Mutual Twin</span>
+                </span>
+              )}
 
-            {match.tie_group_size && match.tie_group_size > 1 ? (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat">
-                <Users className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>{match.tie_group_size} people matched you this way</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat">
-                <Users className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>1 of 1 unique pair</span>
-              </span>
-            )}
-          </div>
+              {match.tie_group_size && match.tie_group_size > 1 ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat">
+                  <Users className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>{match.tie_group_size} people matched you this way</span>
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat">
+                  <Users className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>1 of 1 unique pair</span>
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Why you two? Accordion */}
-          {match.why_you_two && match.why_you_two.length > 0 && (
+          {match?.why_you_two && match.why_you_two.length > 0 && (
             <div className="w-full text-left bg-cream rounded-m border-[1.5px] border-ink p-3 space-y-2 mt-2">
               <button
                 type="button"
@@ -187,6 +249,67 @@ export default function ResultLaneDatePage() {
             </div>
           )}
         </div>
+
+        {/* Additive Bonus Round (only shown when tied group qualifies & feature flag enabled) */}
+        {bonusRoundId && (
+          <div className="p-4 rounded-m bg-lavender/40 border-[2.5px] border-ink shadow-sticker space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-sm font-extrabold text-ink">
+                Bonus Tie-Group Round (Additive)
+              </h3>
+              <span className="text-[11px] font-mono text-muted">Does not change locked twin</span>
+            </div>
+
+            {bonusSubmitted ? (
+              bonusResult?.has_result ? (
+                <p className="font-body text-caption text-ink">
+                  Closest in your group: <strong>{bonusResult.bonus_matches ?? 0} of 3</strong> bonus instincts matched.
+                </p>
+              ) : (
+                <p className="font-body text-caption text-muted">
+                  Bonus answers saved! Waiting for enough participants in your tie group.
+                </p>
+              )
+            ) : (
+              <div className="space-y-3">
+                {bonusQuestions.map((q) => (
+                  <div key={q.id} className="space-y-1.5">
+                    <p className="font-body text-xs font-bold text-ink">{q.prompt}</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(["option_a", "option_b"] as const).map((optKey) => {
+                        const label = q[optKey];
+                        const val = optKey === "option_a" ? "A" : "B";
+                        const selected = bonusAnswers[q.id] === val;
+                        return (
+                          <button
+                            key={optKey}
+                            type="button"
+                            onClick={() => setBonusAnswers((prev) => ({ ...prev, [q.id]: val }))}
+                            className={cn(
+                              "p-2 rounded-s border-[2px] border-ink text-xs text-left transition-all cursor-pointer",
+                              selected ? "bg-mint font-bold" : "bg-paper hover:bg-cream"
+                            )}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={Object.keys(bonusAnswers).length < bonusQuestions.length}
+                  onClick={handleSubmitBonus}
+                  className="w-full"
+                >
+                  Submit Bonus Round
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Primary Action: Play another lane (Decision D5) */}
         <div className="p-4 rounded-m bg-sun/30 border-[2.5px] border-ink shadow-sticker space-y-2">

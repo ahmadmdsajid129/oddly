@@ -10,7 +10,7 @@ import { z } from "zod";
 import { prisma } from "../db/client.js";
 import { getAuthAccount, clearAuthCookies } from "../auth/tokens.js";
 import { StreaksRepository } from "../db/streaks.repo.js";
-import { calculateStreak, getTwinDay } from "@oddly/shared";
+import { calculateStreak, calculateLongestStreak, getTwinDay } from "@oddly/shared";
 
 // In-memory fallback preferences
 const inMemoryPrefs = new Map<
@@ -116,56 +116,75 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         if (guest) playerId = guest.id;
       }
 
-      const overall = playerId
-        ? await StreaksRepository.getStreakSummary(playerId)
-        : { currentStreak: 0, longestStreak: 0, totalActiveDays: 0, nextMilestone: 7, daysToNextMilestone: 7 };
+      const today = getTwinDay(new Date());
+      const lanes: Record<string, { current: number; longest: number; total_played: number; next_milestone: number }> = {};
 
-      const lanes: Record<string, { current: number; longest: number; total_played: number; next_milestone: number }> = {
-        everyday: {
-          current: overall.currentStreak,
-          longest: overall.longestStreak,
-          total_played: overall.totalActiveDays,
-          next_milestone: overall.nextMilestone,
-        },
-        memes: {
-          current: 0,
-          longest: 0,
-          total_played: 0,
-          next_milestone: 7,
-        },
-      };
+      const dbLanes = await prisma.lane.findMany({
+        where: { status: { in: ["active", "resting"] } },
+      });
+
+      const allDates = new Set<string>();
 
       if (playerId) {
-        try {
-          const memeSubs = await prisma.submission.findMany({
-            where: {
-              player_id: playerId,
-              lane_id: "00000000-0000-4000-a000-000000000002",
-            },
-            include: { drop: true },
-          });
-          const memeDates = new Set<string>();
-          for (const s of memeSubs) {
-            if (s.drop?.drop_date) memeDates.add(s.drop.drop_date.toISOString().slice(0, 10));
+        for (const lane of dbLanes) {
+          try {
+            const subs = await prisma.submission.findMany({
+              where: {
+                player_id: playerId,
+                lane_id: lane.id,
+              },
+              include: { drop: true },
+            });
+            const laneDates = new Set<string>();
+            for (const s of subs) {
+              if (s.drop?.drop_date) {
+                const dateStr = s.drop.drop_date.toISOString().slice(0, 10);
+                laneDates.add(dateStr);
+                allDates.add(dateStr);
+              }
+            }
+            const laneDatesArr = Array.from(laneDates);
+            const cur = calculateStreak(laneDatesArr, today);
+            const lng = calculateLongestStreak(laneDatesArr);
+            lanes[lane.slug] = {
+              current: cur,
+              longest: lng,
+              total_played: laneDatesArr.length,
+              next_milestone: [7, 30, 100, 365].find((m) => m > cur) ?? 7,
+            };
+          } catch {
+            lanes[lane.slug] = { current: 0, longest: 0, total_played: 0, next_milestone: 7 };
           }
-          const memeStreak = calculateStreak(Array.from(memeDates), getTwinDay(new Date()));
-          lanes.memes = {
-            current: memeStreak,
-            longest: Math.max(memeStreak, memeDates.size),
-            total_played: memeDates.size,
-            next_milestone: 7,
-          };
-        } catch {}
+        }
+      } else {
+        for (const lane of dbLanes) {
+          lanes[lane.slug] = { current: 0, longest: 0, total_played: 0, next_milestone: 7 };
+        }
       }
+
+      // If dbLanes was empty or default lanes missing, ensure everyday & memes keys exist
+      if (!lanes.everyday) {
+        lanes.everyday = { current: 0, longest: 0, total_played: 0, next_milestone: 7 };
+      }
+      if (!lanes.memes) {
+        lanes.memes = { current: 0, longest: 0, total_played: 0, next_milestone: 7 };
+      }
+
+      const allDatesArr = Array.from(allDates);
+      const overallCurrent = playerId ? calculateStreak(allDatesArr, today) : 0;
+      const overallLongest = playerId ? calculateLongestStreak(allDatesArr) : 0;
+      const overallTotal = allDatesArr.length;
+      const overallNextMilestone = [7, 30, 100, 365].find((m) => m > overallCurrent) ?? 7;
+      const overallDaysToNext = Math.max(0, overallNextMilestone - overallCurrent);
 
       return reply.send({
         ok: true,
         overall: {
-          current: overall.currentStreak,
-          longest: overall.longestStreak,
-          total_played: overall.totalActiveDays,
-          next_milestone: overall.nextMilestone,
-          days_to_next_milestone: overall.daysToNextMilestone,
+          current: overallCurrent,
+          longest: overallLongest,
+          total_played: overallTotal,
+          next_milestone: overallNextMilestone,
+          days_to_next_milestone: overallDaysToNext,
         },
         lanes,
       });

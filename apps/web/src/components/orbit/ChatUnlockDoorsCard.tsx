@@ -1,15 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Lock, Unlock, Sparkles, Flame, Check, ArrowRight, MessageSquare, ShieldCheck } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { Button } from "@/components/ui/Button";
+import { api } from "@/lib/api";
 import {
   DEFAULT_TRIAL_PROMPTS,
   evaluateThreeDoors,
-  transitionChatConfirm,
   type TrialAnswerEntry,
+  type TrialPromptItem,
 } from "@oddly/shared";
 
 function cn(...inputs: (string | undefined | null | false)[]) {
@@ -40,50 +41,98 @@ export function ChatUnlockDoorsCard({
   const [trialAnswers, setTrialAnswers] = useState<TrialAnswerEntry[]>([]);
   const [currentPromptIdx, setCurrentPromptIdx] = useState<number>(0);
   const [trialSuccess, setTrialSuccess] = useState<boolean>(false);
+  const [trialId, setTrialId] = useState<string | null>(null);
+  const [prompts, setPrompts] = useState<readonly TrialPromptItem[]>(DEFAULT_TRIAL_PROMPTS);
+  const [serverSyncScore, setServerSyncScore] = useState<number>(syncScorePct);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const loadDoors = useCallback(async () => {
+    if (!orbitId) return;
+    try {
+      const res = await api.orbits.getDoors(orbitId);
+      if (res && res.ok) {
+        setUnlockState(res.is_unlocked ? "unlocked" : "locked");
+        setChatState(res.chat_state);
+        setHasConfirmed(res.i_have_confirmed);
+        setServerSyncScore(res.doors.sync.current);
+        if (res.doors.trial.passed) {
+          setTrialSuccess(true);
+        }
+      }
+    } catch {
+      // Fallback gracefully
+    }
+  }, [orbitId]);
+
+  useEffect(() => {
+    loadDoors();
+  }, [loadDoors]);
 
   // Evaluate doors
   const evaluation = evaluateThreeDoors({
     trialPassed: trialSuccess || unlockState === "unlocked",
     coStreak,
-    syncScorePct,
+    syncScorePct: serverSyncScore,
     streakThreshold: 3,
     syncThreshold: 60,
   });
 
   const isUnlocked = evaluation.isUnlocked || unlockState === "unlocked";
 
-  const handleStartTrial = () => {
-    setIsTrialActive(true);
-    setTrialAnswers([]);
-    setCurrentPromptIdx(0);
-  };
-
-  const handlePickTrialOption = (choice: string) => {
-    const prompt = DEFAULT_TRIAL_PROMPTS[currentPromptIdx];
-    const updated = [...trialAnswers, { prompt_id: prompt.id, choice }];
-    setTrialAnswers(updated);
-
-    if (currentPromptIdx + 1 < DEFAULT_TRIAL_PROMPTS.length) {
-      setCurrentPromptIdx(currentPromptIdx + 1);
-    } else {
-      // Completed all 8 trial prompts
-      setIsTrialActive(false);
-      setTrialSuccess(true);
-      setUnlockState("unlocked");
+  const handleStartTrial = async () => {
+    setErrorMsg(null);
+    try {
+      const res = await api.orbits.startTrial(orbitId);
+      if (res && res.ok) {
+        setTrialId(res.trial_id);
+        if (res.prompts) setPrompts(res.prompts);
+        setIsTrialActive(true);
+        setTrialAnswers([]);
+        setCurrentPromptIdx(0);
+        return;
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not start Duo Trial right now.");
     }
   };
 
-  const handleConfirmUnlock = () => {
-    const result = transitionChatConfirm({
-      currentChatState: chatState,
-      callerPlayerId: "me",
-      consentPlayerId: hasConfirmed ? "me" : null,
-      unlockState: "unlocked",
-    });
+  const handlePickTrialOption = async (choice: string) => {
+    const prompt = prompts[currentPromptIdx] || DEFAULT_TRIAL_PROMPTS[currentPromptIdx];
+    const updated = [...trialAnswers, { prompt_id: prompt.id, choice }];
+    setTrialAnswers(updated);
 
-    if (result.ok) {
-      setHasConfirmed(true);
-      setChatState(result.nextChatState);
+    if (currentPromptIdx + 1 < prompts.length) {
+      setCurrentPromptIdx(currentPromptIdx + 1);
+    } else {
+      // Completed all 8 trial prompts -> submit to server
+      setIsTrialActive(false);
+      try {
+        const res = await api.orbits.submitTrialAnswers(orbitId, updated, trialId || undefined);
+        if (res && res.ok) {
+          if (res.passed) {
+            setTrialSuccess(true);
+            setUnlockState("unlocked");
+          }
+          await loadDoors();
+          return;
+        }
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Failed to submit trial answers.");
+      }
+    }
+  };
+
+  const handleConfirmUnlock = async () => {
+    setErrorMsg(null);
+    try {
+      const res = await api.orbits.confirmChat(orbitId);
+      if (res && res.ok) {
+        setHasConfirmed(true);
+        setChatState(res.chat_state);
+        return;
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not confirm chat readiness.");
     }
   };
 

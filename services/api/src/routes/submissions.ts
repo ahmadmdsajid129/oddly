@@ -483,15 +483,24 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         if (matchedPlayer?.region) twinRegion = `Region ${matchedPlayer.region}`;
         if (matchedPlayer?.age_band) twinAgeBand = matchedPlayer.age_band;
 
-        await MatchesRepository.createMatch({
-          drop_id,
-          player_a_id: player_id,
-          player_b_id: matchResult.player_b_id,
-          submission_a_id: submission.id,
-          submission_b_id: matchResult.submission_b_id,
-          similarity_score: matchResult.similarity_score,
-          is_provisional: true,
-        });
+        try {
+          await MatchesRepository.createMatch({
+            drop_id,
+            lane_id: submission.lane_id ?? undefined,
+            drop_date: submission.drop_date,
+            player_a_id: player_id,
+            player_b_id: matchResult.player_b_id,
+            submission_a_id: submission.id,
+            submission_b_id: matchResult.submission_b_id,
+            similarity_score: matchResult.similarity_score,
+            is_provisional: true,
+          });
+        } catch (err: unknown) {
+          // Ignore provisional UNIQUE(drop_date, player_b_id) collision; final mutual pairing resolves 1:1
+          if ((err as { code?: string })?.code !== "P2002") {
+            throw err;
+          }
+        }
       }
 
         return {

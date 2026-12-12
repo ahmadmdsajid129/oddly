@@ -21,7 +21,15 @@ export const reportsRoutes: FastifyPluginAsyncZod = async (app) => {
     Body: {
       target_type: "drop" | "question" | "twin" | "other";
       target_id: string;
-      reason: "inappropriate" | "offensive" | "bot_abuse" | "technical_glitch" | "other";
+      reason:
+        | "inappropriate"
+        | "offensive"
+        | "bot_abuse"
+        | "technical_glitch"
+        | "harassment"
+        | "underage_suspected"
+        | "contact_attempt"
+        | "other";
       note?: string;
     };
   }>(
@@ -38,6 +46,9 @@ export const reportsRoutes: FastifyPluginAsyncZod = async (app) => {
             "offensive",
             "bot_abuse",
             "technical_glitch",
+            "harassment",
+            "underage_suspected",
+            "contact_attempt",
             "other",
           ]),
           note: z.string().max(140).optional(),

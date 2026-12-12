@@ -165,6 +165,28 @@ export function calculateStreak(
   return streak;
 }
 
+/**
+ * Calculates the longest consecutive daily streak in an array of YYYY-MM-DD dates.
+ *
+ * @param submissionDates - Array of YYYY-MM-DD strings
+ * @returns Longest streak count (0 if array is empty)
+ */
+export function calculateLongestStreak(submissionDates: string[]): number {
+  if (submissionDates.length === 0) return 0;
+  const sorted = [...new Set(submissionDates)].sort();
+  let maxStreak = 1;
+  let currentRun = 1;
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] === offsetDate(sorted[i - 1]!, 1)) {
+      currentRun++;
+      if (currentRun > maxStreak) maxStreak = currentRun;
+    } else {
+      currentRun = 1;
+    }
+  }
+  return maxStreak;
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------

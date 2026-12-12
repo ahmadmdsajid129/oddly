@@ -36,8 +36,11 @@ export async function aggregateGlobeArcs(): Promise<AggregatedArcRecord[]> {
 
   const pairCounts = new Map<string, { from: string; to: string; count: number }>();
   for (const m of matches) {
-    const fromReg = m.player_a?.region || "Western India";
-    const toReg = m.player_b?.region || "Western Europe";
+    const fromReg = m.player_a?.region;
+    const toReg = m.player_b?.region;
+    // Discard matches without coarse regions (Rule 36: zero invented data)
+    if (!fromReg || !toReg || fromReg === "UNKNOWN" || toReg === "UNKNOWN") continue;
+
     const key = fromReg < toReg ? `${fromReg}:::${toReg}` : `${toReg}:::${fromReg}`;
 
     const existing = pairCounts.get(key);
@@ -48,12 +51,14 @@ export async function aggregateGlobeArcs(): Promise<AggregatedArcRecord[]> {
     }
   }
 
-  // Filter k >= 20 k-anonymity (or keep top macro-regions)
-  const results: AggregatedArcRecord[] = Array.from(pairCounts.values()).map((val) => ({
-    from_region: val.from,
-    to_region: val.to,
-    count: val.count,
-  }));
+  // Enforce strict k >= 20 k-anonymity (P10V.17 / Rule 36 / product §0.3)
+  const results: AggregatedArcRecord[] = Array.from(pairCounts.values())
+    .filter((val) => val.count >= 20)
+    .map((val) => ({
+      from_region: val.from,
+      to_region: val.to,
+      count: val.count,
+    }));
 
   try {
     // Cache in Redis for 10 minutes

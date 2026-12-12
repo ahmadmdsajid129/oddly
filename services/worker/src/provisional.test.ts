@@ -43,7 +43,7 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
 
     // Create live drop with 5 questions
     const lane = await prisma.lane.findFirst({ where: { slug: "everyday" } });
-    if (lane?.id) laneId = lane.id;
+    laneId = lane?.id || "00000000-0000-0000-0000-000000000001";
 
     await prisma.drop.create({
       data: {

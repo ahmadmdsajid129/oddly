@@ -38,17 +38,17 @@ describe("Stage 9: Daily Pipeline & Scheduler (P9.01 - P9.07)", () => {
       PairingWorker.clearMemory();
     });
 
-    it("formats safe privacy-preserving twin location aliases", () => {
+    it("formats safe privacy-preserving twin location aliases (coarse region only)", () => {
       expect(PairingWorker.formatTwinLocation("Berlin", "Germany")).toBe(
-        "Stranger in Berlin, Germany"
+        "Stranger in Germany"
       );
       expect(PairingWorker.formatTwinLocation(undefined, "Japan")).toBe(
         "Stranger in Japan"
       );
       expect(PairingWorker.formatTwinLocation(undefined, undefined, "IN")).toBe(
-        "Stranger in IN"
+        "Stranger in Region IN"
       );
-      expect(PairingWorker.formatTwinLocation()).toBe("Stranger in the World");
+      expect(PairingWorker.formatTwinLocation()).toBe("Your Twin");
     });
 
     it("enforces strict age-band separation during provisional pairing sweeps", async () => {
@@ -236,16 +236,20 @@ describe("Stage 9: Daily Pipeline & Scheduler (P9.01 - P9.07)", () => {
   });
 
   describe("P9.01 & P9.06: DailyScheduler Execution", () => {
-    it("lists all required 4 daily pipeline scheduled jobs", () => {
+    it("lists all required daily pipeline scheduled jobs", () => {
       const scheduler = new DailyScheduler();
       const jobs = scheduler.getScheduledJobs();
 
-      expect(jobs.length).toBe(4);
+      expect(jobs.length).toBe(8);
       const jobNames = jobs.map((j) => j.name);
       expect(jobNames).toContain("stage-drop");
       expect(jobNames).toContain("open-drop");
       expect(jobNames).toContain("provisional-pairing");
       expect(jobNames).toContain("close-drop");
+      expect(jobNames).toContain("match-final");
+      expect(jobNames).toContain("recap");
+      expect(jobNames).toContain("globe-aggregation");
+      expect(jobNames).toContain("bonus-close");
     });
 
     it("triggers staging, opening, and closure operations idempotently", async () => {

@@ -69,20 +69,27 @@ export class SubmissionsRepository {
    */
   static async createSubmission(data: {
     drop_id: string;
+    lane_id?: string | null;
     drop_date?: Date;
     player_id: string;
     request_id: string;
     answers: StoredAnswer[];
   }) {
     let dropDate = data.drop_date;
-    if (!dropDate) {
-      const drop = await prisma.drop.findUnique({ where: { id: data.drop_id } });
-      dropDate = drop?.drop_date || new Date();
+    let laneId = data.lane_id ?? undefined;
+    if (!dropDate || !laneId) {
+      const drop = await prisma.drop.findUnique({
+        where: { id: data.drop_id },
+        select: { drop_date: true, lane_id: true },
+      });
+      dropDate = dropDate || drop?.drop_date || new Date();
+      laneId = laneId ?? drop?.lane_id ?? undefined;
     }
 
     return prisma.submission.create({
       data: {
         drop_id: data.drop_id,
+        lane_id: laneId,
         drop_date: dropDate,
         player_id: data.player_id,
         request_id: data.request_id,

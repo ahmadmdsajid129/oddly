@@ -20,6 +20,8 @@ import {
   addToBucketWithReservoirCap,
   submissionSimilarity,
   isCandidatePreferred,
+  evaluateBonusRound,
+  type BonusParticipantAnswer,
   type AnswerFrequency,
   type StoredAnswer,
   type Prisma,
@@ -1101,5 +1103,67 @@ export class PipelineWorker {
       dropsProcessed: closedDrops.length,
       notificationsEnqueued,
     };
+  }
+
+  /**
+   * 07:01 IST: Close open Bonus Rounds and compute additive BonusResult rows (P10V.18).
+   * Invariant: Never modifies locked daily twins in `matches`.
+   */
+  static async executeBonusClose(): Promise<{ roundsClosed: number; resultsComputed: number }> {
+    const now = new Date();
+    const openRounds = await prisma.bonusRound.findMany({
+      where: {
+        status: "open",
+        closes_at: { lte: now },
+      },
+      include: {
+        answers: true,
+      },
+    });
+
+    let roundsClosed = 0;
+    let resultsComputed = 0;
+
+    for (const round of openRounds) {
+      const participants: BonusParticipantAnswer[] = round.answers.map((a) => ({
+        playerId: a.player_id,
+        answers: a.answers as Record<string, string>,
+      }));
+
+      if (participants.length >= 3) {
+        for (const p of participants) {
+          const res = evaluateBonusRound(p.playerId, participants);
+          await prisma.bonusResult.upsert({
+            where: {
+              round_id_player_id: {
+                round_id: round.id,
+                player_id: p.playerId,
+              },
+            },
+            update: {
+              closest_peer_id: res.closestPeerId,
+              similarity_score: res.similarityScore,
+              bonus_matches: res.bonusMatches,
+            },
+            create: {
+              round_id: round.id,
+              player_id: p.playerId,
+              closest_peer_id: res.closestPeerId,
+              similarity_score: res.similarityScore,
+              bonus_matches: res.bonusMatches,
+            },
+          });
+          resultsComputed++;
+        }
+      }
+
+      await prisma.bonusRound.update({
+        where: { id: round.id },
+        data: { status: "closed" },
+      });
+      roundsClosed++;
+    }
+
+    return { roundsClosed, resultsComputed };
   }
 }

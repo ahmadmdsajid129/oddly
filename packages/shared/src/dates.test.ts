@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateStreak,
+  calculateLongestStreak,
   dropClosesAt,
   dropOpensAt,
   getTwinDay,
@@ -109,6 +110,44 @@ describe("calculateStreak", () => {
   it("returns 0 if last submission was 2 or more days ago", () => {
     const dates = ["2026-11-05", "2026-11-04"];
     expect(calculateStreak(dates, today)).toBe(0);
+  });
+});
+
+describe("calculateLongestStreak", () => {
+  it("returns 0 for empty array", () => {
+    expect(calculateLongestStreak([])).toBe(0);
+  });
+
+  it("returns 1 for single day", () => {
+    expect(calculateLongestStreak(["2026-11-01"])).toBe(1);
+  });
+
+  it("accurately calculates longest streak when broken by gaps", () => {
+    // Sequence: 3 days (1-3), gap, 5 days (7-11), gap, 2 days (15-16)
+    const dates = [
+      "2026-11-01",
+      "2026-11-02",
+      "2026-11-03",
+      "2026-11-07",
+      "2026-11-08",
+      "2026-11-09",
+      "2026-11-10",
+      "2026-11-11",
+      "2026-11-15",
+      "2026-11-16",
+    ];
+    expect(calculateLongestStreak(dates)).toBe(5);
+  });
+
+  it("handles duplicate and unsorted dates", () => {
+    const dates = [
+      "2026-11-03",
+      "2026-11-01",
+      "2026-11-02",
+      "2026-11-02",
+      "2026-11-01",
+    ];
+    expect(calculateLongestStreak(dates)).toBe(3);
   });
 });
 

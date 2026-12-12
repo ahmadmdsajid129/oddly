@@ -201,12 +201,11 @@ export default function OrbitDetailPage() {
           <SubjectSyncCard orbitId={orbitId} />
         )}
 
-        {/* Three Doors Chat Unlock Engine (Stage B0 Slice A12) */}
+        {/* Three Doors Chat Unlock Engine (Stage B0 Slice A12 / P10V.15) */}
         {!isEnded && (
           <ChatUnlockDoorsCard
             orbitId={orbitId}
             coStreak={orbit.co_streak_current}
-            syncScorePct={70}
           />
         )}
 

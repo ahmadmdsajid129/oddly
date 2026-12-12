@@ -406,6 +406,136 @@ export interface OrbitSubjectSyncResponse {
   sync_items: OrbitSubjectSyncItem[];
 }
 
+export interface TrialPromptDto {
+  id: string;
+  prompt_text: string;
+  option_a: string;
+  option_b: string;
+  category: string;
+}
+
+export interface OrbitDoorsResponse {
+  ok: true;
+  orbit_id: string;
+  doors: {
+    trial: {
+      status: string;
+      attempt_number: number;
+      pass_mark: number;
+      prompts: TrialPromptDto[];
+      my_answers_count: number;
+      partner_answered: boolean;
+      passed: boolean;
+      cooldown_until: string | null;
+    };
+    streak: {
+      passed: boolean;
+      current: number;
+      required: number;
+    };
+    sync: {
+      passed: boolean;
+      current: number;
+      rounds: number;
+      required_score: number;
+      required_rounds: number;
+    };
+  };
+  is_unlocked: boolean;
+  unlocked_by: string | null;
+  chat_state: string;
+  i_have_confirmed: boolean;
+  can_chat: boolean;
+}
+
+export interface StartTrialResponse {
+  ok: true;
+  trial_id: string;
+  attempt_number: number;
+  pass_mark: number;
+  window_ends_at: string;
+  prompts: TrialPromptDto[];
+}
+
+export interface SubmitTrialAnswersResponse {
+  ok: true;
+  trial_id: string;
+  answers_saved: number;
+  both_completed: boolean;
+  passed: boolean | null;
+  matches: number | null;
+  pass_mark: number;
+  is_unlocked: boolean;
+}
+
+export interface ConfirmChatResponse {
+  ok: true;
+  chat_state: string;
+  is_ready: boolean;
+  already_confirmed?: boolean;
+}
+
+export interface CollectorBadgeDto {
+  id: string;
+  name: string;
+  description: string;
+  icon_key: string;
+  earned: boolean;
+  earned_at: string | null;
+  is_shared: boolean;
+}
+
+export interface CollectorBadgesResponse {
+  ok: true;
+  badges: CollectorBadgeDto[];
+}
+
+export interface ShareCollectorBadgeResponse {
+  ok: true;
+  badge_id: string;
+  is_shared: boolean;
+  share_url: string;
+}
+
+export interface SuperTwinResponse {
+  ok: true;
+  date: string;
+  is_super_twin: boolean;
+  shared_lanes: string[];
+  mean_similarity: number;
+  partner_alias: string | null;
+}
+
+export interface BonusQuestionDto {
+  id: string;
+  prompt: string;
+  option_a: string;
+  option_b: string;
+}
+
+export interface BonusRoundStatusResponse {
+  ok: true;
+  available: boolean;
+  reason?: string;
+  round_id?: string;
+  questions?: BonusQuestionDto[];
+  has_submitted?: boolean;
+}
+
+export interface BonusSubmitResponse {
+  ok: true;
+  round_id: string;
+  submitted: boolean;
+}
+
+export interface BonusResultResponse {
+  ok: true;
+  has_result: boolean;
+  bonus_matches?: number;
+  similarity_score?: number;
+  closest_peer_id?: string | null;
+}
+
 export interface BadgeDefinitionDto {
   id: string;
   key: string;
@@ -870,6 +1000,76 @@ export class OddlyApiClient {
   /** Get aggregate subject sync rates for an Orbit (P10I.01, Rule 19) */
   async getOrbitSubjectSync(id: string): Promise<OrbitSubjectSyncResponse> {
     return this.request<OrbitSubjectSyncResponse>(`/v1/orbits/${id}/subject-sync`);
+  }
+
+  /** Get Three Doors unlock & chat confirmation state (P10V.15) */
+  async getOrbitDoors(id: string): Promise<OrbitDoorsResponse> {
+    return this.request<OrbitDoorsResponse>(`/v1/orbits/${id}/doors`);
+  }
+
+  /** Start a Duo Trial attempt (P10V.15) */
+  async startOrbitTrial(id: string): Promise<StartTrialResponse> {
+    return this.request<StartTrialResponse>(`/v1/orbits/${id}/doors/trial/start`, {
+      method: "POST",
+    });
+  }
+
+  /** Submit Duo Trial answers for server-side scoring (P10V.15) */
+  async submitOrbitTrialAnswers(
+    id: string,
+    answers: Array<{ prompt_id: string; choice: string }>,
+    trialId?: string
+  ): Promise<SubmitTrialAnswersResponse> {
+    return this.request<SubmitTrialAnswersResponse>(`/v1/orbits/${id}/doors/trial/answers`, {
+      method: "POST",
+      body: JSON.stringify({ trial_id: trialId, answers }),
+    });
+  }
+
+  /** Confirm desire to start chatting (P10V.15) */
+  async confirmChat(id: string): Promise<ConfirmChatResponse> {
+    return this.request<ConfirmChatResponse>(`/v1/orbits/${id}/doors/confirm`, {
+      method: "POST",
+    });
+  }
+
+  /** Get Collector Badges (P10V.18) */
+  async getCollectorBadges(): Promise<CollectorBadgesResponse> {
+    return this.request<CollectorBadgesResponse>("/v1/me/collector-badges");
+  }
+
+  /** Opt-in share a Collector Badge (P10V.18) */
+  async shareCollectorBadge(id: string): Promise<ShareCollectorBadgeResponse> {
+    return this.request<ShareCollectorBadgeResponse>(`/v1/me/collector-badges/${id}/share`, {
+      method: "POST",
+    });
+  }
+
+  /** Check same-day Super Twin alignment (P10V.18) */
+  async getSuperTwin(date?: string): Promise<SuperTwinResponse> {
+    const qs = date ? `?date=${encodeURIComponent(date)}` : "";
+    return this.request<SuperTwinResponse>(`/v1/me/super-twin${qs}`);
+  }
+
+  /** Check Bonus Round eligibility for a Drop (P10V.18) */
+  async getBonusRound(dropId: string): Promise<BonusRoundStatusResponse> {
+    return this.request<BonusRoundStatusResponse>(`/v1/bonus/${dropId}`);
+  }
+
+  /** Submit Bonus Round answers (P10V.18) */
+  async submitBonusAnswers(
+    roundId: string,
+    answers: Record<string, string>
+  ): Promise<BonusSubmitResponse> {
+    return this.request<BonusSubmitResponse>(`/v1/bonus/${roundId}/answers`, {
+      method: "POST",
+      body: JSON.stringify({ answers }),
+    });
+  }
+
+  /** Get additive Bonus Round result (P10V.18) */
+  async getBonusResult(roundId: string): Promise<BonusResultResponse> {
+    return this.request<BonusResultResponse>(`/v1/bonus/${roundId}/result`);
   }
 
   /** Get player earned creator recognition badges (P10I.04) */

@@ -27,16 +27,21 @@ export class MatchesRepository {
     is_provisional?: boolean;
   }) {
     let dropDate = data.drop_date;
-    if (!dropDate) {
-      const drop = await prisma.drop.findUnique({ where: { id: data.drop_id } });
-      dropDate = drop?.drop_date || new Date();
+    let laneId = data.lane_id;
+    if (!dropDate || !laneId) {
+      const drop = await prisma.drop.findUnique({
+        where: { id: data.drop_id },
+        select: { drop_date: true, lane_id: true },
+      });
+      dropDate = dropDate || drop?.drop_date || new Date();
+      laneId = laneId ?? drop?.lane_id ?? undefined;
     }
 
     return prisma.match.create({
       data: {
         drop_id: data.drop_id,
         drop_date: dropDate,
-        lane_id: data.lane_id,
+        lane_id: laneId,
         player_a_id: data.player_a_id,
         player_b_id: data.player_b_id,
         submission_a_id: data.submission_a_id,
