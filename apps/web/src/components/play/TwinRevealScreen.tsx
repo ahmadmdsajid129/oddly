@@ -38,6 +38,7 @@ export interface TwinMatchData {
 
 interface TwinRevealScreenProps {
   match: TwinMatchData;
+  oddnessTier?: string;
   lane?: LaneInfo;
   onSeeOddness: () => void;
   onShare?: () => void;
@@ -46,6 +47,7 @@ interface TwinRevealScreenProps {
 
 export function TwinRevealScreen({
   match,
+  oddnessTier,
   lane,
   onSeeOddness,
   onShare,
@@ -56,7 +58,8 @@ export function TwinRevealScreen({
   const matchedPicks = match.matched_picks ?? 0;
   const totalPicks = match.total_picks ?? 5;
 
-  const tier = match.tier || (matchedPicks === 5 ? "Mythic" : matchedPicks >= 4 ? "Rare" : matchedPicks >= 3 ? "Uncommon" : "Common");
+  // Never derive Oddness tier from matchedPicks (Rule 36 / P5.05)
+  const tier = match.tier || oddnessTier;
 
   // Confetti trigger - Section 10: Mythic (24 particles), Rare (8 particles)
   useEffect(() => {
@@ -137,8 +140,17 @@ export function TwinRevealScreen({
           autoFlip={true}
         />
 
-        {/* Stage L3 (Phase 10N): Honest Group Size & Mutual Pairing Badges */}
+        {/* Stage L3 (Phase 10N): Honest Group Size, Age Band & Mutual Pairing Badges */}
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+          {match.twin_age_band && (
+            <span
+              data-testid="badge-twin-age-band"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-paper text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat"
+            >
+              <span>Age {match.twin_age_band}</span>
+            </span>
+          )}
+
           {match.is_mutual && (
             <span
               data-testid="badge-mutual-twin"
