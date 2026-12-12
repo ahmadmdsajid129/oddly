@@ -95,7 +95,7 @@ export class DailyScheduler {
       },
       {
         name: "bonus-close",
-        cron: "1 1 * * *",
+        cron: "31 1 * * *",
         description: "07:01 IST: Close open Bonus Rounds and compute additive results (P10V.18)",
       },
       {

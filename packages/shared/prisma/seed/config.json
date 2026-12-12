@@ -21,7 +21,7 @@
   },
   {
     "key": "privacy.k_anonymity_min_size",
-    "value": 5
+    "value": 20
   },
   {
     "key": "matching.algorithm",
@@ -37,7 +37,7 @@
   },
   {
     "key": "timing.drop_close_time_ist",
-    "value": "23:59:59"
+    "value": "06:59:59"
   },
   {
     "key": "features.orbit",
@@ -66,6 +66,58 @@
   {
     "key": "orbit.expressions",
     "value": ["wave_hand", "sparkle", "nod", "coffee", "high_five", "eyes"]
+  },
+  {
+    "key": "orbit.rerequest_block_days",
+    "value": 30
+  },
+  {
+    "key": "feature.meme_lab",
+    "value": false
+  },
+  {
+    "key": "feature.ml_ranker",
+    "value": false
+  },
+  {
+    "key": "feature.premium",
+    "value": false
+  },
+  {
+    "key": "feature.insights_engine",
+    "value": false
+  },
+  {
+    "key": "antitwin.min_pool",
+    "value": 200
+  },
+  {
+    "key": "antitwin.sample_size",
+    "value": 2000
+  },
+  {
+    "key": "unlock.door1_pass_mark",
+    "value": 5
+  },
+  {
+    "key": "unlock.door1_floor",
+    "value": 3
+  },
+  {
+    "key": "unlock.door1_cooldown_minutes",
+    "value": 10
+  },
+  {
+    "key": "unlock.door2_days",
+    "value": 3
+  },
+  {
+    "key": "unlock.door3_sync_min",
+    "value": 0.6
+  },
+  {
+    "key": "unlock.door3_rounds",
+    "value": 5
   }
 ]
 

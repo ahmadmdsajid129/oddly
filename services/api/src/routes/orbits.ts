@@ -25,6 +25,31 @@ import {
   calculateSyncScore,
 } from "@oddly/shared";
 
+async function getUnlockThresholds() {
+  const keys = [
+    "unlock.door1_pass_mark",
+    "unlock.door1_floor",
+    "unlock.door1_cooldown_minutes",
+    "unlock.door2_days",
+    "unlock.door3_sync_min",
+    "unlock.door3_rounds",
+  ];
+  const rows = await prisma.appConfig.findMany({ where: { key: { in: keys } } });
+  const map = new Map(rows.map((r) => [r.key, Number(r.value)]));
+  const num = (k: string, fallback: number) => {
+    const v = map.get(k);
+    return v !== undefined && Number.isFinite(v) ? v : fallback;
+  };
+  return {
+    door1PassMark: num("unlock.door1_pass_mark", 5),
+    door1Floor: num("unlock.door1_floor", 3),
+    door1CooldownMinutes: num("unlock.door1_cooldown_minutes", 10),
+    door2Days: num("unlock.door2_days", 3),
+    door3SyncMin: num("unlock.door3_sync_min", 0.6),
+    door3Rounds: num("unlock.door3_rounds", 5),
+  };
+}
+
 export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
   /**
    * GET /v1/orbits
@@ -611,21 +636,24 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const partnerId = orbit.player_a_id === player.id ? orbit.player_b_id : orbit.player_a_id;
+      const thresholds = await getUnlockThresholds();
 
-      // 1. Evaluate Door 2: Co-Streak (>= 3)
-      const streakPassed = orbit.co_streak_current >= 3;
+      // 1. Evaluate Door 2: Co-Streak (>= unlock.door2_days)
+      const streakPassed = orbit.co_streak_current >= thresholds.door2Days;
 
-      // 2. Evaluate Door 3: Sync Score (>= 60% over 5 rounds)
+      // 2. Evaluate Door 3: Sync Score (>= unlock.door3_sync_min over unlock.door3_rounds)
       const allGuesses = await prisma.telepathyGuess.findMany({
         where: { orbit_id: orbit.id, guesser_player_id: player.id },
         select: { hit: true, baseline_p: true },
       });
       const syncSummary = calculateSyncScore(
         allGuesses.map((g) => ({ hit: g.hit, baseline_p: g.baseline_p })),
-        5
+        thresholds.door3Rounds
       );
       const syncScorePct = Math.round((syncSummary.sync_score ?? 0) * 100);
-      const syncPassed = syncSummary.total_rounds >= 5 && (syncSummary.sync_score ?? 0) >= 0.60;
+      const syncPassed =
+        syncSummary.total_rounds >= thresholds.door3Rounds &&
+        (syncSummary.sync_score ?? 0) >= thresholds.door3SyncMin;
 
       // 3. Evaluate Door 1: Duo Trial
       const trials = await prisma.orbitTrial.findMany({
@@ -635,7 +663,10 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
       });
 
       const failedAttemptsCount = trials.filter((t) => t.status === "completed" && t.passed === false).length;
-      const currentPassMark = Math.max(3, 5 - failedAttemptsCount);
+      const currentPassMark = Math.max(
+        thresholds.door1Floor,
+        thresholds.door1PassMark - failedAttemptsCount
+      );
 
       const latestTrial = trials[0];
       let trialStatus: "idle" | "in_progress" | "passed" | "failed" | "cooldown" = "idle";
@@ -649,8 +680,10 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
           trialStatus = "passed";
           trialPassed = true;
         } else if (latestTrial.status === "completed" && latestTrial.passed === false) {
-          // Check 10-minute cooldown
-          const cooldownEnd = new Date(latestTrial.started_at.getTime() + 10 * 60 * 1000);
+          // Check cooldown from app_config
+          const cooldownEnd = new Date(
+            latestTrial.started_at.getTime() + thresholds.door1CooldownMinutes * 60 * 1000
+          );
           if (new Date() < cooldownEnd) {
             trialStatus = "cooldown";
             cooldownUntil = cooldownEnd.toISOString();
@@ -793,8 +826,12 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
         orderBy: { attempt_number: "desc" },
       });
 
+      const thresholds = await getUnlockThresholds();
       const failedCount = trials.filter((t) => t.status === "completed" && t.passed === false).length;
-      const passMark = Math.max(3, 5 - failedCount);
+      const passMark = Math.max(
+        thresholds.door1Floor,
+        thresholds.door1PassMark - failedCount
+      );
 
       const latest = trials[0];
       if (latest) {
@@ -815,8 +852,10 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
             prompts: DEFAULT_TRIAL_PROMPTS as any,
           });
         }
-        // If previous failed, check 10-minute cooldown
-        const cooldownEnd = new Date(latest.started_at.getTime() + 10 * 60 * 1000);
+        // If previous failed, check cooldown from app_config
+        const cooldownEnd = new Date(
+          latest.started_at.getTime() + thresholds.door1CooldownMinutes * 60 * 1000
+        );
         if (new Date() < cooldownEnd) {
           return reply.status(400).send({
             ok: false,
