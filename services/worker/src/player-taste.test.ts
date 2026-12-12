@@ -145,10 +145,19 @@ describe("Stage M4 (Phase 10H): Player Taste Calculation Worker (P10H.02)", () =
         },
       });
 
+      const priorQuestions = await prisma.question.findMany({ where: { drop_id: drop.id }, select: { id: true } });
+      if (priorQuestions.length > 0) {
+        const pqIds = priorQuestions.map((q) => q.id);
+        await prisma.questionTag.deleteMany({ where: { question_id: { in: pqIds } } });
+        await prisma.answerOption.deleteMany({ where: { question_id: { in: pqIds } } });
+        await prisma.question.deleteMany({ where: { drop_id: drop.id } });
+      }
+
       const question = await prisma.question.create({
         data: {
           id: `q-taste-${randomUUID().slice(0, 8)}`,
           drop_id: drop.id,
+          lane_id: EVERYDAY_LANE_ID,
           position: 1,
           type: "text",
           render_variant: "standard",
