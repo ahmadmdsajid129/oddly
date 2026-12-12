@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 65%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 65%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 297 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 11 tasks (`[~]`)                                                                 |
+| **Completed Tasks (`DONE`)**    | 300 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 9 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 171 tasks not done (152 `[ ]` TODO + 11 `[~]` IN PROGRESS + 8 `[-]` roadmap)     |
+| **Pending (`TODO`)**            | 168 tasks not done (151 `[ ]` TODO + 9 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-297
-11
-152
+300
+9
+151
 8
-Active total = 297 + 11 + 152 = 460 (297/460 = 64.6%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 300 + 9 + 151 = 460 (300/460 = 65.2%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -88,7 +88,7 @@ Active total = 297 + 11 + 152 = 460 (297/460 = 64.6%). Roadmap (Phase R = 8) exc
 | **Phase 10J**| ML Ranker for Optional Surfaces             | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage M7 (v1 Founder-approved 2026-12-12) |
 | **Phase 10K**| Premium Groundwork (Monetisation Gate G3)   | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage M8 (v1 Founder-approved 2026-12-12) |
 | **Phase 10L**| Lanes Plumbing                              | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage L1              |
-| **Phase 10M**| Richer Answer Formats                       | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L2              |
+| **Phase 10M**| Richer Answer Formats                       | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 7 / 7              | Stage L2              |
 | **Phase 10N**| Twin Depth & Mutual Pairing                 | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L3              |
 | **Phase 10O**| Memes Lane Launch                           | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 60%` | 3 / 5              | Stage L4 (after M1)   |
 | **Phase 10P**| Situations Lane (Cards First)               | Medium   | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 5              | Stage L5              |
@@ -98,7 +98,7 @@ Active total = 297 + 11 + 152 = 460 (297/460 = 64.6%). Roadmap (Phase R = 8) exc
 | **Phase 10T**| Bonus Rounds (Stage L9)                     | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 7              | Stage L9              |
 | **Phase 10U**| Badges (Stage L10)                           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage L10             |
 | **Phase 10V**| Make the Core Real (Stage C0)                | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80%` | 20 / 25            | Stage C0 (active)     |
-| **Phase D1** | Fix and Prove (No New Features)              | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 11             | Stage D1 (next)       |
+| **Phase D1** | Fix and Prove (No New Features)              | Critical | 🟡 PARTIAL   | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 9%` | 1 / 11             | Stage D1 (active)     |
 | **Phase D2** | Content and Admin (Minimum Viable)           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 4              | Stage D2              |
 | **Phase D3** | Launch Machinery                             | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage D3              |
 | **Phase D4** | Private Alpha (Gate G0, 50 Players)          | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D4              |
@@ -591,13 +591,13 @@ _Status: COMPLETE | Target: Core lanes data model, backfill, per-lane Drop sched
 
 ### Phase 10M: Richer Answer Formats (Stage L2)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Polymorphic validator, similarity metrics, interactive components for pick2of6, rank3, slider7, scene._
+_Status: COMPLETE | Target: Polymorphic validator, similarity metrics, interactive components for pick2of6, rank3, slider7, scene._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
 | `[x] P10M.01` | Implement polymorphic question validator and schemas for `pick2of6`, `rank3`, `slider7`, and `scene`       | 🔴 Critical  | ✅ DONE         | P10L.10        | Agent | 2026-11-23| Strict JSONSchema / Zod payloads         |
-| `[~] P10M.02` | Implement similarity scoring functions ($s_q$) for all richer formats with symmetry and boundedness proofs  | 🔴 Critical  | 🟡 IN PROGRESS | P10M.01        | Agent | — | Reopened 2026-11-25: format similarity exists but production scores with unweighted Dice (P10V.07) |
-| `[~] P10M.03` | Implement information content weighting $I(a)$ with smoothing for set/rank frequencies and 3.5-bit cap     | 🟠 High      | 🟡 IN PROGRESS | P10M.02        | Agent | — | Reopened 2026-11-25: information weighting not used by any matching path (P10V.07) |
+| `[x] P10M.02` | Implement similarity scoring functions ($s_q$) for all richer formats with symmetry and boundedness proofs  | 🔴 Critical  | ✅ DONE         | P10M.01        | Agent | 2026-12-12| Wired `questionFormats` into `executeMatchFinal` (`pipeline.worker.ts`); `scoring-production.test.ts` (15/15) & `match-final-formats.test.ts` (1/1) passing |
+| `[x] P10M.03` | Implement information content weighting $I(a)$ with smoothing for set/rank frequencies and 3.5-bit cap     | 🟠 High      | ✅ DONE         | P10M.02        | Agent | 2026-12-12| Precomputed per-answer weights via `computeInformationWeight` in `executeMatchFinal`; `match-final-formats.test.ts` & `scoring-production.test.ts` passing |
 | `[x] P10M.04` | Build interactive frontend components for `pick2of6`, `rank3` (tap/drag), `slider7`, and `scene`        | 🟠 High      | ✅ DONE         | P10M.01, P1.01 | Agent | 2026-11-23| Physical tactile sticker styling         |
 | `[x] P10M.05` | Implement accessibility keyboard controls, ARIA live tags, and reduced-motion fallbacks for all formats     | 🟠 High      | ✅ DONE         | P10M.04        | Agent | 2026-11-23| Tap-to-order default on mobile           |
 | `[x] P10M.06` | Implement tie-risk and entropy estimator utility functions in `@oddly/shared`                              | 🟡 Medium    | ✅ DONE         | P10M.02        | Agent | 2026-11-23| Computes theoretical & effective entropy |
@@ -762,11 +762,11 @@ _Status: PARTIAL (20/25 done, 80%) | Target: a real player can go from the lane 
 
 ### Phase D1: Fix and Prove (No New Features)
 
-_Status: TODO (0/11 done, 0%) | Target: Close every safety, DPDP, math, config, and test gap before any real user._
+_Status: PARTIAL (1/11 done, 9%) | Target: Close every safety, DPDP, math, config, and test gap before any real user._
 
 | ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `[ ] D1.01` | `[MATH]` Pass `questionFormats` and `answerWeights` into `submissionSimilarity` inside `PipelineWorker.executeMatchFinal`; add a test that fails on exact-match-only scoring. **Done when:** new test fails on unweighted exact match and passes with format/weight scoring in `pnpm --filter @oddly/worker test`. | 🔴 Critical | ⚪ TODO | — | Agent | — | `[MATH]` |
+| `[x] D1.01` | `[MATH]` Pass `questionFormats` and `answerWeights` into `submissionSimilarity` inside `PipelineWorker.executeMatchFinal`; add a test that fails on exact-match-only scoring. **Done when:** new test fails on unweighted exact match and passes with format/weight scoring in `pnpm --filter @oddly/worker test`. | 🔴 Critical | ✅ DONE | — | Agent | 2026-12-12 | `[MATH]` Wired `questionFormats` + `computeInformationWeight` + `lane_id` in `pipeline.worker.ts`; `match-final-formats.test.ts` (1/1) passing |
 | `[ ] D1.02` | `[MATH]` Schedule the 28-day BitMinHash history-signature job (`UpdateLaneHistorySignatureJob`) in `DailyScheduler`. **Done when:** `scheduler.getScheduledJobs()` includes the history-signature job and `pipeline.test.ts` passes. | 🟠 High | ⚪ TODO | — | Agent | — | `[MATH]` |
 | `[ ] D1.03` | `[LAW]` Update `DELETE /v1/me` and `POST /v1/me/export` (`me.ts`) to use the signed `oddly_at` cookie and cover every B0 table (`orbit_trials`, `orbit_trial_answers`, `bonus_answers`, `bonus_results`, `collector_badges`, `blocks`, `lane_history_signatures`, `reports`). **Done when:** an integration test enumerating all player-scoped tables passes with zero leftover rows after `DELETE /v1/me`. | 🔴 Critical | ⚪ TODO | — | Agent | — | `[LAW]` DPDP |
 | `[ ] D1.04` | Flag & config hygiene: set `feature.meme_lab`, `feature.ml_ranker`, `feature.premium`, `feature.insights_engine` to `false`; `timing.drop_close_time_ist` = `06:59:59`; `privacy.k_anonymity_min_size` = `20`; align `antitwin` config keys; set `bonus-close` cron to `31 1 * * *` (07:01 IST); read `orbits.ts` unlock thresholds from `app_config`. **Done when:** `SELECT key, value FROM app_config` and `orbits.ts` / `scheduler.ts` tests confirm all values. | 🔴 Critical | ⚪ TODO | — | Agent | — | Config hygiene |
