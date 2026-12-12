@@ -16,7 +16,7 @@ describe("Stage M7 (Phase 10J): ML Ranker Invariants & Kill Switch Integration",
   let createdModelId = "";
 
   beforeAll(async () => {
-    app = await buildServer({ logger: false, testing: true });
+    app = await buildServer({ logger: false, testing: true, underPressure: false });
     await app.ready();
   });
 
