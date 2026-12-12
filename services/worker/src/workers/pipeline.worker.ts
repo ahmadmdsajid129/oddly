@@ -841,6 +841,7 @@ export class PipelineWorker {
               id: `match_${drop.drop_date.toISOString().slice(0, 10)}_${pA}_${pB}`,
               drop_id: dropId,
               drop_date: drop.drop_date,
+              lane_id: drop.lane_id,
               player_a_id: pA,
               player_b_id: pB,
               submission_a_id: sA,
