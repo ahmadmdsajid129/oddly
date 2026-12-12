@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 59%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 60%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (432 active + 36 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 256 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 24 tasks (`[~]`)                                                                 |
+| **Completed Tasks (`DONE`)**    | 261 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 19 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 212 tasks not done (152 `[ ]` TODO + 24 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 207 tasks not done (152 `[ ]` TODO + 19 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-256
-24
+261
+19
 152
 36
-Active total = 256 + 24 + 152 = 432 (256/432 = 59.3%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
+Active total = 261 + 19 + 152 = 432 (261/432 = 60.4%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -78,7 +78,7 @@ Active total = 256 + 24 + 152 = 432 (256/432 = 59.3%). Parked (10G, 10H, 10J, 10
 | **Phase 10** | Web Push Notifications & PWA Caching        | Medium   | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 10 & Stage R2   |
 | **Phase 10A**| Orbit Foundation (Backend)                  | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage F1              |
 | **Phase 10B**| Orbit and Globe UI                          | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage F2              |
-| **Phase 10C**| Telepathy (Instinct Sync)                   | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩⬜⬜⬜⬜⬜⬜ 44%` | 4 / 9              | Stage F3              |
+| **Phase 10C**| Telepathy (Instinct Sync)                   | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage F3              |
 | **Phase 10D**| Anti-Twin, Share Faces & Verification Gate  | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 67%` | 6 / 9              | Stage F4              |
 | **Phase 10E**| Meme Questions & Themed Drops               | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M1 (after F4)   |
 | **Phase 10F**| Signals Foundation                          | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage M2 (after M1)   |
@@ -414,18 +414,18 @@ _Status: COMPLETE | Target: "Keep this twin" UX, Orbit list/detail screens, expr
 
 ### Phase 10C: Telepathy (Instinct Sync) (Stage F3)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Designated question selection, lock-in guessing, partner pick reveal exception, baseline luck math, Sync score._
+_Status: COMPLETE | Target: Designated question selection, lock-in guessing, partner pick reveal exception, baseline luck math, Sync score._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On   | Owner | Done Date   | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------ | ----- | ----------- | ---------------------------------------- |
 | `[x] P10C.01` | Add `telepathy_question_id` to `drops` table schema and implement question selection logic (Type 1 or 4)   | 🟠 High      | ✅ DONE         | P2.01        | Agent | 2026-11-15  | Eligible low-cardinality questions ($\le 4$) |
 | `[x] P10C.02` | Add admin validation rule rejecting Drops lacking an eligible Telepathy question                            | 🟠 High      | ✅ DONE         | P10C.01      | Agent | 2026-11-15  | Content safety gate                      |
 | `[x] P10C.03` | Expand migration: `telepathy_guesses` range-partitioned by `drop_date` with 90-day retention                | 🔴 Critical  | ✅ DONE         | P10A.01      | Agent | 2026-11-15  | Zero-downtime expand migration           |
-| `[~] P10C.04` | Implement Telepathy endpoints: `GET /v1/orbits/:id/telepathy`, `POST /v1/orbits/:id/telepathy/guess`        | 🔴 Critical  | 🟡 IN PROGRESS | P10C.03      | Agent | —           | Reopened 2026-11-25: unreachable until Keep and Orbit work (P10V.11) |
-| `[~] P10C.05` | Implement permanent guess lock-in and Rule 4 scoped reveal exception (partner pick shown only after lock)   | 🔴 Critical  | 🟡 IN PROGRESS | P10C.04      | Agent | —           | Reopened 2026-11-25: unreachable until Orbit works (P10V.11) |
-| `[~] P10C.06` | Implement final batch random luck baseline calculation ($\sum [p(a)]^2$) in closure worker                  | 🟠 High      | 🟡 IN PROGRESS | P9.01, P10C.04 | Agent | —           | Reopened 2026-11-25: closure worker is not scheduled (P10V.11) |
-| `[~] P10C.07` | Build Telepathy UI: option rows, side-by-side sticker pair, check/slash icons, baseline comparison caption  | 🟠 High      | 🟡 IN PROGRESS | P10C.04, P1.01 | Agent | —           | Reopened 2026-11-25: unreachable until Orbit works (P10V.11) |
-| `[~] P10C.08` | Implement composite Sync summary calculation and display after 5 completed rounds                           | 🟡 Medium    | 🟡 IN PROGRESS | P10C.07      | Agent | —           | Reopened 2026-11-25: unreachable until Orbit works (P10V.11) |
+| `[x] P10C.04` | Implement Telepathy endpoints: `GET /v1/orbits/:id/telepathy`, `POST /v1/orbits/:id/telepathy/guess`        | 🔴 Critical  | ✅ DONE         | P10C.03      | Agent | 2026-12-12  | Keep & Orbit flow active (P10A/P9); `telepathy.integration.test.ts` (6/6) passing against `oddly_test` |
+| `[x] P10C.05` | Implement permanent guess lock-in and Rule 4 scoped reveal exception (partner pick shown only after lock)   | 🔴 Critical  | ✅ DONE         | P10C.04      | Agent | 2026-12-12  | Rule 4 scoped reveal verified in `telepathy.integration.test.ts` |
+| `[x] P10C.06` | Implement final batch random luck baseline calculation ($\sum [p(a)]^2$) in closure worker                  | 🟠 High      | ✅ DONE         | P9.01, P10C.04 | Agent | 2026-12-12  | `close-drop` & `match-final` scheduled (`scheduler.ts`); baseline math verified in `telepathy.integration.test.ts` & `telepathy.test.ts` |
+| `[x] P10C.07` | Build Telepathy UI: option rows, side-by-side sticker pair, check/slash icons, baseline comparison caption  | 🟠 High      | ✅ DONE         | P10C.04, P1.01 | Agent | 2026-12-12  | `TelepathyGameCard` wired to `/v1/orbits/:id/telepathy`; `apps/web/src/telepathy.test.ts` (6/6) passing |
+| `[x] P10C.08` | Implement composite Sync summary calculation and display after 5 completed rounds                           | 🟡 Medium    | ✅ DONE         | P10C.07      | Agent | 2026-12-12  | Verified in `telepathy.integration.test.ts` & `apps/web/src/telepathy.test.ts` (6/6) |
 | `[x] P10C.09` | Author automated tests for Telepathy guessing lifecycle, baseline math correctness, and Sync aggregation   | 🟠 High      | ✅ DONE         | P10C.06      | Agent | 2026-11-15  | Unit and route integration test suite    |
 
 ---
