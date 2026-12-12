@@ -138,6 +138,7 @@ describe("Stage M4 (Phase 10H): Insights Engine & Invariants Test Suite", () => 
         data: {
           id: `q-inv-${pos}-${randomUUID().slice(0, 6)}`,
           drop_id: dropId,
+          lane_id: EVERYDAY_LANE_ID,
           position: pos,
           type: "text",
           render_variant: "standard",
@@ -245,6 +246,7 @@ describe("Stage M4 (Phase 10H): Insights Engine & Invariants Test Suite", () => 
       data: {
         id: `q-tmpl-1-${randomUUID().slice(0, 6)}`,
         drop_id: tmplDrop.id,
+        lane_id: EVERYDAY_LANE_ID,
         position: 1,
         type: "text",
         template_id: templateHumourId,
@@ -258,6 +260,7 @@ describe("Stage M4 (Phase 10H): Insights Engine & Invariants Test Suite", () => 
       data: {
         id: `q-tmpl-2-${randomUUID().slice(0, 6)}`,
         drop_id: tmplDrop.id,
+        lane_id: EVERYDAY_LANE_ID,
         position: 2,
         type: "text",
         template_id: templateQuirksId,
@@ -546,6 +549,7 @@ describe("Stage M4 (Phase 10H): Insights Engine & Invariants Test Suite", () => 
       data: {
         id: `q-fatigue-1-${randomUUID().slice(0, 6)}`,
         drop_id: dropPast1.id,
+        lane_id: EVERYDAY_LANE_ID,
         position: 1,
         type: "text",
         payload: { prompt_i18n: { en: "Q1" }, options: [{ id: "1", text: "1" }] },
@@ -576,6 +580,7 @@ describe("Stage M4 (Phase 10H): Insights Engine & Invariants Test Suite", () => 
       data: {
         id: `q-fatigue-2-${randomUUID().slice(0, 6)}`,
         drop_id: dropPast2.id,
+        lane_id: EVERYDAY_LANE_ID,
         position: 1,
         type: "text",
         payload: { prompt_i18n: { en: "Q2" }, options: [{ id: "1", text: "1" }] },
