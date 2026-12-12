@@ -18,20 +18,20 @@
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 56%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (432 active + 36 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 240 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 40 tasks (`[~]`)                                                                 |
+| **Completed Tasks (`DONE`)**    | 242 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 38 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 228 tasks not done (152 `[ ]` TODO + 40 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 226 tasks not done (152 `[ ]` TODO + 38 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-240
-40
+242
+38
 152
 36
-Active total = 240 + 40 + 152 = 432 (240/432 = 55.6%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
+Active total = 242 + 38 + 152 = 432 (242/432 = 56.0%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -73,7 +73,7 @@ Active total = 240 + 40 + 152 = 432 (240/432 = 55.6%). Parked (10G, 10H, 10J, 10
 | **Phase 5**  | Reveal, Matching UX & Oddness               | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 5 & Stage 0.5   |
 | **Phase 6**  | Server-Rendered Share Cards & Links         | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 12 / 12            | Stage 6 & Stage 0.5   |
 | **Phase 7**  | Authentication & Guest Merge                | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 7 & Stage 0.5   |
-| **Phase 8**  | Streaks, History, Settings & Privacy        | Medium   | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 83%` | 10 / 12            | Stage 8 & Stage R2    |
+| **Phase 8**  | Streaks, History, Settings & Privacy        | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 12 / 12            | Stage 8 & Stage R2    |
 | **Phase 9**  | Daily Pipeline & BullMQ Scheduler           | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 73%` | 11 / 15            | Stage 9 & Stage R2    |
 | **Phase 10** | Web Push Notifications & PWA Caching        | Medium   | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 10 & Stage R2   |
 | **Phase 10A**| Orbit Foundation (Backend)                  | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%` | 7 / 10             | Stage F1              |
@@ -311,14 +311,14 @@ _Status: COMPLETE | Target: Google Identity, soft sign-in modal, guest submissio
 
 ### Phase 8: Streaks, History, Settings & Privacy (Stage 8)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Header Flame, History archive, Settings & Privacy, replica reads, 90d retention._
+_Status: COMPLETE | Target: Header Flame, History archive, Settings & Privacy, replica reads, 90d retention._
 
 | ID          | Task Description                                                                            | Priority | Status | Depends On  | Owner | Done Date   | Notes                           |
 | ----------- | ------------------------------------------------------------------------------------------- | -------- | ------ | ----------- | ----- | ----------- | ------------------------------- |
 | `[x] P8.01` | Build `StreakFlame` component with tier-based SVG flames and milestone celebration          | 🟠 High      | ✅ DONE         | P1.01       | Agent | 2026-11-09  | Visual streak indicator         |
-| `[~] P8.02` | Implement streak calculation algorithm detecting active, broken, and milestone streaks      | 🔴 Critical  | 🟡 IN PROGRESS | P2.01, P3.05| Agent | —           | Reopened 2026-11-25: streak algorithm only tracks single global streak; no per-lane streaks and longest is flawed (me.ts:154) (P10V.16) |
+| `[x] P8.02` | Implement streak calculation algorithm detecting active, broken, and milestone streaks      | 🔴 Critical  | ✅ DONE         | P2.01, P3.05| Agent | 2026-12-12  | Per-lane + overall streaks on `open`/`resting` lanes in `me.ts`; `settings.test.ts` (9/9) passing |
 | `[x] P8.03` | Build `GET /v1/history` endpoint with cursor pagination returning player's past submissions | 🟠 High      | ✅ DONE         | P2.01, P3.04| Agent | 2026-11-09  | Archive retrieval endpoint      |
-| `[~] P8.04` | Build S10 History Screen displaying past drops, locked twins, and oddness tiers             | 🟠 High      | 🟡 IN PROGRESS | P8.03       | Agent | —           | Reopened 2026-11-25: locked twin is never locked/finalized by any job (P10V.11) |
+| `[x] P8.04` | Build S10 History Screen displaying past drops, locked twins, and oddness tiers             | 🟠 High      | ✅ DONE         | P8.03       | Agent | 2026-12-12  | `history.repo.ts` resolves lane slug dynamically, prefers locked matches (`is_provisional: asc`), uses coarse region; `settings.test.ts` passing |
 | `[x] P8.05` | Build S14 Settings Screen with theme selector, audio/haptic toggles, and notification prefs | 🟠 High      | ✅ DONE         | P1.16, P1.18| Agent | 2026-11-09  | User preferences view           |
 | `[x] P8.06` | Implement one-click JSON data export generating downloadable archive under DPDP Act         | 🟠 High      | ✅ DONE         | P7.07       | Agent | 2026-11-09  | Data portability feature        |
 | `[x] P8.07` | Implement complete account erasure workflow purging personal data within 7-day grace period | 🔴 Critical  | ✅ DONE         | P7.07       | Agent | 2026-11-09  | DPDP Right to Erasure execution |
