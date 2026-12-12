@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 58%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 59%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (432 active + 36 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 249 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 31 tasks (`[~]`)                                                                 |
+| **Completed Tasks (`DONE`)**    | 256 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 24 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 219 tasks not done (152 `[ ]` TODO + 31 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 212 tasks not done (152 `[ ]` TODO + 24 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-249
-31
+256
+24
 152
 36
-Active total = 249 + 31 + 152 = 432 (249/432 = 57.6%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
+Active total = 256 + 24 + 152 = 432 (256/432 = 59.3%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -77,7 +77,7 @@ Active total = 249 + 31 + 152 = 432 (249/432 = 57.6%). Parked (10G, 10H, 10J, 10
 | **Phase 9**  | Daily Pipeline & BullMQ Scheduler           | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 15 / 15            | Stage 9 & Stage R2    |
 | **Phase 10** | Web Push Notifications & PWA Caching        | Medium   | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 10 & Stage R2   |
 | **Phase 10A**| Orbit Foundation (Backend)                  | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage F1              |
-| **Phase 10B**| Orbit and Globe UI                          | High     | 🟡 PARTIAL   | `🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 30%` | 3 / 10             | Stage F2              |
+| **Phase 10B**| Orbit and Globe UI                          | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage F2              |
 | **Phase 10C**| Telepathy (Instinct Sync)                   | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩⬜⬜⬜⬜⬜⬜ 44%` | 4 / 9              | Stage F3              |
 | **Phase 10D**| Anti-Twin, Share Faces & Verification Gate  | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 67%` | 6 / 9              | Stage F4              |
 | **Phase 10E**| Meme Questions & Themed Drops               | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M1 (after F4)   |
@@ -395,18 +395,18 @@ _Status: COMPLETE | Target: Database entities, partitions, repositories, Keep/Or
 
 ### Phase 10B: Orbit and Globe UI (Stage F2)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: "Keep this twin" UX, Orbit list/detail screens, expression sticker picker, SVG Twin Globe map, 4th tab._
+_Status: COMPLETE | Target: "Keep this twin" UX, Orbit list/detail screens, expression sticker picker, SVG Twin Globe map, 4th tab._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On   | Owner | Done Date   | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------ | ----- | ----------- | ---------------------------------------- |
-| `[~] P10B.01` | Add "Keep this twin" button on flip-card back and recap screen with guest soft sign-in modal                 | 🟠 High      | 🟡 IN PROGRESS | P10A.04, P1.01 | Agent | —           | Reopened 2026-11-25: unreachable for real player because twins are never locked (P10V.11) |
+| `[x] P10B.01` | Add "Keep this twin" button on flip-card back and recap screen with guest soft sign-in modal                 | 🟠 High      | ✅ DONE         | P10A.04, P1.01 | Agent | 2026-12-12  | `KeepButton` wired in `FlipCard.tsx` & `/recap`; `match-final` scheduled (P9.06); `orbit-globe.test.ts` (14/14) passing |
 | `[x] P10B.02` | Build Orbit incoming request card component with anonymous coarse region, age band, Accept / Not now       | 🟠 High      | ✅ DONE         | P10B.01      | Agent | 2026-11-15  | Accessible touch targets $\ge 44\text{px}$|
-| `[~] P10B.03` | Build Orbit list row and detail screen (`/orbit/:id`) with procedural geometric pick avatars and co-streaks | 🟠 High      | 🟡 IN PROGRESS | P10A.05, P1.01 | Agent | —           | Reopened 2026-11-25: unreachable until Keep works (P10V.11) |
-| `[~] P10B.04` | Implement expression sticker picker (The Wave) with 6 curated database stickers and 1/day direction limit   | 🟠 High      | 🟡 IN PROGRESS | P10B.03      | Agent | —           | Reopened 2026-11-25: unreachable until Orbit works (P10V.11) |
-| `[~] P10B.05` | Build staged unlocks visual track (5 milestone dots: Day 1, 3, 7, 14, 30) driven by `app_content` data      | 🟡 Medium    | 🟡 IN PROGRESS | P10B.03      | Agent | —           | Reopened 2026-11-25: unreachable until Orbit works (P10V.11) |
-| `[~] P10B.06` | Build Twin Globe 5-minute batch aggregation worker and edge-cached endpoint `/v1/globe` (`s-maxage=60`)     | 🟠 High      | 🟡 IN PROGRESS | P9.01, P3.02 | Agent | —           | Reopened 2026-11-25: worker is not scheduled and aggregator has no k filter (globe.worker.ts:51) (P10V.17) |
-| `[~] P10B.07` | Build Twin Globe screen (`/globe`) with static SVG map, k-anonymity arcs ($k \ge 20$), and Orbit lines      | 🟠 High      | 🟡 IN PROGRESS | P10B.06      | Agent | —           | Reopened 2026-11-25: displays hardcoded fake arcs (38, 24, 19, 15) when empty (P10V.01, P10V.17) |
-| `[~] P10B.08` | Implement Twin Globe Live / Replay loop toggle with automatic fallback when volume < 50 submissions/window   | 🟠 High      | 🟡 IN PROGRESS | P10B.07      | Agent | —           | Reopened 2026-11-25: shows hardcoded invented replay arcs (P10V.01, P10V.17) |
+| `[x] P10B.03` | Build Orbit list row and detail screen (`/orbit/:id`) with procedural geometric pick avatars and co-streaks | 🟠 High      | ✅ DONE         | P10A.05, P1.01 | Agent | 2026-12-12  | `OrbitListRow`, `ProceduralAvatar`, `/orbit/[id]` verified; `orbit-globe.test.ts` (14/14) passing |
+| `[x] P10B.04` | Implement expression sticker picker (The Wave) with 6 curated database stickers and 1/day direction limit   | 🟠 High      | ✅ DONE         | P10B.03      | Agent | 2026-12-12  | `ExpressionTray` wired to `/v1/orbits/:id/express`; verified in `orbit.integration.test.ts` & `orbit-globe.test.ts` |
+| `[x] P10B.05` | Build staged unlocks visual track (5 milestone dots: Day 1, 3, 7, 14, 30) driven by `app_content` data      | 🟡 Medium    | ✅ DONE         | P10B.03      | Agent | 2026-12-12  | `StagedUnlocks` rendered on `/orbit/[id]`; `orbit-globe.test.ts` passing |
+| `[x] P10B.06` | Build Twin Globe 5-minute batch aggregation worker and edge-cached endpoint `/v1/globe` (`s-maxage=60`)     | 🟠 High      | ✅ DONE         | P9.01, P3.02 | Agent | 2026-12-12  | `globe-aggregation` scheduled in `scheduler.ts`; `globe.worker.ts` & `globe.ts` both enforce `k >= 20`; `globe.test.ts` (2/2) passing |
+| `[x] P10B.07` | Build Twin Globe screen (`/globe`) with static SVG map, k-anonymity arcs ($k \ge 20$), and Orbit lines      | 🟠 High      | ✅ DONE         | P10B.06      | Agent | 2026-12-12  | `TwinGlobeMap` & `/globe` render real `k >= 20` arcs or honest empty state (no hardcoded 38/24/19/15); `globe.test.ts` passing |
+| `[x] P10B.08` | Implement Twin Globe Live / Replay loop toggle with automatic fallback when volume < 50 submissions/window   | 🟠 High      | ✅ DONE         | P10B.07      | Agent | 2026-12-12  | `globe.ts` switches to honest `replay` mode when `< 50` submissions; `globe.test.ts` & `orbit-globe.test.ts` passing |
 | `[x] P10B.09` | Mount "Globe" as 4th tab in main navigation bar (Today, Globe, History, Me) with keyboard focus rings       | 🟠 High      | ✅ DONE         | P10B.07      | Agent | 2026-11-15  | Preserves initial route bundle           |
 | `[x] P10B.10` | Implement degradation handling (L1-L4): doubled refresh interval, replay loop switch, and read-only banners | 🟠 High      | ✅ DONE         | P10B.07, P10B.03 | Agent | 2026-11-15| Dynamic copy from `app_content`          |
 
