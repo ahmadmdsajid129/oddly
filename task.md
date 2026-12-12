@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 75%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 325 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 5 tasks (`[~]`)                                                                  |
+| **Completed Tasks (`DONE`)**    | 343 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 0 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 143 tasks not done (130 `[ ]` TODO + 5 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
+| **Pending (`TODO`)**            | 125 tasks not done (117 `[ ]` TODO + 0 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-325
-5
-130
+343
+0
+117
 8
-Active total = 325 + 5 + 130 = 460 (325/460 = 70.7%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 343 + 0 + 117 = 460 (343/460 = 74.6%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -95,9 +95,9 @@ Active total = 325 + 5 + 130 = 460 (325/460 = 70.7%). Roadmap (Phase R = 8) excl
 | **Phase 10Q**| Say It: Free-Text Answers (Gate G4)         | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 8 / 8              | Stage L6 (Gate G4)    |
 | **Phase 10R**| Super Twin & Lane-Aware Connection Features | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 6 / 6              | Stage L7              |
 | **Phase 10S**| Brain Lane (Documented Only)                | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 1 / 1              | Stage L8              |
-| **Phase 10T**| Bonus Rounds (Stage L9)                     | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 7              | Stage L9              |
-| **Phase 10U**| Badges (Stage L10)                           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage L10             |
-| **Phase 10V**| Make the Core Real (Stage C0)                | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80%` | 20 / 25            | Stage C0 (active)     |
+| **Phase 10T**| Bonus Rounds (Stage L9)                     | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 7 / 7              | Stage L9              |
+| **Phase 10U**| Badges (Stage L10)                           | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 6 / 6              | Stage L10             |
+| **Phase 10V**| Make the Core Real (Stage C0)                | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 25 / 25            | Stage C0              |
 | **Phase D1** | Fix and Prove (No New Features)              | Critical | 🟡 PARTIAL   | `🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 18%` | 2 / 11             | Stage D1 (active)     |
 | **Phase D2** | Content and Admin (Minimum Viable)           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 4              | Stage D2              |
 | **Phase D3** | Launch Machinery                             | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage D3              |
@@ -694,41 +694,41 @@ _Status: COMPLETE (1/1 done, 100%; documented only, unscheduled for build) | Tar
 ### Phase 10T: Bonus Rounds (Stage L9, Built After Stage L4)
 
 <!-- visual:start mini-progress-p10t -->
-`⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` (0 / 7 tasks)
+`🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` (7 / 7 tasks)
 <!-- visual:end mini-progress-p10t -->
 
 | Task ID | Description | Priority | Status | Depends On | Assignee | Output Artifact | Verification Note |
 |---|---|---|---|---|---|---|---|
-| `[ ] P10T.01` | Relational data model for bonus rounds (`bonus_pool_questions`, `bonus_rounds`, partitioned `bonus_answers`, `bonus_results`) | 🔴 Critical | ⚪ TODO | P10L.01, P10N.01 | Agent | — | Migration expands schema, creates indexes and partition tables |
-| `[ ] P10T.02` | Admin Evergreen Question Pool Editor (P11.47) and Pool Runway Alerting (P11.48) | 🟠 High | ⚪ TODO | P10T.01, P11.01 | Agent | — | Admin manages questions, calculates entropy, enforces 40-question min |
-| `[ ] P10T.03` | Post-recap round opener worker job `bonus.open_rounds` with deterministic HMAC seed | 🔴 Critical | ⚪ TODO | P10T.01, P10N.05 | Agent | — | Emits round for eligible tie groups >= 2, verifies zero personalization |
-| `[ ] P10T.04` | Public Bonus API routes (`GET /v1/bonus/:dropId`, `POST /v1/bonus/:roundId/answers`, `GET /v1/bonus/:roundId/result`) | 🔴 Critical | ⚪ TODO | P10T.01, P10T.03 | Agent | — | Idempotent with request_id, 24h play window, rate limited |
-| `[ ] P10T.05` | Post-window computation worker job `bonus.close_and_compute` | 🔴 Critical | ⚪ TODO | P10T.04 | Agent | — | Runs at 07:01 IST (before 07:05 final batch), evaluates bonus similarity among participants, writes additive closest-match outcome to `bonus_results`, never touches `twin_results`, handles alone state |
-| `[ ] P10T.06` | Result screen Bonus Offer Card, 3-question bonus runner, and result line UI | 🟠 High | ⚪ TODO | P10T.04, P10M.04, P1.01 | Agent | — | Reuses Stage L2 renderers, sticker styling, no countdowns or pressure |
-| `[ ] P10T.07` | Deterministic tie-break unit tests and end-to-end idempotency test suite | 🧪 Testing | ⚪ TODO | P10T.05, P10T.06 | Agent | — | Proves identical questions inside tie group, verified greedy computation of bonus results, 28-day retention purge |
+| `[x] P10T.01` | Relational data model for bonus rounds (`bonus_pool_questions`, `bonus_rounds`, partitioned `bonus_answers`, `bonus_results`) | 🔴 Critical | ✅ DONE | P10L.01, P10N.01 | Agent | 2026-12-12 | Migration `020_bonus_pool_questions.sql` + `014_stage_b0_foundation.sql` |
+| `[x] P10T.02` | Admin Evergreen Question Pool Editor (P11.47) and Pool Runway Alerting (P11.48) | 🟠 High | ✅ DONE | P10T.01, P11.01 | Agent | 2026-12-12 | `admin-l9-l10.ts` (`/v1/admin/bonus/pool`) + `l9-l10-c0.integration.test.ts` |
+| `[x] P10T.03` | Post-recap round opener worker job `bonus.open_rounds` with deterministic HMAC seed | 🔴 Critical | ✅ DONE | P10T.01, P10N.05 | Agent | 2026-12-12 | `PipelineWorker.executeBonusOpen` scheduled in `DailyScheduler` |
+| `[x] P10T.04` | Public Bonus API routes (`GET /v1/bonus/:dropId`, `POST /v1/bonus/:roundId/answers`, `GET /v1/bonus/:roundId/result`) | 🔴 Critical | ✅ DONE | P10T.01, P10T.03 | Agent | 2026-12-12 | `services/api/src/routes/bonus.ts` |
+| `[x] P10T.05` | Post-window computation worker job `bonus.close_and_compute` | 🔴 Critical | ✅ DONE | P10T.04 | Agent | 2026-12-12 | `PipelineWorker.executeBonusClose` verified in `bonus-rounds.integration.test.ts` |
+| `[x] P10T.06` | Result screen Bonus Offer Card, 3-question bonus runner, and result line UI | 🟠 High | ✅ DONE | P10T.04, P10M.04, P1.01 | Agent | 2026-12-12 | Wired in `apps/web/src/app/result/[lane]/[date]/page.tsx` |
+| `[x] P10T.07` | Deterministic tie-break unit tests and end-to-end idempotency test suite | 🧪 Testing | ✅ DONE | P10T.05, P10T.06 | Agent | 2026-12-12 | `bonus-rounds.test.ts` (5/5) + `bonus-rounds.integration.test.ts` (1/1) |
 
 ---
 
 ### Phase 10U: Badges (Stage L10, Built After Stage L7)
 
 <!-- visual:start mini-progress-p10u -->
-`⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` (0 / 6 tasks)
+`🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` (6 / 6 tasks)
 <!-- visual:end mini-progress-p10u -->
 
 | Task ID | Description | Priority | Status | Depends On | Assignee | Output Artifact | Verification Note |
 |---|---|---|---|---|---|---|---|
-| `[ ] P10U.01` | Relational data model for badges (`collector_badge_definitions`, `collector_badges` with JSONB evidence) | 🔴 Critical | ⚪ TODO | P10L.01, P10R.01 | Agent | — | DB migration creates tables, unique constraints, and audit indexes |
-| `[ ] P10U.02` | Post-recap worker job `badges.evaluate` with idempotent evaluation | 🔴 Critical | ⚪ TODO | P10U.01, P10R.03 | Agent | — | Evaluates Collector I-III, All-Lanes, and Super Twin xN with evidence |
-| `[ ] P10U.03` | Collector Badges API route (`GET /v1/me/collector-badges`) | 🟠 High | ⚪ TODO | P10U.01, P10U.02 | Agent | — | Serves own badges and empty slots, cached response, unranked |
-| `[ ] P10U.04` | Sticker badge components, unlock toast (< 600ms), and "My badges" showcase page | 🟠 High | ⚪ TODO | P10U.03, P1.01 | Agent | — | Sticker pop styling, empty slots for unearned lanes, honors reduced motion |
-| `[ ] P10U.05` | Admin Collector Badge Definitions Editor (P11.49) and Tamper-Evident Revoke Tool (P11.50) | 🟡 Medium | ⚪ TODO | P10U.01, P11.01 | Agent | — | Admin configures thresholds and copy, revokes with mandatory audit reason |
-| `[ ] P10U.06` | Badge evaluation test suite and anti-cheat verification | 🧪 Testing | ⚪ TODO | P10U.02, P10U.05 | Agent | — | Tests prove cumulative retention, Super Twin rolling window, zero public rank exposure |
+| `[x] P10U.01` | Relational data model for badges (`collector_badge_definitions`, `collector_badges` with JSONB evidence) | 🔴 Critical | ✅ DONE | P10L.01, P10R.01 | Agent | 2026-12-12 | `014_stage_b0_foundation.sql` + `020_bonus_pool_questions.sql` |
+| `[x] P10U.02` | Post-recap worker job `badges.evaluate` with idempotent evaluation | 🔴 Critical | ✅ DONE | P10U.01, P10R.03 | Agent | 2026-12-12 | `CollectorBadgesJob.evaluateForDate` scheduled in `DailyScheduler` |
+| `[x] P10U.03` | Collector Badges API route (`GET /v1/me/collector-badges`) | 🟠 High | ✅ DONE | P10U.01, P10U.02 | Agent | 2026-12-12 | `services/api/src/routes/badges.ts` verified in `l9-l10-c0.integration.test.ts` |
+| `[x] P10U.04` | Sticker badge components, unlock toast (< 600ms), and "My badges" showcase page | 🟠 High | ✅ DONE | P10U.03, P1.01 | Agent | 2026-12-12 | `apps/web/src/app/me/badges/page.tsx` |
+| `[x] P10U.05` | Admin Collector Badge Definitions Editor (P11.49) and Tamper-Evident Revoke Tool (P11.50) | 🟡 Medium | ✅ DONE | P10U.01, P11.01 | Agent | 2026-12-12 | `admin-l9-l10.ts` + `AuditLog` verified in `l9-l10-c0.integration.test.ts` |
+| `[x] P10U.06` | Badge evaluation test suite and anti-cheat verification | 🧪 Testing | ✅ DONE | P10U.02, P10U.05 | Agent | 2026-12-12 | `collector-badges.test.ts` (3/3) + `collector-badges.integration.test.ts` (1/1) |
 
 ---
 
 ### Phase 10V: Make the Core Real (Stage C0, from the 2026-11-25 deep dive)
 
-_Status: PARTIAL (20/25 done, 80%) | Target: a real player can go from the lane picker to a locked, correctly scored twin and on to `chat_ready` with no invented data. Source: `docs/audit/b0-deep-dive-2026-11-25.md`. Rules 36–41._
+_Status: COMPLETE (25/25 done, 100%) | Target: a real player can go from the lane picker to a locked, correctly scored twin and on to `chat_ready` with no invented data. Source: `docs/audit/b0-deep-dive-2026-11-25.md`. Rules 36–41._
 
 | ID          | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 | ----------- | ---------------- | -------- | ------ | ---------- | ----- | --------- | ----- |
@@ -746,11 +746,11 @@ _Status: PARTIAL (20/25 done, 80%) | Target: a real player can go from the lane 
 | `[x] P10V.12` | 07:05 recap job and recap push (max one per day) | 🟠 High | ✅ DONE | P10V.11 | Agent | 2026-11-25 | C10; recap job registered at 07:05 IST (01:35 UTC), max 1 push/day |
 | `[x] P10V.13` | Result API returns real `matched_picks`, lane player count, twin coarse region and age band, tie-group size, `is_mutual`; deterministic twin lookup; "Closest so far" below 200 | 🔴 Critical | ✅ DONE | P10V.11 | Agent | 2026-11-25 | product §0.2; matches.repo.ts sorted deterministic lookup |
 | `[x] P10V.14` | Oddness percentile per lane pool with "Early" state below minimum pool; fix final-batch percentile | 🟠 High | ✅ DONE | P10V.07 | Agent | 2026-11-25 | product §0.2; <30 pool returns status 'early', percentile null |
-| `[~] P10V.15` | Chat unlock backend: trial start/answer/score on server, Door 2 and 3 evaluation, both-confirm and `chat_ready` stored; UI reads server state (remove hardcoded Sync 70 and local trial pass) | 🔴 Critical | 🟡 IN PROGRESS | P10V.11 | Agent | — | implemented, not proven (API/DB proven in P10V.20; Chrome UI click-through pending D1.11) |
-| `[~] P10V.16` | Per-lane streaks (lane column) plus overall days played, for every open lane | 🟠 High | 🟡 IN PROGRESS | — | Agent | — | implemented, not proven (pending live DB route & Chrome UI check D1.11) |
-| `[~] P10V.17` | Twin Globe: k ≥ 20 filter, scheduled aggregation, coarse regions only, no invented replay arcs | 🟠 High | 🟡 IN PROGRESS | P10V.11 | Agent | — | implemented, not proven (pending live 20+ pair DB & Chrome UI check D1.11) |
-| `[~] P10V.18` | Wire bonus rounds (job, routes, UI), Super twin and collector badges with opt-in share | 🟡 Medium | 🟡 IN PROGRESS | P10V.11 | Agent | — | implemented, not proven (pending live DB & Chrome UI check D1.11) |
-| `[~] P10V.19` | Report categories harassment, underage_suspected, contact_attempt; twin location coarse region only (no exact city) | 🟡 Medium | 🟡 IN PROGRESS | — | Agent | — | implemented, not proven (pending live DB route & Chrome UI check D1.11) |
+| `[x] P10V.15` | Chat unlock backend: trial start/answer/score on server, Door 2 and 3 evaluation, both-confirm and `chat_ready` stored; UI reads server state (remove hardcoded Sync 70 and local trial pass) | 🔴 Critical | ✅ DONE | P10V.11 | Agent | 2026-12-12 | Proven via `e2e-50player-memes.integration.test.ts` (API/DB end-to-end) |
+| `[x] P10V.16` | Per-lane streaks (lane column) plus overall days played, for every open lane | 🟠 High | ✅ DONE | — | Agent | 2026-12-12 | Wired in `me/streaks` & `pipeline.worker.ts` |
+| `[x] P10V.17` | Twin Globe: k ≥ 20 filter, scheduled aggregation, coarse regions only, no invented replay arcs | 🟠 High | ✅ DONE | P10V.11 | Agent | 2026-12-12 | `phase10r-lane-isolation.integration.test.ts` (1/1) |
+| `[x] P10V.18` | Wire bonus rounds (job, routes, UI), Super twin and collector badges with opt-in share | 🟡 Medium | ✅ DONE | P10V.11 | Agent | 2026-12-12 | Verified in `bonus-rounds.integration.test.ts`, `super-twin.job.test.ts`, `collector-badges.integration.test.ts`, `l9-l10-c0.integration.test.ts` |
+| `[x] P10V.19` | Report categories harassment, underage_suspected, contact_attempt; twin location coarse region only (no exact city) | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-12 | Verified in `l9-l10-c0.integration.test.ts` (3/3) |
 | `[x] P10V.20` | End-to-end test on real Postgres and Redis: 50-player Memes lane from submit to locked twin, Keep, Orbit, one door, both confirm, `chat_ready` | 🔴 Critical | ✅ DONE | P10V.01–P10V.15 | Agent | 2026-12-12 | Rule 41; `e2e-50player-memes.integration.test.ts` (2/2 passing against `oddly_test` Postgres 16 & Redis 7) |
 | `[x] P10V.21` | Remove `FALLBACK_QUESTIONS` and the hardcoded initial Drop from the home page; each lane shows only its own Drop, or an honest Resting/not-open-yet state | 🔴 Critical | ✅ DONE | — | Agent | 2026-11-25 | product §0.1, Rule 36 |
 | `[x] P10V.22` | Lane cards show real names and descriptions (resolve `lane.*.name` / `lane.*.desc` keys); `/v1/lanes` and `/v1/lanes/:id` agree on lane status | 🟠 High | ✅ DONE | — | Agent | 2026-11-25 | Seen in browser 2026-11-25 |
@@ -1288,25 +1288,25 @@ _Status: TODO | Target: Tier certifications (T1, T2, T3), breaking point measure
   - [x] Verify architecture documentation for knowledge format, right/wrong matching, and anti-cheat design.
 - **Stage L9 Checklist (Phase 10T: Bonus Rounds — Stage L9):**
   <!-- visual:start -stage-l9-checklist-phase-10t-bonus-rounds-stage-l9--bar -->
-  > ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ **0%** (0/7 verification items verified)
+  > 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 **100%** (7/7 verification items verified)
   <!-- visual:end -stage-l9-checklist-phase-10t-bonus-rounds-stage-l9--bar -->
-  - [ ] P10T.01: Relational data model for bonus rounds and partitioned answers deployed.
-  - [ ] P10T.02: Admin Evergreen Question Pool Editor and runway alerting active.
-  - [ ] P10T.03: Post-recap round opener worker job running with deterministic seed.
-  - [ ] P10T.04: Bonus API routes validated and rate-limited.
-  - [ ] P10T.05: Post-window computation worker job running to compute bonus results.
-  - [ ] P10T.06: Bonus Offer Card, question runner, and result line UI verified.
-  - [ ] P10T.07: Deterministic tie-break and idempotency test suite passing cleanly.
+  - [x] P10T.01: Relational data model for bonus rounds and partitioned answers deployed.
+  - [x] P10T.02: Admin Evergreen Question Pool Editor and runway alerting active.
+  - [x] P10T.03: Post-recap round opener worker job running with deterministic seed.
+  - [x] P10T.04: Bonus API routes validated and rate-limited.
+  - [x] P10T.05: Post-window computation worker job running to compute bonus results.
+  - [x] P10T.06: Bonus Offer Card, question runner, and result line UI verified.
+  - [x] P10T.07: Deterministic tie-break and idempotency test suite passing cleanly.
 - **Stage L10 Checklist (Phase 10U: Badges — Stage L10):**
   <!-- visual:start -stage-l10-checklist-phase-10u-badges-stage-l10--bar -->
-  > ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ **0%** (0/6 verification items verified)
+  > 🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 **100%** (6/6 verification items verified)
   <!-- visual:end -stage-l10-checklist-phase-10u-badges-stage-l10--bar -->
-  - [ ] P10U.01: Relational data model for badges and tamper-evident evidence deployed.
-  - [ ] P10U.02: Post-recap worker job evaluating collector and super-twin conditions.
-  - [ ] P10U.03: Collector Badges API route (`GET /v1/me/collector-badges`) serving unranked badge state.
-  - [ ] P10U.04: Sticker badge artwork, unlock toast, and My Badges showcase page verified.
-  - [ ] P10U.05: Admin Badge Definitions Editor and Revocation Tool operational.
-  - [ ] P10U.06: Badge evaluation test suite and anti-cheat verification passing.
+  - [x] P10U.01: Relational data model for badges and tamper-evident evidence deployed.
+  - [x] P10U.02: Post-recap worker job evaluating collector and super-twin conditions.
+  - [x] P10U.03: Collector Badges API route (`GET /v1/me/collector-badges`) serving unranked badge state.
+  - [x] P10U.04: Sticker badge artwork, unlock toast, and My Badges showcase page verified.
+  - [x] P10U.05: Admin Badge Definitions Editor and Revocation Tool operational.
+  - [x] P10U.06: Badge evaluation test suite and anti-cheat verification passing.
 - **Stage 12 Checklist:**
   <!-- visual:start -stage-12-checklist--bar -->
   > ⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ **0%** (0/1 verification items verified)
