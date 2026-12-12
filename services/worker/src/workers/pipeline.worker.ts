@@ -12,6 +12,7 @@
 
 import { Redis } from "ioredis";
 import { Queue } from "bullmq";
+import { createHmac } from "node:crypto";
 import {
   getTwinDay,
   oddnessScore,
@@ -1213,5 +1214,90 @@ export class PipelineWorker {
     }
 
     return { roundsClosed, resultsComputed };
+  }
+
+  /**
+   * Post-recap round opener (P10T.03):
+   * Emits additive BonusRound for eligible tie groups >= min_tie_size (default 3)
+   * using a deterministic HMAC seed so everyone in the group gets the same 3 questions.
+   */
+  static async executeBonusOpen(
+    dropDateStr: string = getTwinDay(new Date()),
+    hmacSecret: string = process.env.BONUS_HMAC_SECRET || "oddly-bonus-dev-secret"
+  ): Promise<{ roundsOpened: number }> {
+    const dropDate = new Date(`${dropDateStr}T00:00:00.000Z`);
+    const minTieRow = await prisma.appConfig.findUnique({
+      where: { key: "bonus.min_tie_size" },
+    });
+    const minTieSize = Math.max(2, parseInt(String(minTieRow?.value || "3"), 10) || 3);
+
+    const eligibleMatches = await prisma.match.findMany({
+      where: {
+        drop_date: dropDate,
+        is_provisional: false,
+        tie_group_size: { gte: minTieSize },
+        lane_id: { not: null },
+      },
+      select: {
+        drop_id: true,
+        lane_id: true,
+      },
+      distinct: ["drop_id"],
+    });
+
+    if (eligibleMatches.length === 0) {
+      return { roundsOpened: 0 };
+    }
+
+    const poolQuestions = await prisma.bonusPoolQuestion.findMany({
+      where: { is_active: true },
+      orderBy: { id: "asc" },
+      select: { id: true },
+    });
+    const fallbackIds = ["bonus-q1", "bonus-q2", "bonus-q3"];
+    const poolIds = poolQuestions.length >= 3 ? poolQuestions.map((q) => q.id) : fallbackIds;
+
+    let roundsOpened = 0;
+    const closesAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+    for (const m of eligibleMatches) {
+      if (!m.lane_id) continue;
+      const digest = createHmac("sha256", hmacSecret)
+        .update(`${dropDateStr}:${m.lane_id}:${m.drop_id}`)
+        .digest("hex");
+
+      // Deterministic Fisher-Yates style pick of 3 distinct questions from pool
+      const remaining = [...poolIds];
+      const selected: string[] = [];
+      for (let i = 0; i < 3 && remaining.length > 0; i++) {
+        const sliceHex = digest.slice(i * 8, i * 8 + 8);
+        const idx = parseInt(sliceHex, 16) % remaining.length;
+        selected.push(remaining.splice(idx, 1)[0]!);
+      }
+
+      const tieGroupHash = digest.slice(0, 32);
+      await prisma.bonusRound.upsert({
+        where: {
+          drop_id_tie_group_hash_round_number: {
+            drop_id: m.drop_id,
+            tie_group_hash: tieGroupHash,
+            round_number: 1,
+          },
+        },
+        update: {},
+        create: {
+          drop_id: m.drop_id,
+          lane_id: m.lane_id,
+          round_number: 1,
+          tie_group_hash: tieGroupHash,
+          question_ids: selected,
+          status: "open",
+          closes_at: closesAt,
+        },
+      });
+      roundsOpened++;
+    }
+
+    return { roundsOpened };
   }
 }

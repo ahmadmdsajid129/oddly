@@ -113,6 +113,16 @@ export class DailyScheduler {
         cron: this.timelineConfig.recapCron,
         description: "07:05 IST: Detect cross-lane Super Twin alignments (>= 2 lanes, >= 0.80) (P10R.02)",
       },
+      {
+        name: "bonus-open",
+        cron: this.timelineConfig.recapCron,
+        description: "07:05 IST: Open additive Bonus Rounds for eligible tie groups (P10T.03)",
+      },
+      {
+        name: "collector-badges",
+        cron: this.timelineConfig.recapCron,
+        description: "07:05 IST: Evaluate Collector & Super Twin badges idempotently (P10U.02)",
+      },
     ];
   }
 

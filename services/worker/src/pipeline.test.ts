@@ -240,7 +240,7 @@ describe("Stage 9: Daily Pipeline & Scheduler (P9.01 - P9.07)", () => {
       const scheduler = new DailyScheduler();
       const jobs = scheduler.getScheduledJobs();
 
-      expect(jobs.length).toBe(11);
+      expect(jobs.length).toBe(13);
       const jobNames = jobs.map((j) => j.name);
       expect(jobNames).toContain("stage-drop");
       expect(jobNames).toContain("open-drop");
@@ -253,6 +253,8 @@ describe("Stage 9: Daily Pipeline & Scheduler (P9.01 - P9.07)", () => {
       expect(jobNames).toContain("history-signature");
       expect(jobNames).toContain("purge-text-lifecycle");
       expect(jobNames).toContain("super-twin");
+      expect(jobNames).toContain("bonus-open");
+      expect(jobNames).toContain("collector-badges");
     });
 
     it("triggers staging, opening, and closure operations idempotently", async () => {

@@ -53,6 +53,7 @@ import { subscriptionsRoutes } from "./routes/subscriptions.js";
 import { lanesRoutes } from "./routes/lanes.js";
 import { blocksRoutes } from "./routes/blocks.js";
 import { bonusRoutes } from "./routes/bonus.js";
+import { adminL9L10Routes } from "./routes/admin-l9-l10.js";
 import { DegradationManager } from "./resilience/degradation.js";
 import { registerMetrics } from "./metrics.js";
 
@@ -333,6 +334,7 @@ export async function buildServer(
   await app.register(lanesRoutes);
   await app.register(blocksRoutes);
   await app.register(bonusRoutes);
+  await app.register(adminL9L10Routes);
 
   // 8. Global error handler mapping Zod errors cleanly
   app.setErrorHandler((error, request, reply) => {

@@ -15,6 +15,7 @@ import { aggregateGlobeArcs } from "./workers/globe.worker.js";
 import { UpdateLaneHistorySignatureJob } from "./jobs/lane-history-signature.job.js";
 import { PurgeTextLifecycleJob } from "./jobs/purge-text-lifecycle.job.js";
 import { SuperTwinJob } from "./jobs/super-twin.job.js";
+import { CollectorBadgesJob } from "./jobs/collector-badges.job.js";
 import { prisma } from "./db.js";
 import { dlqManager } from "./dlq.js";
 
@@ -32,6 +33,7 @@ export * from "./jobs/persist-reconciliation.job.js";
 export * from "./jobs/lane-history-signature.job.js";
 export * from "./jobs/purge-text-lifecycle.job.js";
 export * from "./jobs/super-twin.job.js";
+export * from "./jobs/collector-badges.job.js";
 export * from "./workers/text-embedding.worker.js";
 export * from "./db.js";
 export * from "./dlq.js";
@@ -149,6 +151,10 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
       );
     case "super-twin":
       return SuperTwinJob.detectForDate(job.data?.dropDate);
+    case "bonus-open":
+      return PipelineWorker.executeBonusOpen(job.data?.dropDate);
+    case "collector-badges":
+      return CollectorBadgesJob.evaluateForDate(job.data?.dropDate);
     default:
       console.warn(`[Oddly Worker] Unknown pipeline job type: ${job.name}`);
       return { skipped: true, reason: "unknown_job" };
