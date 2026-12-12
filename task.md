@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 57%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 58%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (432 active + 36 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 246 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 34 tasks (`[~]`)                                                                 |
+| **Completed Tasks (`DONE`)**    | 249 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 31 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 222 tasks not done (152 `[ ]` TODO + 34 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 219 tasks not done (152 `[ ]` TODO + 31 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-246
-34
+249
+31
 152
 36
-Active total = 246 + 34 + 152 = 432 (246/432 = 56.9%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
+Active total = 249 + 31 + 152 = 432 (249/432 = 57.6%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -76,7 +76,7 @@ Active total = 246 + 34 + 152 = 432 (246/432 = 56.9%). Parked (10G, 10H, 10J, 10
 | **Phase 8**  | Streaks, History, Settings & Privacy        | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 12 / 12            | Stage 8 & Stage R2    |
 | **Phase 9**  | Daily Pipeline & BullMQ Scheduler           | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 15 / 15            | Stage 9 & Stage R2    |
 | **Phase 10** | Web Push Notifications & PWA Caching        | Medium   | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 10 & Stage R2   |
-| **Phase 10A**| Orbit Foundation (Backend)                  | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%` | 7 / 10             | Stage F1              |
+| **Phase 10A**| Orbit Foundation (Backend)                  | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage F1              |
 | **Phase 10B**| Orbit and Globe UI                          | High     | 🟡 PARTIAL   | `🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 30%` | 3 / 10             | Stage F2              |
 | **Phase 10C**| Telepathy (Instinct Sync)                   | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩⬜⬜⬜⬜⬜⬜ 44%` | 4 / 9              | Stage F3              |
 | **Phase 10D**| Anti-Twin, Share Faces & Verification Gate  | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 67%` | 6 / 9              | Stage F4              |
@@ -376,16 +376,16 @@ _Status: PARTIAL | Target: Web Push sender, 2-per-day cap, quiet hours, installa
 
 ### Phase 10A: Orbit Foundation (Backend) (Stage F1)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Database entities, partitions, repositories, Keep/Orbit API, state machine, co-streak pipeline, Orbit push channel, tests._
+_Status: COMPLETE | Target: Database entities, partitions, repositories, Keep/Orbit API, state machine, co-streak pipeline, Orbit push channel, tests._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On   | Owner | Done Date   | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------ | ----- | ----------- | ---------------------------------------- |
 | `[x] P10A.01` | Expand migrations: `twin_keeps` (partitioned by `drop_date`), `orbits`, `orbit_expressions` (partitioned)   | 🔴 Critical  | ✅ DONE         | P2.01, P2.02 | Agent | 2026-11-15  | Expand-and-contract, range partitions    |
 | `[x] P10A.02` | Implement repositories and entity queries for Keeps, Orbits, and Expressions                                 | 🔴 Critical  | ✅ DONE         | P10A.01      | Agent | 2026-11-15  | Strict isolation; sorted pair indexing   |
 | `[x] P10A.03` | Add `app_config` keys and feature flag `feature.orbit` with cached loader fallback                          | 🟠 High      | ✅ DONE         | P3.02        | Agent | 2026-11-15  | Configurable caps and TTLs               |
-| `[~] P10A.04` | Implement Keep API: `POST /v1/keeps`, `GET /v1/keeps/incoming`, `POST /v1/keeps/:id/respond`                 | 🔴 Critical  | 🟡 IN PROGRESS | P10A.02      | Agent | —           | Reopened 2026-11-25: locked twin requirement blocks real player from keeping (cannot keep until 07:05) (P10V.11) |
-| `[~] P10A.05` | Implement Orbit state machine: mutual acceptance, silent decline, 48h expiry, 30-day cooldown, 3-orbit cap  | 🔴 Critical  | 🟡 IN PROGRESS | P10A.04      | Agent | —           | Reopened 2026-11-25: unreachable for real player because keeps cannot complete (P10V.11) |
-| `[~] P10A.06` | Integrate co-streak computation into daily pipeline worker (consecutive Drop completions)                   | 🟠 High      | 🟡 IN PROGRESS | P9.01, P10A.02| Agent | —          | Reopened 2026-11-25: daily pipeline job not scheduled (P10V.11) |
+| `[x] P10A.04` | Implement Keep API: `POST /v1/keeps`, `GET /v1/keeps/incoming`, `POST /v1/keeps/:id/respond`                 | 🔴 Critical  | ✅ DONE         | P10A.02      | Agent | 2026-12-12  | `match-final` scheduled (P9.06); `orbit.integration.test.ts` (13/13) passing against `oddly_test` |
+| `[x] P10A.05` | Implement Orbit state machine: mutual acceptance, silent decline, 48h expiry, 30-day cooldown, 3-orbit cap  | 🔴 Critical  | ✅ DONE         | P10A.04      | Agent | 2026-12-12  | Verified end-to-end in `orbit.integration.test.ts` (13/13) & `e2e-50player-memes.integration.test.ts` |
+| `[x] P10A.06` | Integrate co-streak computation into daily pipeline worker (consecutive Drop completions)                   | 🟠 High      | ✅ DONE         | P9.01, P10A.02| Agent| 2026-12-12  | `PipelineWorker.computeCoStreaks` wired into `match-final` & verified in `orbit.integration.test.ts` |
 | `[x] P10A.07` | Implement "Orbit" push notification channel (request received, accepted) respecting 2/day quiet-hour caps    | 🟠 High      | ✅ DONE         | P10.04, P10A.05| Agent| 2026-11-15 | Templates stored in database             |
 | `[x] P10A.08` | Implement instant unprovoked dissolution: `POST /v1/orbits/:id/end` and admin sever tool                     | 🔴 Critical  | ✅ DONE         | P10A.05      | Agent | 2026-11-15  | Safety invariant; zero blame attribution |
 | `[x] P10A.09` | Implement DPDP deletion and export hooks purging Orbit linkages within 7 days                                | 🟠 High      | ✅ DONE         | P10A.02      | Agent | 2026-11-15  | Compliant with DPDP Section 12           |
