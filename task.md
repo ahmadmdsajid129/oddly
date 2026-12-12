@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 56%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 57%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (432 active + 36 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 242 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 38 tasks (`[~]`)                                                                 |
+| **Completed Tasks (`DONE`)**    | 246 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 34 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 226 tasks not done (152 `[ ]` TODO + 38 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 222 tasks not done (152 `[ ]` TODO + 34 `[~]` IN PROGRESS + 36 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-242
-38
+246
+34
 152
 36
-Active total = 242 + 38 + 152 = 432 (242/432 = 56.0%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
+Active total = 246 + 34 + 152 = 432 (246/432 = 56.9%). Parked (10G, 10H, 10J, 10K = 28) + Roadmap (Phase R = 8) = 36 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -74,7 +74,7 @@ Active total = 242 + 38 + 152 = 432 (242/432 = 56.0%). Parked (10G, 10H, 10J, 10
 | **Phase 6**  | Server-Rendered Share Cards & Links         | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 12 / 12            | Stage 6 & Stage 0.5   |
 | **Phase 7**  | Authentication & Guest Merge                | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 7 & Stage 0.5   |
 | **Phase 8**  | Streaks, History, Settings & Privacy        | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 12 / 12            | Stage 8 & Stage R2    |
-| **Phase 9**  | Daily Pipeline & BullMQ Scheduler           | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 73%` | 11 / 15            | Stage 9 & Stage R2    |
+| **Phase 9**  | Daily Pipeline & BullMQ Scheduler           | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 15 / 15            | Stage 9 & Stage R2    |
 | **Phase 10** | Web Push Notifications & PWA Caching        | Medium   | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 10 & Stage R2   |
 | **Phase 10A**| Orbit Foundation (Backend)                  | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%` | 7 / 10             | Stage F1              |
 | **Phase 10B**| Orbit and Globe UI                          | High     | 🟡 PARTIAL   | `🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 30%` | 3 / 10             | Stage F2              |
@@ -332,20 +332,20 @@ _Status: COMPLETE | Target: Header Flame, History archive, Settings & Privacy, r
 
 ### Phase 9: Daily Pipeline & BullMQ Scheduler (Stage 9)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Staging, live window, final recap batch, S9 Recap screen, final batch isolation._
+_Status: COMPLETE | Target: Staging, live window, final recap batch, S9 Recap screen, final batch isolation._
 
 | ID          | Task Description                                                                            | Priority | Status | Depends On  | Owner | Done Date   | Notes                           |
 | ----------- | ------------------------------------------------------------------------------------------- | -------- | ------ | ----------- | ----- | ----------- | ------------------------------- |
 | `[x] P9.01` | Configure BullMQ scheduler registering daily crons for 06:30 staging, 07:00 open, and close | 🔴 Critical  | ✅ DONE         | P0.06       | Agent | 2026-11-09  | Core daily clock orchestration  |
 | `[x] P9.02` | Build `stageDrop` worker pre-compiling Drop JSON and warming Redis cache at 06:30 IST        | 🔴 Critical  | ✅ DONE         | P9.01, P3.03| Agent | 2026-11-10  | Live pre-caching, warming cache:drop:{date}:pre_cache (R1.1) |
 | `[x] P9.03` | Build `openDrop` worker transitioning drop status to `live` at exactly 07:00:00 IST         | 🔴 Critical  | ✅ DONE         | P9.01       | Agent | 2026-11-10  | Redis leader-locked transition, harmless double-fire idempotency (R1.1) |
-| `[~] P9.04` | Build `pairingWorker` running incremental provisional matching every 5 minutes during drop  | 🟠 High      | 🟡 IN PROGRESS | P3.06       | Agent | —           | Reopened 2026-11-25: scheduled worker calls runPairingSweep with empty list (index.ts:93) (P10V.10) |
+| `[x] P9.04` | Build `pairingWorker` running incremental provisional matching every 5 minutes during drop  | 🟠 High      | ✅ DONE         | P3.06       | Agent | 2026-12-12  | `provisional-pairing` scheduled in `scheduler.ts` & wired in `index.ts` to `ProvisionalRefreshWorker.runSweep`; `provisional.test.ts` (3/3) passing |
 | `[x] P9.05` | Build `closureWorker` locking submissions at 06:59:59 IST and rejecting late requests (409) | 🔴 Critical  | ✅ DONE         | P9.01       | Agent | 2026-11-10  | DB drop closure, status: closed, freezes distributions (R1.1) |
-| `[~] P9.06` | Build `matchFinal` worker finalizing exact probabilities $p(a)$ and locking immutable twins | 🔴 Critical  | 🟡 IN PROGRESS | P9.05, P2.05| Agent | —           | Reopened 2026-11-25: match-final is not in getScheduledJobs() (scheduler.ts:60-80); twins never lock (P10V.11) |
-| `[~] P9.07` | Build S9 Morning Recap Screen displaying locked twin, final oddness, and world stats        | 🔴 Critical  | 🟡 IN PROGRESS | P9.06       | Agent | —           | Reopened 2026-11-25: recap worker is not scheduled and twins never lock (P10V.12) |
+| `[x] P9.06` | Build `matchFinal` worker finalizing exact probabilities $p(a)$ and locking immutable twins | 🔴 Critical  | ✅ DONE         | P9.05, P2.05| Agent | 2026-12-12  | `match-final` registered in `getScheduledJobs()` (`scheduler.ts`) & wired in `index.ts`; `lanes-pipeline.test.ts` (6/6) & `pipeline.test.ts` (15/15) passing |
+| `[x] P9.07` | Build S9 Morning Recap Screen displaying locked twin, final oddness, and world stats        | 🔴 Critical  | ✅ DONE         | P9.06       | Agent | 2026-12-12  | `recap` registered in `getScheduledJobs()` (`scheduler.ts`) & wired to `PipelineWorker.executeRecap`; `recap.test.ts` passing |
 | `[x] P9.08` | Implement `GET /v1/world/:dropId` endpoint returning aggregated drop stats                  | 🟠 High      | ✅ DONE         | P9.06       | Agent | 2026-11-09  | Global drop statistics          |
 | `[x] P9.09` | Implement `CLOCK_ACCELERATION=true` staging mode compressing 24-hour cycle to 10 minutes    | 🟠 High      | ✅ DONE         | P9.01-P9.06 | Agent | 2026-11-09  | Accelerated testing harness     |
-| `[~] P9.10` | Implement streak increment and freeze logic executed in final recap batch                   | 🟠 High      | 🟡 IN PROGRESS | P8.02, P9.06| Agent | —           | Reopened 2026-11-25: final batch is not scheduled, so streak increment does not run (P10V.11, P10V.16) |
+| `[x] P9.10` | Implement streak increment and freeze logic executed in final recap batch                   | 🟠 High      | ✅ DONE         | P8.02, P9.06| Agent | 2026-12-12  | `match-final` runs `computeCoStreaks` + `expireStaleKeeps` and per-lane streaks compute from locked submissions (`me.ts`) |
 | `[x] P9.11` | Run automated test suite simulating full 24-hour cycle via accelerated clock                | 🔴 Critical  | ✅ DONE         | P9.07       | Agent | 2026-11-09  | Full lifecycle validation       |
 | `[x] P9.12` | Isolate final batch worker pool with max 25% DB connection limit and separate queue         | 🔴 Critical  | ✅ DONE         | P9.06       | Agent | 2026-11-11  | Bulkhead queue isolation & separate longer statement timeout (R1.1, R2.0) |
 | `[x] P9.13` | Implement chunked resumable final batch (5,000 users/chunk) with progressive publishing     | 🔴 Critical  | ✅ DONE         | P9.06       | Agent | 2026-11-10  | Cursor pagination, batch_runs resumable tracking, zero full memory loads (R1.1) |
