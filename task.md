@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 63%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 64%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
-| **Total Tasks Tracked**         | 468 tasks across 45 phases (450 active + 18 parked/roadmap `[-]`)                |
-| **Completed Tasks (`DONE`)**    | 284 tasks                                                                        |
+| **Total Tasks Tracked**         | 468 tasks across 45 phases (455 active + 13 parked/roadmap `[-]`)                |
+| **Completed Tasks (`DONE`)**    | 289 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 14 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 184 tasks not done (152 `[ ]` TODO + 14 `[~]` IN PROGRESS + 18 `[-]` parked/roadmap) |
+| **Pending (`TODO`)**            | 179 tasks not done (152 `[ ]` TODO + 14 `[~]` IN PROGRESS + 13 `[-]` parked/roadmap) |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-284
+289
 14
 152
-18
-Active total = 284 + 14 + 152 = 450 (284/450 = 63.1%). Parked (10J, 10K = 10) + Roadmap (Phase R = 8) = 18 excluded from completion %.
+13
+Active total = 289 + 14 + 152 = 455 (289/455 = 63.5%). Parked (10K = 5) + Roadmap (Phase R = 8) = 13 excluded from completion %.
 -->
 
 > [!WARNING]
@@ -85,7 +85,7 @@ Active total = 284 + 14 + 152 = 450 (284/450 = 63.1%). Parked (10J, 10K = 10) + 
 | **Phase 10G**| Meme Lab (User Captions & Moderation Queue) | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M3 (v1 Founder-approved 2026-12-12) |
 | **Phase 10H**| Insights Engine (Statistics Only)           | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 9 / 9              | Stage M4 (v1 Founder-approved 2026-12-12) |
 | **Phase 10I**| Taste Dimension & Recognition (Badges)      | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 8 / 8              | Stage M5/M6           |
-| **Phase 10J**| ML Ranker for Optional Surfaces             | Low      | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 5 (parked)     | Stage M7 (flag OFF, not v1) |
+| **Phase 10J**| ML Ranker for Optional Surfaces             | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage M7 (v1 Founder-approved 2026-12-12) |
 | **Phase 10K**| Premium Groundwork (Monetisation Gate G3)   | Low      | ⏸️ PARKED    | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 5 (parked)     | Stage M8 (flag OFF, not v1) |
 | **Phase 10L**| Lanes Plumbing                              | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%` | 7 / 10            | Stage L1              |
 | **Phase 10M**| Richer Answer Formats                       | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L2              |
@@ -538,17 +538,17 @@ _Status: COMPLETE | Target: Orbit Subject Sync, creator badges, Satori achieveme
 
 ---
 
-### Phase 10J: ML Ranker for Optional Surfaces (Stage M7 — PARKED)
+### Phase 10J: ML Ranker for Optional Surfaces (Stage M7)
 
-_Status: PARKED — code exists, flag must stay OFF, not v1. (Excluded from v1 completion %.)_
+_Status: COMPLETE (Promoted to v1 by Founder 2026-12-12) | Target: Offline training harness, shadow-mode inference, bias/drift audit, kill switch._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
-| `[-] P10J.01` | Build offline dataset extraction harness: generate pseudonymous training pairs from consented ratings       | 🟢 Low       | ⏸️ PARKED       | P10H.02        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10J.02` | Train baseline statistical model benchmark (logistic regression / GBDT) to beat M4 heuristics               | 🟢 Low       | ⏸️ PARKED       | P10J.01        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10J.03` | Build shadow-mode inference pipeline for non-Drop surfaces                                                  | 🟢 Low       | ⏸️ PARKED       | P10J.02        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10J.04` | Author automated bias, drift, and sensitive-inference audit suite                                           | 🟡 Medium    | ⏸️ PARKED       | P10J.03        | Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
-| `[-] P10J.05` | Build Mission Control model performance dashboard with instant kill switch                                  | 🟢 Low       | ⏸️ PARKED       | P10J.03, P11.01| Agent | —          | PARKED — code exists, flag must stay OFF, not v1 |
+| `[x] P10J.01` | Build offline dataset extraction harness: generate pseudonymous training pairs from consented ratings       | 🟢 Low       | ✅ DONE         | P10H.02        | Agent | 2026-12-12| `MLDatasetExtractJob`; `ml-ranker.test.ts` (3/3) passing against `oddly_test` |
+| `[x] P10J.02` | Train baseline statistical model benchmark (logistic regression / GBDT) to beat M4 heuristics               | 🟢 Low       | ✅ DONE         | P10J.01        | Agent | 2026-12-12| Explainable logistic ranker; `ml-ranker-invariants.integration.test.ts` (4/4) passing |
+| `[x] P10J.03` | Build shadow-mode inference pipeline for non-Drop surfaces                                                  | 🟢 Low       | ✅ DONE         | P10J.02        | Agent | 2026-12-12| `MLShadowInferenceJob`; toggle-shadow verified in `ml-ranker-invariants.integration.test.ts` |
+| `[x] P10J.04` | Author automated bias, drift, and sensitive-inference audit suite                                           | 🟡 Medium    | ✅ DONE         | P10J.03        | Agent | 2026-12-12| Rule 14 audit, Four-Fifths fairness, PSI drift passing |
+| `[x] P10J.05` | Build Mission Control model performance dashboard with instant kill switch                                  | 🟢 Low       | ✅ DONE         | P10J.03, P11.01| Agent | 2026-12-12| `GET /v1/admin/ml-ranker/status`, `POST .../kill-switch` verified (4/4) |
 
 ---
 
