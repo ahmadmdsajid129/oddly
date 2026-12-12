@@ -39,6 +39,7 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
   const outsiderPlayerId = randomUUID();
 
   let orbitId = "";
+  let everydayLaneId = "";
 
   beforeAll(async () => {
     prisma = new PrismaClient({ datasourceUrl: DATABASE_URL });
@@ -61,11 +62,32 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
       ],
     });
 
+    const everydayLane = await prisma.lane.upsert({
+      where: { slug: "everyday" },
+      update: {},
+      create: {
+        slug: "everyday",
+        name_key: "lane.everyday.name",
+        description_key: "lane.everyday.desc",
+        status: "open",
+        accent_token: "violet",
+        icon_key: "sparkles",
+        sort_order: 1,
+      },
+    });
+    everydayLaneId = everydayLane.id;
+
     // 3. Create test drop
+    await prisma.telepathyGuess.deleteMany({ where: { drop_date: dropDateObj } });
+    await prisma.submission.deleteMany({ where: { drop_date: dropDateObj } });
+    await prisma.answerStat.deleteMany({ where: { drop_date: dropDateObj } });
+    await prisma.answerOption.deleteMany({ where: { question: { drop: { drop_date: dropDateObj } } } });
+    await prisma.question.deleteMany({ where: { drop: { drop_date: dropDateObj } } });
     await prisma.drop.deleteMany({ where: { drop_date: dropDateObj } });
     await prisma.drop.create({
       data: {
         id: testDropId,
+        lane_id: everydayLaneId,
         drop_date: dropDateObj,
         opens_at: new Date("2025-02-15T01:30:00.000Z"),
         closes_at: new Date("2025-02-15T18:29:59.000Z"),
@@ -78,6 +100,7 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
       data: {
         id: telepathyQuestionId,
         drop_id: testDropId,
+        lane_id: everydayLaneId,
         position: 1,
         type: "text",
         payload: {
@@ -107,6 +130,7 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
       data: {
         id: secondQuestionId,
         drop_id: testDropId,
+        lane_id: everydayLaneId,
         position: 2,
         type: "number",
         payload: {
@@ -151,6 +175,7 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
     const orbit = await prisma.orbit.create({
       data: {
         id: randomUUID(),
+        lane_id: everydayLaneId,
         player_a_id: pA,
         player_b_id: pB,
         status: "active",
@@ -212,6 +237,7 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
         id: randomUUID(),
         drop_id: testDropId,
         drop_date: dropDateObj,
+        lane_id: everydayLaneId,
         player_id: playerAId,
         request_id: `req_a_${randomUUID()}`,
         answers: [
@@ -242,6 +268,7 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
         id: randomUUID(),
         drop_id: testDropId,
         drop_date: dropDateObj,
+        lane_id: everydayLaneId,
         player_id: playerBId,
         request_id: `req_b_${randomUUID()}`,
         answers: [
