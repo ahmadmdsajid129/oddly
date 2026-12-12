@@ -160,13 +160,13 @@ export const cardsRoutes: FastifyPluginAsyncZod = async (app) => {
         if (inFlightRenders.has(storageKey)) {
           publicUrl = await inFlightRenders.get(storageKey)!;
         } else {
-          const dateStr = drop?.drop_date
-            ? new Date(drop.drop_date).toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })
-            : "Nov 8, 2026";
+          const dateStr = new Date(
+            drop?.drop_date ?? Date.now()
+          ).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          });
 
           const renderPromise = (async () => {
             try {
@@ -340,7 +340,7 @@ export const cardsRoutes: FastifyPluginAsyncZod = async (app) => {
       const png = await renderOrbitCardPng({
         milestoneDay,
         coStreakDays: orbit.co_streak_current || milestoneDay,
-        partnerLocation: partner?.region || "Orbit Partner",
+        partnerLocation: partner?.region ? `Region ${partner.region}` : "Somewhere nearby",
         partnerAgeBand: partner?.age_band || "18+",
         shortId: `orb-${id.slice(0, 6)}`,
         side: side || "front",
