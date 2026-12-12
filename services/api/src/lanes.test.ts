@@ -13,6 +13,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { buildServer } from "./server.js";
 import { prisma } from "./db/client.js";
+import { getTwinDay, getRedisClient } from "@oddly/shared";
 
 describe("Stage L1: Subject Lanes REST API (P10L.04, P10L.05, P10L.08, P10L.09)", () => {
   let app: Awaited<ReturnType<typeof buildServer>>;
@@ -37,6 +38,43 @@ describe("Stage L1: Subject Lanes REST API (P10L.04, P10L.05, P10L.08, P10L.09)"
     everydayLaneId = everyday!.id;
     memesLaneId = memes!.id;
     gamingLaneId = gaming!.id;
+
+    // Ensure today's live Drop exists for both Everyday and Memes in test DB
+    const todayStr = getTwinDay(new Date());
+    const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
+    const opensAt = new Date(Date.now() - 3600_000);
+    const closesAt = new Date(Date.now() + 24 * 3600_000);
+    for (const laneId of [everydayLaneId, memesLaneId]) {
+      const drop = await prisma.drop.upsert({
+        where: { lane_id_drop_date: { lane_id: laneId, drop_date: todayDate } },
+        update: { status: "live", opens_at: opensAt, closes_at: closesAt },
+        create: {
+          lane_id: laneId,
+          drop_date: todayDate,
+          opens_at: opensAt,
+          closes_at: closesAt,
+          status: "live",
+        },
+      });
+      const existingQ = await prisma.question.count({ where: { drop_id: drop.id } });
+      if (existingQ < 5) {
+        await prisma.question.deleteMany({ where: { drop_id: drop.id } });
+        await prisma.question.createMany({
+          data: [1, 2, 3, 4, 5].map((pos) => ({
+            drop_id: drop.id,
+            lane_id: laneId,
+            position: pos,
+            type: "text" as const,
+            format: "pick1",
+            payload: { prompt: `Test Q${pos}`, options: ["A", "B"] },
+          })),
+        });
+      }
+    }
+    const redis = getRedisClient("cache");
+    if (redis) {
+      await redis.del("lanes:list", "lanes:detail:everyday", "lanes:detail:memes");
+    }
 
     // 2. Create test player
     const player = await prisma.player.create({
