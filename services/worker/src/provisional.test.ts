@@ -70,6 +70,10 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
         },
       },
     });
+    // Clear test redis keys before suite (not beforeEach, so 1/day cap persists across tests)
+    const keys = await redis.keys("counter:push:upgrade:*");
+    if (keys.length > 0) await redis.del(...keys);
+    await redis.del("queue:notifications");
   });
 
   afterAll(async () => {
@@ -80,13 +84,6 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
     await prisma.question.deleteMany({ where: { drop: { drop_date: testDropDate } } });
     await prisma.batchRun.deleteMany({ where: { drop: { drop_date: testDropDate } } });
     await prisma.drop.deleteMany({ where: { drop_date: testDropDate } });
-  });
-
-  beforeEach(async () => {
-    // Clear test redis keys
-    const keys = await redis.keys("counter:push:upgrade:*");
-    if (keys.length > 0) await redis.del(...keys);
-    await redis.del("queue:notifications");
   });
 
   it("proves quiet hours calculation (22:00 to 07:00 IST)", () => {

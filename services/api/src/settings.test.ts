@@ -9,6 +9,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { buildServer } from "./server.js";
+import { signAccessToken } from "./auth/tokens.js";
 import { StreaksRepository, STREAK_MILESTONES } from "./db/streaks.repo.js";
 import { HistoryRepository } from "./db/history.repo.js";
 import { getTwinDay, PrismaClient } from "@oddly/shared";
@@ -110,9 +111,15 @@ describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () =
 
   describe("P8.05: DPDP Data Portability (/v1/me/export)", () => {
     it("exports downloadable user data containing zero plaintext email", async () => {
+      const token = await signAccessToken({
+        accountId: randomUUID(),
+        emailHash: "hash_p805",
+        displayName: "ExportTester",
+      });
       const res = await app.inject({
         method: "POST",
         url: "/v1/me/export",
+        cookies: { oddly_at: token },
       });
 
       expect(res.statusCode).toBe(200);
@@ -130,9 +137,15 @@ describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () =
 
   describe("P8.06: DPDP Right to Erasure (DELETE /v1/me)", () => {
     it("erases account and clears session cookies", async () => {
+      const token = await signAccessToken({
+        accountId: randomUUID(),
+        emailHash: "hash_p806",
+        displayName: "EraseTester",
+      });
       const res = await app.inject({
         method: "DELETE",
         url: "/v1/me",
+        cookies: { oddly_at: token },
       });
 
       expect(res.statusCode).toBe(200);

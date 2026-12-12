@@ -37,6 +37,11 @@ describe("Stage M3 (Phase 10G): Creator Delete & Moderation Takedowns (P10G.08)"
   beforeAll(async () => {
     prisma = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
     await prisma.$connect();
+    await prisma.appConfig.upsert({
+      where: { key: "feature.meme_lab" },
+      update: { value: true },
+      create: { key: "feature.meme_lab", value: true },
+    });
     repo = new MemesRepository(prisma);
 
     app = await buildServer({ logger: false });
@@ -84,6 +89,11 @@ describe("Stage M3 (Phase 10G): Creator Delete & Moderation Takedowns (P10G.08)"
     if (templateId) await prisma.memeTemplate.delete({ where: { id: templateId } }).catch(() => {});
     if (authorId) await prisma.player.delete({ where: { id: authorId } }).catch(() => {});
     if (otherPlayerId) await prisma.player.delete({ where: { id: otherPlayerId } }).catch(() => {});
+    await prisma.appConfig.upsert({
+      where: { key: "feature.meme_lab" },
+      update: { value: false },
+      create: { key: "feature.meme_lab", value: false },
+    }).catch(() => {});
     await prisma.$disconnect();
   });
 

@@ -21,3 +21,4 @@ describe("D1.07: Result page server fallback", () => {
     expect(src).toContain("isLoadingFallback");
   });
 });
+

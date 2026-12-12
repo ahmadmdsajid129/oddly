@@ -35,6 +35,12 @@ describe("Stage M3 (Phase 10G): Meme Lab Submission API Integration Suite (P10G.
     prisma = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
     await prisma.$connect();
 
+    await prisma.appConfig.upsert({
+      where: { key: "feature.meme_lab" },
+      update: { value: true },
+      create: { key: "feature.meme_lab", value: true },
+    });
+
     app = await buildServer({ logger: false });
     await app.ready();
 
@@ -70,6 +76,11 @@ describe("Stage M3 (Phase 10G): Meme Lab Submission API Integration Suite (P10G.
       await prisma.memeSubmission.deleteMany({ where: { author_player_id: playerId } });
       await prisma.memeTemplate.delete({ where: { id: templateId } });
       await prisma.player.delete({ where: { id: playerId } });
+      await prisma.appConfig.upsert({
+        where: { key: "feature.meme_lab" },
+        update: { value: false },
+        create: { key: "feature.meme_lab", value: false },
+      });
       await prisma.$disconnect();
     } catch {}
   });

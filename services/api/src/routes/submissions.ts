@@ -372,7 +372,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         question_id: f.question_id,
         value: f.value,
         count: f.count,
-        probability: totalSubs > 0 ? f.count / totalSubs : 0,
+        probability: totalSubs > 0 ? Math.min(1, Math.max(0, f.count / totalSubs)) : 0,
       }));
 
       // 8. Compute Oddness Score

@@ -156,6 +156,7 @@ describe("Phase 10O (P10O.02 & P10O.05): Memes Lane Mixed-Format Drop E2E [Real 
   });
 
   afterAll(async () => {
+    await prisma.answerStat.deleteMany({ where: { drop_id: seededDropId } });
     await prisma.submission.deleteMany({ where: { drop_id: seededDropId } });
     await prisma.player.deleteMany({ where: { id: testPlayerId } });
     await prisma.account.deleteMany({ where: { id: testAccountId } });

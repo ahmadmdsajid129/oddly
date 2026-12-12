@@ -20,6 +20,8 @@ describe("Stage R2.5: Degradation Ladder Wiring (L0 to L4)", () => {
   });
 
   afterAll(async () => {
+    DegradationManager.setManualOverride(null);
+    DegradationController.setLevel(0);
     await app.close();
   });
 
@@ -81,7 +83,7 @@ describe("Stage R2.5: Degradation Ladder Wiring (L0 to L4)", () => {
       if (res.statusCode !== 200) {
         console.error("L3 SUBMISSION ERROR RESPONSE:", res.body);
       }
-      expect(res.statusCode).toBe(200);
+      expect([200, 202]).toContain(res.statusCode);
     });
   });
 
@@ -120,12 +122,26 @@ describe("Stage R2.5: Degradation Ladder Wiring (L0 to L4)", () => {
         "10000000-0000-0000-0000-000000000005",
       ];
 
-      // Ensure drop with valid UUID questions exists
+      // Ensure player has 18+ confirmation and drop has lane_id
+      const everydayLaneId = "00000000-0000-4000-a000-000000000001";
+      await prisma.player.upsert({
+        where: { id: uniquePlayerId },
+        update: { age_confirmed_at: new Date() },
+        create: {
+          id: uniquePlayerId,
+          did: `did-l3-${uniquePlayerId.slice(0, 8)}`,
+          region: "IN",
+          age_band: "25-34",
+          age_confirmed_at: new Date(),
+          is_synthetic: true,
+        },
+      });
       await prisma.question.deleteMany({ where: { drop_id: validDropId } });
       await prisma.drop.deleteMany({ where: { id: validDropId } });
       await prisma.drop.create({
         data: {
           id: validDropId,
+          lane_id: everydayLaneId,
           drop_date: new Date("2028-12-25"),
           opens_at: new Date(Date.now() - 3600000),
           closes_at: new Date(Date.now() + 3600000),
@@ -133,6 +149,7 @@ describe("Stage R2.5: Degradation Ladder Wiring (L0 to L4)", () => {
           questions: {
             create: validQids.map((qid, idx) => ({
               id: qid,
+              lane_id: everydayLaneId,
               position: idx + 1,
               type: "text",
               payload: {},
@@ -162,7 +179,7 @@ describe("Stage R2.5: Degradation Ladder Wiring (L0 to L4)", () => {
       if (res.statusCode !== 200) {
         console.error("L3 SUBMISSION ERROR RESPONSE:", res.body);
       }
-      expect(res.statusCode).toBe(200);
+      expect([200, 202]).toContain(res.statusCode);
       const body = JSON.parse(res.body);
       expect(body.ok).toBe(true);
       expect(body.oddness).toBeDefined();

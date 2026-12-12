@@ -575,7 +575,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       if (auth?.accountId) {
-        await prisma.account.update({
+        await prisma.account.updateMany({
           where: { id: auth.accountId },
           data: {
             deleted_at: new Date(),

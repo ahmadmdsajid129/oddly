@@ -42,6 +42,11 @@ describe("Stage M3 (Phase 10G): Mission Control Drop Candidates & Two-Person App
   beforeAll(async () => {
     prisma = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
     await prisma.$connect();
+    await prisma.appConfig.upsert({
+      where: { key: "feature.meme_lab" },
+      update: { value: true },
+      create: { key: "feature.meme_lab", value: true },
+    });
 
     app = await buildServer({ logger: false });
     await app.ready();
@@ -126,6 +131,11 @@ describe("Stage M3 (Phase 10G): Mission Control Drop Candidates & Two-Person App
     if (templateId) await prisma.memeTemplate.delete({ where: { id: templateId } }).catch(() => {});
     if (authorId) await prisma.player.delete({ where: { id: authorId } }).catch(() => {});
     if (regularPlayerId) await prisma.player.delete({ where: { id: regularPlayerId } }).catch(() => {});
+    await prisma.appConfig.upsert({
+      where: { key: "feature.meme_lab" },
+      update: { value: false },
+      create: { key: "feature.meme_lab", value: false },
+    }).catch(() => {});
     await prisma.$disconnect();
   });
 

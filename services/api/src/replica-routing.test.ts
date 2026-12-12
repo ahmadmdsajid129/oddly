@@ -135,7 +135,7 @@ describe("P8.11: Database Read Replica Routing & Failover Resilience", () => {
         method: "GET",
         url: "/v1/history?limit=10",
         cookies: {
-          oddly_session: mockPlayerId,
+          oddly_at: app.signCookie(mockPlayerId),
         },
       });
 
@@ -226,7 +226,7 @@ describe("P8.11: Database Read Replica Routing & Failover Resilience", () => {
         method: "GET",
         url: "/v1/history",
         cookies: {
-          oddly_session: "plyr_failover_test",
+          oddly_at: app.signCookie("plyr_failover_test"),
         },
       });
 

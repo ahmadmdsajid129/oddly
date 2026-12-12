@@ -251,6 +251,7 @@ describe("Stage R1 & R1-PATCH: Reliability Remediation API Tests", () => {
       // Mock redis status and set returning null (lock held by active request)
       vi.spyOn(redis, "status", "get").mockReturnValue("ready");
       vi.spyOn(redis, "set").mockResolvedValue(null as unknown as "OK");
+      vi.spyOn(prisma.player, "findUnique").mockResolvedValue({ age_confirmed_at: new Date() } as any);
       vi.spyOn(prisma.submission, "findUnique").mockResolvedValue(null);
 
       const res = await app.inject({
@@ -293,6 +294,7 @@ describe("Stage R1 & R1-PATCH: Reliability Remediation API Tests", () => {
       const delSpy = vi.spyOn(redis, "del").mockResolvedValue(1);
       vi.spyOn(redis, "status", "get").mockReturnValue("ready");
       vi.spyOn(redis, "set").mockResolvedValue("OK");
+      vi.spyOn(prisma.player, "findUnique").mockResolvedValue({ age_confirmed_at: new Date() } as any);
       vi.spyOn(prisma.submission, "findUnique").mockResolvedValue(null);
 
       // Trigger an invalid submission that fails drop lookup (error path)

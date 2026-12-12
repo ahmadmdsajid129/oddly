@@ -19,6 +19,7 @@
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import { PrismaClient } from "@oddly/shared";
 import { buildServer } from "./server.js";
+import { signAccessToken } from "./auth/tokens.js";
 import { randomUUID } from "node:crypto";
 
 const DATABASE_URL =
@@ -520,11 +521,16 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
       },
     });
 
-    // Request DPDP erasure for Player A
+    // Request DPDP erasure for Player A with signed oddly_at cookie
+    const tokenA = await signAccessToken({
+      accountId: accountAId,
+      emailHash: `hash_a_${accountAId}`,
+      displayName: "OrbitA",
+    });
     const res = await server.inject({
       method: "DELETE",
       url: "/v1/me",
-      cookies: { oddly_session: playerAId },
+      cookies: { oddly_at: tokenA },
     });
 
     expect(res.statusCode).toBe(200);
@@ -534,9 +540,9 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
     expect(orbitAfter!.status).toBe("ended");
     expect(orbitAfter!.ended_by).toBe("dpdp_erasure");
 
-    // Verify keep was expired
+    // Verify keep was purged (D1.03 hard delete)
     const keepAfter = await prisma.twinKeep.findFirst({ where: { id: testKeep.id } });
-    expect(keepAfter!.status).toBe("expired");
+    expect(keepAfter).toBeNull();
 
     await prisma.orbit.delete({ where: { id: testOrbit.id } });
     await prisma.twinKeep.deleteMany({ where: { id: testKeep.id } });

@@ -46,6 +46,11 @@ describe("Stage M5 & M6: Recognition & Subject Sync Invariant Integration Tests"
     prisma = new PrismaClient({
       datasourceUrl: DATABASE_URL,
     });
+    await prisma.appConfig.upsert({
+      where: { key: "feature.meme_lab" },
+      update: { value: true },
+      create: { key: "feature.meme_lab", value: true },
+    });
     server = await buildServer({ underPressure: false });
 
     testDropDate = new Date();
@@ -324,6 +329,11 @@ describe("Stage M5 & M6: Recognition & Subject Sync Invariant Integration Tests"
     await prisma.question.deleteMany({ where: { id: { in: createdQuestionIds } } });
     await prisma.tag.deleteMany({ where: { id: { in: [tagHumourId, tagFoodId] } } });
     await prisma.player.deleteMany({ where: { id: { in: [playerAId, playerBId, playerCId] } } });
+    await prisma.appConfig.upsert({
+      where: { key: "feature.meme_lab" },
+      update: { value: false },
+      create: { key: "feature.meme_lab", value: false },
+    }).catch(() => {});
     await server.close();
   });
 

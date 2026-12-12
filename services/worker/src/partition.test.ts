@@ -43,8 +43,8 @@ describe("Stage R2.1: Table Partitioning and Retention (Real PostgreSQL 16)", ()
 
       // Seed a row in dateA
       await client.query(`
-        INSERT INTO submissions (id, drop_id, drop_date, player_id, request_id, answers)
-        VALUES ('sub_prune_1', 'drop_prune_1', '${dateA}', 'plyr_prune_1', 'req_prune_1', '[]'::jsonb)
+        INSERT INTO submissions (id, drop_id, lane_id, drop_date, player_id, request_id, answers)
+        VALUES ('sub_prune_1', 'drop_prune_1', '00000000-0000-4000-a000-000000000001', '${dateA}', 'plyr_prune_1', 'req_prune_1', '[]'::jsonb)
         ON CONFLICT (drop_date, request_id) DO NOTHING;
       `);
 
@@ -82,8 +82,8 @@ describe("Stage R2.1: Table Partitioning and Retention (Real PostgreSQL 16)", ()
 
       // Insert row into submissions for unpartitioned date
       await client.query(`
-        INSERT INTO submissions (id, drop_id, drop_date, player_id, request_id, answers)
-        VALUES ($1, 'drop_fallback', $2, $3, $4, '[]'::jsonb);
+        INSERT INTO submissions (id, drop_id, lane_id, drop_date, player_id, request_id, answers)
+        VALUES ($1, 'drop_fallback', '00000000-0000-4000-a000-000000000001', $2, $3, $4, '[]'::jsonb);
       `, [uniqueSubId, unpartitionedDate, uniquePlayerId, uniqueReqId]);
 
       // Verify row exists in submissions_default
@@ -161,15 +161,15 @@ describe("Stage R2.1: Table Partitioning and Retention (Real PostgreSQL 16)", ()
 
       const dropId = `drop_ret_${Date.now()}`;
       await client.query(`
-        INSERT INTO drops (id, drop_date, opens_at, closes_at, status)
-        VALUES ('${dropId}', '${oldDropDate}', NOW(), NOW(), 'closed')
-        ON CONFLICT (drop_date) DO NOTHING;
+        INSERT INTO drops (id, lane_id, drop_date, opens_at, closes_at, status)
+        VALUES ('${dropId}', '00000000-0000-4000-a000-000000000001', '${oldDropDate}', NOW(), NOW(), 'closed')
+        ON CONFLICT (lane_id, drop_date) DO NOTHING;
       `);
 
       const subId = `sub_ret_${Date.now()}`;
       await client.query(`
-        INSERT INTO submissions (id, drop_id, drop_date, player_id, request_id, answers)
-        VALUES ('${subId}', '${dropId}', '${oldDropDate}', '${playerId}', 'req_${subId}', '[{"question_id":"q1","value":"Tea"}]'::jsonb);
+        INSERT INTO submissions (id, drop_id, lane_id, drop_date, player_id, request_id, answers)
+        VALUES ('${subId}', '${dropId}', '00000000-0000-4000-a000-000000000001', '${oldDropDate}', '${playerId}', 'req_${subId}', '[{"question_id":"q1","value":"Tea"}]'::jsonb);
       `);
 
       await client.query(`
@@ -178,8 +178,8 @@ describe("Stage R2.1: Table Partitioning and Retention (Real PostgreSQL 16)", ()
       `);
 
       await client.query(`
-        INSERT INTO matches (id, drop_id, drop_date, player_a_id, player_b_id, similarity_score, is_provisional)
-        VALUES ('match_${subId}', '${dropId}', '${oldDropDate}', '${playerId}', '${twinId}', 0.85, false);
+        INSERT INTO matches (id, drop_id, lane_id, drop_date, player_a_id, player_b_id, similarity_score, is_provisional)
+        VALUES ('match_${subId}', '${dropId}', '00000000-0000-4000-a000-000000000001', '${oldDropDate}', '${playerId}', '${twinId}', 0.85, false);
       `);
 
       // 3. Run retention with reference date in November 2026 (> 90 days after May 2026)

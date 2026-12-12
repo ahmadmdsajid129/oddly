@@ -31,11 +31,12 @@ describe("Stage M2 (Phase 10F): Signals Aggregation & Retention Jobs", () => {
     await client.query(`DELETE FROM events_raw WHERE drop_date = $1::date;`, [testDropDate]);
 
     // 1. Seed Drop, Question, and Tag
+    const everydayLaneId = "00000000-0000-4000-a000-000000000001";
     const dropId = randomUUID();
     const dropRes = await client.query(
-      `INSERT INTO drops (id, drop_date, opens_at, closes_at, status) VALUES ($1, $2::date, NOW(), NOW() + interval '16 hours', 'live') 
-       ON CONFLICT (drop_date) DO UPDATE SET status = 'live' RETURNING id;`,
-      [dropId, testDropDate]
+      `INSERT INTO drops (id, lane_id, drop_date, opens_at, closes_at, status) VALUES ($1, $2, $3::date, NOW(), NOW() + interval '16 hours', 'live') 
+       ON CONFLICT (lane_id, drop_date) DO UPDATE SET status = 'live' RETURNING id;`,
+      [dropId, everydayLaneId, testDropDate]
     );
     const actualDropId = dropRes.rows[0].id;
 
@@ -47,8 +48,8 @@ describe("Stage M2 (Phase 10F): Signals Aggregation & Retention Jobs", () => {
     tagId = tagRes.rows[0].id;
 
     await client.query(
-      `INSERT INTO questions (id, drop_id, position, type, payload) VALUES ($1, $2, 1, 'text', '{"prompt":"Signal test?"}'::jsonb) ON CONFLICT DO NOTHING;`,
-      [questionId, actualDropId]
+      `INSERT INTO questions (id, drop_id, lane_id, position, type, payload) VALUES ($1, $2, $3, 1, 'text', '{"prompt":"Signal test?"}'::jsonb) ON CONFLICT DO NOTHING;`,
+      [questionId, actualDropId, everydayLaneId]
     );
 
     await client.query(
