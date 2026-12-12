@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 64%`                                                       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 65%`                                                       |
 | **Current Active Stage**        | **Stage D0 (2026-12-12) → Next: Phase D1 (Fix and Prove)**                       |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 294 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 14 tasks (`[~]`)                                                                 |
+| **Completed Tasks (`DONE`)**    | 297 tasks                                                                        |
+| **In Progress (`IN PROGRESS`)** | 11 tasks (`[~]`)                                                                 |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 174 tasks not done (152 `[ ]` TODO + 14 `[~]` IN PROGRESS + 8 `[-]` roadmap)     |
+| **Pending (`TODO`)**            | 171 tasks not done (152 `[ ]` TODO + 11 `[~]` IN PROGRESS + 8 `[-]` roadmap)     |
 
 <!-- Dashboard checkbox counts verified 2026-12-12:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-294
-14
+297
+11
 152
 8
-Active total = 294 + 14 + 152 = 460 (294/460 = 63.9%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 297 + 11 + 152 = 460 (297/460 = 64.6%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -87,7 +87,7 @@ Active total = 294 + 14 + 152 = 460 (294/460 = 63.9%). Roadmap (Phase R = 8) exc
 | **Phase 10I**| Taste Dimension & Recognition (Badges)      | Medium   | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 8 / 8              | Stage M5/M6           |
 | **Phase 10J**| ML Ranker for Optional Surfaces             | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage M7 (v1 Founder-approved 2026-12-12) |
 | **Phase 10K**| Premium Groundwork (Monetisation Gate G3)   | Low      | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 5 / 5              | Stage M8 (v1 Founder-approved 2026-12-12) |
-| **Phase 10L**| Lanes Plumbing                              | Critical | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 70%` | 7 / 10            | Stage L1              |
+| **Phase 10L**| Lanes Plumbing                              | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 10 / 10            | Stage L1              |
 | **Phase 10M**| Richer Answer Formats                       | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L2              |
 | **Phase 10N**| Twin Depth & Mutual Pairing                 | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 71%` | 5 / 7              | Stage L3              |
 | **Phase 10O**| Memes Lane Launch                           | High     | 🟡 PARTIAL   | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 60%` | 3 / 5              | Stage L4 (after M1)   |
@@ -572,20 +572,20 @@ _Status: COMPLETE (Promoted to v1 by Founder 2026-12-12) | Target: Provider-agno
 
 ### Phase 10L: Lanes Plumbing (Stage L1)
 
-_Status: PARTIAL (tasks reopened 2026-11-25, see Phase 10V) | Target: Core lanes data model, backfill, per-lane Drop scheduler, REST API, Lane Chip & Picker UI, regression test._
+_Status: COMPLETE | Target: Core lanes data model, backfill, per-lane Drop scheduler, REST API, Lane Chip & Picker UI, regression test._
 
 | ID           | Task Description                                                                                            | Priority | Status | Depends On     | Owner | Done Date | Notes                                    |
 | ------------ | ----------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ----- | --------- | ---------------------------------------- |
 | `[x] P10L.01` | Database migrations: `lanes`, `lane_interest`, `player_lane_prefs`, and expand `lane_id` foreign keys  | 🔴 Critical  | ✅ DONE         | P2.01, P10K.01 | Agent | 2026-11-23| Expand-only migration; 012_lanes_foundation.sql applied with players(id) and UUID types |
 | `[x] P10L.02` | Author idempotent resumable backfill script assigning all existing historical Drops to Everyday lane        | 🔴 Critical  | ✅ DONE         | P10L.01        | Agent | 2026-11-23| scripts/backfill-lanes.mjs batched, throttled, verified 0 NULLs, 100% idempotent |
-| `[~] P10L.03` | Update Drop scheduling pipeline and daily 07:00 IST BullMQ job to run per lane with lane-keyed Redis cache  | 🔴 Critical  | 🟡 IN PROGRESS | P10L.01, P9.01 | Agent | — | Reopened 2026-11-25: Memes Drop endpoint returns 500 (Redis key 'lane:memes:drop:…' rejected by key-prefix rule) |
+| `[x] P10L.03` | Update Drop scheduling pipeline and daily 07:00 IST BullMQ job to run per lane with lane-keyed Redis cache  | 🔴 Critical  | ✅ DONE         | P10L.01, P9.01 | Agent | 2026-12-12| `lanes-pipeline.test.ts` (6/6) passing against `oddly_test`; Redis key prefix fixed in `P10V.23` |
 | `[x] P10L.04` | Implement REST endpoints `GET /v1/lanes` and `GET /v1/lanes/:id` with ETag and public cache headers        | 🟠 High      | ✅ DONE         | P10L.01        | Agent | 2026-11-23| Public catalogue, live player count, subscriber count, 60s cache, ETag/304 support |
 | `[x] P10L.05` | Implement `POST /v1/lanes/:id/interest` ("Tell me when it opens") endpoint with consent and rate limits     | 🟡 Medium    | ✅ DONE         | P10L.01        | Agent | 2026-11-23| Anonymized opt-in subscriber tracking with consent verification & rate limits |
-| `[~] P10L.06` | Build universal `LaneChip` component and responsive `LanePicker` home UI with Sticker pop styling         | 🟠 High      | 🟡 IN PROGRESS | P10L.04, P1.01 | Agent | — | Reopened 2026-11-25: picker never loaded in a browser (api-client fetch bug, fixed); lane names still show raw i18n keys |
+| `[x] P10L.06` | Build universal `LaneChip` component and responsive `LanePicker` home UI with Sticker pop styling         | 🟠 High      | ✅ DONE         | P10L.04, P1.01 | Agent | 2026-12-12| `lanes-ui.test.tsx` (7/7) passing; `P10V.22` & `P10V.24` resolved i18n keys and fetch wrapper |
 | `[x] P10L.07` | Update result view, share card generator, and challenge links to carry lane chip and accent token           | 🟠 High      | ✅ DONE         | P10L.06, P6.01 | Agent | 2026-11-23| FlipCard, TwinRevealScreen, ShareSheet updated with lane chip and &lane= challenge routing |
 | `[x] P10L.08` | Implement per-lane push notification opt-in preferences respecting the global 2-push/day ceiling           | 🟡 Medium    | ✅ DONE         | P10L.01, P10.01| Agent | 2026-11-23| GET/PUT /v1/me/lane-prefs with 2-push daily cap and Everyday default ON |
 | `[x] P10L.09` | Implement Gate L-A runtime evaluation logic and resting lane countdown state                                | 🟠 High      | ✅ DONE         | P10L.01        | Agent | 2026-11-23| Rule L9 resting evaluation; missing drop returns is_resting=true without old drop leak |
-| `[~] P10L.10` | Seed 9 catalog lanes (Everyday & Memes open) and run regression test proving Everyday is identical         | 🔴 Critical  | 🟡 IN PROGRESS | P10L.01-P10L.09| Agent | — | Reopened 2026-11-25: /v1/lanes says Memes 'open' while /v1/lanes/memes says 'resting' with no Drop today |
+| `[x] P10L.10` | Seed 9 catalog lanes (Everyday & Memes open) and run regression test proving Everyday is identical         | 🔴 Critical  | ✅ DONE         | P10L.01-P10L.09| Agent | 2026-12-12| `/v1/lanes` and `/v1/lanes/:id` consistent (`lanes.test.ts` 12/12 passing against `oddly_test`) |
 
 ---
 
