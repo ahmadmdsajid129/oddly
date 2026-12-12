@@ -7,6 +7,7 @@ import { TierBadge } from "@/components/ui/Card";
 import { LaneChip } from "@/components/lanes/LaneChip";
 import { ShareSheet } from "@/components/share/ShareSheet";
 import { getCompletedResult } from "@/lib/play-state";
+import { formatTieGroupBadge } from "@/lib/tie-group";
 import { api } from "@/lib/api";
 import type { BonusQuestionDto, BonusResultResponse } from "@oddly/api-client";
 import {
@@ -199,17 +200,20 @@ export default function ResultLaneDatePage() {
                 </span>
               )}
 
-              {match.tie_group_size && match.tie_group_size > 1 ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat">
-                  <Users className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>{match.tie_group_size} people matched you this way</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat">
-                  <Users className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>1 of 1 unique pair</span>
-                </span>
-              )}
+              {(() => {
+                const tieBadge = formatTieGroupBadge(match.tie_group_size, match.total_players_today);
+                if (!tieBadge) return null;
+                const bgClass = tieBadge.kind === "closest" ? "bg-sun" : "bg-lavender";
+                return (
+                  <span
+                    data-testid={tieBadge.testId}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-pill ${bgClass} text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat`}
+                  >
+                    <Users className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>{tieBadge.label}</span>
+                  </span>
+                );
+              })()}
             </div>
           )}
 

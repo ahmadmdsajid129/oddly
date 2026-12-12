@@ -8,6 +8,7 @@ import { renderToString } from "react-dom/server";
 import { describe, it, expect, vi } from "vitest";
 import { TwinRevealScreen } from "./components/play/TwinRevealScreen";
 import { OddnessScreen } from "./components/play/OddnessScreen";
+import { formatTieGroupBadge } from "./lib/tie-group";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -96,6 +97,52 @@ describe("Phase 5 UI: TwinRevealScreen & OddnessScreen", () => {
 
     expect(htmlWithoutRarest).toContain("42%");
     expect(htmlWithoutRarest).not.toContain("Your Rarest Pick Today");
+  });
+
+  it("P10N.06: renders Closest so far (<200), T=1 unique pair, banded tie-group count, 1,000+ cap, and Why you two? accordion", () => {
+    expect(formatTieGroupBadge(1, 50)?.label).toBe("Closest so far");
+    expect(formatTieGroupBadge(312, 50)?.label).toBe("Closest so far");
+    expect(formatTieGroupBadge(1, 250)?.label).toBe("1 of 1 unique pair");
+    expect(formatTieGroupBadge(312, 500)?.label).toBe("312 people matched you this way");
+    expect(formatTieGroupBadge(1420, 2000)?.label).toBe("1,000+ people matched you this way");
+
+    const htmlTie312 = textHtml(
+      <TwinRevealScreen
+        match={{
+          matched_picks: 4,
+          total_picks: 5,
+          dice_coefficient: 0.85,
+          is_provisional: false,
+          total_players_today: 500,
+          tie_group_size: 312,
+          is_mutual: true,
+          why_you_two: [{ question_id: "q1", value: "Filter coffee", rarity_percent: 4 }],
+        }}
+        oddnessTier="Rare"
+        lane={{ name: "Everyday", slug: "everyday", accent: "violet" }}
+        onSeeOddness={() => {}}
+      />
+    );
+    expect(htmlTie312).toContain("312 people matched you this way");
+    expect(htmlTie312).toContain("Mutual Twin");
+    expect(htmlTie312).toContain("Why you two?");
+
+    const htmlUnique = textHtml(
+      <TwinRevealScreen
+        match={{
+          matched_picks: 5,
+          total_picks: 5,
+          dice_coefficient: 1,
+          is_provisional: false,
+          total_players_today: 250,
+          tie_group_size: 1,
+        }}
+        oddnessTier="Rare"
+        lane={{ name: "Everyday", slug: "everyday", accent: "violet" }}
+        onSeeOddness={() => {}}
+      />
+    );
+    expect(htmlUnique).toContain("1 of 1 unique pair");
   });
 });
 

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { FlipCard, type LaneInfo } from "@/components/share/FlipCard";
 import { LaneChip } from "@/components/lanes/LaneChip";
 import { feedback } from "@/lib/feedback";
+import { formatTieGroupBadge } from "@/lib/tie-group";
 import { Share2, ArrowRight, ChevronDown, ChevronUp, Users, CheckCircle } from "lucide-react";
 
 export interface TwinMatchData {
@@ -161,31 +162,20 @@ export function TwinRevealScreen({
             </span>
           )}
 
-          {match.total_players_today !== undefined && match.total_players_today < 200 ? (
-            <span
-              data-testid="badge-closest-so-far"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-sun text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat"
-            >
-              <Users className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Closest so far</span>
-            </span>
-          ) : match.tie_group_size === 1 ? (
-            <span
-              data-testid="badge-unique-twin"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat"
-            >
-              <Users className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>1 of 1 unique pair</span>
-            </span>
-          ) : match.tie_group_size && match.tie_group_size > 1 ? (
-            <span
-              data-testid="badge-tie-group"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat"
-            >
-              <Users className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>{match.tie_group_size} people matched you this way</span>
-            </span>
-          ) : null}
+          {(() => {
+            const tieBadge = formatTieGroupBadge(match.tie_group_size, match.total_players_today);
+            if (!tieBadge) return null;
+            const bgClass = tieBadge.kind === "closest" ? "bg-sun" : "bg-lavender";
+            return (
+              <span
+                data-testid={tieBadge.testId}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-pill ${bgClass} text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat`}
+              >
+                <Users className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span>{tieBadge.label}</span>
+              </span>
+            );
+          })()}
         </div>
 
         {/* Stage L3: "Why you two?" Accordion */}
