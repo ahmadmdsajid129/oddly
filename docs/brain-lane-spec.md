@@ -78,3 +78,4 @@ Knowledge questions introduce an incentive to look up answers online, which unde
 
 1. **Product Focus:** Oddly v1 prioritizes instinct, humor, and social-reaction lanes (`Everyday`, `Memes`, `Situations`) where there is no "right" answer and no lookup temptation.
 2. **Operational Overhead:** Knowledge questions require ongoing fact-checking, errata handling, and anti-cheat telemetry that are out of scope for Stage C0 / D1 launch readiness.
+
