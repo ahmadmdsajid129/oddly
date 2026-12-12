@@ -93,8 +93,10 @@ export const antiTwinRoutes: FastifyPluginAsyncZod = async (fastify) => {
       const configSampleSize = await prisma.appConfig.findUnique({
         where: { key: "antitwin.sample_size" },
       });
-      const minPool = typeof configMinPool?.value === "number" ? configMinPool.value : 200;
-      const sampleSize = typeof configSampleSize?.value === "number" ? configSampleSize.value : 2000;
+      const parsedMinPool = Number(configMinPool?.value);
+      const parsedSampleSize = Number(configSampleSize?.value);
+      const minPool = Number.isFinite(parsedMinPool) && parsedMinPool > 0 ? parsedMinPool : 200;
+      const sampleSize = Number.isFinite(parsedSampleSize) && parsedSampleSize > 0 ? parsedSampleSize : 2000;
 
       // 3. Check Redis cache first (TTL 24h = 86400s)
       const cacheKey = `cache:antitwin:${dropId}:${player.id}`;
