@@ -7,10 +7,11 @@
  */
 
 import { beforeAll, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
 import { buildServer } from "./server.js";
 import { StreaksRepository, STREAK_MILESTONES } from "./db/streaks.repo.js";
 import { HistoryRepository } from "./db/history.repo.js";
-import { getTwinDay } from "@oddly/shared";
+import { getTwinDay, PrismaClient } from "@oddly/shared";
 
 describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () => {
   let app: Awaited<ReturnType<typeof buildServer>>;
@@ -180,6 +181,128 @@ describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () =
       });
 
       expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe("P8.02 & P8.04: Per-Lane Streaks & Locked Twin History [Real Postgres]", () => {
+    it("computes per-lane streaks on open lanes and prefers locked final matches in /v1/history", async () => {
+      const dbUrl =
+        process.env.DATABASE_URL ||
+        "postgresql://oddly:oddlypass@localhost:5432/oddly_test?schema=public";
+      const prisma = new PrismaClient({ datasources: { db: { url: dbUrl } } });
+      await prisma.$connect();
+
+      const playerId = randomUUID();
+      const partnerId = randomUUID();
+      const provId = randomUUID();
+      const dropId = randomUUID();
+      const testDate = new Date("2026-12-23T00:00:00.000Z");
+
+      try {
+        const everyday = await prisma.lane.upsert({
+          where: { slug: "everyday" },
+          update: { status: "open" },
+          create: {
+            slug: "everyday",
+            name_key: "lane.everyday.name",
+            description_key: "lane.everyday.desc",
+            status: "open",
+            accent_token: "violet",
+            icon_key: "sparkles",
+            sort_order: 1,
+          },
+        });
+
+        await prisma.match.deleteMany({ where: { drop_date: testDate } });
+        await prisma.submission.deleteMany({ where: { drop_date: testDate } });
+        await prisma.drop.deleteMany({ where: { id: dropId } });
+
+        await prisma.drop.create({
+          data: {
+            id: dropId,
+            drop_date: testDate,
+            lane_id: everyday.id,
+            opens_at: new Date(Date.now() - 3600_000),
+            closes_at: new Date(Date.now() + 24 * 3600_000),
+            status: "live",
+          },
+        });
+
+        await prisma.player.createMany({
+          data: [
+            { id: playerId, did: `did-p8-${playerId.slice(0, 8)}`, region: "IN-MH", age_band: "25-34" },
+            { id: partnerId, did: `did-p8-${partnerId.slice(0, 8)}`, region: "IN-KA", age_band: "25-34" },
+            { id: provId, did: `did-p8-${provId.slice(0, 8)}`, region: "IN-DL", age_band: "25-34" },
+          ],
+        });
+
+        await prisma.submission.create({
+          data: {
+            player_id: playerId,
+            drop_id: dropId,
+            drop_date: testDate,
+            lane_id: everyday.id,
+            request_id: randomUUID(),
+            answers: [{ question_id: "q1", answer: "a" }],
+          },
+        });
+
+        await prisma.match.create({
+          data: {
+            drop_id: dropId,
+            drop_date: testDate,
+            lane_id: everyday.id,
+            player_a_id: provId,
+            player_b_id: playerId,
+            similarity_score: 0.4,
+            is_provisional: true,
+          },
+        });
+        await prisma.match.create({
+          data: {
+            drop_id: dropId,
+            drop_date: testDate,
+            lane_id: everyday.id,
+            player_a_id: playerId,
+            player_b_id: partnerId,
+            similarity_score: 0.8,
+            is_provisional: false,
+            finalized_at: new Date(),
+          },
+        });
+
+        const signedCookie = `oddly_at=${encodeURIComponent(app.signCookie(playerId))}`;
+
+        const streaksRes = await app.inject({
+          method: "GET",
+          url: "/v1/me/streaks",
+          headers: { cookie: signedCookie },
+        });
+        expect(streaksRes.statusCode).toBe(200);
+        const streaksBody = JSON.parse(streaksRes.body);
+        expect(streaksBody.ok).toBe(true);
+        expect(streaksBody.lanes.everyday.total_played).toBe(1);
+        expect(streaksBody.overall.total_played).toBe(1);
+
+        const historyRes = await app.inject({
+          method: "GET",
+          url: "/v1/history?lane=everyday",
+          headers: { cookie: signedCookie },
+        });
+        expect(historyRes.statusCode).toBe(200);
+        const historyBody = JSON.parse(historyRes.body);
+        expect(historyBody.ok).toBe(true);
+        expect(historyBody.items).toHaveLength(1);
+        expect(historyBody.items[0].sharerScore).toBe(4);
+        expect(historyBody.items[0].twinCity).toBe("Region IN-KA");
+        expect(historyBody.items[0].laneSlug).toBe("everyday");
+      } finally {
+        await prisma.match.deleteMany({ where: { drop_date: testDate } });
+        await prisma.submission.deleteMany({ where: { drop_date: testDate } });
+        await prisma.drop.deleteMany({ where: { id: dropId } });
+        await prisma.player.deleteMany({ where: { id: { in: [playerId, partnerId, provId] } } });
+        await prisma.$disconnect();
+      }
     });
   });
 });
