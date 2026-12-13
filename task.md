@@ -16,22 +16,22 @@
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 77%`                                                       |
-| **Current Active Stage**        | **Phase D1 COMPLETE (2026-12-12) → Next: Phase D2 (Content and Admin)**          |
+| **Current Active Stage**        | **Phase D2 COMPLETE (2026-12-13) → Next: Phase D3 (Launch Machinery)**           |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 352 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 356 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 0 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 116 tasks not done (108 `[ ]` TODO + 0 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
+| **Pending (`TODO`)**            | 112 tasks not done (104 `[ ]` TODO + 0 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
-<!-- Dashboard checkbox counts verified 2026-12-12:
+<!-- Dashboard checkbox counts verified 2026-12-13:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-352
+356
 0
-108
+104
 8
-Active total = 352 + 0 + 108 = 460 (352/460 = 76.5%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 356 + 0 + 104 = 460 (356/460 = 77.4%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -99,7 +99,7 @@ Active total = 352 + 0 + 108 = 460 (352/460 = 76.5%). Roadmap (Phase R = 8) excl
 | **Phase 10U**| Badges (Stage L10)                           | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 6 / 6              | Stage L10             |
 | **Phase 10V**| Make the Core Real (Stage C0)                | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 25 / 25            | Stage C0              |
 | **Phase D1** | Fix and Prove (No New Features)              | Critical | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage D1 (complete)   |
-| **Phase D2** | Content and Admin (Minimum Viable)           | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 4              | Stage D2              |
+| **Phase D2** | Content and Admin (Minimum Viable)           | High     | ✅ COMPLETE  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 4 / 4              | Stage D2 (complete)   |
 | **Phase D3** | Launch Machinery                             | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage D3              |
 | **Phase D4** | Private Alpha (Gate G0, 50 Players)          | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D4              |
 | **Phase D5** | Public Beta (Gate G1, 1,000 Players)         | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D5              |
@@ -782,14 +782,14 @@ _Status: COMPLETE (11/11 done, 100%) | Target: Close every safety, DPDP, math, c
 
 ### Phase D2: Content and Admin (Minimum Viable)
 
-_Status: TODO (0/4 done, 0%) | Target: Seed/import Drops cleanly and give ops a minimal Mission Control UI._
+_Status: COMPLETE (4/4 done, 100%) | Target: Seed/import Drops cleanly and give ops a minimal Mission Control UI._
 
 | ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `[ ] D2.01` | Build Drop import CLI (CSV/JSON -> Drops for a lane and date, with forbidden-topics and format validation). **Done when:** CLI imports a 14-day Everyday + Memes schedule idempotently and rejects a forbidden-topic row. | 🔴 Critical | ⚪ TODO | D1.06 | Agent | — | CLI first |
-| `[ ] D2.02` | Build minimal admin screen (`/admin`): lanes list & open/rest toggle, next 14 days of Drops, question library. **Done when:** admin can open/rest a lane and inspect queued 14-day Drops in browser. | 🟠 High | ⚪ TODO | D2.01 | Agent | — | MVP admin |
-| `[ ] D2.03` | Add reports review queue and lane kill-switch controls to `/admin`. **Done when:** admin can review a `Report` row and toggle a lane kill-switch with an `AuditLog` entry. | 🟠 High | ⚪ TODO | D2.02 | Agent | — | Safety ops |
-| `[ ] D2.04` | Add "runway check" scheduled job that warns when any open lane has fewer than 7 days of approved Drops queued. **Done when:** worker test proves alert fires when queued Drops < 7 days and stays silent at >= 7 days. | 🟠 High | ⚪ TODO | D2.01 | Agent | — | Ops reliability |
+| `[x] D2.01` | Build Drop import CLI (CSV/JSON -> Drops for a lane and date, with forbidden-topics and format validation). **Done when:** CLI imports a 14-day Everyday + Memes schedule idempotently and rejects a forbidden-topic row. | 🔴 Critical | ✅ DONE | D1.06 | Agent | 2026-12-13 | Implemented `drop-importer.ts` + `tools/import-drops.ts` (`pnpm drops:import`); `drop-importer.test.ts` (4/4) & `drop-import-cli.integration.test.ts` (2/2) passing (`b5c92e8`) |
+| `[x] D2.02` | Build minimal admin screen (`/admin`): lanes list & open/rest toggle, next 14 days of Drops, question library. **Done when:** admin can open/rest a lane and inspect queued 14-day Drops in browser. | 🟠 High | ✅ DONE | D2.01 | Agent | 2026-12-13 | Implemented `/v1/admin/ops/*` (`admin-ops.ts`) and `/admin` (`apps/web/src/app/admin/page.tsx`); `@oddly/web typecheck` exit 0 & `admin-ops.integration.test.ts` (4/4) passing (`08ed43a`) |
+| `[x] D2.03` | Add reports review queue and lane kill-switch controls to `/admin`. **Done when:** admin can review a `Report` row and toggle a lane kill-switch with an `AuditLog` entry. | 🟠 High | ✅ DONE | D2.02 | Agent | 2026-12-13 | Added report review (`dismiss`/`flag_submission`) & lane kill-switch with `AuditLog` persistence; `admin-ops.integration.test.ts` (4/4) passing (`08ed43a`) |
+| `[x] D2.04` | Add "runway check" scheduled job that warns when any open lane has fewer than 7 days of approved Drops queued. **Done when:** worker test proves alert fires when queued Drops < 7 days and stays silent at >= 7 days. | 🟠 High | ✅ DONE | D2.01 | Agent | 2026-12-13 | Added `runway-check.job.ts` (`0 2 * * *` / 07:30 IST) in `scheduler.ts` & `index.ts`; `runway-check.test.ts` (2/2) & `pipeline.test.ts` (15/15) passing (`7107618`) |
 
 ---
 
