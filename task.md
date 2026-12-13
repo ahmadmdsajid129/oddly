@@ -16,22 +16,22 @@
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 78%`                                                       |
-| **Current Active Stage**        | **Phase D3 READY FOR CLOUD (2/6 done; D3.01–D3.03 & D3.06 built/drilled locally, awaiting cloud host)** |
+| **Current Active Stage**        | **Phase 11 IN PROGRESS (P11.01 done; Mission Control apps/admin)**               |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 358 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 359 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 4 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 110 tasks not done (98 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
+| **Pending (`TODO`)**            | 109 tasks not done (97 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
 <!-- Dashboard checkbox counts verified 2026-12-13:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-358
+359
 4
-98
+97
 8
-Active total = 358 + 4 + 98 = 460 (358/460 = 77.8%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 359 + 4 + 97 = 460 (359/460 = 78.0%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -104,7 +104,7 @@ Active total = 358 + 4 + 98 = 460 (358/460 = 77.8%). Roadmap (Phase R = 8) exclu
 | **Phase D4** | Private Alpha (Gate G0, 50 Players)          | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D4              |
 | **Phase D5** | Public Beta (Gate G1, 1,000 Players)         | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D5              |
 | **Phase R**  | Roadmap (Not Scheduled)                      | Low      | ⏸️ ROADMAP   | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 8 (roadmap)    | Post-v1 design stages |
-| **Phase 11** | Admin Panel ("Mission Control")             | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 50             | Stage 11 (Addenda A+B+C)|
+| **Phase 11** | Admin Panel ("Mission Control")             | High     | 🟡 PARTIAL  | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 2%` | 1 / 50             | Stage 11 (Addenda A+B+C)|
 | **Phase 12** | Observability, Telemetry & Security         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 9%` | 1 / 11             | Stage 12 & Stage R2   |
 | **Phase 13** | End-to-End QA, Load Tests & Audits          | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 12             | Stage 13              |
 | **Phase 14** | Cloud Deployment & Infrastructure           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 11             | Stage 14              |
@@ -852,11 +852,11 @@ _Status: ROADMAP ONLY | Every item below **Needs a docs-only design stage first*
 > **Before any admin panel work, read `docs/admin-panel-spec.md` in full. It is the authoritative description of what to build in Phase 11.**  
 > *Prerequisite: Stage 11 builds after Stage F4. Task P11.23 depends on completion of Stages F1 to F4.*
 
-_Status: TODO | Target: Independent admin host, SSO + TOTP 2FA, immutable audit log, question bank checks, Command Center, Ops controls._
+_Status: PARTIAL (1/50 done, 2%) | Target: Independent admin host, SSO + TOTP 2FA, immutable audit log, question bank checks, Command Center, Ops controls._
 
 | ID           | Task Description                                                                                           | Priority | Status | Depends On    | Owner | Done Date | Notes (Admin Spec Reference)         |
 | ------------ | ---------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | ----- | --------- | ------------------------------------ |
-| `[ ] P11.01` | Scaffold `apps/admin` Next.js application with Google SSO, allowlist, and role guards                      | 🔴 Critical  | ⚪ TODO         | P0.03, P7.01  | Agent | —         | spec section 2 [P1]                  |
+| `[x] P11.01` | Scaffold `apps/admin` Next.js application with Google SSO, allowlist, and role guards                      | 🔴 Critical  | ✅ DONE         | P0.03, P7.01  | Agent | 2026-12-13 | Scaffolded `@oddly/admin` (port 3001) with allowlist, HMAC 8h sessions & role guards; `auth.test.ts` (3/3), `typecheck`, `next build` all pass |
 | `[ ] P11.02` | Build question library browser and polymorphic editor with live phone-sized preview                        | 🟠 High      | ⚪ TODO         | P11.01, P2.01 | Agent | —         | spec section 6.1, 6.2 [P1]           |
 | `[ ] P11.03` | Build bulk JSON batch importer supporting `seed/batch_001.json` format                                     | 🔴 Critical  | ⚪ TODO         | P11.01, P2.02 | Agent | —         | spec section 6.7 [P1]                |
 | `[ ] P11.04` | Implement batch validation engine: mix of 5 types, option counts, forbidden topics scan                    | 🔴 Critical  | ⚪ TODO         | P11.03        | Agent | —         | spec section 6.3 [P1]                |

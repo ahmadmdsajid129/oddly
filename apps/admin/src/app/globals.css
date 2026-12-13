@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-cream: #fff8f0;
+  --color-paper: #ffffff;
+  --color-ink: #14123a;
+  --color-muted: #5b5780;
+  --color-violet: #6c4cf1;
+  --color-mint: #3ddbb0;
+  --color-coral: #ff6b5e;
+  --color-sun: #ffd23f;
+  --color-lavender: #eeeafe;
+}
+
+html,
+body {
+  background-color: var(--color-ink);
+  color: var(--color-cream);
+}
+
