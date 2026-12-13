@@ -122,7 +122,7 @@ async function main() {
     let errOther = 0;
     const waveStart = performance.now();
 
-    const CONCURRENCY = 25;
+    const CONCURRENCY = 10;
     for (let start = 0; start < N; start += CONCURRENCY) {
       const batch = playerData.slice(start, start + CONCURRENCY);
       await Promise.all(

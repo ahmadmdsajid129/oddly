@@ -326,47 +326,53 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      // 6. Update running answer frequencies in DB (partitioned answer_stats)
-      for (const a of storedAnswers) {
-        const valStr = Array.isArray(a.value) ? a.value.join(",") : String(a.value);
-        if (prisma.answerStat) {
-          await prisma.answerStat.upsert({
-            where: {
-              drop_date_question_id_value: {
+      // 6. Update running answer frequencies in DB (partitioned answer_stats) in parallel
+      if (prisma.answerStat) {
+        await Promise.all(
+          storedAnswers.map((a) => {
+            const valStr = Array.isArray(a.value) ? a.value.join(",") : String(a.value);
+            return prisma.answerStat.upsert({
+              where: {
+                drop_date_question_id_value: {
+                  drop_date: submission.drop_date,
+                  question_id: a.question_id,
+                  value: valStr,
+                },
+              },
+              update: {
+                count: { increment: 1 },
+              },
+              create: {
+                drop_id: submission.drop_id,
                 drop_date: submission.drop_date,
                 question_id: a.question_id,
                 value: valStr,
+                count: 1,
+                probability: 0,
               },
-            },
-            update: {
-              count: { increment: 1 },
-            },
-            create: {
-              drop_id: submission.drop_id,
-              drop_date: submission.drop_date,
-              question_id: a.question_id,
-              value: valStr,
-              count: 1,
-              probability: 0,
-            },
-          });
-        }
+            });
+          })
+        );
       }
 
-      // 7. Load frequency table for scoring
-      const allFrequencies = prisma.answerStat
-        ? await prisma.answerStat.findMany({
-            where: {
-              drop_date: submission.drop_date,
-              question_id: { in: drop.questions.map((q) => q.id) },
-            },
-          })
-        : [];
-
-      // Compute total submissions count for this drop
-      const totalSubs = await prisma.submission.count({
-        where: { drop_id },
-      });
+      // 7. Load frequency table, submission count, and cohort oddness scores in parallel
+      const [allFrequencies, totalSubs, existingScores] = await Promise.all([
+        prisma.answerStat
+          ? prisma.answerStat.findMany({
+              where: {
+                drop_date: submission.drop_date,
+                question_id: { in: drop.questions.map((q) => q.id) },
+              },
+            })
+          : Promise.resolve([]),
+        prisma.submission.count({
+          where: { drop_id },
+        }),
+        prisma.oddnessScore.findMany({
+          where: { submission: { drop_id } },
+          select: { raw_score: true },
+        }),
+      ]);
 
       const frequencies = allFrequencies.map((f) => ({
         question_id: f.question_id,
@@ -380,11 +386,6 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       const values = storedAnswers.map((a) => a.value);
       const rawScore = oddnessScore(qids, values, frequencies);
 
-      // Fetch existing cohort oddness scores to compute percentile
-      const existingScores = await prisma.oddnessScore.findMany({
-        where: { submission: { drop_id } },
-        select: { raw_score: true },
-      });
       const cohortScores = existingScores.map((s) => s.raw_score);
       cohortScores.push(rawScore);
 
@@ -419,17 +420,17 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         };
       }
 
-      // 9. Instant Bounded Stage A Matching (R1.2)
-      const maxCandidates = Number(process.env.MAX_MATCH_CANDIDATES) || 2000;
-      const otherSubmissions = await SubmissionsRepository.listByDrop(drop_id, maxCandidates);
-
-      // Filter out blocked pairs in both directions (P10V.04 / Rule 38)
-      const blocks = await prisma.block.findMany({
-        where: {
-          OR: [{ blocker_id: player_id }, { blocked_id: player_id }],
-        },
-        select: { blocker_id: true, blocked_id: true },
-      });
+      // 9. Instant Bounded Stage A Matching (R1.2) — bounded to 200 on submit path; worker refines full pool
+      const maxCandidates = Number(process.env.MAX_MATCH_CANDIDATES) || 200;
+      const [otherSubmissions, blocks] = await Promise.all([
+        SubmissionsRepository.listByDrop(drop_id, maxCandidates),
+        prisma.block.findMany({
+          where: {
+            OR: [{ blocker_id: player_id }, { blocked_id: player_id }],
+          },
+          select: { blocker_id: true, blocked_id: true },
+        }),
+      ]);
       const blockedPlayerIds = new Set(
         blocks.map((b) => (b.blocker_id === player_id ? b.blocked_id : b.blocker_id))
       );
