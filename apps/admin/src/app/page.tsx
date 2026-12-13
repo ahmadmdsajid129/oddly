@@ -148,6 +148,12 @@ export default function MissionControlHome() {
               >
                 Bulk JSON Batch Importer →
               </Link>
+              <Link
+                href="/schedule"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-mint text-ink text-xs font-bold flex items-center"
+              >
+                Schedule, Runway &amp; Audit Log →
+              </Link>
             </div>
           </div>
         )}

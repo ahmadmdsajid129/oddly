@@ -400,5 +400,311 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       });
     }
   );
+
+  // P11.05 & P11.08 & P11.12: Scheduling Calendar, Runway Buffer Alerts (<14d yellow, <7d red), D-2 Lock
+  app.get(
+    "/v1/admin/ops/schedule",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "30-day Drop scheduling calendar, D-2 lock status, and runway buffer alerts",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const todayStr = getTwinDay(new Date());
+      const startDate = new Date(`${todayStr}T00:00:00.000Z`);
+      const d2Cutoff = new Date(startDate.getTime() + 2 * 24 * 60 * 60 * 1000);
+      const endDate = new Date(startDate.getTime() + 30 * 24 * 60 * 60 * 1000);
+
+      const [lanes, drops, approvalLogs] = await Promise.all([
+        prisma.lane.findMany({ orderBy: { sort_order: "asc" } }),
+        prisma.drop.findMany({
+          where: { drop_date: { gte: startDate, lte: endDate } },
+          include: {
+            lane: { select: { slug: true } },
+            _count: { select: { questions: true } },
+          },
+          orderBy: [{ drop_date: "asc" }],
+        }),
+        prisma.auditLog.findMany({
+          where: { action: "approve_drop", target_type: "drop" },
+          orderBy: { created_at: "desc" },
+          take: 200,
+        }),
+      ]);
+
+      const approvedDropMap = new Map<string, { approver: string; approved_at: string }>();
+      for (const log of approvalLogs) {
+        if (!approvedDropMap.has(log.target_id)) {
+          approvedDropMap.set(log.target_id, {
+            approver: log.actor,
+            approved_at: log.created_at.toISOString(),
+          });
+        }
+      }
+
+      const queuedByLane = new Map<string, number>();
+      for (const d of drops) {
+        const slug = d.lane?.slug ?? "everyday";
+        if (d.status === "pending" || d.status === "live") {
+          queuedByLane.set(slug, (queuedByLane.get(slug) ?? 0) + 1);
+        }
+      }
+
+      const runway = lanes.map((l) => {
+        const queuedDays = queuedByLane.get(l.slug) ?? 0;
+        const alertLevel = queuedDays < 7 ? "red" : queuedDays < 14 ? "yellow" : "green";
+        return {
+          lane_slug: l.slug,
+          status: l.status,
+          queued_days: queuedDays,
+          alert_level: alertLevel,
+        };
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        today: todayStr,
+        d2_cutoff: d2Cutoff.toISOString().slice(0, 10),
+        runway,
+        schedule: drops.map((d) => ({
+          id: d.id,
+          lane_slug: d.lane?.slug ?? "everyday",
+          drop_date: d.drop_date.toISOString().slice(0, 10),
+          status: d.status,
+          opens_at: d.opens_at.toISOString(),
+          closes_at: d.closes_at.toISOString(),
+          question_count: d._count.questions,
+          d2_locked: d.drop_date.getTime() <= d2Cutoff.getTime(),
+          approval: approvedDropMap.get(d.id) ?? null,
+        })),
+      });
+    }
+  );
+
+  // P11.05: Two-Person Approval for a scheduled Drop
+  app.post<{
+    Params: { id: string };
+    Body: { proposed_by?: string; reason?: string };
+  }>(
+    "/v1/admin/ops/drops/:id/approve",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Approve a scheduled Drop enforcing the two-person rule (proposer !== approver)",
+        params: z.object({ id: z.string().min(1) }),
+        body: z.object({
+          proposed_by: z.string().optional(),
+          reason: z.string().max(280).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { id } = req.params;
+      const { proposed_by, reason } = req.body;
+
+      const drop = await prisma.drop.findUnique({ where: { id } });
+      if (!drop) {
+        return reply.status(404).send({ ok: false, error: "NOT_FOUND", message: "Drop not found" });
+      }
+
+      if (proposed_by && proposed_by.trim() === actor) {
+        return reply.status(403).send({
+          ok: false,
+          error: "TWO_PERSON_RULE_VIOLATION",
+          message: "Approver cannot be the same operator who proposed/imported the Drop.",
+        });
+      }
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "approve_drop",
+          target_type: "drop",
+          target_id: drop.id,
+          actor,
+          before_data: { status: drop.status, proposed_by: proposed_by ?? null },
+          after_data: { approved: true, reason: reason ?? null },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        drop_id: drop.id,
+        approved_by: actor,
+        audit_id: audit.id,
+      });
+    }
+  );
+
+  // P11.07 & P11.12: Extend live Drop window
+  app.post<{
+    Params: { id: string };
+    Body: { extend_minutes: number; reason: string };
+  }>(
+    "/v1/admin/ops/drops/:id/extend",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Extend Drop closes_at window with AuditLog",
+        params: z.object({ id: z.string().min(1) }),
+        body: z.object({
+          extend_minutes: z.number().int().min(5).max(360),
+          reason: z.string().min(3).max(280),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { id } = req.params;
+      const { extend_minutes, reason } = req.body;
+
+      const drop = await prisma.drop.findUnique({
+        where: { id },
+        include: { lane: { select: { slug: true } } },
+      });
+      if (!drop) {
+        return reply.status(404).send({ ok: false, error: "NOT_FOUND", message: "Drop not found" });
+      }
+
+      const newClosesAt = new Date(drop.closes_at.getTime() + extend_minutes * 60_000);
+      const updated = await prisma.drop.update({
+        where: { id: drop.id },
+        data: { closes_at: newClosesAt },
+      });
+
+      const cache = getRedisClient("cache");
+      const slug = drop.lane?.slug ?? "everyday";
+      await cache?.del(RedisKeys.cache.laneDrop(slug, drop.drop_date.toISOString().slice(0, 10))).catch(() => {});
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "extend_drop_window",
+          target_type: "drop",
+          target_id: drop.id,
+          actor,
+          before_data: { closes_at: drop.closes_at.toISOString() },
+          after_data: { closes_at: updated.closes_at.toISOString(), extend_minutes, reason },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        drop_id: drop.id,
+        closes_at: updated.closes_at.toISOString(),
+        audit_id: audit.id,
+      });
+    }
+  );
+
+  // P11.07: Pull a question from a Drop with AuditLog
+  app.post<{
+    Params: { id: string };
+    Body: { reason: string };
+  }>(
+    "/v1/admin/ops/questions/:id/pull",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Pull a live/staged question and record immutable AuditLog",
+        params: z.object({ id: z.string().min(1) }),
+        body: z.object({ reason: z.string().min(3).max(280) }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { id } = req.params;
+      const { reason } = req.body;
+
+      const question = await prisma.question.findUnique({
+        where: { id },
+        include: { drop: { select: { drop_date: true, lane: { select: { slug: true } } } } },
+      });
+      if (!question) {
+        return reply.status(404).send({ ok: false, error: "NOT_FOUND", message: "Question not found" });
+      }
+
+      const prevPayload = (question.payload ?? {}) as Record<string, unknown>;
+      const nextPayload = {
+        ...prevPayload,
+        is_pulled: true,
+        pulled_reason: reason,
+        pulled_at: new Date().toISOString(),
+      };
+
+      await prisma.question.update({
+        where: { id: question.id },
+        data: { payload: nextPayload },
+      });
+
+      const cache = getRedisClient("cache");
+      const slug = question.drop?.lane?.slug ?? "everyday";
+      const dStr = question.drop?.drop_date?.toISOString().slice(0, 10);
+      if (dStr) {
+        await cache?.del(RedisKeys.cache.laneDrop(slug, dStr)).catch(() => {});
+      }
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "pull_question",
+          target_type: "question",
+          target_id: question.id,
+          actor,
+          before_data: { is_pulled: Boolean(prevPayload.is_pulled) },
+          after_data: { is_pulled: true, reason },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        question_id: question.id,
+        is_pulled: true,
+        audit_id: audit.id,
+      });
+    }
+  );
+
+  // P11.07: Audit Log Viewer
+  app.get(
+    "/v1/admin/ops/audit-logs",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "List latest 100 immutable AuditLog entries",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const logs = await prisma.auditLog.findMany({
+        orderBy: { created_at: "desc" },
+        take: 100,
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        logs: logs.map((l) => ({
+          id: l.id,
+          action: l.action,
+          target_type: l.target_type,
+          target_id: l.target_id,
+          actor: l.actor,
+          before_data: l.before_data,
+          after_data: l.after_data,
+          created_at: l.created_at.toISOString(),
+        })),
+      });
+    }
+  );
 };
 

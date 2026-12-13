@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 79%`                                                       |
-| **Current Active Stage**        | **Phase 11 IN PROGRESS (4/50 done: P11.01–P11.04)**                              |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80%`                                                       |
+| **Current Active Stage**        | **Phase 11 IN PROGRESS (9/50 done: P11.01–P11.05, P11.07–P11.08, P11.10, P11.12)** |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 362 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 367 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 4 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 106 tasks not done (94 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
+| **Pending (`TODO`)**            | 101 tasks not done (89 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
 <!-- Dashboard checkbox counts verified 2026-12-13:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-362
+367
 4
-94
+89
 8
-Active total = 362 + 4 + 94 = 460 (362/460 = 78.7%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 367 + 4 + 89 = 460 (367/460 = 79.8%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -104,7 +104,7 @@ Active total = 362 + 4 + 94 = 460 (362/460 = 78.7%). Roadmap (Phase R = 8) exclu
 | **Phase D4** | Private Alpha (Gate G0, 50 Players)          | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D4              |
 | **Phase D5** | Public Beta (Gate G1, 1,000 Players)         | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D5              |
 | **Phase R**  | Roadmap (Not Scheduled)                      | Low      | ⏸️ ROADMAP   | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 8 (roadmap)    | Post-v1 design stages |
-| **Phase 11** | Admin Panel ("Mission Control")             | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 8%` | 4 / 50             | Stage 11 (Addenda A+B+C)|
+| **Phase 11** | Admin Panel ("Mission Control")             | High     | 🟡 PARTIAL  | `🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 18%` | 9 / 50             | Stage 11 (Addenda A+B+C)|
 | **Phase 12** | Observability, Telemetry & Security         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 9%` | 1 / 11             | Stage 12 & Stage R2   |
 | **Phase 13** | End-to-End QA, Load Tests & Audits          | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 12             | Stage 13              |
 | **Phase 14** | Cloud Deployment & Infrastructure           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 11             | Stage 14              |
@@ -852,7 +852,7 @@ _Status: ROADMAP ONLY | Every item below **Needs a docs-only design stage first*
 > **Before any admin panel work, read `docs/admin-panel-spec.md` in full. It is the authoritative description of what to build in Phase 11.**  
 > *Prerequisite: Stage 11 builds after Stage F4. Task P11.23 depends on completion of Stages F1 to F4.*
 
-_Status: PARTIAL (4/50 done, 8%) | Target: Independent admin host, SSO + TOTP 2FA, immutable audit log, question bank checks, Command Center, Ops controls._
+_Status: PARTIAL (9/50 done, 18%) | Target: Independent admin host, SSO + TOTP 2FA, immutable audit log, question bank checks, Command Center, Ops controls._
 
 | ID           | Task Description                                                                                           | Priority | Status | Depends On    | Owner | Done Date | Notes (Admin Spec Reference)         |
 | ------------ | ---------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | ----- | --------- | ------------------------------------ |
@@ -860,14 +860,14 @@ _Status: PARTIAL (4/50 done, 8%) | Target: Independent admin host, SSO + TOTP 2F
 | `[x] P11.02` | Build question library browser and polymorphic editor with live phone-sized preview                        | 🟠 High      | ✅ DONE         | P11.01, P2.01 | Agent | 2026-12-13 | Added `/questions` + `PhonePreview.tsx` in `apps/admin`; `questions-preview.test.tsx` (1/1) & `next build` pass |
 | `[x] P11.03` | Build bulk JSON batch importer supporting `seed/batch_001.json` format                                     | 🔴 Critical  | ✅ DONE         | P11.01, P2.02 | Agent | 2026-12-13 | Added `/import` UI & `POST /v1/admin/ops/drops/import` (`admin-ops.ts`) with `AuditLog`; `admin-import.integration.test.ts` (2/2) passes |
 | `[x] P11.04` | Implement batch validation engine: mix of 5 types, option counts, forbidden topics scan                    | 🔴 Critical  | ✅ DONE         | P11.03        | Agent | 2026-12-13 | Wired `validateDropSchedule` + `importDropSchedule` (5-question check, format option counts, forbidden-topics scan); `admin-import.integration.test.ts` (2/2) passes |
-| `[ ] P11.05` | Implement Drop scheduling calendar with two-person approval workflow and D-2 lock                          | 🔴 Critical  | ⚪ TODO         | P11.01, P2.01 | Agent | —         | spec section 6.5 [P1]                |
+| `[x] P11.05` | Implement Drop scheduling calendar with two-person approval workflow and D-2 lock                          | 🔴 Critical  | ✅ DONE         | P11.01, P2.01 | Agent | 2026-12-13 | Added `/schedule` UI, `GET /v1/admin/ops/schedule` (`d2_locked`), and `POST /v1/admin/ops/drops/:id/approve` (two-person rule); `admin-schedule.integration.test.ts` passes |
 | `[ ] P11.06` | Build panel-testing evaluation tool computing `panel_entropy` and flagging skewed options                  | 🟠 High      | ⚪ TODO         | P11.02        | Agent | —         | spec section 6.4 (tagged P2 in spec) |
-| `[ ] P11.07` | Implement live administrative actions: pull question, extend drop window, view audit log                   | 🟠 High      | ⚪ TODO         | P11.01, P9.09 | Agent | —         | spec section 6.6, 16 [P1]            |
-| `[ ] P11.08` | Implement buffer tracking dashboard: alert when approved drops remain < 14 days                            | 🟠 High      | ⚪ TODO         | P11.05        | Agent | —         | spec section 6.5 [P1]                |
+| `[x] P11.07` | Implement live administrative actions: pull question, extend drop window, view audit log                   | 🟠 High      | ✅ DONE         | P11.01, P9.09 | Agent | 2026-12-13 | Added `POST /v1/admin/ops/questions/:id/pull`, `POST /v1/admin/ops/drops/:id/extend`, `GET /v1/admin/ops/audit-logs`, and `/schedule` viewer; verified in `admin-schedule.integration.test.ts` |
+| `[x] P11.08` | Implement buffer tracking dashboard: alert when approved drops remain < 14 days                            | 🟠 High      | ✅ DONE         | P11.05        | Agent | 2026-12-13 | Runway buffer alerts (`<14d` yellow, `<7d` red) in `GET /v1/admin/ops/schedule` and `/schedule` UI |
 | `[ ] P11.09` | Build dynamic editors for `app_content` copy strings, `pages` markdown, and `app_config`                   | 🟠 High      | ⚪ TODO         | P11.01, P2.10 | Agent | —         | spec section 11 [P1]                 |
-| `[ ] P11.10` | Write automated tests verifying batch validation rejects invalid question structures                       | 🟠 High      | ⚪ TODO         | P11.04        | Agent | —         | spec section 6.3, 20 [P1]            |
+| `[x] P11.10` | Write automated tests verifying batch validation rejects invalid question structures                       | 🟠 High      | ✅ DONE         | P11.04        | Agent | 2026-12-13 | `drop-importer.test.ts` (4/4) & `admin-import.integration.test.ts` (2/2) prove forbidden-topic and option-count rejections |
 | `[ ] P11.11` | Build degradation level control panel, emergency kill switches, and DLQ viewer                             | 🟠 High      | ⚪ TODO         | P11.07        | Agent | —         | spec section 11, 13.2 [P1]           |
-| `[ ] P11.12` | Build content runway buffer alert dashboard (<14d yellow, <7d red) and window extension                    | 🟠 High      | ⚪ TODO         | P11.08        | Agent | —         | spec section 6.5 [P1]                |
+| `[x] P11.12` | Build content runway buffer alert dashboard (<14d yellow, <7d red) and window extension                    | 🟠 High      | ✅ DONE         | P11.08        | Agent | 2026-12-13 | Implemented `<14d` yellow / `<7d` red runway cards & `+30m Window` extension in `/schedule` and `admin-ops.ts` |
 | `[ ] P11.13` | Separate admin host, SSO, TOTP 2FA, roles and permissions matrix, admin sessions                           | 🔴 Critical  | ⚪ TODO         | P11.01        | Agent | —         | spec section 2 [P1]                  |
 | `[ ] P11.14` | Immutable audit log; every write takes a `reason` and idempotency key and returns audit entry ID           | 🔴 Critical  | ⚪ TODO         | P11.01, P11.13| Agent | —         | spec sections 16, 18 [P1]            |
 | `[ ] P11.15` | Command Center tiles (P1 set) reading only from `metrics_minute/hour/day` and Redis, "as of" & stale-amber | 🔴 Critical  | ⚪ TODO         | P11.01        | Agent | —         | spec sections 3, 17 [P1]             |
