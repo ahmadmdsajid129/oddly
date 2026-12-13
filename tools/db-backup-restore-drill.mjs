@@ -82,3 +82,4 @@ try {
     fs.unlinkSync(dumpFile);
   } catch {}
 }
+

@@ -15,3 +15,4 @@ COPY tsconfig.base.json ./
 RUN pnpm --filter @oddly/shared exec prisma generate
 
 CMD ["pnpm", "--filter", "@oddly/worker", "exec", "tsx", "src/index.ts"]
+

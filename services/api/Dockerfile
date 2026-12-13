@@ -16,3 +16,4 @@ RUN pnpm --filter @oddly/shared exec prisma generate
 
 EXPOSE 4000
 CMD ["pnpm", "--filter", "@oddly/api", "exec", "tsx", "src/index.ts"]
+

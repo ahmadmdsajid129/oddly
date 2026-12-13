@@ -21,3 +21,4 @@ RUN pnpm --filter @oddly/web build
 
 EXPOSE 3000
 CMD ["pnpm", "--filter", "@oddly/web", "start"]
+

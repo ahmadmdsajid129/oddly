@@ -81,3 +81,4 @@ main().catch(async (err) => {
   await dispatchAlert("Uptime Probe Exception", { message: err.message });
   process.exit(1);
 });
+
