@@ -39,6 +39,7 @@ export * from "./bitminhash.js";
 export * from "./tie-breaker.js";
 export * from "./mutual-pairing.js";
 export * from "./batch-importer.js";
+export * from "./drop-importer.js";
 export * from "./entitlements/index.js";
 export * from "./ml/explainable-ranker.js";
 export * from "./ml/audit.js";
