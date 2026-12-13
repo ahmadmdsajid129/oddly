@@ -72,3 +72,13 @@ groups:
           summary: "System Operating in Emergency Degradation (L3/L4)"
           description: "Degradation level is currently L{{ $value }}. Synchronous matching and sign-ups deferred."
 
+      - alert: DropUnavailableAtOpen
+        expr: probe_success{job="oddly-drop-today"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: api
+        annotations:
+          summary: "Daily Drop Endpoint Unavailable at 07:00 IST"
+          description: "GET /v1/lanes or /v1/drop/today failed health/availability probe."
+

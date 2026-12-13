@@ -16,22 +16,22 @@
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 78%`                                                       |
-| **Current Active Stage**        | **Phase D3 IN PROGRESS (2/6 done: D3.04, D3.05; D3.06 ready for prod; D3.01–D3.03 need cloud)** |
+| **Current Active Stage**        | **Phase D3 READY FOR CLOUD (2/6 done; D3.01–D3.03 & D3.06 built/drilled locally, awaiting cloud host)** |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
 | **Completed Tasks (`DONE`)**    | 358 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 1 task (`[~]`)                                                                   |
+| **In Progress (`IN PROGRESS`)** | 4 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 110 tasks not done (101 `[ ]` TODO + 1 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
+| **Pending (`TODO`)**            | 106 tasks not done (98 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)       |
 
 <!-- Dashboard checkbox counts verified 2026-12-13:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
 358
-1
-101
+4
+98
 8
-Active total = 358 + 1 + 101 = 460 (358/460 = 77.8%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 358 + 4 + 98 = 460 (358/460 = 77.8%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -795,13 +795,13 @@ _Status: COMPLETE (4/4 done, 100%) | Target: Seed/import Drops cleanly and give 
 
 ### Phase D3: Launch Machinery
 
-_Status: PARTIAL (2/6 done, 1 in progress, 33%) | Target: Staging + production readiness for 1,000-player scale._
+_Status: PARTIAL (2/6 done, 4 in progress — awaiting cloud host, 33%) | Target: Staging + production readiness for 1,000-player scale._
 
 | ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `[ ] D3.01` | Deploy web, API, worker, Postgres 16, and Redis 7 to cloud staging, then production. **Done when:** staging & prod `/health` and `/ready` return 200. | 🔴 Critical | ⚪ TODO | D1.11, D2.04 | Agent | — | Infra (requires cloud credentials/target) |
-| `[ ] D3.02` | Configure error monitoring and external uptime checks on `/health` and `07:00 IST` Drop availability. **Done when:** test alert reaches configured channel. | 🟠 High | ⚪ TODO | D3.01 | Agent | — | Observability (requires monitoring channel) |
-| `[ ] D3.03` | Configure automated daily PostgreSQL backups and verify point-in-time restore drill. **Done when:** restore drill log confirms clean recovery. | 🔴 Critical | ⚪ TODO | D3.01 | Agent | — | DR (requires cloud DB) |
+| `[~] D3.01` | Deploy web, API, worker, Postgres 16, and Redis 7 to cloud staging, then production. **Done when:** staging & prod `/health` and `/ready` return 200. | 🔴 Critical | 🟡 IN PROGRESS | D1.11, D2.04 | Agent | — | Added `services/api/Dockerfile`, `services/worker/Dockerfile`, `apps/web/Dockerfile`, `infra/docker-compose.prod.yml`; awaiting cloud host |
+| `[~] D3.02` | Configure error monitoring and external uptime checks on `/health` and `07:00 IST` Drop availability. **Done when:** test alert reaches configured channel. | 🟠 High | 🟡 IN PROGRESS | D3.01 | Agent | — | Added `tools/uptime-check.mjs` (`pnpm ops:uptime-check`) & `DropUnavailableAtOpen` in `infra/alerts/rules.yml`; awaiting live alert webhook/host |
+| `[~] D3.03` | Configure automated daily PostgreSQL backups and verify point-in-time restore drill. **Done when:** restore drill log confirms clean recovery. | 🔴 Critical | 🟡 IN PROGRESS | D3.01 | Agent | — | Added `tools/db-backup-restore-drill.mjs` (`pnpm ops:backup-drill`); local PG16 drill passed (`37490 KB` dump/restore verified); awaiting cloud PITR |
 | `[x] D3.04` | Run 1,000-player load test across one Drop submission wave and the 07:00 IST final batch. **Done when:** p95 submit < 300ms, zero lost submissions, 07:00 batch completes under 60s. | 🔴 Critical | ✅ DONE | D3.01 | Agent | 2026-12-13 | `pnpm loadtest:1000` passed (`1000/1000` OK, `0` lost, `0` 429s, `p50=119.6ms`, `p95=193ms < 300ms`, `batch=326ms < 60s`) after parallelizing `answerStat` & bounding instant candidates to 200 |
 | `[x] D3.05` | Review and tune rate limits across `/v1/submissions`, `/v1/keeps`, `/v1/reports`, and `/v1/orbits/:id/doors/*`. **Done when:** rate-limit table verified against load test without false 429s behind proxy. | 🟠 High | ✅ DONE | D3.04 | Agent | 2026-12-13 | Tuned `oddly_at` CGNAT-safe `keyGenerator` in `server.ts`; `rate-limit-proxy.integration.test.ts` (2/2) & `loadtest:1000` (0 false 429s) passing |
 | `[~] D3.06` | `[LAW]` Finalize Privacy Policy (`/privacy`), Terms (`/terms`), and DPDP grievance officer contact details. **Done when:** all three render updated legal text and grievance contact in production. | 🔴 Critical | 🟡 IN PROGRESS | D3.01 | Agent | — | `[LAW]` Finalized `/privacy` & `/terms` with DPDP Grievance Officer (`grievance@oddly.app`); `legal-pages.test.tsx` (2/2) passing; awaiting prod deploy (D3.01) |

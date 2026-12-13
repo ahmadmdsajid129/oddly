@@ -23,6 +23,8 @@
     "seed:200-scenario": "node tools/seed-200-scenario.mjs",
     "drops:import": "pnpm --filter @oddly/shared exec tsx ../../tools/import-drops.ts",
     "loadtest:1000": "pnpm --filter @oddly/api exec tsx ../../tools/load-test-1000.ts",
+    "ops:backup-drill": "node tools/db-backup-restore-drill.mjs",
+    "ops:uptime-check": "node tools/uptime-check.mjs",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md,css}\"",
     "db:migrate": "echo 'Stage 2 task: prisma migrate dev'",
     "db:seed": "echo 'Stage 2 task: prisma db seed'"
