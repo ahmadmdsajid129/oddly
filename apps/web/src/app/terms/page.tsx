@@ -44,7 +44,7 @@ export default function TermsPage() {
             <h2 className="font-display text-2xl font-extrabold text-ink">
               Oddly Terms of Service
             </h2>
-            <p className="text-caption font-display font-bold text-muted">Last updated: November 2026</p>
+            <p className="text-caption font-display font-bold text-muted">Last updated: December 2026</p>
           </div>
 
           <section className="space-y-3">
@@ -81,10 +81,10 @@ export default function TermsPage() {
 
           <section className="space-y-3">
             <h3 className="font-display text-base font-extrabold text-ink">
-              4. Governing Law &amp; Jurisdiction
+              4. Governing Law, Jurisdiction &amp; Grievance Redressal
             </h3>
             <p className="font-body text-sm text-muted leading-relaxed">
-              These terms are governed by the laws of India. Any disputes arising in connection with Oddly shall be subject to the exclusive jurisdiction of the competent courts located in Bengaluru, India.
+              These terms are governed by the laws of India. Any disputes arising in connection with Oddly shall be subject to the exclusive jurisdiction of the competent courts located in Bengaluru, India. For safety or DPDP grievances, contact our Grievance Officer at <strong>grievance@oddly.app</strong> (resolution SLA: 7 working days).
             </p>
           </section>
         </div>

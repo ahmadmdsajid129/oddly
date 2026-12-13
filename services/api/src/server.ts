@@ -191,6 +191,7 @@ export async function buildServer(
       const deviceId =
         (req.headers["x-device-id"] as string) ||
         (req.cookies.oddly_did as string) ||
+        (req.cookies.oddly_at ? req.cookies.oddly_at.slice(0, 24) : "") ||
         "anon";
       return `${deviceId}:${req.ip}`;
     },

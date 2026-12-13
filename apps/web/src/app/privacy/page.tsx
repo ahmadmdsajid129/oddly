@@ -44,7 +44,7 @@ export default function PrivacyPage() {
             <h2 className="font-display text-2xl font-extrabold text-ink">
               Oddly Privacy Notice &amp; Data Principles
             </h2>
-            <p className="text-caption font-display font-bold text-muted">Last updated: November 2026</p>
+            <p className="text-caption font-display font-bold text-muted">Last updated: December 2026</p>
           </div>
 
           <section className="space-y-3">
@@ -89,8 +89,23 @@ export default function PrivacyPage() {
             <ul className="list-disc pl-5 font-body text-sm text-muted space-y-1">
               <li><strong>Right to Access &amp; Portability:</strong> Export a machine-readable JSON archive of all your picks and twin history directly from the Me &amp; Settings screen.</li>
               <li><strong>Right to Erasure:</strong> Permanently erase your account and all associated submissions with one click.</li>
-              <li><strong>Right to Grievance Redressal:</strong> Contact our designated Data Protection Officer at privacy@oddly.app.</li>
+              <li><strong>Right to Grievance Redressal:</strong> Contact our designated DPDP Grievance Officer (details below).</li>
             </ul>
+          </section>
+
+          <section className="space-y-3 border-t-[1.5px] border-ink/20 pt-4">
+            <h3 className="font-display text-base font-extrabold text-ink">
+              5. DPDP Grievance Officer
+            </h3>
+            <p className="font-body text-sm text-muted leading-relaxed">
+              In accordance with the Digital Personal Data Protection (DPDP) Act, 2023 and Information Technology Rules, you may contact our Grievance Officer for any data privacy, consent withdrawal, or erasure requests:
+            </p>
+            <div className="p-3.5 rounded-m bg-cream border-[1.5px] border-ink text-xs font-body text-ink space-y-1">
+              <div><strong>Designation:</strong> Data Protection &amp; Grievance Officer, Oddly</div>
+              <div><strong>Email:</strong> grievance@oddly.app (CC: privacy@oddly.app)</div>
+              <div><strong>Response SLA:</strong> Acknowledgement within 24 hours; resolution within 7 working days</div>
+              <div><strong>Location:</strong> Bengaluru, Karnataka, India</div>
+            </div>
           </section>
         </div>
       </div>
