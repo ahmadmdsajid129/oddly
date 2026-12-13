@@ -154,6 +154,18 @@ export default function MissionControlHome() {
               >
                 Schedule, Runway &amp; Audit Log →
               </Link>
+              <Link
+                href="/config"
+                className="min-h-[44px] px-4 py-2 rounded-lg border border-cream/40 text-cream text-xs font-bold flex items-center"
+              >
+                Config, Copy &amp; Pages →
+              </Link>
+              <Link
+                href="/resilience"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-coral text-cream text-xs font-bold flex items-center"
+              >
+                Degradation &amp; Incident Mode →
+              </Link>
             </div>
           </div>
         )}

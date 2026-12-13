@@ -13,7 +13,8 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
-import { getRedisClient, getTwinDay, importDropSchedule, RedisKeys, type DropScheduleInput } from "@oddly/shared";
+import { DegradationManager } from "../resilience/degradation.js";
+import { getRedisClient, getTwinDay, importDropSchedule, RedisKeys, type DropScheduleInput, type Prisma } from "@oddly/shared";
 
 const ALLOWED_ADMIN_ROLES = new Set(["owner", "admin", "approver", "editor", "moderator"]);
 
@@ -703,6 +704,371 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
           after_data: l.after_data,
           created_at: l.created_at.toISOString(),
         })),
+      });
+    }
+  );
+
+  // P11.09 & P11.22: Dynamic Editors for app_config, app_content, pages & Rollback
+  app.get(
+    "/v1/admin/ops/config-bundle",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Fetch app_config, app_content, pages, and config audit history",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const [configs, contents, pages, history] = await Promise.all([
+        prisma.appConfig.findMany({ orderBy: { key: "asc" } }),
+        prisma.appContent.findMany({ orderBy: { key: "asc" }, take: 100 }),
+        prisma.page.findMany({ orderBy: { slug: "asc" } }),
+        prisma.auditLog.findMany({
+          where: { action: { in: ["config_update", "config_rollback", "content_update", "page_update"] } },
+          orderBy: { created_at: "desc" },
+          take: 50,
+        }),
+      ]);
+
+      return reply.status(200).send({
+        ok: true,
+        configs,
+        contents,
+        pages,
+        history: history.map((h) => ({
+          id: h.id,
+          action: h.action,
+          target_id: h.target_id,
+          actor: h.actor,
+          before_data: h.before_data,
+          after_data: h.after_data,
+          created_at: h.created_at.toISOString(),
+        })),
+      });
+    }
+  );
+
+  app.put<{
+    Params: { key: string };
+    Body: { value: unknown; reason?: string };
+  }>(
+    "/v1/admin/ops/config/:key",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Update an app_config key with AuditLog versioning",
+        params: z.object({ key: z.string().min(1).max(200) }),
+        body: z.object({
+          value: z.any(),
+          reason: z.string().max(280).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { key } = req.params;
+      const { value, reason } = req.body;
+      const existing = await prisma.appConfig.findUnique({ where: { key } });
+
+      const updated = await prisma.appConfig.upsert({
+        where: { key },
+        update: { value: value as Prisma.InputJsonValue },
+        create: { key, value: value as Prisma.InputJsonValue },
+      });
+
+      const cache = getRedisClient("cache");
+      await cache?.del(`config:${key.replace(/^feature\./, "")}`).catch(() => {});
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "config_update",
+          target_type: "app_config",
+          target_id: key,
+          actor,
+          before_data: { key, value: existing?.value ?? null } as Prisma.InputJsonValue,
+          after_data: { key, value: updated.value, reason: reason ?? null } as Prisma.InputJsonValue,
+        },
+      });
+
+      return reply.status(200).send({ ok: true, config: updated, audit_id: audit.id });
+    }
+  );
+
+  app.post<{ Params: { auditId: string } }>(
+    "/v1/admin/ops/config/:auditId/rollback",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "One-click rollback of an app_config change from AuditLog",
+        params: z.object({ auditId: z.string().min(1) }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const log = await prisma.auditLog.findUnique({ where: { id: req.params.auditId } });
+      if (!log || log.target_type !== "app_config") {
+        return reply.status(404).send({ ok: false, error: "NOT_FOUND", message: "Config audit entry not found" });
+      }
+
+      const before = (log.before_data ?? {}) as Record<string, unknown>;
+      const key = String(before.key || log.target_id);
+      const prevValue = before.value;
+      if (prevValue === undefined || prevValue === null) {
+        return reply.status(400).send({ ok: false, error: "NO_PRIOR_VALUE", message: "No prior value to roll back to" });
+      }
+
+      const current = await prisma.appConfig.findUnique({ where: { key } });
+      const restored = await prisma.appConfig.upsert({
+        where: { key },
+        update: { value: prevValue as Prisma.InputJsonValue },
+        create: { key, value: prevValue as Prisma.InputJsonValue },
+      });
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "config_rollback",
+          target_type: "app_config",
+          target_id: key,
+          actor,
+          before_data: { key, value: current?.value ?? null } as Prisma.InputJsonValue,
+          after_data: { key, value: restored.value, rolled_back_audit_id: log.id } as Prisma.InputJsonValue,
+        },
+      });
+
+      return reply.status(200).send({ ok: true, config: restored, audit_id: audit.id });
+    }
+  );
+
+  app.put<{
+    Body: { key: string; locale?: string; value: string; reason?: string };
+  }>(
+    "/v1/admin/ops/content",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Upsert app_content copy string with AuditLog",
+        body: z.object({
+          key: z.string().min(1).max(200),
+          locale: z.string().min(2).max(10).optional().default("en"),
+          value: z.string().min(1),
+          reason: z.string().max(280).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { key, locale, value, reason } = req.body;
+      const targetLocale = locale ?? "en";
+      const existing = await prisma.appContent.findUnique({
+        where: { key_locale: { key, locale: targetLocale } },
+      });
+      const updated = await prisma.appContent.upsert({
+        where: { key_locale: { key, locale: targetLocale } },
+        update: { value },
+        create: { key, locale: targetLocale, value },
+      });
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "content_update",
+          target_type: "app_content",
+          target_id: `${key}:${targetLocale}`,
+          actor,
+          before_data: { value: existing?.value ?? null },
+          after_data: { value: updated.value, reason: reason ?? null },
+        },
+      });
+
+      return reply.status(200).send({ ok: true, content: updated, audit_id: audit.id });
+    }
+  );
+
+  app.put<{
+    Params: { slug: string };
+    Body: { title: string; body_md: string; reason?: string };
+  }>(
+    "/v1/admin/ops/pages/:slug",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Upsert static markdown page with AuditLog",
+        params: z.object({ slug: z.string().min(1).max(100) }),
+        body: z.object({
+          title: z.string().min(1).max(200),
+          body_md: z.string().min(1),
+          reason: z.string().max(280).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { slug } = req.params;
+      const { title, body_md, reason } = req.body;
+      const existing = await prisma.page.findUnique({ where: { slug } });
+      const updated = await prisma.page.upsert({
+        where: { slug },
+        update: { title, body_md },
+        create: { slug, title, body_md },
+      });
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "page_update",
+          target_type: "page",
+          target_id: slug,
+          actor,
+          before_data: { title: existing?.title ?? null },
+          after_data: { title: updated.title, reason: reason ?? null },
+        },
+      });
+
+      return reply.status(200).send({ ok: true, page: updated, audit_id: audit.id });
+    }
+  );
+
+  // P11.11 & P11.21: Degradation Ladder, Incident Mode & DLQ Viewer
+  app.get(
+    "/v1/admin/ops/resilience",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Inspect degradation level, feature kill-switches, DLQ items, and incident timeline",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const [level, flags, timeline, incidentRow] = await Promise.all([
+        DegradationManager.getLevel(),
+        prisma.appConfig.findMany({
+          where: {
+            OR: [{ key: { startsWith: "feature." } }, { key: { startsWith: "kill_switch." } }],
+          },
+          orderBy: { key: "asc" },
+        }),
+        prisma.auditLog.findMany({
+          where: { action: { in: ["degradation_override", "incident_mode", "lane_kill_switch"] } },
+          orderBy: { created_at: "desc" },
+          take: 30,
+        }),
+        prisma.appConfig.findUnique({ where: { key: "incident_mode.active" } }),
+      ]);
+
+      const queueRedis = getRedisClient("queue");
+      let dlqItems: string[] = [];
+      try {
+        dlqItems = (await queueRedis?.lrange("oddly:dlq", 0, 49)) ?? [];
+      } catch {
+        dlqItems = [];
+      }
+
+      return reply.status(200).send({
+        ok: true,
+        degradation_level: level,
+        incident_active: incidentRow?.value === true,
+        flags,
+        dlq_items: dlqItems,
+        timeline: timeline.map((t) => ({
+          id: t.id,
+          action: t.action,
+          target_id: t.target_id,
+          actor: t.actor,
+          after_data: t.after_data,
+          created_at: t.created_at.toISOString(),
+        })),
+      });
+    }
+  );
+
+  app.post<{ Body: { level: number | null; reason: string } }>(
+    "/v1/admin/ops/degradation",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Set manual degradation ladder override (0-4 or null for auto) with AuditLog",
+        body: z.object({
+          level: z.number().int().min(0).max(4).nullable(),
+          reason: z.string().min(3).max(280),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { level, reason } = req.body;
+      const prevLevel = await DegradationManager.getLevel();
+      DegradationManager.setManualOverride(level);
+      const nextLevel = await DegradationManager.getLevel();
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "degradation_override",
+          target_type: "system",
+          target_id: "degradation_ladder",
+          actor,
+          before_data: { level: prevLevel },
+          after_data: { override: level, effective_level: nextLevel, reason },
+        },
+      });
+
+      return reply.status(200).send({ ok: true, degradation_level: nextLevel, audit_id: audit.id });
+    }
+  );
+
+  app.post<{ Body: { active: boolean; reason: string } }>(
+    "/v1/admin/ops/incident-mode",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Activate or resolve Incident Mode (sets L3 shedding + AuditLog timeline)",
+        body: z.object({
+          active: z.boolean(),
+          reason: z.string().min(3).max(280),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { active, reason } = req.body;
+      await prisma.appConfig.upsert({
+        where: { key: "incident_mode.active" },
+        update: { value: active },
+        create: { key: "incident_mode.active", value: active },
+      });
+
+      DegradationManager.setManualOverride(active ? 3 : null);
+      const effectiveLevel = await DegradationManager.getLevel();
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "incident_mode",
+          target_type: "system",
+          target_id: "incident_mode",
+          actor,
+          before_data: { active: !active },
+          after_data: { active, effective_level: effectiveLevel, reason },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        incident_active: active,
+        degradation_level: effectiveLevel,
+        audit_id: audit.id,
       });
     }
   );
