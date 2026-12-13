@@ -815,7 +815,7 @@ _Status: TODO (0/2 done, 0%) | Target: Validate full daily loop with 50 real tes
 | ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `[ ] D4.01` | Run 7-day private alpha with 50 players across Everyday and Memes lanes. **Done when:** 7 consecutive 07:00 IST Drops run with 0 missed schedules and 0 P0/P1 incidents. | 🔴 Critical | ⚪ TODO | D3.01–D3.06 | Founder | — | Gate G0 |
-| `[ ] D4.02` | Verify Gate G0 numeric exit criteria: >= 85% Drop completion rate, 0 Rule 4/Rule 38 leaks, and >= 1 Orbit reaching `chat_ready`. **Done when:** metrics query output pasted and signed off. | 🔴 Critical | ⚪ TODO | D4.01 | Founder | — | Gate G0 exit |
+| `[ ] D4.02` | Verify Gate G0 numeric exit criteria: >= 85% Drop completion rate, 0 Rule 4/Rule 38 leaks, and >= 1 Orbit reaching `chat_ready`. **Done when:** metrics query output pasted and signed off. | 🔴 Critical | ⚪ TODO | D4.01 | Founder | — | Gate G0 exit (verifier ready: `pnpm gate:check --gate g0`) |
 
 ---
 
@@ -826,7 +826,7 @@ _Status: TODO (0/2 done, 0%) | Target: Validate retention, matching quality, and
 | ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `[ ] D5.01` | Scale beta to 1,000 daily players across live lanes with automated runway & error alerting. **Done when:** 14 consecutive days run with >= 99.9% API availability and 0 data-loss events. | 🔴 Critical | ⚪ TODO | D4.02 | Founder | — | Gate G1 |
-| `[ ] D5.02` | Verify Gate G1 numeric exit criteria: Day-7 retention >= 25%, mutual pairing rate >= 85%, 0 DPDP/safety SLA breaches. **Done when:** metrics report pasted and signed off. | 🔴 Critical | ⚪ TODO | D5.01 | Founder | — | Gate G1 exit |
+| `[ ] D5.02` | Verify Gate G1 numeric exit criteria: Day-7 retention >= 25%, mutual pairing rate >= 85%, 0 DPDP/safety SLA breaches. **Done when:** metrics report pasted and signed off. | 🔴 Critical | ⚪ TODO | D5.01 | Founder | — | Gate G1 exit (verifier ready: `pnpm gate:check --gate g1`) |
 
 ---
 

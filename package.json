@@ -25,6 +25,7 @@
     "loadtest:1000": "pnpm --filter @oddly/api exec tsx ../../tools/load-test-1000.ts",
     "ops:backup-drill": "node tools/db-backup-restore-drill.mjs",
     "ops:uptime-check": "node tools/uptime-check.mjs",
+    "gate:check": "pnpm --filter @oddly/shared exec tsx ../../tools/verify-gate-metrics.ts",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md,css}\"",
     "db:migrate": "echo 'Stage 2 task: prisma migrate dev'",
     "db:seed": "echo 'Stage 2 task: prisma db seed'"
