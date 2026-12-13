@@ -21,7 +21,7 @@
 | **Completed Tasks (`DONE`)**    | 358 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 4 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 106 tasks not done (98 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)       |
+| **Pending (`TODO`)**            | 110 tasks not done (98 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
 <!-- Dashboard checkbox counts verified 2026-12-13:
 Command:
