@@ -240,8 +240,9 @@ describe("Stage 9: Daily Pipeline & Scheduler (P9.01 - P9.07)", () => {
       const scheduler = new DailyScheduler();
       const jobs = scheduler.getScheduledJobs();
 
-      expect(jobs.length).toBe(14);
+      expect(jobs.length).toBe(15);
       const jobNames = jobs.map((j) => j.name);
+      expect(jobNames).toContain("runway-check");
       expect(jobNames).toContain("stage-drop");
       expect(jobNames).toContain("open-drop");
       expect(jobNames).toContain("provisional-pairing");

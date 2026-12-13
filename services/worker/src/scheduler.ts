@@ -128,6 +128,11 @@ export class DailyScheduler {
         cron: "0 * * * *",
         description: "Hourly: Expire pending Keep requests older than 48 hours (D1.05)",
       },
+      {
+        name: "runway-check",
+        cron: "0 2 * * *",
+        description: "07:30 IST: Warn when any open lane has fewer than 7 days of Drops queued (D2.04)",
+      },
     ];
   }
 

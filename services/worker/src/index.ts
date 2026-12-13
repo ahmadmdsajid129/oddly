@@ -16,6 +16,7 @@ import { UpdateLaneHistorySignatureJob } from "./jobs/lane-history-signature.job
 import { PurgeTextLifecycleJob } from "./jobs/purge-text-lifecycle.job.js";
 import { SuperTwinJob } from "./jobs/super-twin.job.js";
 import { CollectorBadgesJob } from "./jobs/collector-badges.job.js";
+import { checkLaneRunway } from "./jobs/runway-check.job.js";
 import { prisma } from "./db.js";
 import { dlqManager } from "./dlq.js";
 
@@ -157,6 +158,8 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
       return CollectorBadgesJob.evaluateForDate(job.data?.dropDate);
     case "keep-expiry":
       return { expiredCount: await PipelineWorker.expireStaleKeeps(48) };
+    case "runway-check":
+      return checkLaneRunway();
     default:
       console.warn(`[Oddly Worker] Unknown pipeline job type: ${job.name}`);
       return { skipped: true, reason: "unknown_job" };

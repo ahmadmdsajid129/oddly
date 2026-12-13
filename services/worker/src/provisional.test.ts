@@ -12,7 +12,7 @@
  *   5. Sweep is bounded and idempotent.
  */
 
-import { describe, expect, it, beforeAll, afterAll, beforeEach } from "vitest";
+import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import { prisma } from "./db.js";
 import { getRedisClient } from "@oddly/shared";
 import { ProvisionalRefreshWorker, isQuietHours } from "./provisional.worker.js";
