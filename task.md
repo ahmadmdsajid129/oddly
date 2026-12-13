@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 78%`                                                       |
-| **Current Active Stage**        | **Phase 11 IN PROGRESS (P11.01 done; Mission Control apps/admin)**               |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 79%`                                                       |
+| **Current Active Stage**        | **Phase 11 IN PROGRESS (4/50 done: P11.01–P11.04)**                              |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 359 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 362 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 4 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 109 tasks not done (97 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
+| **Pending (`TODO`)**            | 106 tasks not done (94 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)      |
 
 <!-- Dashboard checkbox counts verified 2026-12-13:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-359
+362
 4
-97
+94
 8
-Active total = 359 + 4 + 97 = 460 (359/460 = 78.0%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 362 + 4 + 94 = 460 (362/460 = 78.7%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -104,7 +104,7 @@ Active total = 359 + 4 + 97 = 460 (359/460 = 78.0%). Roadmap (Phase R = 8) exclu
 | **Phase D4** | Private Alpha (Gate G0, 50 Players)          | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D4              |
 | **Phase D5** | Public Beta (Gate G1, 1,000 Players)         | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D5              |
 | **Phase R**  | Roadmap (Not Scheduled)                      | Low      | ⏸️ ROADMAP   | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 8 (roadmap)    | Post-v1 design stages |
-| **Phase 11** | Admin Panel ("Mission Control")             | High     | 🟡 PARTIAL  | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 2%` | 1 / 50             | Stage 11 (Addenda A+B+C)|
+| **Phase 11** | Admin Panel ("Mission Control")             | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 8%` | 4 / 50             | Stage 11 (Addenda A+B+C)|
 | **Phase 12** | Observability, Telemetry & Security         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 9%` | 1 / 11             | Stage 12 & Stage R2   |
 | **Phase 13** | End-to-End QA, Load Tests & Audits          | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 12             | Stage 13              |
 | **Phase 14** | Cloud Deployment & Infrastructure           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 11             | Stage 14              |
@@ -852,14 +852,14 @@ _Status: ROADMAP ONLY | Every item below **Needs a docs-only design stage first*
 > **Before any admin panel work, read `docs/admin-panel-spec.md` in full. It is the authoritative description of what to build in Phase 11.**  
 > *Prerequisite: Stage 11 builds after Stage F4. Task P11.23 depends on completion of Stages F1 to F4.*
 
-_Status: PARTIAL (1/50 done, 2%) | Target: Independent admin host, SSO + TOTP 2FA, immutable audit log, question bank checks, Command Center, Ops controls._
+_Status: PARTIAL (4/50 done, 8%) | Target: Independent admin host, SSO + TOTP 2FA, immutable audit log, question bank checks, Command Center, Ops controls._
 
 | ID           | Task Description                                                                                           | Priority | Status | Depends On    | Owner | Done Date | Notes (Admin Spec Reference)         |
 | ------------ | ---------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | ----- | --------- | ------------------------------------ |
 | `[x] P11.01` | Scaffold `apps/admin` Next.js application with Google SSO, allowlist, and role guards                      | 🔴 Critical  | ✅ DONE         | P0.03, P7.01  | Agent | 2026-12-13 | Scaffolded `@oddly/admin` (port 3001) with allowlist, HMAC 8h sessions & role guards; `auth.test.ts` (3/3), `typecheck`, `next build` all pass |
-| `[ ] P11.02` | Build question library browser and polymorphic editor with live phone-sized preview                        | 🟠 High      | ⚪ TODO         | P11.01, P2.01 | Agent | —         | spec section 6.1, 6.2 [P1]           |
-| `[ ] P11.03` | Build bulk JSON batch importer supporting `seed/batch_001.json` format                                     | 🔴 Critical  | ⚪ TODO         | P11.01, P2.02 | Agent | —         | spec section 6.7 [P1]                |
-| `[ ] P11.04` | Implement batch validation engine: mix of 5 types, option counts, forbidden topics scan                    | 🔴 Critical  | ⚪ TODO         | P11.03        | Agent | —         | spec section 6.3 [P1]                |
+| `[x] P11.02` | Build question library browser and polymorphic editor with live phone-sized preview                        | 🟠 High      | ✅ DONE         | P11.01, P2.01 | Agent | 2026-12-13 | Added `/questions` + `PhonePreview.tsx` in `apps/admin`; `questions-preview.test.tsx` (1/1) & `next build` pass |
+| `[x] P11.03` | Build bulk JSON batch importer supporting `seed/batch_001.json` format                                     | 🔴 Critical  | ✅ DONE         | P11.01, P2.02 | Agent | 2026-12-13 | Added `/import` UI & `POST /v1/admin/ops/drops/import` (`admin-ops.ts`) with `AuditLog`; `admin-import.integration.test.ts` (2/2) passes |
+| `[x] P11.04` | Implement batch validation engine: mix of 5 types, option counts, forbidden topics scan                    | 🔴 Critical  | ✅ DONE         | P11.03        | Agent | 2026-12-13 | Wired `validateDropSchedule` + `importDropSchedule` (5-question check, format option counts, forbidden-topics scan); `admin-import.integration.test.ts` (2/2) passes |
 | `[ ] P11.05` | Implement Drop scheduling calendar with two-person approval workflow and D-2 lock                          | 🔴 Critical  | ⚪ TODO         | P11.01, P2.01 | Agent | —         | spec section 6.5 [P1]                |
 | `[ ] P11.06` | Build panel-testing evaluation tool computing `panel_entropy` and flagging skewed options                  | 🟠 High      | ⚪ TODO         | P11.02        | Agent | —         | spec section 6.4 (tagged P2 in spec) |
 | `[ ] P11.07` | Implement live administrative actions: pull question, extend drop window, view audit log                   | 🟠 High      | ⚪ TODO         | P11.01, P9.09 | Agent | —         | spec section 6.6, 16 [P1]            |

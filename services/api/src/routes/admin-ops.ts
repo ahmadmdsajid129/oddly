@@ -13,7 +13,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
-import { getRedisClient, getTwinDay, RedisKeys } from "@oddly/shared";
+import { getRedisClient, getTwinDay, importDropSchedule, RedisKeys, type DropScheduleInput } from "@oddly/shared";
 
 const ALLOWED_ADMIN_ROLES = new Set(["owner", "admin", "approver", "editor", "moderator"]);
 
@@ -331,6 +331,72 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
         report_id: report.id,
         decision,
         audit_id: audit.id,
+      });
+    }
+  );
+
+  app.post<{
+    Body: {
+      drops: DropScheduleInput["drops"];
+      dry_run?: boolean;
+      status?: "pending" | "live";
+      reason?: string;
+    };
+  }>(
+    "/v1/admin/ops/drops/import",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Validate and import Drop schedule JSON with forbidden-topics & format checks (P11.03/P11.04)",
+        body: z.object({
+          drops: z.array(z.any()).min(1),
+          dry_run: z.boolean().optional().default(false),
+          status: z.enum(["pending", "live"]).optional().default("pending"),
+          reason: z.string().max(280).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { drops, dry_run, status, reason } = req.body;
+      const result = await importDropSchedule(
+        prisma,
+        { drops } as DropScheduleInput,
+        { dryRun: dry_run, status }
+      );
+
+      if (!result.ok) {
+        return reply.status(400).send({
+          ok: false,
+          error: "VALIDATION_FAILED",
+          errors: result.errors,
+        });
+      }
+
+      let auditId: string | null = null;
+      if (!dry_run) {
+        const audit = await prisma.auditLog.create({
+          data: {
+            action: "import_drop_schedule",
+            target_type: "drop_batch",
+            target_id: `batch_${drops.length}_${Date.now()}`,
+            actor,
+            after_data: {
+              importedDrops: result.importedDrops,
+              importedQuestions: result.importedQuestions,
+              status,
+              reason: reason ?? null,
+            },
+          },
+        });
+        auditId = audit.id;
+      }
+
+      return reply.status(200).send({
+        ...result,
+        audit_id: auditId,
       });
     }
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { ShieldCheck, Lock, LogOut, Activity } from "lucide-react";
 
 interface AdminSessionView {
@@ -133,6 +134,20 @@ export default function MissionControlHome() {
               <div className="text-xs text-cream/70">App State</div>
               <div className="font-bold text-sm text-mint">Healthy</div>
               <div className="text-xs text-cream/70">Connected to API proxy /v1/*</div>
+            </div>
+            <div className="md:col-span-3 flex flex-wrap gap-3 pt-2">
+              <Link
+                href="/questions"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-violet text-cream text-xs font-bold flex items-center"
+              >
+                Question Library &amp; Phone Preview →
+              </Link>
+              <Link
+                href="/import"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-sun text-ink text-xs font-bold flex items-center"
+              >
+                Bulk JSON Batch Importer →
+              </Link>
             </div>
           </div>
         )}
