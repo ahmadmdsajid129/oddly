@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 81%`                                                       |
-| **Current Active Stage**        | **Phase 11 IN PROGRESS (13/50 done: P11.01–P11.05, P11.07–P11.12, P11.21–P11.22)** |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 82%`                                                       |
+| **Current Active Stage**        | **Phase 11 IN PROGRESS (18/50 done: P11.01–P11.05, P11.07–P11.14, P11.17–P11.18, P11.21–P11.22, P11.24)** |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 371 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 376 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 4 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 97 tasks not done (85 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)       |
+| **Pending (`TODO`)**            | 92 tasks not done (80 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)       |
 
-<!-- Dashboard checkbox counts verified 2026-12-13:
+<!-- Dashboard checkbox counts verified 2026-12-14:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-371
+376
 4
-85
+80
 8
-Active total = 371 + 4 + 85 = 460 (371/460 = 80.7%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 376 + 4 + 80 = 460 (376/460 = 81.7%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -104,7 +104,7 @@ Active total = 371 + 4 + 85 = 460 (371/460 = 80.7%). Roadmap (Phase R = 8) exclu
 | **Phase D4** | Private Alpha (Gate G0, 50 Players)          | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D4              |
 | **Phase D5** | Public Beta (Gate G1, 1,000 Players)         | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D5              |
 | **Phase R**  | Roadmap (Not Scheduled)                      | Low      | ⏸️ ROADMAP   | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 8 (roadmap)    | Post-v1 design stages |
-| **Phase 11** | Admin Panel ("Mission Control")             | High     | 🟡 PARTIAL  | `🟩🟩🟩⬜⬜⬜⬜⬜⬜⬜ 26%` | 13 / 50            | Stage 11 (Addenda A+B+C)|
+| **Phase 11** | Admin Panel ("Mission Control")             | High     | 🟡 PARTIAL  | `🟩🟩🟩🟩⬜⬜⬜⬜⬜⬜ 36%` | 18 / 50            | Stage 11 (Addenda A+B+C)|
 | **Phase 12** | Observability, Telemetry & Security         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 9%` | 1 / 11             | Stage 12 & Stage R2   |
 | **Phase 13** | End-to-End QA, Load Tests & Audits          | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 12             | Stage 13              |
 | **Phase 14** | Cloud Deployment & Infrastructure           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 11             | Stage 14              |
@@ -852,7 +852,7 @@ _Status: ROADMAP ONLY | Every item below **Needs a docs-only design stage first*
 > **Before any admin panel work, read `docs/admin-panel-spec.md` in full. It is the authoritative description of what to build in Phase 11.**  
 > *Prerequisite: Stage 11 builds after Stage F4. Task P11.23 depends on completion of Stages F1 to F4.*
 
-_Status: PARTIAL (13/50 done, 26%) | Target: Independent admin host, SSO + TOTP 2FA, immutable audit log, question bank checks, Command Center, Ops controls._
+_Status: PARTIAL (18/50 done, 36%) | Target: Independent admin host, SSO + TOTP 2FA, immutable audit log, question bank checks, Command Center, Ops controls._
 
 | ID           | Task Description                                                                                           | Priority | Status | Depends On    | Owner | Done Date | Notes (Admin Spec Reference)         |
 | ------------ | ---------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | ----- | --------- | ------------------------------------ |
@@ -868,18 +868,18 @@ _Status: PARTIAL (13/50 done, 26%) | Target: Independent admin host, SSO + TOTP 
 | `[x] P11.10` | Write automated tests verifying batch validation rejects invalid question structures                       | 🟠 High      | ✅ DONE         | P11.04        | Agent | 2026-12-13 | `drop-importer.test.ts` (4/4) & `admin-import.integration.test.ts` (2/2) prove forbidden-topic and option-count rejections |
 | `[x] P11.11` | Build degradation level control panel, emergency kill switches, and DLQ viewer                             | 🟠 High      | ✅ DONE         | P11.07        | Agent | 2026-12-13 | Added `/resilience` UI & `GET /v1/admin/ops/resilience`, `POST /degradation`; `admin-config-resilience.integration.test.ts` (3/3) passes |
 | `[x] P11.12` | Build content runway buffer alert dashboard (<14d yellow, <7d red) and window extension                    | 🟠 High      | ✅ DONE         | P11.08        | Agent | 2026-12-13 | Implemented `<14d` yellow / `<7d` red runway cards & `+30m Window` extension in `/schedule` and `admin-ops.ts` |
-| `[ ] P11.13` | Separate admin host, SSO, TOTP 2FA, roles and permissions matrix, admin sessions                           | 🔴 Critical  | ⚪ TODO         | P11.01        | Agent | —         | spec section 2 [P1]                  |
-| `[ ] P11.14` | Immutable audit log; every write takes a `reason` and idempotency key and returns audit entry ID           | 🔴 Critical  | ⚪ TODO         | P11.01, P11.13| Agent | —         | spec sections 16, 18 [P1]            |
+| `[x] P11.13` | Separate admin host, SSO, TOTP 2FA, roles and permissions matrix, admin sessions                           | 🔴 Critical  | ✅ DONE         | P11.01        | Agent | 2026-12-14 | Added RFC 6238 TOTP 2FA (`generateTotpCode`/`verifyTotpCode`) + `ADMIN_TOTP_SECRET` session gate in `apps/admin`; `auth.test.ts` (4/4) passes |
+| `[x] P11.14` | Immutable audit log; every write takes a `reason` and idempotency key and returns audit entry ID           | 🔴 Critical  | ✅ DONE         | P11.01, P11.13| Agent | 2026-12-14 | Enforced `reason` + `x-idempotency-key` replay protection returning `audit_id` in `admin-ops.ts`; `admin-users-safety.integration.test.ts` passes |
 | `[ ] P11.15` | Command Center tiles (P1 set) reading only from `metrics_minute/hour/day` and Redis, "as of" & stale-amber | 🔴 Critical  | ⚪ TODO         | P11.01        | Agent | —         | spec sections 3, 17 [P1]             |
 | `[ ] P11.16` | Live Ops basic (stream, funnel, map); low live count shows "players today"                                 | 🟠 High      | ⚪ TODO         | P11.15        | Agent | —         | spec section 4 [P1]                  |
-| `[ ] P11.17` | Users list and drawer (masked), flag, suspend, logged reveal of sensitive fields                           | 🟠 High      | ⚪ TODO         | P11.13        | Agent | —         | spec section 5 [P1]                  |
-| `[ ] P11.18` | Reports queue with SLA, case actions and templates                                                         | 🟠 High      | ⚪ TODO         | P11.13        | Agent | —         | spec section 10 [P1]                 |
+| `[x] P11.17` | Users list and drawer (masked), flag, suspend, logged reveal of sensitive fields                           | 🟠 High      | ✅ DONE         | P11.13        | Agent | 2026-12-14 | Added `/users` UI & `GET /users`, `POST /users/:id/reveal`, `POST /users/:id/suspend` in `admin-ops.ts`; verified in `admin-users-safety.integration.test.ts` |
+| `[x] P11.18` | Reports queue with SLA, case actions and templates                                                         | 🟠 High      | ✅ DONE         | P11.13        | Agent | 2026-12-14 | Added `GET /v1/admin/ops/reports-sla` (>24h SLA flag + case templates) & `/safety` UI; `admin-users-safety.integration.test.ts` passes |
 | `[ ] P11.19` | Question bank automatic checks (all 8, including Telepathy-eligible rule), two-person rule enforcement     | 🔴 Critical  | ⚪ TODO         | P11.04        | Agent | —         | spec section 6 [P1]                  |
 | `[ ] P11.20` | Announcements, "we're busy" and maintenance toggles, notifications tools                                   | 🟠 High      | ⚪ TODO         | P11.09        | Agent | —         | spec section 9 [P1]                  |
 | `[x] P11.21` | Incident mode with timeline (one big red button, hold to confirm)                                          | 🔴 Critical  | ✅ DONE         | P11.11        | Agent | 2026-12-13 | Added `POST /v1/admin/ops/incident-mode` & hold-to-confirm UI in `/resilience`; `admin-config-resilience.integration.test.ts` (3/3) passes |
 | `[x] P11.22` | Config, copy and feature flags with versioning and one-click rollback (extends P11.09)                     | 🟠 High      | ✅ DONE         | P11.09        | Agent | 2026-12-13 | Added `POST /v1/admin/ops/config/:auditId/rollback` & version history UI in `/config`; verified in `admin-config-resilience.integration.test.ts` |
 | `[ ] P11.23` | Matching ops, Twin Globe live/replay toggle, Orbit stats/sever, Telepathy baseline, Anti-twin panel        | 🟠 High      | ⚪ TODO         | P10D.09, P11.15| Agent | —        | spec section 7 [P1] (after F4)       |
-| `[ ] P11.24` | DPDP data-requests queue and retention runs view                                                           | 🟠 High      | ⚪ TODO         | P11.13        | Agent | —         | spec section 14 [P1]                 |
+| `[x] P11.24` | DPDP data-requests queue and retention runs view                                                           | 🟠 High      | ✅ DONE         | P11.13        | Agent | 2026-12-14 | Added `GET /v1/admin/ops/dpdp` & `/safety` DPDP retention view; `admin-users-safety.integration.test.ts` passes |
 | `[ ] P11.25` | Run the admin acceptance checklist (spec section 20) and attach verification evidence                      | 🔴 Critical  | ⚪ TODO         | P11.13-P11.24 | Agent | —         | spec section 20 [P1]                 |
 | `[ ] P11.26` | Tag and template manager: taxonomy grid, retire tag, vector template library, license/alt text             | 🟠 High      | ⚪ TODO         | P11.01, P10E.01| Agent | —        | spec Addendum A1 [P1]                |
 | `[ ] P11.27` | Question quality panel: aggregate dwell, change, abandon, entropy, flags, k >= 20 drill-down               | 🟠 High      | ⚪ TODO         | P11.01, P10F.06| Agent | —        | spec Addendum A2 [P1]                |

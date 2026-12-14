@@ -1072,5 +1072,292 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       });
     }
   );
+
+  // P11.17: Masked Users List & Drawer
+  app.get<{ Querystring: { q?: string } }>(
+    "/v1/admin/ops/users",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "List masked players (never exposes raw email or unmasked did without logged reveal)",
+        querystring: z.object({ q: z.string().max(100).optional() }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const q = (req.query.q ?? "").trim();
+      const players = await prisma.player.findMany({
+        where: q
+          ? {
+              OR: [
+                { id: { contains: q } },
+                { region: { contains: q, mode: "insensitive" } },
+                { did: { contains: q } },
+              ],
+            }
+          : undefined,
+        take: 50,
+        orderBy: { created_at: "desc" },
+        include: {
+          account: { select: { id: true, deleted_at: true } },
+          _count: { select: { submissions: true, orbitsAsA: true, orbitsAsB: true } },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        users: players.map((p) => ({
+          id: p.id,
+          did_masked: `did_****${p.did.slice(-4)}`,
+          region: p.region,
+          age_band: p.age_band,
+          has_account: Boolean(p.account_id),
+          deleted_at: p.account?.deleted_at?.toISOString() ?? null,
+          is_synthetic: p.is_synthetic,
+          submissions_count: p._count.submissions,
+          orbits_count: p._count.orbitsAsA + p._count.orbitsAsB,
+          created_at: p.created_at.toISOString(),
+        })),
+      });
+    }
+  );
+
+  // P11.17: Logged Reveal of Sensitive Fields (mandatory reason + AuditLog)
+  app.post<{ Params: { id: string }; Body: { reason: string } }>(
+    "/v1/admin/ops/users/:id/reveal",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Logged reveal of masked player identifiers with mandatory reason",
+        params: z.object({ id: z.string().min(1) }),
+        body: z.object({ reason: z.string().min(5).max(280) }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const player = await prisma.player.findUnique({
+        where: { id: req.params.id },
+        select: { id: true, did: true, account_id: true, age_confirmed_at: true },
+      });
+      if (!player) {
+        return reply.status(404).send({ ok: false, error: "NOT_FOUND", message: "Player not found" });
+      }
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "reveal_user_fields",
+          target_type: "player",
+          target_id: player.id,
+          actor,
+          after_data: { reason: req.body.reason, fields: ["did", "account_id"] },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        player_id: player.id,
+        did: player.did,
+        account_id: player.account_id,
+        age_confirmed_at: player.age_confirmed_at?.toISOString() ?? null,
+        audit_id: audit.id,
+      });
+    }
+  );
+
+  // P11.17 & P11.14: Suspend User (severs Orbits, idempotency key + mandatory reason)
+  app.post<{ Params: { id: string }; Body: { reason: string; idempotency_key?: string } }>(
+    "/v1/admin/ops/users/:id/suspend",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Suspend player, sever active orbits, and write idempotent AuditLog",
+        params: z.object({ id: z.string().min(1) }),
+        body: z.object({
+          reason: z.string().min(5).max(280),
+          idempotency_key: z.string().min(4).max(100).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const idemKey = String(req.headers["x-idempotency-key"] ?? req.body.idempotency_key ?? "").trim();
+      const cache = getRedisClient("cache");
+      if (idemKey && cache) {
+        const cachedAuditId = await cache.get(`admin:idem:${idemKey}`).catch(() => null);
+        if (cachedAuditId) {
+          return reply.status(200).send({
+            ok: true,
+            player_id: req.params.id,
+            severed_orbits: 0,
+            idempotent_replay: true,
+            audit_id: cachedAuditId,
+          });
+        }
+      }
+
+      const player = await prisma.player.findUnique({ where: { id: req.params.id } });
+      if (!player) {
+        return reply.status(404).send({ ok: false, error: "NOT_FOUND", message: "Player not found" });
+      }
+
+      const activeOrbits = await prisma.orbit.findMany({
+        where: {
+          OR: [{ player_a_id: player.id }, { player_b_id: player.id }],
+          status: "active",
+        },
+        select: { id: true },
+      });
+
+      if (activeOrbits.length > 0) {
+        await prisma.orbit.updateMany({
+          where: { id: { in: activeOrbits.map((o) => o.id) } },
+          data: { status: "ended", ended_by: actor, ended_on: new Date() },
+        });
+      }
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "suspend_user",
+          target_type: "player",
+          target_id: player.id,
+          actor,
+          before_data: { active_orbits: activeOrbits.length },
+          after_data: {
+            reason: req.body.reason,
+            idempotency_key: idemKey || null,
+            severed_orbits: activeOrbits.map((o) => o.id),
+          },
+        },
+      });
+
+      if (idemKey && cache) {
+        await cache.set(`admin:idem:${idemKey}`, audit.id, "EX", 86400).catch(() => {});
+      }
+
+      return reply.status(200).send({
+        ok: true,
+        player_id: player.id,
+        severed_orbits: activeOrbits.length,
+        idempotent_replay: false,
+        audit_id: audit.id,
+      });
+    }
+  );
+
+  // P11.18: Reports Queue with SLA (>24h) & Case Templates
+  app.get(
+    "/v1/admin/ops/reports-sla",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Reports queue with SLA age tracking and case action templates",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const [reports, reviews] = await Promise.all([
+        prisma.report.findMany({ orderBy: { created_at: "desc" }, take: 100 }),
+        prisma.auditLog.findMany({
+          where: { action: "review_report", target_type: "report" },
+          orderBy: { created_at: "desc" },
+          take: 200,
+        }),
+      ]);
+
+      const reviewedMap = new Map<string, { decision: string; actor: string; reviewed_at: string }>();
+      for (const r of reviews) {
+        if (!reviewedMap.has(r.target_id)) {
+          const after = (r.after_data ?? {}) as Record<string, unknown>;
+          reviewedMap.set(r.target_id, {
+            decision: String(after.decision ?? "reviewed"),
+            actor: r.actor,
+            reviewed_at: r.created_at.toISOString(),
+          });
+        }
+      }
+
+      const nowMs = Date.now();
+      return reply.status(200).send({
+        ok: true,
+        templates: [
+          { key: "dismiss_no_violation", decision: "dismiss", note: "Reviewed: no safety violation found." },
+          { key: "flag_spam_bot", decision: "flag_submission", note: "Flagged for automated spam/bot pattern." },
+          { key: "flag_harassment", decision: "flag_submission", note: "Flagged for abusive or harassing report." },
+        ],
+        reports: reports.map((r) => {
+          const ageHours = Number(((nowMs - r.created_at.getTime()) / 3_600_000).toFixed(1));
+          const review = reviewedMap.get(r.id) ?? null;
+          return {
+            id: r.id,
+            drop_id: r.drop_id,
+            submission_id: r.submission_id,
+            reason: r.reason,
+            note: r.note,
+            age_hours: ageHours,
+            sla_breached: !review && ageHours > 24,
+            created_at: r.created_at.toISOString(),
+            review,
+          };
+        }),
+      });
+    }
+  );
+
+  // P11.24: DPDP Data Requests & Retention Runs View
+  app.get(
+    "/v1/admin/ops/dpdp",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "DPDP erasure/export audit queue and retention run overview",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const [deletedAccounts, dpdpLogs] = await Promise.all([
+        prisma.account.findMany({
+          where: { deleted_at: { not: null } },
+          orderBy: { deleted_at: "desc" },
+          take: 50,
+          select: { id: true, deleted_at: true, created_at: true },
+        }),
+        prisma.auditLog.findMany({
+          where: { action: { in: ["dpdp_erasure", "dpdp_export", "ban_player", "suspend_user"] } },
+          orderBy: { created_at: "desc" },
+          take: 50,
+        }),
+      ]);
+
+      return reply.status(200).send({
+        ok: true,
+        retention_policies: [
+          { job: "purge-text-lifecycle", schedule: "0 3 * * *", window: "7d raw text / 28d embeddings" },
+          { job: "keep-expiry", schedule: "0 * * * *", window: "48h pending Keeps" },
+          { job: "dpdp-erasure", schedule: "immediate", window: "7-day max SLA" },
+        ],
+        deleted_accounts: deletedAccounts.map((a) => ({
+          id_masked: `acc_****${a.id.slice(-4)}`,
+          deleted_at: a.deleted_at?.toISOString() ?? null,
+        })),
+        dpdp_logs: dpdpLogs.map((l) => ({
+          id: l.id,
+          action: l.action,
+          target_id: l.target_id,
+          actor: l.actor,
+          created_at: l.created_at.toISOString(),
+        })),
+      });
+    }
+  );
 };
 

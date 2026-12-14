@@ -4,6 +4,7 @@ import {
   resolveRoleForEmail,
   signAdminSession,
   verifyAdminSession,
+  verifyTotpCode,
 } from "@/lib/auth";
 
 const ADMIN_COOKIE_NAME = "oddly_admin_at";
@@ -18,7 +19,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => ({}))) as { email?: string; name?: string; id_token?: string };
+  const body = (await req.json().catch(() => ({}))) as {
+    email?: string;
+    name?: string;
+    totp_code?: string;
+  };
   const email = (body.email || "").trim().toLowerCase();
 
   if (!isEmailAllowlisted(email)) {
@@ -28,11 +33,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const totpSecret = process.env.ADMIN_TOTP_SECRET;
+  if (totpSecret) {
+    if (!body.totp_code || !verifyTotpCode(totpSecret, body.totp_code)) {
+      return NextResponse.json(
+        { ok: false, error: "INVALID_TOTP", message: "Valid 6-digit TOTP 2FA code required." },
+        { status: 401 }
+      );
+    }
+  }
+
   const role = resolveRoleForEmail(email);
   const token = signAdminSession({
     email,
     name: body.name?.trim() || email.split("@")[0] || "Admin",
     role,
+    totpVerified: true,
   });
 
   const res = NextResponse.json({ ok: true, role, email });

@@ -166,6 +166,18 @@ export default function MissionControlHome() {
               >
                 Degradation &amp; Incident Mode →
               </Link>
+              <Link
+                href="/users"
+                className="min-h-[44px] px-4 py-2 rounded-lg border border-cream/40 text-cream text-xs font-bold flex items-center"
+              >
+                Users &amp; Logged Reveal →
+              </Link>
+              <Link
+                href="/safety"
+                className="min-h-[44px] px-4 py-2 rounded-lg border border-cream/40 text-cream text-xs font-bold flex items-center"
+              >
+                Reports SLA &amp; DPDP →
+              </Link>
             </div>
           </div>
         )}

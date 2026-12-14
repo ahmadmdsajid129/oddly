@@ -13,6 +13,8 @@ import {
   hasPermission,
   signAdminSession,
   verifyAdminSession,
+  generateTotpCode,
+  verifyTotpCode,
 } from "./lib/auth.js";
 
 describe("Phase 11 (P11.01): Admin Host Auth, Allowlist & Role Guards", () => {
@@ -45,6 +47,16 @@ describe("Phase 11 (P11.01): Admin Host Auth, Allowlist & Role Guards", () => {
     expect(verifyAdminSession(token, now + 8 * 60 * 60 + 1)).toBeNull();
     // Tampered
     expect(verifyAdminSession(`${token}x`, now + 60)).toBeNull();
+  });
+
+  it("generates and verifies RFC 6238 TOTP 2FA codes with 30s skew tolerance", () => {
+    const secret = "oddly_totp_test_secret";
+    const nowMs = 1_700_000_000_000;
+    const code = generateTotpCode(secret, nowMs);
+    expect(code).toMatch(/^\d{6}$/);
+    expect(verifyTotpCode(secret, code, nowMs)).toBe(true);
+    expect(verifyTotpCode(secret, code, nowMs + 25_000)).toBe(true);
+    expect(verifyTotpCode(secret, "000000", nowMs)).toBe(false);
   });
 });
 

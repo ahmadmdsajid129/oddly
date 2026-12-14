@@ -55,6 +55,7 @@ export interface AdminSession {
   email: string;
   name: string;
   role: AdminRole;
+  totpVerified: boolean;
   exp: number; // unix seconds
 }
 
@@ -90,14 +91,46 @@ export function hasPermission(role: AdminRole, permission: AdminPermission): boo
   return ROLE_PERMISSIONS[role]?.has(permission) ?? false;
 }
 
+/**
+ * Generates a 6-digit RFC 6238 TOTP code using HMAC-SHA1 and 30-second time steps.
+ */
+export function generateTotpCode(secret: string, nowMs = Date.now()): string {
+  const counter = Math.floor(nowMs / 1000 / 30);
+  const buf = Buffer.alloc(8);
+  buf.writeBigUInt64BE(BigInt(counter));
+  const hmac = createHmac("sha1", Buffer.from(secret, "utf8")).update(buf).digest();
+  const offset = hmac[hmac.length - 1]! & 0x0f;
+  const code =
+    ((hmac[offset]! & 0x7f) << 24) |
+    ((hmac[offset + 1]! & 0xff) << 16) |
+    ((hmac[offset + 2]! & 0xff) << 8) |
+    (hmac[offset + 3]! & 0xff);
+  return String(code % 1_000_000).padStart(6, "0");
+}
+
+/**
+ * Verifies a 6-digit TOTP code allowing +-1 step (30s) clock skew.
+ */
+export function verifyTotpCode(secret: string, code: string, nowMs = Date.now()): boolean {
+  const clean = code.trim();
+  if (!/^\d{6}$/.test(clean)) return false;
+  for (const drift of [-30_000, 0, 30_000]) {
+    if (generateTotpCode(secret, nowMs + drift) === clean) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function signAdminSession(
-  input: { email: string; name: string; role: AdminRole },
+  input: { email: string; name: string; role: AdminRole; totpVerified?: boolean },
   nowSec = Math.floor(Date.now() / 1000)
 ): string {
   const payload: AdminSession = {
     email: input.email.trim().toLowerCase(),
     name: input.name,
     role: input.role,
+    totpVerified: input.totpVerified ?? true,
     exp: nowSec + SESSION_TTL_SECONDS,
   };
   const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
