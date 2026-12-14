@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 85%`                                                       |
-| **Current Active Stage**        | **Phase 11 IN PROGRESS (31/50 done)**                                            |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 87%`                                                       |
+| **Current Active Stage**        | **Phase 11 P1 + Addendum C COMPLETE (40/50 done; remaining 10 are P2/P3/G4)**    |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 389 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 398 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 4 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 79 tasks not done (67 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)       |
+| **Pending (`TODO`)**            | 70 tasks not done (58 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)       |
 
 <!-- Dashboard checkbox counts verified 2026-12-14:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-389
+398
 4
-67
+58
 8
-Active total = 389 + 4 + 67 = 460 (389/460 = 84.6%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 398 + 4 + 58 = 460 (398/460 = 86.5%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -104,7 +104,7 @@ Active total = 389 + 4 + 67 = 460 (389/460 = 84.6%). Roadmap (Phase R = 8) exclu
 | **Phase D4** | Private Alpha (Gate G0, 50 Players)          | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D4              |
 | **Phase D5** | Public Beta (Gate G1, 1,000 Players)         | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D5              |
 | **Phase R**  | Roadmap (Not Scheduled)                      | Low      | ⏸️ ROADMAP   | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 8 (roadmap)    | Post-v1 design stages |
-| **Phase 11** | Admin Panel ("Mission Control")             | High     | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 62%` | 31 / 50            | Stage 11 (Addenda A+B+C)|
+| **Phase 11** | Admin Panel ("Mission Control")             | High     | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 80%` | 40 / 50            | Stage 11 (Addenda A+B+C)|
 | **Phase 12** | Observability, Telemetry & Security         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 9%` | 1 / 11             | Stage 12 & Stage R2   |
 | **Phase 13** | End-to-End QA, Load Tests & Audits          | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 12             | Stage 13              |
 | **Phase 14** | Cloud Deployment & Infrastructure           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 11             | Stage 14              |
@@ -852,7 +852,7 @@ _Status: ROADMAP ONLY | Every item below **Needs a docs-only design stage first*
 > **Before any admin panel work, read `docs/admin-panel-spec.md` in full. It is the authoritative description of what to build in Phase 11.**  
 > *Prerequisite: Stage 11 builds after Stage F4. Task P11.23 depends on completion of Stages F1 to F4.*
 
-_Status: PARTIAL (31/50 done, 62%) | Target: Independent admin host, SSO + TOTP 2FA, immutable audit log, question bank checks, Command Center, Ops controls._
+_Status: PARTIAL (40/50 done, 80% — all P1 + Addendum C complete) | Target: Independent admin host, SSO + TOTP 2FA, immutable audit log, question bank checks, Command Center, Ops controls._
 
 | ID           | Task Description                                                                                           | Priority | Status | Depends On    | Owner | Done Date | Notes (Admin Spec Reference)         |
 | ------------ | ---------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | ----- | --------- | ------------------------------------ |
@@ -880,7 +880,7 @@ _Status: PARTIAL (31/50 done, 62%) | Target: Independent admin host, SSO + TOTP 
 | `[x] P11.22` | Config, copy and feature flags with versioning and one-click rollback (extends P11.09)                     | 🟠 High      | ✅ DONE         | P11.09        | Agent | 2026-12-13 | Added `POST /v1/admin/ops/config/:auditId/rollback` & version history UI in `/config`; verified in `admin-config-resilience.integration.test.ts` |
 | `[x] P11.23` | Matching ops, Twin Globe live/replay toggle, Orbit stats/sever, Telepathy baseline, Anti-twin panel        | 🟠 High      | ✅ DONE         | P10D.09, P11.15| Agent | 2026-12-14 | Added `GET /v1/admin/ops/matching`, `POST /orbits/:id/sever` & `/ops` UI; `admin-ops-command.integration.test.ts` passes |
 | `[x] P11.24` | DPDP data-requests queue and retention runs view                                                           | 🟠 High      | ✅ DONE         | P11.13        | Agent | 2026-12-14 | Added `GET /v1/admin/ops/dpdp` & `/safety` DPDP retention view; `admin-users-safety.integration.test.ts` passes |
-| `[ ] P11.25` | Run the admin acceptance checklist (spec section 20) and attach verification evidence                      | 🔴 Critical  | ⚪ TODO         | P11.13-P11.24 | Agent | —         | spec section 20 [P1]                 |
+| `[x] P11.25` | Run the admin acceptance checklist (spec section 20) and attach verification evidence                      | 🔴 Critical  | ✅ DONE         | P11.13-P11.24 | Agent | 2026-12-14 | All 6 `@oddly/api` admin integration suites + `@oddly/admin` tests (`6/6`) + `next build` (`15` routes) passing |
 | `[x] P11.26` | Tag and template manager: taxonomy grid, retire tag, vector template library, license/alt text             | 🟠 High      | ✅ DONE         | P11.01, P10E.01| Agent | 2026-12-14 | Added `GET /taxonomy-templates`, `POST /tags/:id/retire` & `/lanes` UI; `admin-lanes-taxonomy.integration.test.ts` (2/2) passes |
 | `[x] P11.27` | Question quality panel: aggregate dwell, change, abandon, entropy, flags, k >= 20 drill-down               | 🟠 High      | ✅ DONE         | P11.01, P10F.06| Agent | 2026-12-14 | Added `GET /v1/admin/ops/insights-signals` (`shown_count >= 20` filter); `admin-lanes-taxonomy.integration.test.ts` passes |
 | `[x] P11.28` | Signals and consent admin: event dictionary viewer, consent rates, retention runs, kill switch, slider     | 🟠 High      | ✅ DONE         | P11.01, P10F.03| Agent | 2026-12-14 | Added `consent_summary` & `signals_enabled` in `/insights-signals` and `/lanes` UI |
@@ -889,10 +889,10 @@ _Status: PARTIAL (31/50 done, 62%) | Target: Independent admin host, SSO + TOTP 
 | `[ ] P11.31` | Recognition tooling: badge definitions, benchmark settings, featured-meme curator                         | 🟠 High      | ⚪ TODO         | P11.01, P10I.03| Agent | —        | spec Addendum A6 [P2]                |
 | `[ ] P11.32` | Premium groundwork admin: plans, entitlements, paywall experiments, guardrail monitor                      | 🟠 High      | ⚪ TODO         | P11.01, P10K.01| Agent | —        | spec Addendum A7 [P3, Deferred]      |
 | `[x] P11.33` | Build Lanes Manager: slug, display names, accent tokens, status transitions, Gate L-A indicator             | 🟠 High      | ✅ DONE         | P11.01, P10L.01| Agent | 2026-12-14 | Added `GET /v1/admin/ops/lanes-ops` (`gate_la_ready`) & `/lanes` UI; `admin-lanes-taxonomy.integration.test.ts` passes |
-| `[ ] P11.34` | Implement Lane Drop Planner monthly calendar, 24h missing-drop alerts, and bulk importer lane column        | 🟠 High      | ⚪ TODO         | P11.05, P10L.01| Agent | —         | spec Addendum B2 [P1]                |
-| `[ ] P11.35` | Build polymorphic format editors for `pick2of6`, `rank3`, `slider7`, `scene`, `say_it` with phone preview    | 🟠 High      | ⚪ TODO         | P11.02, P10M.01| Agent | —         | spec Addendum B3 [P1]                |
-| `[ ] P11.36` | Implement tie-risk and entropy estimator with 3-of-5 high-entropy rule validation                          | 🟠 High      | ⚪ TODO         | P11.06, P10M.06| Agent | —         | spec Addendum B3, B4 [P1]            |
-| `[ ] P11.37` | Implement 8 automated checks for lanes (lane active, format schema, option bounds, forbidden topics, etc.)  | 🔴 Critical  | ⚪ TODO         | P11.19, P10L.01| Agent | —         | spec Addendum B4 [P1]                |
+| `[x] P11.34` | Implement Lane Drop Planner monthly calendar, 24h missing-drop alerts, and bulk importer lane column        | 🟠 High      | ✅ DONE         | P11.05, P10L.01| Agent | 2026-12-14 | Added `missing_drop_24h` alert in `/schedule`, CSV/JSON `lane` column in `/import`; `admin-addenda.integration.test.ts` passes |
+| `[x] P11.35` | Build polymorphic format editors for `pick2of6`, `rank3`, `slider7`, `scene`, `say_it` with phone preview    | 🟠 High      | ✅ DONE         | P11.02, P10M.01| Agent | 2026-12-14 | Added `say_it` + `pick1`/`pick2of6`/`rank3`/`slider7`/`scene` in `PhonePreview.tsx` & `/questions`; `questions-preview.test.tsx` passes |
+| `[x] P11.36` | Implement tie-risk and entropy estimator with 3-of-5 high-entropy rule validation                          | 🟠 High      | ✅ DONE         | P11.06, P10M.06| Agent | 2026-12-14 | Wired `evaluateDropEntropy` into `POST /v1/admin/ops/drops/:id/checks`; `admin-addenda.integration.test.ts` passes |
+| `[x] P11.37` | Implement 8 automated checks for lanes (lane active, format schema, option bounds, forbidden topics, etc.)  | 🔴 Critical  | ✅ DONE         | P11.19, P10L.01| Agent | 2026-12-14 | Added `lane_active_status` + 8 schema/bounds/safety checks in `/checks`; `admin-addenda.integration.test.ts` passes |
 | `[x] P11.38` | Build Matching & Tie Dashboard with $k \ge 20$ aggregate views (tie group size $T$, tiebreak breakdown)      | 🟠 High      | ✅ DONE         | P11.23, P10N.05| Agent | 2026-12-14 | Added `tie_breakdown` (`k >= 20` gated) in `GET /v1/admin/ops/lanes-ops` |
 | `[ ] P11.39` | Implement Super Twin award tracking and cross-lane distribution analytics                                  | 🟡 Medium    | ⚪ TODO         | P11.38, P10R.02| Agent | —         | spec Addendum B5 [P2]                |
 | `[ ] P11.40` | Build held text moderation queue with role-gated, audited reveal and mandatory reason logging               | 🔴 Critical  | ⚪ TODO         | P11.17, P10Q.02| Agent | —         | spec Addendum B6 [P2, Gate G4]       |
@@ -902,10 +902,10 @@ _Status: PARTIAL (31/50 done, 62%) | Target: Independent admin host, SSO + TOTP 
 | `[ ] P11.44` | Implement per-lane notification copy templates and 2-push daily cap enforcement                             | 🟡 Medium    | ⚪ TODO         | P11.20, P10L.08| Agent | —         | spec Addendum B8 [P2]                |
 | `[x] P11.45` | Build Lane & Matching parameter configuration panel in `app_config` with audit log and rollback            | 🟠 High      | ✅ DONE         | P11.22, P10L.01| Agent | 2026-12-14 | Added `matching_configs` panel in `/lanes` & `/config` rollback |
 | `[x] P11.46` | Implement lane-scoped admin permissions (Editor/Reviewer per lane) and verify Addendum B acceptance         | 🔴 Critical  | ✅ DONE         | P11.13, P11.25 | Agent | 2026-12-14 | Added `canAccessLane` in `apps/admin/src/lib/auth.ts`; `auth.test.ts` (5/5) passes |
-| `[ ] P11.47` | Build Evergreen Question Pool Editor with entropy meter and safety checklist | 🟠 High | ⚪ TODO | P11.01, P10T.01 | Agent | — | spec Addendum C1 [P2] |
-| `[ ] P11.48` | Implement Evergreen Pool Runway Monitor and 7-day low-stock alerting | 🟡 Medium | ⚪ TODO | P11.47 | Agent | — | spec Addendum C1 [P2] |
-| `[ ] P11.49` | Build Bonus Round Monitoring Dashboard (tie-group sizes, participation rate, zero raw answers) | 🟠 High | ⚪ TODO | P11.01, P10T.03 | Agent | — | spec Addendum C2 [P2] |
-| `[ ] P11.50` | Build Collector Badge Definitions Editor & Tamper-Evident Revoke Tool with audit reason logging | 🟠 High | ⚪ TODO | P11.01, P10U.01 | Agent | — | spec Addendum C3 [P2] |
+| `[x] P11.47` | Build Evergreen Question Pool Editor with entropy meter and safety checklist | 🟠 High | ✅ DONE | P11.01, P10T.01 | Agent | 2026-12-14 | Added `/bonus-badges` UI wired to `GET/POST /v1/admin/bonus/pool` (`admin-l9-l10.ts`) |
+| `[x] P11.48` | Implement Evergreen Pool Runway Monitor and 7-day low-stock alerting | 🟡 Medium | ✅ DONE | P11.47 | Agent | 2026-12-14 | Added `runway_alert` (<40 questions) badge in `/bonus-badges` |
+| `[x] P11.49` | Build Bonus Round Monitoring Dashboard (tie-group sizes, participation rate, zero raw answers) | 🟠 High | ✅ DONE | P11.01, P10T.03 | Agent | 2026-12-14 | Added `GET /v1/admin/ops/bonus-monitoring` & `/bonus-badges` table; `admin-addenda.integration.test.ts` passes |
+| `[x] P11.50` | Build Collector Badge Definitions Editor & Tamper-Evident Revoke Tool with audit reason logging | 🟠 High | ✅ DONE | P11.01, P10U.01 | Agent | 2026-12-14 | Wired `/bonus-badges` to `/v1/admin/collector-badges/definitions` & `/:badgeId/revoke` |
 
 #### Phase 11 Deferred (P2 & P3 Features — Visible in Backlog but Not in Stage 11)
 - **Full Command Center [P2]:** Milestone confetti/chimes, count-up animations, custom density toggle, saved views (spec section 3.4).
