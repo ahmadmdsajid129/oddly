@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import dynamic from "next/dynamic";
 import { ToastProvider } from "@/components/ui/Toast";
 import { QueryProvider } from "@/components/providers/QueryProvider";
@@ -20,10 +20,15 @@ export const metadata: Metadata = {
   description: "Five picks. About 30 seconds. One stranger twin anywhere in the world.",
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className="bg-cream text-ink antialiased min-h-screen">
+      <body className="bg-cream text-ink antialiased min-h-screen overflow-x-hidden">
         <QueryProvider>
           <ToastProvider>
             <AuthProvider>

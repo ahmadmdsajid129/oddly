@@ -676,19 +676,19 @@ function HomePageInner() {
 
   // 7. S1 Landing Screen
   return (
-    <main className="min-h-screen flex flex-col justify-between p-6 relative select-none">
+    <main className="min-h-screen flex flex-col justify-between px-4 py-5 pb-24 sm:p-6 relative select-none overflow-x-hidden">
       <Atmosphere />
       <OfflineBanner isOnline={isOnline} />
       <DegradationBanner level={degradationLevel} />
 
       {/* Top Header */}
       <header className="relative z-20 flex items-center justify-between w-full max-w-xl mx-auto pt-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <BrandMark size={32} />
           <span className="font-display text-xl font-extrabold tracking-tight text-ink">oddly</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <StreakFlame
             streak={auth.isAuthenticated ? 1 : 0}
             longestStreak={auth.isAuthenticated ? 1 : 0}
@@ -731,7 +731,7 @@ function HomePageInner() {
             <button
               type="button"
               onClick={() => auth.openLoginModal()}
-              className="px-3.5 py-1.5 text-chip font-display font-bold rounded-m border-[2.5px] border-ink bg-paper text-ink shadow-sticker sticker-press cursor-pointer inline-flex flex-row items-center gap-1.5 min-h-[44px] whitespace-nowrap w-auto"
+              className="px-2.5 sm:px-3.5 py-1.5 text-chip font-display font-bold rounded-m border-[2.5px] border-ink bg-paper text-ink shadow-sticker sticker-press cursor-pointer inline-flex flex-row items-center gap-1.5 min-h-[44px] whitespace-nowrap w-auto"
             >
               <User className="w-4 h-4 stroke-[2.5] text-violet shrink-0" />
               <span>Sign in</span>
@@ -752,7 +752,7 @@ function HomePageInner() {
 
       {/* Footer */}
       <footer className="relative z-20 text-center pb-4 space-y-2">
-        <div className="flex items-center justify-center gap-3 text-caption font-bold font-display text-muted">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-caption font-bold font-display text-muted">
           <button type="button" onClick={() => router.push("/about")} className="hover:text-ink cursor-pointer">
             About
           </button>
