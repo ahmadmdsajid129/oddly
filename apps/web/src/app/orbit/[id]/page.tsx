@@ -12,6 +12,7 @@ import { TelepathyGameCard } from "@/components/orbit/TelepathyGameCard";
 import { SubjectSyncCard } from "@/components/orbit/SubjectSyncCard";
 import { ChatUnlockDoorsCard } from "@/components/orbit/ChatUnlockDoorsCard";
 import { ExpressionTray, APPROVED_EXPRESSIONS } from "@/components/orbit/ExpressionTray";
+import { StickerChatCard } from "@/components/orbit/StickerChatCard";
 import { ResponsiveDialog } from "@/components/ui/Dialogs";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
@@ -215,6 +216,11 @@ export default function OrbitDetailPage() {
             canExpressToday={orbit.can_express_today}
             onSend={handleSendExpression}
           />
+        )}
+
+        {/* NX-15b: Sticker-Only Chat when chat_ready */}
+        {!isEnded && orbit.chat_state === "chat_ready" && (
+          <StickerChatCard orbitId={orbit.id} />
         )}
 
         {/* Today's Exchanged Expressions */}

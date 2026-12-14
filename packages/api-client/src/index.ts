@@ -322,6 +322,7 @@ export interface OrbitDetail {
   };
   today_expressions: OrbitExpressionItem[];
   can_express_today: boolean;
+  chat_state?: "closed" | "pending_confirm" | "chat_ready";
 }
 
 export interface TelepathyQuestion {

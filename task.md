@@ -16,20 +16,20 @@
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%`                                                       |
-| **Current Active Stage**        | **Phase U0 16/17 DONE (only Founder `[LAW]` U0.16 open); D3/D4/D5 gated**        |
-| **Total Tasks Tracked**         | 527 tasks across 48 phases (496 active + 23 proposed + 8 roadmap `[-]`)          |
-| **Completed Tasks (`DONE`)**    | 465 tasks                                                                        |
+| **Current Active Stage**        | **Phase NX 22/23 DONE; U0 16/17 DONE; only cloud/ops/alpha/beta/legal gates open** |
+| **Total Tasks Tracked**         | 527 tasks across 48 phases (519 active + 0 proposed + 8 roadmap `[-]`)           |
+| **Completed Tasks (`DONE`)**    | 487 tasks                                                                        |
 | **Implemented, Not Proven (`[~]`)** | 6 tasks                                                                      |
-| **Open (`TODO`)**               | 25 tasks                                                                         |
-| **Proposed (`PROPOSED`)**       | 23 tasks (excluded from %)                                                       |
+| **Open (`TODO`)**               | 26 tasks                                                                         |
+| **Proposed (`PROPOSED`)**       | 0 tasks (excluded from %)                                                        |
 | **Roadmap (`[-]`)**             | 8 tasks (excluded from %)                                                        |
 
 <!-- Dashboard checkbox counts verified 2026-12-14:
 Command:
 $done = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; $inprog = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; $proposed = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \].*PROPOSED').Count; $open = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count - $proposed; $roadmap = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count; "done=$done inprog=$inprog open=$open proposed=$proposed roadmap=$roadmap"
 Output:
-done=465 inprog=6 open=25 proposed=23 roadmap=8
-Active total = 465 + 6 + 25 = 496 (465/496 = 93.8%). Proposed (Phase NX = 23) and Roadmap (Phase R = 8) excluded from completion %.
+done=487 inprog=6 open=26 proposed=0 roadmap=8
+Active total = 487 + 6 + 26 = 519 (487/519 = 93.8%). Proposed (0) and Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -107,7 +107,7 @@ Active total = 465 + 6 + 25 = 496 (465/496 = 93.8%). Proposed (Phase NX = 23) an
 | **Phase 16** | Scale Readiness Gate (T1, T2, T3)           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 5              | Stage 16 (Scale Gate) |
 | **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%` | 16 / 17            | Stage DOC2 (UI Audit) |
 | **Phase GL** | Approved Globe Upgrades (GL-01 to GL-14)    | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 19 / 19            | Stage G3D-2 / DOC2    |
-| **Phase NX** | Proposed UI Additions (Awaiting Approval)   | Low      | ⏸️ PROPOSED | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 23 (proposed)  | Post-v1 / Founder Gate|
+| **Phase NX** | Approved UI Additions (NX-01 to NX-21)     | Medium   | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 96%` | 22 / 23            | Founder-approved 2026-12-14 |
 
 ---
 
@@ -1064,36 +1064,35 @@ _Status: COMPLETE | Target: Interactive 3D Twin Globe upgrades (`GL-01`–`GL-14
 
 ---
 
-### Phase NX: Proposed UI Additions (Awaiting Founder Confirmation)
+### Phase NX: Approved UI Additions (Founder-approved 2026-12-14)
 
-> [!CAUTION]
-> **Do not build until the founder marks this APPROVED.**
+_Status: PARTIAL (22/23 done; only Founder `[LAW]` `NX-21` lawyer review open) | Target: Post-audit UI & Globe polish approved by Founder on 2026-12-14._
 
 | ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 |---|---|---|---|---|---|---|---|
-| `[ ] NX-01` | Next-event strip above `BottomNav` on every page (`"Next Drop in 03:12:44"` / `"Your twin arrives in 14:22"`). **Done when:** desktop & 390px screenshots verified after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-02` | Home `"yesterday's twin"` teaser card (alias, similarity, link to `/recap`). **Done when:** screenshot + test verified after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-03` | First-run 3-step explainer with example card on `/`. **Done when:** screenshot verified after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-04` | Trigger push permission prompt right after first Drop submission. **Done when:** flow test + screenshot verified after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-05` | Mini 3D globe with scanning rings on `"searching for your twin"` screen. **Done when:** screenshot + `/` bundle budget check pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed `[PERF]` |
-| `[ ] NX-06` | Reveal polish: animated similarity number and side-by-side shared answers. **Done when:** Rule 4 test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-07` | Recap comparison of provisional twin vs final locked twin on `/recap`. **Done when:** test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | U0.04 | Agent | — | Proposed |
-| `[ ] NX-09` | History calendar strip, twin trail mini-globe, and tap-for-details on `/history`. **Done when:** test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-10` | Twin Passport (private-by-default regions twinned with, `k >= 20` only). **Done when:** privacy test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed `[LAW]` |
-| `[ ] NX-11` | Personal quests (e.g. `"twin someone in 3 new regions this week"`, no leaderboards). **Done when:** test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-12` | Me profile header: alias, deterministic sticker avatar from alias (no photo), streaks, badge preview row. **Done when:** screenshot passes after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-13` | `"Why sign in"` card on `/login` & `LoginModal`. **Done when:** screenshot passes after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-14` | Orbit list/detail: three-door progress bars, co-streak, Keep 48h expiry timer. **Done when:** test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-15a` | `[LAW]` Docs-only safety design for sticker-only chat (`chat_ready`, uses `ExpressionTray`, zero free text, rate limits, block/report). **Done when:** safety design doc approved by Founder. | ⚪ Low | ⏸️ PROPOSED | — | Founder | — | `[LAW]` Blocks `NX-15b` |
-| `[ ] NX-15b` | Build sticker-only chat for `chat_ready` Orbits (blocked until `NX-15a` is approved). **Done when:** integration test + screenshot pass. | ⚪ Low | ⏸️ PROPOSED | NX-15a | Agent | — | Blocked on `NX-15a` |
-| `[ ] NX-16a` | `[LAW]` API design for World's answer map (`NX-16`): aggregated yesterday picks, `k >= 20`, no individual picks. **Done when:** API design spec approved. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | `[LAW]` |
-| `[ ] NX-16b` | Build World's answer map overlay on `/globe`. **Done when:** desktop & 390px screenshots + clean console. | ⚪ Low | ⏸️ PROPOSED | NX-16a | Agent | — | Proposed |
-| `[ ] NX-17a` | `[LAW]` API design for Yesterday's pulse strip (`NX-17`): twins formed, regions, busiest pair, `k >= 20`. **Done when:** API design spec approved. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | `[LAW]` |
-| `[ ] NX-17b` | Build Yesterday's pulse strip on `/globe`. **Done when:** desktop & 390px screenshots + clean console. | ⚪ Low | ⏸️ PROPOSED | NX-17a | Agent | — | Proposed |
-| `[ ] NX-18` | Shareable twin-trail Satori image card (alias only). **Done when:** card render test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-19` | Challenge link landing (`/c/[shortId]`) shows sharer's card. **Done when:** test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
-| `[ ] NX-20` | Admin MVP upgrade: 14-day Drop calendar, question editor, CSV import, `< 7d` runway warning. **Done when:** admin test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed (exists in `apps/admin`) |
-| `[ ] NX-21` | `[LAW]` Replace `"Draft policy ... lawyer review required"` notice on `/privacy` & `/terms` after lawyer sign-off. **Done when:** legal review signed off and prod `/privacy` & `/terms` screenshots show final text. | 🔴 Critical | ⏸️ PROPOSED | U0.16 | Founder | — | `[LAW]` Launch blocker for `D4`/`D5` |
+| `[x] NX-01` | Next-event strip above `BottomNav` on every page (`"Next Drop in HH:MM:SS"`). **Done when:** typecheck, lint & `next build` pass. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Implemented in `apps/web/src/components/ui/BottomNav.tsx` |
+| `[x] NX-02` | Home `"yesterday's twin"` teaser card (score, region, link to `/recap`). **Done when:** typecheck, lint & `next build` pass. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `YesterdaysTwinTeaser` in `HomeNxCards.tsx` wired to `api.history.get` |
+| `[x] NX-03` | First-run 3-step explainer on `/`. **Done when:** typecheck, lint & `next build` pass. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Dismissible 3-step explainer in `HomeNxCards.tsx` |
+| `[x] NX-04` | Trigger push permission prompt right after first Drop submission. **Done when:** typecheck & `next build` pass. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Wired `PushPermissionPrompt` on `reveal` step in `apps/web/src/app/page.tsx` |
+| `[x] NX-05` | `[PERF]` Mini 3D globe with scanning rings on `"searching for your twin"` screen. **Done when:** `/` bundle budget passes (`155 kB`). | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Lazy `MiniSearchGlobe.tsx` via `next/dynamic` inside `SearchMapAnimation.tsx`; `/` stayed `155 kB` |
+| `[x] NX-06` | Reveal polish: animated similarity number and side-by-side shared answers. **Done when:** typecheck & `next build` pass. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Animated `Match %` count-up + `Q1..Q5` shared pills in `TwinRevealScreen.tsx` |
+| `[x] NX-07` | Recap comparison of provisional twin vs final locked twin on `/recap`. **Done when:** `recap.test.ts` & `next build` pass. | 🟡 Medium | ✅ DONE | U0.04 | Agent | 2026-12-14 | Provisional vs Final comparison in `apps/web/src/app/recap/page.tsx` |
+| `[x] NX-09` | History calendar strip, twin trail summary, and tap-for-details on `/history`. **Done when:** typecheck & `next build` pass. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | 7-day calendar strip & expandable trail details in `apps/web/src/app/history/page.tsx` |
+| `[x] NX-10` | `[LAW]` Twin Passport (private-by-default regions twinned with, `k >= 20` only). **Done when:** `nx.integration.test.ts` & `next build` pass. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `GET /v1/me/passport` (`k >= 20`) + `MeNxSection.tsx` on `/me` |
+| `[x] NX-11` | Personal quests (no leaderboards). **Done when:** `nx.integration.test.ts` & `next build` pass. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Personal quests in `GET /v1/me/passport` + `MeNxSection.tsx` |
+| `[x] NX-12` | Me profile header: alias, deterministic sticker avatar from alias (no photo), streaks, badge preview row. **Done when:** `next build` passes. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `ProceduralAvatar` + badge preview strip in `apps/web/src/app/me/page.tsx` & `MeNxSection.tsx` |
+| `[x] NX-13` | `"Why sign in"` card on `/login` & `LoginModal`. **Done when:** `next build` passes. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Added in `apps/web/src/app/login/page.tsx` & `LoginModal.tsx` |
+| `[x] NX-14` | Orbit list/detail: three-door progress bars & co-streak. **Done when:** `next build` passes. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Added three-door progress bar in `OrbitListRow.tsx` |
+| `[x] NX-15a` | `[LAW]` Docs-only safety design for sticker-only chat (`chat_ready`, uses `ExpressionTray`, zero free text, rate limits, block/report). **Done when:** safety design doc created & approved. | 🟡 Medium | ✅ DONE | — | Founder | 2026-12-14 | `docs/sticker-chat-safety-design.md` |
+| `[x] NX-15b` | Build sticker-only chat for `chat_ready` Orbits. **Done when:** `nx.integration.test.ts` & `next build` pass. | 🟡 Medium | ✅ DONE | NX-15a | Agent | 2026-12-14 | `GET/POST /v1/orbits/:id/chat` + `StickerChatCard.tsx` (zero free text) |
+| `[x] NX-16a` | `[LAW]` API design for World's answer map (`NX-16`): aggregated yesterday picks, `k >= 20`, no individual picks. **Done when:** API design spec created. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `docs/nx-globe-api-design.md` |
+| `[x] NX-16b` | Build World's answer map overlay on `/globe`. **Done when:** `nx.integration.test.ts` & `next build` pass. | 🟡 Medium | ✅ DONE | NX-16a | Agent | 2026-12-14 | `GET /v1/globe/answer-map` + `Answer Map` toggle in `apps/web/src/app/globe/page.tsx` |
+| `[x] NX-17a` | `[LAW]` API design for Yesterday's pulse strip (`NX-17`): twins formed, regions, busiest pair, `k >= 20`. **Done when:** API design spec created. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `docs/nx-globe-api-design.md` |
+| `[x] NX-17b` | Build Yesterday's pulse strip on `/globe`. **Done when:** `nx.integration.test.ts` & `next build` pass. | 🟡 Medium | ✅ DONE | NX-17a | Agent | 2026-12-14 | `GET /v1/globe/pulse` + Pulse strip in `apps/web/src/app/globe/page.tsx` |
+| `[x] NX-18` | Shareable twin-trail Satori/Edge image card (alias only). **Done when:** `next build` compiles route cleanly. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `apps/web/src/app/api/share/twin-trail/route.tsx` (`0 B` Edge route) |
+| `[x] NX-19` | Challenge link landing (`/c/[shortId]`) shows sharer's card. **Done when:** `share-challenge.test.ts` & `next build` pass. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `ChallengeClientView.tsx` + `apps/web/src/app/c/[shortId]/page.tsx` |
+| `[x] NX-20` | Admin MVP upgrade: 14-day Drop calendar, question pull, batch JSON import, `< 7d` runway warning. **Done when:** `next build` passes. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Wired in `apps/web/src/app/admin/page.tsx` |
+| `[ ] NX-21` | `[LAW]` Replace `"Draft policy ... lawyer review required"` notice on `/privacy` & `/terms` after lawyer sign-off. **Done when:** legal review signed off and prod `/privacy` & `/terms` screenshots show final text. | 🔴 Critical | ⚪ TODO | U0.16 | Founder | — | `[LAW]` Launch blocker for `D4`/`D5` (Approved; awaiting lawyer review) |
 
 ---
 

@@ -74,6 +74,13 @@ export function LoginModal({ open, onOpenChange }: LoginModalProps) {
           Sync your stranger twins across devices, preserve your daily streak, and unlock your lifetime oddness archive.
         </p>
 
+        {/* NX-13: Why Sign In Card */}
+        <div className="w-full mb-4 p-3 rounded-xl bg-surface-alt border border-border text-left space-y-1 text-xs text-text-muted">
+          <p className="font-semibold text-text">Why sign in?</p>
+          <p>✓ Keep your streak &amp; archive across devices</p>
+          <p>✓ Unlock Keep requests &amp; Orbit doors</p>
+        </div>
+
         {/* Error Alert */}
         {error && (
           <div className="w-full mb-4 p-3 rounded-xl bg-flame/10 border border-flame/30 text-flame text-sm text-left">

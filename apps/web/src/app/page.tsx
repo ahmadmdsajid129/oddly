@@ -87,6 +87,14 @@ const ShareSheet = dynamic(
   () => import("@/components/share/ShareSheet").then((mod) => mod.ShareSheet),
   { ssr: false }
 );
+const HomeNxCards = dynamic(
+  () => import("@/components/play/HomeNxCards").then((mod) => mod.HomeNxCards),
+  { ssr: false }
+);
+const PushPermissionPrompt = dynamic(
+  () => import("@/components/ui/PushPermissionPrompt").then((mod) => mod.PushPermissionPrompt),
+  { ssr: false }
+);
 import type { AnswerPayload, ShareFormat } from "@oddly/shared";
 import { Sun, Moon, Sparkles, Trophy, ArrowRight, User, LogOut, Settings, RefreshCw, AlertCircle } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -186,6 +194,24 @@ function HomePageInner() {
   const [startTime, setStartTime] = useState<number>(0);
   const [isShareSheetOpen, setIsShareSheetOpen] = useState(false);
   const [shareFormat, setShareFormat] = useState<ShareFormat>("story");
+  const [pushPromptOpen, setPushPromptOpen] = useState(false);
+
+  // NX-04: Prompt push permission right after first Drop submission
+  useEffect(() => {
+    if (step !== "reveal") return;
+    try {
+      if (
+        typeof Notification !== "undefined" &&
+        Notification.permission === "default" &&
+        localStorage.getItem("oddly_push_prompt_dismissed") !== "true"
+      ) {
+        const t = setTimeout(() => setPushPromptOpen(true), 1200);
+        return () => clearTimeout(t);
+      }
+    } catch {
+      // ignore
+    }
+  }, [step]);
 
   // Initial 18+ Gate Check
   useEffect(() => {
@@ -634,6 +660,10 @@ function HomePageInner() {
           laneAccent={currentLane.accent_token}
           defaultFormat={shareFormat}
         />
+        <PushPermissionPrompt
+          open={pushPromptOpen}
+          onOpenChange={setPushPromptOpen}
+        />
       </WidgetErrorBoundary>
     );
   }
@@ -669,6 +699,10 @@ function HomePageInner() {
           laneName={currentLane.name_key}
           laneAccent={currentLane.accent_token}
           defaultFormat={shareFormat}
+        />
+        <PushPermissionPrompt
+          open={pushPromptOpen}
+          onOpenChange={setPushPromptOpen}
         />
       </WidgetErrorBoundary>
     );
@@ -748,6 +782,7 @@ function HomePageInner() {
           playedLanesToday={playedLanesToday}
           onSelectLane={handleSelectLane}
         />
+        <HomeNxCards />
       </div>
 
       {/* Footer */}

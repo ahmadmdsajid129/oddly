@@ -54,6 +54,14 @@ export default function LoginPage() {
           Sign in to preserve your daily oddness scores, protect your streak, and revisit your sealed stranger twins.
         </p>
 
+        {/* NX-13: Why Sign In Card */}
+        <div className="w-full mb-5 p-3.5 rounded-m bg-lavender/60 border-[2px] border-ink text-left space-y-1.5 text-xs font-body text-ink">
+          <p className="font-display font-extrabold text-ink">Why sign in?</p>
+          <p>✓ Keep your daily streak &amp; archive across devices</p>
+          <p>✓ Unlock Keep requests &amp; Orbit doors with your twins</p>
+          <p>✓ Sync your private Twin Passport (zero plaintext email stored)</p>
+        </div>
+
         {error && (
           <div className="w-full mb-4 p-3 rounded-m bg-coral/20 border-[2px] border-ink text-error text-sm font-display font-bold text-left">
             {error}

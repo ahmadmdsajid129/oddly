@@ -1,9 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Sparkles, Globe, History, User } from "lucide-react";
+import { Sparkles, Globe, History, User, Clock } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -24,8 +24,30 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/me", label: "Me", icon: User },
 ];
 
+function formatNextDropCountdown(nowMs: number): string {
+  // Next 07:00 IST = 01:30 UTC
+  const now = new Date(nowMs);
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 1, 30, 0));
+  if (next.getTime() <= nowMs) {
+    next.setUTCDate(next.getUTCDate() + 1);
+  }
+  const diffSec = Math.max(0, Math.floor((next.getTime() - nowMs) / 1000));
+  const h = String(Math.floor(diffSec / 3600)).padStart(2, "0");
+  const m = String(Math.floor((diffSec % 3600) / 60)).padStart(2, "0");
+  const s = String(diffSec % 60).padStart(2, "0");
+  return `${h}:${m}:${s}`;
+}
+
 export function BottomNav() {
   const pathname = usePathname();
+  const [countdown, setCountdown] = useState<string | null>(null);
+
+  useEffect(() => {
+    const update = () => setCountdown(formatNextDropCountdown(Date.now()));
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, []);
 
   // If on a sub-route where bottom nav would obstruct focus (e.g., question screen)
   // or error/not-found, still render if on primary tabs
@@ -45,6 +67,13 @@ export function BottomNav() {
       aria-label="Main Navigation"
       className="fixed bottom-0 left-0 right-0 z-40 bg-paper/95 backdrop-blur-md border-t-[2.5px] border-ink select-none"
     >
+      {/* NX-01: Next-Event Strip */}
+      {countdown && (
+        <div className="bg-lavender border-b border-ink/20 py-1 px-3 text-center text-[11px] font-display font-bold text-ink flex items-center justify-center gap-1.5">
+          <Clock className="w-3 h-3 text-violet stroke-[2.5]" />
+          <span>Next Drop in {countdown}</span>
+        </div>
+      )}
       <div className="max-w-md mx-auto px-4 h-16 flex items-center justify-around">
         {NAV_ITEMS.map((item) => {
           const isActive =

@@ -85,6 +85,19 @@ export function OrbitListRow({ orbit, index, className }: OrbitListRowProps) {
           <ChevronRight className="w-5 h-5 stroke-[2.5]" />
         </div>
       </div>
+      {/* NX-14: Three-Door Progress Bar */}
+      {!isEnded && (
+        <div className="mt-3 pt-2.5 border-t border-ink/15 flex items-center gap-2 text-[10px] font-display font-bold text-muted">
+          <span>Doors Progress</span>
+          <div className="flex-1 h-2 rounded-pill bg-cream border border-ink overflow-hidden">
+            <div
+              className="h-full bg-mint"
+              style={{ width: `${Math.min(100, Math.max(15, orbit.co_streak_current * 25))}%` }}
+            />
+          </div>
+          <span className="text-ink">{orbit.co_streak_current}d co-streak</span>
+        </div>
+      )}
     </Link>
   );
 }

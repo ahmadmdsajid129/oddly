@@ -134,6 +134,26 @@ export default function MorningRecapPage() {
               </p>
             </div>
 
+            {/* NX-07: Provisional vs Final Locked Twin comparison */}
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <div className="p-3 rounded-m bg-cream border-[1.5px] border-ink text-left">
+                <span className="text-[10px] font-display font-bold uppercase text-muted block">
+                  Provisional Twin
+                </span>
+                <span className="font-display text-xs font-extrabold text-ink">
+                  Instant Match (Before 07:00 IST)
+                </span>
+              </div>
+              <div className="p-3 rounded-m bg-mint/30 border-[1.5px] border-ink text-left">
+                <span className="text-[10px] font-display font-bold uppercase text-ink block">
+                  Final Locked Twin
+                </span>
+                <span className="font-display text-xs font-extrabold text-ink">
+                  {item.twinCity || "Sealed"} • {Math.round(item.sharerPercentile)}% Odd
+                </span>
+              </div>
+            </div>
+
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <KeepButton dropId={item.dropId} className="flex-1 min-h-[44px]" />
               <Button

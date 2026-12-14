@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/ui/Toast";
 import { ReportModal } from "@/components/ui/ReportModal";
+import { ProceduralAvatar } from "@/components/orbit/ProceduralAvatar";
+import { MeNxSection } from "@/components/me/MeNxSection";
 import { api } from "@/lib/api";
 import { isAnalyticsConsented, setAnalyticsConsentLocal } from "@/lib/signals";
 import {
@@ -139,11 +141,15 @@ export default function MePage() {
         <div className="p-5 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-m bg-lavender border-[2px] border-ink flex items-center justify-center text-ink font-display font-extrabold text-lg">
-                {auth.isAuthenticated
-                  ? auth.account?.displayName?.charAt(0).toUpperCase() || "P"
-                  : "?"}
-              </div>
+              {/* NX-12: Deterministic Sticker Avatar from Alias (No Photo) */}
+              <ProceduralAvatar
+                seed={
+                  auth.isAuthenticated && auth.account?.displayName
+                    ? auth.account.displayName
+                    : "oddly-guest"
+                }
+                size={48}
+              />
               <div>
                 <h3 className="font-display text-base font-extrabold text-ink">
                   {auth.isAuthenticated
@@ -191,6 +197,9 @@ export default function MePage() {
             </div>
           )}
         </div>
+
+        {/* NX-10, NX-11, NX-12: Badges Preview, Twin Passport & Personal Quests */}
+        <MeNxSection />
 
         {/* Streaks & Milestones Link Card */}
         <div

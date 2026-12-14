@@ -58,6 +58,28 @@ export function TwinRevealScreen({
   const [isWhyOpen, setIsWhyOpen] = useState(false);
   const matchedPicks = match.matched_picks ?? 0;
   const totalPicks = match.total_picks ?? 5;
+  const targetSimilarityPct = Math.round((match.dice_coefficient ?? 0) * 100);
+  const [animatedSimPct, setAnimatedSimPct] = useState(
+    shouldReduceMotion ? targetSimilarityPct : 0
+  );
+
+  useEffect(() => {
+    if (shouldReduceMotion) {
+      setAnimatedSimPct(targetSimilarityPct);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const duration = 700;
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnimatedSimPct(Math.round(eased * targetSimilarityPct));
+      if (progress < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [targetSimilarityPct, shouldReduceMotion]);
 
   // Never derive Oddness tier from matchedPicks (Rule 36 / P5.05)
   const tier = match.tier || oddnessTier;
@@ -127,7 +149,28 @@ export function TwinRevealScreen({
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-ink pt-1">
             You have a twin today!
           </h1>
+          {/* NX-06: Animated Similarity Number */}
+          <p className="font-display text-lg font-extrabold text-violet tabular-nums">
+            {animatedSimPct}% Match
+          </p>
         </div>
+
+        {/* NX-06: Side-by-side Shared Answers Preview */}
+        {match.pick_matches && match.pick_matches.length > 0 && (
+          <div className="w-full grid grid-cols-5 gap-1.5 px-1" aria-label="Shared answers">
+            {match.pick_matches.slice(0, 5).map((pm) => (
+              <div
+                key={pm.question_number}
+                className={`px-1.5 py-1 rounded-m border-[1.5px] border-ink text-[10px] font-display font-bold truncate ${
+                  pm.matched ? "bg-mint text-ink" : "bg-paper text-muted"
+                }`}
+                title={pm.label}
+              >
+                Q{pm.question_number} {pm.matched ? "✓" : "·"}
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* The Hero Flippable Sticker Card */}
         <FlipCard

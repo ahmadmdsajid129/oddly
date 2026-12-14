@@ -17,6 +17,7 @@ export default function HistoryPage() {
   const router = useRouter();
   const [selectedCardUrl, setSelectedCardUrl] = useState<string | null>(null);
   const [selectedLane, setSelectedLane] = useState<"all" | "everyday" | "memes">("all");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["player-history", selectedLane],
@@ -86,6 +87,37 @@ export default function HistoryPage() {
         </div>
       </div>
 
+      {/* NX-09: 7-Day Calendar Strip & Twin Trail Summary */}
+      <div className="mb-5 p-3.5 rounded-l bg-paper border-[2px] border-ink shadow-sticker space-y-2.5">
+        <div className="flex items-center justify-between text-xs font-display font-extrabold text-ink">
+          <span className="flex items-center gap-1.5">
+            <Calendar className="w-3.5 h-3.5 text-violet stroke-[2.5]" />
+            <span>Last 7 Days</span>
+          </span>
+          <span className="text-[11px] text-muted">
+            {items.length} trail stop{items.length === 1 ? "" : "s"}
+          </span>
+        </div>
+        <div className="grid grid-cols-7 gap-1.5">
+          {Array.from({ length: 7 }).map((_, idx) => {
+            const d = new Date(Date.now() - (6 - idx) * 86400_000);
+            const iso = d.toISOString().slice(0, 10);
+            const played = items.some((it) => it.dropDate.startsWith(iso));
+            return (
+              <div
+                key={iso}
+                className={`py-1.5 rounded-m border-[1.5px] border-ink text-center text-[10px] font-display font-bold ${
+                  played ? "bg-mint text-ink" : "bg-cream text-muted"
+                }`}
+                title={iso}
+              >
+                {iso.slice(8)}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Lane Filter Strip */}
       <div className="flex items-center gap-2 mb-4">
         {(["all", "everyday", "memes"] as const).map((lane) => (
@@ -140,11 +172,15 @@ export default function HistoryPage() {
           </div>
         ) : (
           <div className="space-y-3">
-            {items.map((item) => (
+            {items.map((item) => {
+              const isExpanded = expandedId === item.submissionId;
+              return (
               <div
                 key={item.submissionId}
-                className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all flex items-center justify-between"
+                onClick={() => setExpandedId(isExpanded ? null : item.submissionId)}
+                className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all cursor-pointer"
               >
+                <div className="flex items-center justify-between">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="text-caption font-display font-bold text-muted">
@@ -179,16 +215,28 @@ export default function HistoryPage() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => setSelectedCardUrl(item.shareCardUrl)}
-                      className="p-2"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedCardUrl(item.shareCardUrl);
+                      }}
+                      className="p-2 min-h-[44px] min-w-[44px]"
                       title="View card"
                     >
                       <Share2 className="w-4 h-4 stroke-[2.5]" />
                     </Button>
                   )}
                 </div>
+                </div>
+                {isExpanded && (
+                  <div className="mt-3 pt-2.5 border-t border-ink/20 text-xs font-body text-muted flex flex-wrap gap-3">
+                    <span>Answers: <strong className="text-ink">{item.answersCount}</strong></span>
+                    <span>Region: <strong className="text-ink">{item.twinCity}</strong></span>
+                    <span>Tier: <strong className="text-ink">{item.sharerTier}</strong></span>
+                  </div>
+                )}
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

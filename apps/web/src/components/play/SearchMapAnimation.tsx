@@ -1,8 +1,13 @@
 "use client";
 
 import React, { useEffect } from "react";
+import dynamic from "next/dynamic";
 import { m, useReducedMotion } from "framer-motion";
 import { feedback } from "@/lib/feedback";
+
+const MiniSearchGlobe = dynamic(() => import("./MiniSearchGlobe"), {
+  ssr: false,
+});
 
 export function SearchMapAnimation({ onComplete }: { onComplete: () => void }) {
   const shouldReduceMotion = useReducedMotion();
@@ -26,8 +31,11 @@ export function SearchMapAnimation({ onComplete }: { onComplete: () => void }) {
     >
       {/* Section 12: Static SVG Globe with lavender fill, ink dots, and pulsing pin */}
       <div className="relative w-64 h-64 mb-6 flex items-center justify-center">
-        {/* Globe Base Circle */}
+        {/* Globe Base Circle (NX-05: Lazy 3D Mini Globe with SVG fallback) */}
         <div className="w-56 h-56 rounded-pill bg-lavender border-[2.5px] border-ink shadow-sticker relative overflow-hidden flex items-center justify-center">
+          <div className="absolute inset-0 flex items-center justify-center">
+            <MiniSearchGlobe />
+          </div>
           {/* Static SVG Map Land Grid */}
           <svg
             viewBox="0 0 200 200"

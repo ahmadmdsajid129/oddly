@@ -63,6 +63,7 @@ export default function AdminPage() {
   const [adminSecret, setAdminSecret] = useState<string>("");
   const [secretInput, setSecretInput] = useState<string>("");
   const [needsAuth, setNeedsAuth] = useState<boolean>(false);
+  const [importText, setImportText] = useState<string>("");
 
   const buildHeaders = useCallback(
     (secretOverride?: string): Record<string, string> => {
@@ -188,6 +189,58 @@ export default function AdminPage() {
       } else {
         setError(json.message || "Failed to review report");
       }
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handlePullQuestion = async (questionId: string) => {
+    setBusyKey(`pull:${questionId}`);
+    setActionMsg(null);
+    setError(null);
+    try {
+      const res = await fetch(`/v1/admin/ops/questions/${encodeURIComponent(questionId)}/pull`, {
+        method: "POST",
+        headers: buildHeaders(),
+        body: JSON.stringify({ reason: "Pulled via Mission Control" }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setError(json.message || "Failed to pull question");
+      } else {
+        setActionMsg("Question pulled.");
+        await loadOverview();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Network error");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const handleImportDrops = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!importText.trim()) return;
+    setBusyKey("import");
+    setActionMsg(null);
+    setError(null);
+    try {
+      const parsed = JSON.parse(importText);
+      const res = await fetch("/v1/admin/ops/drops/import", {
+        method: "POST",
+        headers: buildHeaders(),
+        body: JSON.stringify(parsed),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setError(json.message || "Import failed");
+      } else {
+        setActionMsg("Drop batch imported.");
+        setImportText("");
+        await loadOverview();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Invalid JSON payload");
     } finally {
       setBusyKey(null);
     }
@@ -425,14 +478,45 @@ export default function AdminPage() {
                       <span>
                         {q.lane_slug} • {q.drop_date} • Q{q.position}
                       </span>
-                      <span>
-                        {q.format} ({q.render_variant})
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span>
+                          {q.format} ({q.render_variant})
+                        </span>
+                        <button
+                          type="button"
+                          disabled={busyKey === `pull:${q.id}`}
+                          onClick={() => handlePullQuestion(q.id)}
+                          className="min-h-[44px] px-2.5 py-1 bg-coral/20 text-ink border border-ink rounded-pill text-[10px] font-bold"
+                        >
+                          Pull
+                        </button>
+                      </div>
                     </div>
                     <div className="font-display font-bold text-ink mt-1">{q.prompt}</div>
                   </div>
                 ))}
               </div>
+            </section>
+
+            {/* 5. NX-20: Batch Drop Importer */}
+            <section className="bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-5 space-y-3">
+              <h2 className="font-display text-lg font-extrabold">Import Drop Batch (JSON)</h2>
+              <form onSubmit={handleImportDrops} className="space-y-3">
+                <textarea
+                  rows={4}
+                  value={importText}
+                  onChange={(e) => setImportText(e.target.value)}
+                  placeholder='{"drops": [...]}'
+                  className="w-full p-3 bg-cream border-[2px] border-ink rounded-m font-mono text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={busyKey === "import"}
+                  className="min-h-[44px] px-5 py-2 bg-violet text-paper font-display text-xs font-bold rounded-pill border-[2px] border-ink shadow-sticker sticker-press"
+                >
+                  {busyKey === "import" ? "Importing..." : "Import Drops"}
+                </button>
+              </form>
             </section>
           </>
         ) : null}

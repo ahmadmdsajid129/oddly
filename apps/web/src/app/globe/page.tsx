@@ -18,6 +18,15 @@ export default function TwinGlobePage() {
   const [activeMode, setActiveMode] = useState<"live" | "replay">("live");
   const [replayToken, setReplayToken] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [showAnswerMap, setShowAnswerMap] = useState(false);
+  const [answerMapRegions, setAnswerMapRegions] = useState<
+    Array<{ region: string; top_label: string; top_pct: number; count: number }>
+  >([]);
+  const [pulse, setPulse] = useState<{
+    twins_formed: number | null;
+    active_regions: number;
+    busiest_pair: { from_region: string; to_region: string; count: number } | null;
+  } | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -63,13 +72,31 @@ export default function TwinGlobePage() {
     };
 
     void fetchGlobe();
+    // NX-17b: Fetch Yesterday's Pulse
+    fetch(`/v1/globe/pulse?lane=${encodeURIComponent(selectedLane)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (isMounted && d?.ok) setPulse(d);
+      })
+      .catch(() => {});
+
+    // NX-16b: Fetch World's Answer Map when toggled
+    if (showAnswerMap) {
+      fetch(`/v1/globe/answer-map?lane=${encodeURIComponent(selectedLane)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (isMounted && d?.ok) setAnswerMapRegions(d.regions || []);
+        })
+        .catch(() => {});
+    }
+
     // Refresh every 60s
     const timer = setInterval(fetchGlobe, 60000);
     return () => {
       isMounted = false;
       clearInterval(timer);
     };
-  }, [selectedLane]);
+  }, [selectedLane, showAnswerMap]);
 
   const isLive = data?.mode === "live";
 
@@ -135,6 +162,18 @@ export default function TwinGlobePage() {
             </button>
           );
         })}
+
+        {/* NX-16b: World's Answer Map Toggle */}
+        <button
+          type="button"
+          aria-pressed={showAnswerMap}
+          onClick={() => setShowAnswerMap((v) => !v)}
+          className={`min-h-[44px] px-4 py-2 rounded-pill border-[2px] border-ink font-display text-xs font-extrabold cursor-pointer transition-transform ml-auto ${
+            showAnswerMap ? "bg-sun text-ink shadow-sticker-flat" : "bg-paper text-ink shadow-sticker"
+          }`}
+        >
+          Answer Map
+        </button>
       </div>
 
       {/* Main Map View */}
@@ -159,6 +198,54 @@ export default function TwinGlobePage() {
               : undefined
           }
         />
+
+        {/* NX-17b: Yesterday's Pulse Strip */}
+        {pulse && (pulse.twins_formed !== null || pulse.active_regions > 0) && (
+          <div className="p-3 rounded-m bg-paper border-[2px] border-ink shadow-sticker-flat flex flex-wrap items-center justify-between gap-2 text-xs font-display font-bold">
+            <span>Yesterday&apos;s Pulse:</span>
+            <div className="flex flex-wrap gap-2">
+              {pulse.twins_formed !== null && (
+                <span className="px-2.5 py-0.5 rounded-pill bg-mint/30 border border-ink">
+                  {pulse.twins_formed} twins
+                </span>
+              )}
+              <span className="px-2.5 py-0.5 rounded-pill bg-lavender border border-ink">
+                {pulse.active_regions} regions (k &ge; 20)
+              </span>
+              {pulse.busiest_pair && (
+                <span className="px-2.5 py-0.5 rounded-pill bg-sun border border-ink">
+                  {pulse.busiest_pair.from_region} &harr; {pulse.busiest_pair.to_region}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* NX-16b: World's Answer Map (k >= 20 regions) */}
+        {showAnswerMap && (
+          <div className="p-4 rounded-l bg-paper border-[2px] border-ink shadow-sticker space-y-2">
+            <div className="flex items-center justify-between text-xs font-display font-extrabold text-ink">
+              <span>World&apos;s Answer Map (Yesterday)</span>
+              <span className="text-[11px] text-muted">k &ge; 20 regions only</span>
+            </div>
+            {answerMapRegions.length === 0 ? (
+              <p className="text-xs font-body text-muted">
+                No regions reached the k &ge; 20 threshold yesterday in this lane.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {answerMapRegions.map((r) => (
+                  <span
+                    key={r.region}
+                    className="px-3 py-1 rounded-pill bg-sun/60 border-[1.5px] border-ink text-xs font-display font-bold text-ink"
+                  >
+                    {r.region}: {r.top_label} ({r.top_pct}%)
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* GL-11: Aggregated Twins Formed Counter (only shown when k >= 20) */}
         {data?.twins_formed_count != null && data.twins_formed_count >= 20 && (
