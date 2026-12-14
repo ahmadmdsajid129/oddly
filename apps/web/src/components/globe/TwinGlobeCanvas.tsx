@@ -9,22 +9,26 @@ import React, {
 } from "react";
 import Globe, { type GlobeMethods } from "react-globe.gl";
 import { feature } from "topojson-client";
-import { MeshPhongMaterial } from "three";
+import {
+  AmbientLight,
+  BufferAttribute,
+  BufferGeometry,
+  DirectionalLight,
+  MeshPhongMaterial,
+  Points,
+  PointsMaterial,
+} from "three";
 import landTopology from "world-atlas/land-110m.json";
 import type { GlobeArc, UserOrbitLine } from "@oddly/api-client";
-
-/* ------------------------------------------------------------------ */
-/* Palette (same sticker-pop tokens as the rest of the app)            */
-/* ------------------------------------------------------------------ */
-const C = {
-  cream: "#FFF8F0",
-  ink: "#14123A",
-  violet: "#6C4CF1",
-  mint: "#3DDBB0",
-  coral: "#FF6B5E",
-  lavender: "#EEEAFE",
-  lilac: "#CDBFFF",
-} as const;
+import { GLOBE_COLORS, getLaneSkin } from "./globePalette";
+import {
+  aggregatePinCounts,
+  approxLocalTime,
+  distanceKm,
+  subsolarPoint,
+  type AggregatedPin,
+} from "./globeMath";
+import type { TwinRevealData } from "./TwinGlobeMap";
 
 /* Land polygons, computed once per module load (bundled, no network). */
 const LAND: object[] = (
@@ -37,7 +41,7 @@ const LAND: object[] = (
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
 /* ------------------------------------------------------------------ */
-type ArcKind = "twin" | "orbit" | "orbitGlow";
+type ArcKind = "twinBase" | "twin" | "orbit" | "orbitGlow" | "reveal" | "tour";
 
 interface ArcDatum {
   id: string;
@@ -49,10 +53,10 @@ interface ArcDatum {
   count: number;
 }
 
-interface PinDatum {
-  name: string;
+interface RingDatum {
   lat: number;
   lng: number;
+  kind: "pin" | "me" | "twin";
 }
 
 interface Pov {
@@ -61,7 +65,6 @@ interface Pov {
   altitude: number;
 }
 
-/** The slice of three's OrbitControls that we touch. */
 interface Controls {
   autoRotate: boolean;
   autoRotateSpeed: number;
@@ -78,6 +81,9 @@ interface Controls {
 export interface TwinGlobeCanvasProps {
   arcs: GlobeArc[];
   userOrbits: UserOrbitLine[];
+  lane?: string;
+  replayToken?: number;
+  twinReveal?: TwinRevealData;
 }
 
 /* ------------------------------------------------------------------ */
@@ -108,12 +114,25 @@ const clamp = (n: number, lo: number, hi: number) =>
 
 const AUTO_ROTATE_RESUME_MS = 4000;
 
+function latLngToVec3(lat: number, lng: number, radius: number): [number, number, number] {
+  const phi = (90 - lat) * (Math.PI / 180);
+  const theta = (lng + 180) * (Math.PI / 180);
+  return [
+    -radius * Math.sin(phi) * Math.cos(theta),
+    radius * Math.cos(phi),
+    radius * Math.sin(phi) * Math.sin(theta),
+  ];
+}
+
 /* ------------------------------------------------------------------ */
 /* Component                                                           */
 /* ------------------------------------------------------------------ */
 export default function TwinGlobeCanvas({
   arcs,
   userOrbits,
+  lane,
+  replayToken,
+  twinReveal,
 }: TwinGlobeCanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
@@ -122,44 +141,46 @@ export default function TwinGlobeCanvas({
   reducedRef.current = reduced;
 
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [globeReady, setGlobeReady] = useState(false);
   const [activePin, setActivePin] = useState<string | null>(null);
+  const [showRevealCard, setShowRevealCard] = useState(Boolean(twinReveal));
+  const [tourIndex, setTourIndex] = useState<number | null>(null);
+
+  const skin = useMemo(() => getLaneSkin(lane), [lane]);
 
   const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cleanupControls = useRef<(() => void) | null>(null);
+  const initialAppliedRef = useRef(false);
+  const revealPlayedRef = useRef(false);
+  const prevReplayTokenRef = useRef<number | undefined>(replayToken);
 
-  /* ---- Gather unique active regions (same logic as the flat map) ---- */
-  const pins = useMemo<PinDatum[]>(() => {
-    const pinMap = new Map<string, PinDatum>();
-    for (const arc of arcs) {
-      if (!pinMap.has(arc.from_region)) {
-        pinMap.set(arc.from_region, {
-          name: arc.from_region,
-          lat: arc.from_coords[0],
-          lng: arc.from_coords[1],
-        });
-      }
-      if (!pinMap.has(arc.to_region)) {
-        pinMap.set(arc.to_region, {
-          name: arc.to_region,
-          lat: arc.to_coords[0],
-          lng: arc.to_coords[1],
-        });
-      }
-    }
-    return Array.from(pinMap.values());
-  }, [arcs]);
+  /* ---- Aggregate unique active regions (sorted by match count desc, max 12 labels) ---- */
+  const { allPins: pins, labeledPins } = useMemo(
+    () => aggregatePinCounts(arcs, 12),
+    [arcs]
+  );
 
-  /* ---- One arc layer: community arcs + user orbits (glow + core) ---- */
+  /* ---- Top 8 arcs for Cinematic Replay ---- */
+  const tourArcs = useMemo(
+    () => [...arcs].sort((a, b) => b.count - a.count).slice(0, 8),
+    [arcs]
+  );
+  const activeTourArc = tourIndex !== null ? tourArcs[tourIndex] ?? null : null;
+
+  /* ---- One arc layer: base + comets + orbits + reveal + active tour highlight ---- */
   const arcData = useMemo<ArcDatum[]>(() => {
-    const out: ArcDatum[] = arcs.map((a) => ({
-      id: `twin-${a.id}`,
-      kind: "twin",
-      startLat: a.from_coords[0],
-      startLng: a.from_coords[1],
-      endLat: a.to_coords[0],
-      endLng: a.to_coords[1],
-      count: a.count,
-    }));
+    const out: ArcDatum[] = [];
+    for (const a of arcs) {
+      const base = {
+        startLat: a.from_coords[0],
+        startLng: a.from_coords[1],
+        endLat: a.to_coords[0],
+        endLng: a.to_coords[1],
+        count: a.count,
+      };
+      out.push({ id: `base-${a.id}`, kind: "twinBase", ...base });
+      out.push({ id: `twin-${a.id}`, kind: "twin", ...base });
+    }
     for (const uo of userOrbits) {
       const base = {
         startLat: uo.user_coords[0],
@@ -171,30 +192,69 @@ export default function TwinGlobeCanvas({
       out.push({ id: `glow-${uo.orbit_id}`, kind: "orbitGlow", ...base });
       out.push({ id: `orbit-${uo.orbit_id}`, kind: "orbit", ...base });
     }
+    if (twinReveal?.meCoords && twinReveal?.twinCoords) {
+      out.push({
+        id: "twin-reveal-arc",
+        kind: "reveal",
+        startLat: twinReveal.meCoords[0],
+        startLng: twinReveal.meCoords[1],
+        endLat: twinReveal.twinCoords[0],
+        endLng: twinReveal.twinCoords[1],
+        count: 0,
+      });
+    }
+    if (activeTourArc) {
+      out.push({
+        id: `tour-${activeTourArc.id}`,
+        kind: "tour",
+        startLat: activeTourArc.from_coords[0],
+        startLng: activeTourArc.from_coords[1],
+        endLat: activeTourArc.to_coords[0],
+        endLng: activeTourArc.to_coords[1],
+        count: activeTourArc.count,
+      });
+    }
     return out;
-  }, [arcs, userOrbits]);
+  }, [arcs, userOrbits, twinReveal, activeTourArc]);
 
-  /* ---- Where the camera starts ---- */
+  /* ---- Rings data: pin pulses + reveal beacons ---- */
+  const ringsData = useMemo<RingDatum[]>(() => {
+    if (reduced) return [];
+    const list: RingDatum[] = pins.map((p) => ({
+      lat: p.lat,
+      lng: p.lng,
+      kind: "pin",
+    }));
+    if (twinReveal?.meCoords) {
+      list.push({ lat: twinReveal.meCoords[0], lng: twinReveal.meCoords[1], kind: "me" });
+    }
+    if (twinReveal?.twinCoords) {
+      list.push({ lat: twinReveal.twinCoords[0], lng: twinReveal.twinCoords[1], kind: "twin" });
+    }
+    return list;
+  }, [reduced, pins, twinReveal]);
+
+  /* ---- Opening POV (fills ~80% of card height) ---- */
   const initialPov = useMemo<Pov>(() => {
     const first = userOrbits[0];
     if (first) {
       return {
         lat: first.user_coords[0],
         lng: first.user_coords[1],
-        altitude: 1.9,
+        altitude: 1.85,
       };
     }
     if (pins.length > 0) {
       const lat = pins.reduce((s, p) => s + p.lat, 0) / pins.length;
       const lng = pins.reduce((s, p) => s + p.lng, 0) / pins.length;
-      return { lat, lng, altitude: 1.9 };
+      return { lat, lng, altitude: 1.85 };
     }
-    return { lat: 20, lng: 78, altitude: 1.9 };
+    return { lat: 20, lng: 78, altitude: 1.85 };
   }, [userOrbits, pins]);
   const initialPovRef = useRef(initialPov);
   initialPovRef.current = initialPov;
 
-  /* ---- Measure the container ---- */
+  /* ---- Measure container ---- */
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
@@ -208,19 +268,19 @@ export default function TwinGlobeCanvas({
     return () => ro.disconnect();
   }, []);
 
-  /* ---- Globe material (passed as prop in react-globe.gl@2.38.0) ---- */
+  /* ---- Globe material ---- */
   const globeMaterial = useMemo(
     () =>
       new MeshPhongMaterial({
-        color: C.lavender,
-        emissive: C.lilac,
+        color: GLOBE_COLORS.lavender,
+        emissive: GLOBE_COLORS.lilac,
         emissiveIntensity: 0.1,
         shininess: 0.5,
       }),
     []
   );
 
-  /* ---- Globe ready: controls, camera ---- */
+  /* ---- Globe ready: controls ---- */
   const handleReady = useCallback(() => {
     const g = globeRef.current;
     if (!g) return;
@@ -230,15 +290,15 @@ export default function TwinGlobeCanvas({
     const c = g.controls() as Controls;
     c.enablePan = false;
     c.enableZoom = true;
-    c.minDistance = 160; // closest zoom
-    c.maxDistance = 480; // farthest zoom
+    c.minDistance = 160;
+    c.maxDistance = 480;
     c.rotateSpeed = 0.6;
     c.zoomSpeed = 0.7;
     c.autoRotateSpeed = 0.45;
-    c.autoRotate = !reducedRef.current;
+    c.autoRotate = false;
 
-    // Pause the idle spin while the user is dragging; resume after a pause
     const onStart = () => {
+      setTourIndex(null);
       c.autoRotate = false;
       if (resumeTimer.current) clearTimeout(resumeTimer.current);
     };
@@ -256,13 +316,193 @@ export default function TwinGlobeCanvas({
       c.removeEventListener("end", onEnd);
     };
 
-    g.pointOfView(initialPovRef.current, 0);
+    setGlobeReady(true);
   }, []);
 
-  // Respect a live change of the reduced-motion setting
+  /* ---- Step 1: Apply opening POV after globe is ready AND sized, before autoRotate ---- */
+  useEffect(() => {
+    if (!globeReady || !size || initialAppliedRef.current) return;
+    const g = globeRef.current;
+    if (!g) return;
+
+    const raf = requestAnimationFrame(() => {
+      g.pointOfView(initialPovRef.current, 0);
+      initialAppliedRef.current = true;
+      const c = g.controls() as Controls | undefined;
+      if (c) {
+        c.autoRotate = !reducedRef.current;
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [globeReady, size]);
+
+  /* ---- 4.1 Star-field (THREE.Points on radius ~900, 1200 desktop / 500 mobile) ---- */
+  const hasSize = Boolean(size);
+  const isNarrowScreen = (size?.w ?? 0) < 640;
+  useEffect(() => {
+    if (!globeReady || !hasSize) return;
+    const g = globeRef.current;
+    if (!g) return;
+
+    const scene = g.scene();
+    const starCount = isNarrowScreen ? 500 : 1200;
+    const positions = new Float32Array(starCount * 3);
+    const colors = new Float32Array(starCount * 3);
+    const tints = [
+      [1, 0.97, 0.94], // cream/white
+      [0.8, 0.75, 1],  // lilac
+      [1, 0.82, 0.25], // sun
+    ];
+
+    for (let i = 0; i < starCount; i++) {
+      const u = Math.random();
+      const v = Math.random();
+      const theta = 2 * Math.PI * u;
+      const phi = Math.acos(2 * v - 1);
+      const r = 880 + Math.random() * 60;
+      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i * 3 + 1] = r * Math.cos(phi);
+      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+      const t = tints[i % tints.length]!;
+      colors[i * 3] = t[0];
+      colors[i * 3 + 1] = t[1];
+      colors[i * 3 + 2] = t[2];
+    }
+
+    const geom = new BufferGeometry();
+    geom.setAttribute("position", new BufferAttribute(positions, 3));
+    geom.setAttribute("color", new BufferAttribute(colors, 3));
+
+    const mat = new PointsMaterial({
+      size: 2.2,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.85,
+      sizeAttenuation: true,
+    });
+
+    const stars = new Points(geom, mat);
+    scene.add(stars);
+
+    let rafId = 0;
+    const animate = (time: number) => {
+      if (!document.hidden && !reducedRef.current) {
+        mat.opacity = 0.72 + 0.18 * Math.sin(time * 0.0014);
+        stars.rotation.y = time * 0.000015;
+      }
+      rafId = requestAnimationFrame(animate);
+    };
+    if (!reducedRef.current) {
+      rafId = requestAnimationFrame(animate);
+    }
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      scene.remove(stars);
+      geom.dispose();
+      mat.dispose();
+    };
+  }, [globeReady, hasSize, isNarrowScreen]);
+
+  /* ---- 4.2 Day & Night real-time subsolar directional lighting (night >= 60% readable) ---- */
+  useEffect(() => {
+    if (!globeReady) return;
+    const g = globeRef.current;
+    if (!g) return;
+
+    const scene = g.scene();
+    const ambient = new AmbientLight(0xffffff, 0.75);
+    const sunLight = new DirectionalLight(0xfff8f0, 0.45);
+    scene.add(ambient);
+    scene.add(sunLight);
+
+    const updateSun = () => {
+      if (document.hidden) return;
+      const sun = subsolarPoint(new Date());
+      const [x, y, z] = latLngToVec3(sun.lat, sun.lng, 400);
+      sunLight.position.set(x, y, z);
+    };
+    updateSun();
+
+    const timer = setInterval(updateSun, 60_000);
+    return () => {
+      clearInterval(timer);
+      scene.remove(ambient);
+      scene.remove(sunLight);
+    };
+  }, [globeReady]);
+
+  /* ---- 4.6 Twin Reveal one-shot camera fly ---- */
+  useEffect(() => {
+    if (twinReveal) setShowRevealCard(true);
+    if (!globeReady || !twinReveal || revealPlayedRef.current) return;
+    revealPlayedRef.current = true;
+
+    const g = globeRef.current;
+    if (!g || !twinReveal.meCoords || !twinReveal.twinCoords) return;
+
+    if (!reducedRef.current) {
+      g.pointOfView(
+        { lat: twinReveal.meCoords[0], lng: twinReveal.meCoords[1], altitude: 1.9 },
+        0
+      );
+      const t = setTimeout(() => {
+        g.pointOfView(
+          { lat: twinReveal.twinCoords![0], lng: twinReveal.twinCoords![1], altitude: 1.65 },
+          2000
+        );
+      }, 250);
+      return () => clearTimeout(t);
+    }
+  }, [globeReady, twinReveal]);
+
+  /* ---- 4.7 Cinematic Replay Tour ---- */
+  useEffect(() => {
+    if (replayToken === undefined || replayToken === prevReplayTokenRef.current) {
+      return;
+    }
+    prevReplayTokenRef.current = replayToken;
+    if (!globeReady || tourArcs.length === 0) return;
+
+    let cancelled = false;
+    let idx = 0;
+
+    const runStep = () => {
+      if (cancelled) return;
+      if (idx >= tourArcs.length) {
+        setTourIndex(null);
+        if (!reducedRef.current) {
+          globeRef.current?.pointOfView(initialPovRef.current, 900);
+        }
+        return;
+      }
+
+      const arc = tourArcs[idx]!;
+      setTourIndex(idx);
+
+      if (!reducedRef.current) {
+        const midLat = (arc.from_coords[0] + arc.to_coords[0]) / 2;
+        const midLng = (arc.from_coords[1] + arc.to_coords[1]) / 2;
+        const km = distanceKm(arc.from_coords, arc.to_coords);
+        const altitude = clamp(1.5 + km / 12000, 1.6, 2.4);
+        globeRef.current?.pointOfView({ lat: midLat, lng: midLng, altitude }, 700);
+      }
+
+      idx += 1;
+      setTimeout(runStep, 1600);
+    };
+
+    runStep();
+    return () => {
+      cancelled = true;
+    };
+  }, [replayToken, globeReady, tourArcs]);
+
+  // Respect live change of reduced-motion
   useEffect(() => {
     const c = globeRef.current?.controls() as Controls | undefined;
-    if (c) c.autoRotate = !reduced;
+    if (c && initialAppliedRef.current) c.autoRotate = !reduced;
   }, [reduced]);
 
   // Cleanup on unmount
@@ -275,7 +515,8 @@ export default function TwinGlobeCanvas({
   );
 
   /* ---- Camera actions ---- */
-  const flyTo = useCallback((pin: PinDatum) => {
+  const flyTo = useCallback((pin: AggregatedPin) => {
+    setTourIndex(null);
     setActivePin((cur) => (cur === pin.name ? null : pin.name));
     globeRef.current?.pointOfView(
       { lat: pin.lat, lng: pin.lng, altitude: 1.5 },
@@ -284,6 +525,7 @@ export default function TwinGlobeCanvas({
   }, []);
 
   const zoom = useCallback((factor: number) => {
+    setTourIndex(null);
     const g = globeRef.current;
     if (!g) return;
     const p = g.pointOfView();
@@ -298,30 +540,74 @@ export default function TwinGlobeCanvas({
   }, []);
 
   const reset = useCallback(() => {
+    setTourIndex(null);
     setActivePin(null);
     globeRef.current?.pointOfView(initialPovRef.current, 800);
   }, []);
 
   /* ---- Accessors ---- */
-  const arcColor = useCallback((d: object): string | string[] => {
-    switch ((d as ArcDatum).kind) {
-      case "orbit":
-        return C.violet;
-      case "orbitGlow":
-        return "rgba(108,76,241,0.28)";
-      default:
-        return ["rgba(20,18,58,0.8)", "rgba(61,219,176,0.95)"];
-    }
-  }, []);
+  const arcColor = useCallback(
+    (d: object): string | string[] => {
+      switch ((d as ArcDatum).kind) {
+        case "orbit":
+          return skin.accent;
+        case "orbitGlow":
+          return skin.accentGlow;
+        case "reveal":
+          return [GLOBE_COLORS.sun, GLOBE_COLORS.coral];
+        case "tour":
+          return GLOBE_COLORS.sun;
+        case "twinBase":
+          return "rgba(238,234,254,0.22)";
+        default:
+          return [GLOBE_COLORS.lavender, skin.accent];
+      }
+    },
+    [skin]
+  );
 
   const arcStroke = useCallback((d: object): number => {
     const a = d as ArcDatum;
     if (a.kind === "orbit") return 0.9;
     if (a.kind === "orbitGlow") return 2.2;
-    return clamp(0.25 + 0.12 * Math.log10(Math.max(a.count, 20)), 0.3, 0.7);
+    if (a.kind === "reveal" || a.kind === "tour") return 1.4;
+    if (a.kind === "twinBase") return 0.25;
+    return clamp(0.35 + 0.12 * Math.log10(Math.max(a.count, 20)), 0.4, 0.85);
   }, []);
 
-  const isTwin = (d: object) => (d as ArcDatum).kind === "twin";
+  const createLabelElement = useCallback(
+    (d: object) => {
+      const pin = d as AggregatedPin;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.style.background = GLOBE_COLORS.cream;
+      btn.style.color = GLOBE_COLORS.ink;
+      btn.style.border = `2px solid ${GLOBE_COLORS.ink}`;
+      btn.style.borderRadius = "10px";
+      btn.style.padding = "2px 7px";
+      btn.style.fontWeight = "800";
+      btn.style.fontSize = "11px";
+      btn.style.whiteSpace = "nowrap";
+      btn.style.boxShadow = `2px 2px 0 ${GLOBE_COLORS.ink}`;
+      btn.style.cursor = "pointer";
+      btn.style.transition = "opacity 150ms ease";
+      btn.textContent = `${pin.name} · ${pin.count}`;
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        flyTo(pin);
+      };
+      return btn;
+    },
+    [flyTo]
+  );
+
+  const revealDistance =
+    twinReveal?.meCoords && twinReveal?.twinCoords
+      ? distanceKm(twinReveal.meCoords, twinReveal.twinCoords)
+      : null;
+  const revealTime = twinReveal?.twinCoords
+    ? approxLocalTime(new Date(), twinReveal.twinCoords[1])
+    : null;
 
   return (
     <div
@@ -339,15 +625,15 @@ export default function TwinGlobeCanvas({
           globeMaterial={globeMaterial}
           /* Atmosphere */
           showAtmosphere
-          atmosphereColor={C.violet}
+          atmosphereColor={skin.accent}
           atmosphereAltitude={0.2}
           /* Land as filled polygons */
           polygonsData={LAND}
-          polygonCapColor={() => "#CDBFFF"}
-          polygonSideColor={() => "rgba(108,76,241,0.35)"}
-          polygonStrokeColor={() => "#14123A"}
+          polygonCapColor={() => skin.landCap}
+          polygonSideColor={() => skin.landSide}
+          polygonStrokeColor={() => GLOBE_COLORS.ink}
           polygonAltitude={0.012}
-          /* Twin arcs + your orbits */
+          /* Twin arcs + comets + orbits + reveal + tour */
           arcsData={arcData}
           arcStartLat="startLat"
           arcStartLng="startLng"
@@ -356,39 +642,107 @@ export default function TwinGlobeCanvas({
           arcColor={arcColor}
           arcStroke={arcStroke}
           arcAltitudeAutoScale={0.45}
-          arcDashLength={(d) => (isTwin(d) ? 0.4 : 1)}
-          arcDashGap={(d) => (isTwin(d) ? 0.2 : 0)}
-          arcDashAnimateTime={(d) => (isTwin(d) && !reduced ? 3500 : 0)}
+          arcDashLength={(d) => {
+            const k = (d as ArcDatum).kind;
+            if (k === "twin" && !reduced) return 0.18;
+            if (k === "orbit" && !reduced) return 0.7;
+            return 1;
+          }}
+          arcDashGap={(d) => {
+            const k = (d as ArcDatum).kind;
+            if (k === "twin" && !reduced) return 0.82;
+            if (k === "orbit" && !reduced) return 0.3;
+            return 0;
+          }}
+          arcDashAnimateTime={(d) => {
+            if (reduced) return 0;
+            const k = (d as ArcDatum).kind;
+            if (k === "twin") return 2800;
+            if (k === "orbit") return 5000;
+            return 0;
+          }}
           arcsTransitionDuration={600}
           /* Region pins */
           pointsData={pins}
           pointLat="lat"
           pointLng="lng"
-          pointColor={() => C.coral}
-          pointAltitude={0.012}
-          pointRadius={(d) => ((d as PinDatum).name === activePin ? 0.8 : 0.55)}
+          pointColor={() => GLOBE_COLORS.coral}
+          pointAltitude={0.014}
+          pointRadius={(d) => ((d as AggregatedPin).name === activePin ? 0.8 : 0.55)}
           pointResolution={16}
           pointLabel={(d) =>
-            `<div style="background:${C.cream};color:${C.ink};border:2px solid ${C.ink};border-radius:10px;padding:3px 8px;font-weight:800;font-size:12px">${escapeHtml(
-              (d as PinDatum).name
+            `<div style="background:${GLOBE_COLORS.cream};color:${GLOBE_COLORS.ink};border:2px solid ${GLOBE_COLORS.ink};border-radius:10px;padding:3px 8px;font-weight:800;font-size:12px">${escapeHtml(
+              `${(d as AggregatedPin).name} (${(d as AggregatedPin).count})`
             )}</div>`
           }
-          onPointClick={(d) => flyTo(d as PinDatum)}
-          /* Pulse rings under each pin */
-          ringsData={reduced ? [] : pins}
+          onPointClick={(d) => flyTo(d as AggregatedPin)}
+          /* Top-12 floating sticker labels (hidden on far side) */
+          htmlElementsData={labeledPins}
+          htmlLat="lat"
+          htmlLng="lng"
+          htmlAltitude={0.03}
+          htmlElement={createLabelElement}
+          htmlElementVisibilityModifier={(el, isVisible) => {
+            el.style.opacity = isVisible ? "1" : "0";
+            el.style.pointerEvents = isVisible ? "auto" : "none";
+          }}
+          /* Pulse rings under pins & reveal beacons */
+          ringsData={ringsData}
           ringLat="lat"
           ringLng="lng"
-          ringColor={() => (t: number) => `rgba(108,76,241,${1 - t})`}
-          ringMaxRadius={4}
+          ringColor={(d: object) => (t: number) => {
+            const kind = (d as RingDatum).kind;
+            if (kind === "twin") return `rgba(255,107,94,${1 - t})`;
+            if (kind === "me") return `rgba(108,76,241,${1 - t})`;
+            return skin.accentGlow.replace(/[\d.]+\)$/, `${1 - t})`);
+          }}
+          ringMaxRadius={(d) => ((d as RingDatum).kind === "pin" ? 4 : 6)}
           ringPropagationSpeed={1.4}
           ringRepeatPeriod={1800}
         />
       )}
 
-      {/* Selected pin tooltip (same as before) */}
+      {/* Selected pin tooltip */}
       {activePin && (
         <div className="absolute bottom-3 left-3 bg-paper px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold text-ink">
           📍 {activePin}
+        </div>
+      )}
+
+      {/* Cinematic tour stop chip */}
+      {activeTourArc && (
+        <div className="absolute top-12 left-1/2 -translate-x-1/2 bg-paper px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold text-ink whitespace-nowrap">
+          {activeTourArc.from_region} and {activeTourArc.to_region}, {activeTourArc.count} twins
+        </div>
+      )}
+
+      {/* Twin Reveal sticker card */}
+      {twinReveal && showRevealCard && (
+        <div className="absolute bottom-3 left-3 right-16 sm:right-auto sm:max-w-xs bg-paper p-3 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display text-ink space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-extrabold">
+              {twinReveal.alias} &middot; {Math.round(twinReveal.similarity * 100)}%
+            </span>
+            <button
+              type="button"
+              aria-label="Close twin reveal card"
+              onClick={() => setShowRevealCard(false)}
+              className="min-w-[28px] min-h-[28px] rounded border border-ink bg-cream font-extrabold leading-none"
+            >
+              ×
+            </button>
+          </div>
+          {twinReveal.twinCoords ? (
+            <p className="text-[11px] font-body text-muted">
+              {twinReveal.twinRegion}
+              {revealDistance !== null ? ` · ${revealDistance.toLocaleString()} km` : ""}
+              {revealTime ? ` · ${revealTime}` : ""}
+            </p>
+          ) : (
+            <p className="text-[11px] font-body text-muted">
+              Location hidden for privacy
+            </p>
+          )}
         </div>
       )}
 
@@ -429,4 +783,3 @@ export default function TwinGlobeCanvas({
     </div>
   );
 }
-

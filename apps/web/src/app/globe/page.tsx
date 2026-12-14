@@ -109,6 +109,7 @@ export default function TwinGlobePage() {
         <TwinGlobeMap
           arcs={data?.arcs || []}
           userOrbits={data?.user_orbits || []}
+          lane={selectedLane}
         />
 
         {/* Status Callout */}

@@ -5,18 +5,36 @@ import dynamic from "next/dynamic";
 import type { GlobeArc, UserOrbitLine } from "@oddly/api-client";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
-// The OLD flat SVG map, saved under this name as a fallback (see notes).
 import { TwinGlobeMapFlat } from "./TwinGlobeMapFlat";
+import { GLOBE_COLORS } from "./globePalette";
+import {
+  DEMO_ARCS,
+  DEMO_TWIN_REVEAL,
+  DEMO_USER_ORBITS,
+} from "./globeDemoData";
 
 function cn(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));
+}
+
+export interface TwinRevealData {
+  alias: string;
+  similarity: number; // 0..1
+  twinRegion: string | null;
+  twinCoords: [number, number] | null;
+  meCoords: [number, number] | null;
 }
 
 export interface TwinGlobeMapProps {
   arcs: GlobeArc[];
   userOrbits?: UserOrbitLine[];
   className?: string;
+  lane?: string;
+  replayToken?: number;
+  twinReveal?: TwinRevealData;
 }
+
+const IS_DEMO_MODE = process.env.NEXT_PUBLIC_GLOBE_DEMO === "1";
 
 /* three.js is heavy: load it only on the globe page, only in the browser. */
 const TwinGlobeCanvas = dynamic(() => import("./TwinGlobeCanvas"), {
@@ -48,16 +66,25 @@ export function TwinGlobeMap({
   arcs,
   userOrbits = [],
   className,
+  lane,
+  replayToken,
+  twinReveal,
 }: TwinGlobeMapProps) {
   const [webgl, setWebgl] = useState<boolean | null>(null);
   useEffect(() => setWebgl(hasWebGL()), []);
+
+  const effectiveArcs = IS_DEMO_MODE && arcs.length === 0 ? DEMO_ARCS : arcs;
+  const effectiveOrbits =
+    IS_DEMO_MODE && userOrbits.length === 0 ? DEMO_USER_ORBITS : userOrbits;
+  const effectiveReveal =
+    IS_DEMO_MODE && !twinReveal ? DEMO_TWIN_REVEAL : twinReveal;
 
   // Very old devices / blocked WebGL: show the previous flat map instead.
   if (webgl === false) {
     return (
       <TwinGlobeMapFlat
-        arcs={arcs}
-        userOrbits={userOrbits}
+        arcs={effectiveArcs}
+        userOrbits={effectiveOrbits}
         className={className}
       />
     );
@@ -72,16 +99,26 @@ export function TwinGlobeMap({
         className
       )}
       style={{
-        background:
-          "radial-gradient(ellipse at 50% 38%, #FFFFFF 0%, #FFF8F0 45%, #EEEAFE 100%)",
+        background: `radial-gradient(ellipse at 50% 45%, ${GLOBE_COLORS.spaceEdge} 0%, ${GLOBE_COLORS.spaceDeep} 78%)`,
       }}
     >
+      {IS_DEMO_MODE && (
+        <div className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border-[2px] border-ink bg-[#FFD23F] px-2.5 py-1 text-[10px] font-display font-extrabold text-ink shadow-sticker">
+          DEMO DATA, not real players
+        </div>
+      )}
+
       {webgl === null ? (
         <GlobeSkeleton />
       ) : (
-        <TwinGlobeCanvas arcs={arcs} userOrbits={userOrbits} />
+        <TwinGlobeCanvas
+          arcs={effectiveArcs}
+          userOrbits={effectiveOrbits}
+          lane={lane}
+          replayToken={replayToken}
+          twinReveal={effectiveReveal}
+        />
       )}
     </div>
   );
 }
-
