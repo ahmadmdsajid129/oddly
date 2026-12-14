@@ -585,6 +585,7 @@ export interface GlobeArc {
   to_region: string;
   to_coords: [number, number];
   count: number;
+  kind?: "twin" | "super_twin" | "anti_twin";
 }
 
 export interface UserOrbitLine {
@@ -592,6 +593,21 @@ export interface UserOrbitLine {
   partner_region: string;
   partner_coords: [number, number];
   user_coords: [number, number];
+  is_keep?: boolean;
+}
+
+export interface GlobeRegionHeat {
+  region: string;
+  coords: [number, number];
+  count: number;
+}
+
+export interface GlobeTwinReveal {
+  alias: string;
+  similarity: number;
+  twin_region: string | null;
+  twin_coords: [number, number] | null;
+  me_coords: [number, number] | null;
 }
 
 export interface GlobeResponse {
@@ -601,6 +617,12 @@ export interface GlobeResponse {
   arcs: GlobeArc[];
   user_orbits: UserOrbitLine[];
   live_count: number;
+  twins_formed_count?: number | null;
+  twins_formed_window?: "today" | "yesterday";
+  region_heat?: GlobeRegionHeat[];
+  super_twin_arcs?: GlobeArc[];
+  anti_twin_arc?: GlobeArc | null;
+  twin_reveal?: GlobeTwinReveal | null;
 }
 
 export interface SessionResponse {
