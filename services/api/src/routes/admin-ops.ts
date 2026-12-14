@@ -14,7 +14,16 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
 import { DegradationManager } from "../resilience/degradation.js";
-import { getRedisClient, getTwinDay, importDropSchedule, RedisKeys, type DropScheduleInput, type Prisma } from "@oddly/shared";
+import {
+  findForbiddenTopicInText,
+  getRedisClient,
+  getTwinDay,
+  importDropSchedule,
+  isForbiddenTag,
+  RedisKeys,
+  type DropScheduleInput,
+  type Prisma,
+} from "@oddly/shared";
 
 const ALLOWED_ADMIN_ROLES = new Set(["owner", "admin", "approver", "editor", "moderator"]);
 
@@ -1357,6 +1366,327 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
           created_at: l.created_at.toISOString(),
         })),
       });
+    }
+  );
+
+  // P11.15 & P11.16: Command Center Tiles & Live Ops (k >= 20 coarse map + funnel)
+  app.get(
+    "/v1/admin/ops/command-center",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Command Center tiles and Live Ops funnel with k>=20 coarse region aggregation",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const todayStr = getTwinDay(new Date());
+      const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
+
+      const [
+        submissionsToday,
+        matchesToday,
+        mutualMatchesToday,
+        activeOrbits,
+        chatReadyOrbits,
+        openReports,
+        keepsToday,
+        regionGroups,
+      ] = await Promise.all([
+        prisma.submission.count({ where: { drop_date: todayDate } }),
+        prisma.match.count({ where: { drop_date: todayDate, is_provisional: false } }),
+        prisma.match.count({ where: { drop_date: todayDate, is_provisional: false, is_mutual: true } }),
+        prisma.orbit.count({ where: { status: "active" } }),
+        prisma.orbit.count({ where: { status: "active", chat_state: "chat_ready" } }),
+        prisma.report.count(),
+        prisma.twinKeep.count({ where: { drop_date: todayDate } }),
+        prisma.player.groupBy({
+          by: ["region"],
+          _count: { id: true },
+        }),
+      ]);
+
+      let otherCount = 0;
+      const coarseRegions: Array<{ region: string; count: number }> = [];
+      for (const g of regionGroups) {
+        if (g._count.id >= 20) {
+          coarseRegions.push({ region: g.region, count: g._count.id });
+        } else {
+          otherCount += g._count.id;
+        }
+      }
+      if (otherCount >= 20) {
+        coarseRegions.push({ region: "Other", count: otherCount });
+      }
+
+      return reply.status(200).send({
+        ok: true,
+        as_of: new Date().toISOString(),
+        stale: false,
+        tiles: {
+          players_today: submissionsToday,
+          submissions_today: submissionsToday,
+          final_matches_today: matchesToday,
+          mutual_rate: matchesToday > 0 ? Number((mutualMatchesToday / matchesToday).toFixed(3)) : 0,
+          active_orbits: activeOrbits,
+          chat_ready_orbits: chatReadyOrbits,
+          reports_open: openReports,
+        },
+        live_ops: {
+          low_live_mode: submissionsToday < 20,
+          coarse_regions: coarseRegions,
+          funnel: {
+            submissions: submissionsToday,
+            matched: matchesToday,
+            kept: keepsToday,
+            orbit_active: activeOrbits,
+            chat_ready: chatReadyOrbits,
+          },
+        },
+      });
+    }
+  );
+
+  // P11.19: 8 Automated Question Bank Checks for a Drop
+  app.post<{ Params: { id: string } }>(
+    "/v1/admin/ops/drops/:id/checks",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Run all 8 automated question-bank & two-person checks on a Drop",
+        params: z.object({ id: z.string().min(1) }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const drop = await prisma.drop.findUnique({
+        where: { id: req.params.id },
+        include: {
+          lane: true,
+          questions: { include: { answerOptions: true }, orderBy: { position: "asc" } },
+        },
+      });
+      if (!drop) {
+        return reply.status(404).send({ ok: false, error: "NOT_FOUND", message: "Drop not found" });
+      }
+
+      const qs = drop.questions;
+      const laneSlug = drop.lane?.slug ?? "everyday";
+      const has5 = qs.length === 5 && qs.every((q, i) => q.position === i + 1);
+      const validFormats = qs.every((q) =>
+        ["pick1", "pick2of6", "rank3", "slider7", "scene", "text", "number", "colour", "word"].includes(
+          q.format || q.type
+        )
+      );
+      const validOptions = qs.every((q) => {
+        const fmt = q.format || q.type;
+        const cnt = q.answerOptions.length;
+        if (fmt === "pick2of6") return cnt >= 6;
+        if (fmt === "rank3") return cnt >= 3;
+        if (fmt === "pick1" || fmt === "scene") return cnt >= 2;
+        return true;
+      });
+      const validPrompts = qs.every((q) => {
+        const p = String(((q.payload ?? {}) as Record<string, unknown>).prompt ?? "");
+        return p.trim().length >= 3;
+      });
+      const cleanTopics = qs.every((q) => {
+        const p = String(((q.payload ?? {}) as Record<string, unknown>).prompt ?? "");
+        if (findForbiddenTopicInText(p)) return false;
+        if (q.answerOptions.some((o) => Boolean(findForbiddenTopicInText(o.label)))) return false;
+        const tags = Array.isArray(q.subject_tags) ? (q.subject_tags as string[]) : [];
+        return tags.every((t) => !isForbiddenTag(String(t)));
+      });
+      const memeIsolation = qs.every(
+        (q) => q.render_variant !== "meme" || laneSlug === "memes"
+      );
+      const telepathyEligible = qs.some((q) =>
+        ["pick1", "pick2of6", "rank3", "text"].includes(q.format || q.type)
+      );
+      const approvalLog = await prisma.auditLog.findFirst({
+        where: { action: "approve_drop", target_type: "drop", target_id: drop.id },
+      });
+
+      const checks = [
+        { id: 1, name: "five_questions_ordered", passed: has5 },
+        { id: 2, name: "valid_formats", passed: validFormats },
+        { id: 3, name: "option_count_bounds", passed: validOptions },
+        { id: 4, name: "non_empty_prompts", passed: validPrompts },
+        { id: 5, name: "forbidden_topics_clean", passed: cleanTopics },
+        { id: 6, name: "memes_lane_isolation", passed: memeIsolation },
+        { id: 7, name: "telepathy_eligible_question", passed: telepathyEligible },
+        { id: 8, name: "two_person_approved", passed: Boolean(approvalLog) },
+      ];
+
+      return reply.status(200).send({
+        ok: true,
+        drop_id: drop.id,
+        all_passed: checks.every((c) => c.passed),
+        checks,
+      });
+    }
+  );
+
+  // P11.20: Announcements, Busy & Maintenance Toggles
+  app.get(
+    "/v1/admin/ops/comms",
+    { schema: { tags: ["Admin"], summary: "Read announcement, busy banner, and maintenance flags" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const rows = await prisma.appConfig.findMany({
+        where: { key: { in: ["comms.announcement", "comms.busy_banner", "comms.maintenance_mode"] } },
+      });
+      const map = new Map(rows.map((r) => [r.key, r.value]));
+      return reply.status(200).send({
+        ok: true,
+        announcement: String(map.get("comms.announcement") ?? ""),
+        busy_banner: map.get("comms.busy_banner") === true,
+        maintenance_mode: map.get("comms.maintenance_mode") === true,
+      });
+    }
+  );
+
+  app.post<{
+    Body: { announcement?: string; busy_banner?: boolean; maintenance_mode?: boolean; reason: string };
+  }>(
+    "/v1/admin/ops/comms",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Update announcement, busy banner, and maintenance mode with AuditLog",
+        body: z.object({
+          announcement: z.string().max(280).optional(),
+          busy_banner: z.boolean().optional(),
+          maintenance_mode: z.boolean().optional(),
+          reason: z.string().min(3).max(280),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const updates: Array<Promise<unknown>> = [];
+      if (req.body.announcement !== undefined) {
+        updates.push(
+          prisma.appConfig.upsert({
+            where: { key: "comms.announcement" },
+            update: { value: req.body.announcement },
+            create: { key: "comms.announcement", value: req.body.announcement },
+          })
+        );
+      }
+      if (req.body.busy_banner !== undefined) {
+        updates.push(
+          prisma.appConfig.upsert({
+            where: { key: "comms.busy_banner" },
+            update: { value: req.body.busy_banner },
+            create: { key: "comms.busy_banner", value: req.body.busy_banner },
+          })
+        );
+      }
+      if (req.body.maintenance_mode !== undefined) {
+        updates.push(
+          prisma.appConfig.upsert({
+            where: { key: "comms.maintenance_mode" },
+            update: { value: req.body.maintenance_mode },
+            create: { key: "comms.maintenance_mode", value: req.body.maintenance_mode },
+          })
+        );
+      }
+      await Promise.all(updates);
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "comms_update",
+          target_type: "system",
+          target_id: "comms",
+          actor,
+          after_data: req.body as Prisma.InputJsonValue,
+        },
+      });
+
+      return reply.status(200).send({ ok: true, audit_id: audit.id });
+    }
+  );
+
+  // P11.23: Matching Ops, Twin Globe Mode, Orbit Stats/Sever, Telepathy & Anti-Twin Panel
+  app.get(
+    "/v1/admin/ops/matching",
+    { schema: { tags: ["Admin"], summary: "Matching ops, Globe mode, Orbit stats, Telepathy & Anti-twin" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const [activeOrbits, endedOrbits, chatReadyOrbits, globeCfg, telepathyGuesses] = await Promise.all([
+        prisma.orbit.findMany({ where: { status: "active" }, take: 25, orderBy: { created_at: "desc" } }),
+        prisma.orbit.count({ where: { status: "ended" } }),
+        prisma.orbit.count({ where: { status: "active", chat_state: "chat_ready" } }),
+        prisma.appConfig.findUnique({ where: { key: "globe.replay_only" } }),
+        prisma.telepathyGuess.count(),
+      ]);
+
+      return reply.status(200).send({
+        ok: true,
+        globe_replay_only: globeCfg?.value !== false,
+        orbit_stats: {
+          active: activeOrbits.length,
+          ended: endedOrbits,
+          chat_ready: chatReadyOrbits,
+        },
+        telepathy_guesses_total: telepathyGuesses,
+        active_orbits: activeOrbits.map((o) => ({
+          id: o.id,
+          lane_id: o.lane_id,
+          chat_state: o.chat_state,
+          co_streak_current: o.co_streak_current,
+        })),
+      });
+    }
+  );
+
+  app.post<{ Params: { id: string }; Body: { reason: string } }>(
+    "/v1/admin/ops/orbits/:id/sever",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Admin sever active Orbit with AuditLog",
+        params: z.object({ id: z.string().min(1) }),
+        body: z.object({ reason: z.string().min(3).max(280) }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const orbit = await prisma.orbit.findUnique({ where: { id: req.params.id } });
+      if (!orbit) {
+        return reply.status(404).send({ ok: false, error: "NOT_FOUND", message: "Orbit not found" });
+      }
+
+      await prisma.orbit.update({
+        where: { id: orbit.id },
+        data: { status: "ended", ended_by: actor, ended_on: new Date() },
+      });
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "admin_sever_orbit",
+          target_type: "orbit",
+          target_id: orbit.id,
+          actor,
+          before_data: { status: orbit.status },
+          after_data: { status: "ended", reason: req.body.reason },
+        },
+      });
+
+      return reply.status(200).send({ ok: true, orbit_id: orbit.id, audit_id: audit.id });
     }
   );
 };

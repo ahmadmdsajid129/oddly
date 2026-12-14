@@ -178,6 +178,12 @@ export default function MissionControlHome() {
               >
                 Reports SLA &amp; DPDP →
               </Link>
+              <Link
+                href="/ops"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-mint text-ink text-xs font-bold flex items-center"
+              >
+                Command Center &amp; Matching Ops →
+              </Link>
             </div>
           </div>
         )}
