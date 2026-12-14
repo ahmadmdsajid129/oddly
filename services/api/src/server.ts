@@ -57,6 +57,13 @@ import { adminL9L10Routes } from "./routes/admin-l9-l10.js";
 import { adminOpsRoutes } from "./routes/admin-ops.js";
 import { DegradationManager } from "./resilience/degradation.js";
 import { registerMetrics } from "./metrics.js";
+import {
+  initSentry,
+  captureExceptionSafe,
+  scrubStringPii,
+  createTraceContext,
+  formatTraceparent,
+} from "@oddly/shared";
 
 export interface ServerOptions {
   logger?: boolean;
@@ -79,6 +86,19 @@ export async function buildServer(
     trustProxy: true,
     logger: opts.logger ?? {
       level: process.env.LOG_LEVEL || "info",
+      redact: {
+        paths: [
+          "req.headers.authorization",
+          "req.headers.cookie",
+          "req.headers['x-admin-secret']",
+          "*.email",
+          "*.raw_text",
+          "*.push_token_enc",
+          "*.password",
+          "*.token",
+        ],
+        censor: "[REDACTED]",
+      },
       transport:
         process.env.NODE_ENV === "development"
           ? {
@@ -144,9 +164,27 @@ export async function buildServer(
     });
   }
 
-  // 3. Security headers (Helmet)
+  // 3. Security headers (Helmet: strict CSP, HSTS, Referrer-Policy)
   await app.register(helmet, {
-    contentSecurityPolicy: process.env.NODE_ENV === "production",
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", "data:", "blob:"],
+        connectSrc: ["'self'", "https://app.posthog.com", "https://*.ingest.sentry.io"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+    },
+    hsts: {
+      maxAge: 31536000,
+      includeSubDomains: true,
+      preload: true,
+    },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
   });
 
   // 4. CORS
@@ -171,7 +209,24 @@ export async function buildServer(
   // 5. Secure signed cookies
   await app.register(cookie, {
     secret: process.env.COOKIE_SECRET || "oddly_dev_cookie_secret_at_least_32_chars!",
-    parseOptions: {},
+    parseOptions: {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+    },
+  });
+
+  // 5.5. Sentry & OpenTelemetry W3C traceparent propagation (P12.03, P12.09)
+  initSentry({
+    service: "api",
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.NODE_ENV || "development",
+  });
+
+  app.addHook("onRequest", async (req, reply) => {
+    const traceCtx = createTraceContext(req.headers["traceparent"] as string | undefined);
+    reply.header("traceparent", formatTraceparent(traceCtx));
+    reply.header("x-trace-id", traceCtx.traceId);
   });
 
   // 6. Redis-backed rate limiting (R1.4: deviceId + IP)
@@ -366,13 +421,19 @@ export async function buildServer(
     }
 
     request.log.error(error);
-    reply.status(error.statusCode || 500).send({
+    void captureExceptionSafe(error, {
+      route: request.routeOptions?.url ?? request.url,
+      method: request.method,
+    });
+    const safeStatus = error.statusCode || 500;
+    const safeMessage =
+      process.env.NODE_ENV === "production" || safeStatus >= 500
+        ? "An unexpected error occurred"
+        : scrubStringPii(error.message || "Request failed");
+    reply.status(safeStatus).send({
       ok: false,
       error: error.name || "INTERNAL_SERVER_ERROR",
-      message:
-        process.env.NODE_ENV === "production"
-          ? "An unexpected error occurred"
-          : error.message,
+      message: safeMessage,
     });
   });
 

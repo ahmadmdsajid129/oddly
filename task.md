@@ -15,23 +15,23 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 89%`                                                       |
-| **Current Active Stage**        | **Phase 11 COMPLETE (50/50 done; D3 cloud deploy & D4/D5 live cohorts pending)** |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 91%`                                                       |
+| **Current Active Stage**        | **Phase 12 COMPLETE (11/11 done; ready for Phase 13 QA & Load Tests)**           |
 | **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 408 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 418 tasks                                                                        |
 | **In Progress (`IN PROGRESS`)** | 4 tasks (`[~]`)                                                                  |
 | **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 60 tasks not done (48 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)       |
+| **Pending (`TODO`)**            | 50 tasks not done (38 `[ ]` TODO + 4 `[~]` IN PROGRESS + 8 `[-]` roadmap)       |
 
 <!-- Dashboard checkbox counts verified 2026-12-14:
 Command:
 (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
 Output:
-408
+418
 4
-48
+38
 8
-Active total = 408 + 4 + 48 = 460 (408/460 = 88.7%). Roadmap (Phase R = 8) excluded from completion %.
+Active total = 418 + 4 + 38 = 460 (418/460 = 90.9%). Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -105,7 +105,7 @@ Active total = 408 + 4 + 48 = 460 (408/460 = 88.7%). Roadmap (Phase R = 8) exclu
 | **Phase D5** | Public Beta (Gate G1, 1,000 Players)         | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 2              | Stage D5              |
 | **Phase R**  | Roadmap (Not Scheduled)                      | Low      | ⏸️ ROADMAP   | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 8 (roadmap)    | Post-v1 design stages |
 | **Phase 11** | Admin Panel ("Mission Control")             | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 50 / 50            | Stage 11 (Addenda A+B+C)|
-| **Phase 12** | Observability, Telemetry & Security         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 9%` | 1 / 11             | Stage 12 & Stage R2   |
+| **Phase 12** | Observability, Telemetry & Security         | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 11 / 11            | Stage 12 & Stage R2   |
 | **Phase 13** | End-to-End QA, Load Tests & Audits          | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 12             | Stage 13              |
 | **Phase 14** | Cloud Deployment & Infrastructure           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 11             | Stage 14              |
 | **Phase 15** | Beta Launch & Go/No-Go Decision Gates       | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage 15              |
@@ -924,21 +924,21 @@ _Status: PARTIAL (40/50 done, 80% — all P1 + Addendum C complete) | Target: In
 
 ### Phase 12: Observability, Telemetry, and Security Hardening (Stage 12)
 
-_Status: TODO | Target: PostHog funnels, Sentry tracing, Prometheus metrics, CSP headers, rate-limit audit._
+_Status: COMPLETE | Target: PostHog funnels, Sentry tracing, Prometheus metrics, CSP headers, rate-limit audit._
 
 | ID          | Task Description                                                                              | Priority | Status | Depends On   | Owner | Done Date | Notes                          |
 | ----------- | --------------------------------------------------------------------------------------------- | -------- | ------ | ------------ | ----- | --------- | ------------------------------ |
-| `[ ] P12.01` | Instrument PostHog telemetry across key lifecycle events (drop view, submit, reveal, share)   | 🟠 High      | ⚪ TODO         | P4.08, P5.02 | Agent | —         | Privacy-safe product analytics |
-| `[ ] P12.02` | Configure PostHog retention and funnel dashboards tracking G0/G1 success metrics              | 🟡 Medium    | ⚪ TODO         | P12.01       | Agent | —         | Metrics visualization          |
-| `[ ] P12.03` | Integrate Sentry error monitoring and performance tracing in Web, API, and Worker             | 🔴 Critical  | ⚪ TODO         | P0.04, P0.05 | Agent | —         | Real-time crash monitoring     |
+| `[x] P12.01` | Instrument PostHog telemetry across key lifecycle events (drop view, submit, reveal, share)   | 🟠 High      | ✅ DONE         | P4.08, P5.02 | Agent | 2026-12-14 | `packages/shared/src/telemetry/posthog.ts` + `apps/web/src/lib/telemetry.ts`; `observability.test.ts` passes |
+| `[x] P12.02` | Configure PostHog retention and funnel dashboards tracking G0/G1 success metrics              | 🟡 Medium    | ✅ DONE         | P12.01       | Agent | 2026-12-14 | `POSTHOG_G0_G1_FUNNEL_SPEC` + `infra/observability/posthog-dashboards.json` |
+| `[x] P12.03` | Integrate Sentry error monitoring and performance tracing in Web, API, and Worker             | 🔴 Critical  | ✅ DONE         | P0.04, P0.05 | Agent | 2026-12-14 | `packages/shared/src/observability/sentry.ts` wired into API, Worker, and Web |
 | `[x] P12.04` | Configure automated alert thresholds (error rate > 1%, submit p95 > 800ms, queue delay > 10m) | 🟠 High      | ✅ DONE         | P12.03       | Agent | 2026-11-11| Prometheus alert rules in infra/alerts/rules.yml & /metrics (R2.6) |
-| `[ ] P12.05` | Harden HTTP security headers (strict Content-Security-Policy, HSTS, secure cookies)           | 🔴 Critical  | ⚪ TODO         | P3.01        | Agent | —         | Application defense in depth   |
-| `[ ] P12.06` | Verify zero PII leakage across logs, network responses, and client error messages             | 🔴 Critical  | ⚪ TODO         | P3.02, P6.10 | Agent | —         | Privacy security audit         |
-| `[ ] P12.07` | Run automated dependency vulnerability audit (`pnpm audit`) and fix CVEs                      | 🟠 High      | ⚪ TODO         | P0.03        | Agent | —         | Supply-chain security          |
-| `[ ] P12.08` | Build dynamic cache invalidation test suite ensuring content updates flush instantly          | 🟠 High      | ⚪ TODO         | P3.03        | Agent | —         | Cache coherence tests          |
-| `[ ] P12.09` | Instrument `prom-client` golden signals and OpenTelemetry distributed tracing                 | 🔴 Critical  | ⚪ TODO         | P12.03       | Agent | —         | Distributed tracing (Sec 14)   |
-| `[ ] P12.10` | Configure Prometheus alert rules with links to `docs/runbook.md` and deploy status page       | 🟠 High      | ⚪ TODO         | P12.04       | Agent | —         | Alert rules & status page (14) |
-| `[ ] P12.11` | Configure Cloudflare WAF, bot management, and origin IP lockdown                              | 🔴 Critical  | ⚪ TODO         | P12.05       | Agent | —         | Edge security hardening (5.3)  |
+| `[x] P12.05` | Harden HTTP security headers (strict Content-Security-Policy, HSTS, secure cookies)           | 🔴 Critical  | ✅ DONE         | P3.01        | Agent | 2026-12-14 | Helmet CSP/HSTS/cookies in `server.ts` & `next.config.mjs`; `phase12-hardening.integration.test.ts` passes |
+| `[x] P12.06` | Verify zero PII leakage across logs, network responses, and client error messages             | 🔴 Critical  | ✅ DONE         | P3.02, P6.10 | Agent | 2026-12-14 | `pii-scrubber.ts` + Pino `redact` + sanitized error handler; `observability.test.ts` passes |
+| `[x] P12.07` | Run automated dependency vulnerability audit (`pnpm audit`) and fix CVEs                      | 🟠 High      | ✅ DONE         | P0.03        | Agent | 2026-12-14 | Upgraded `next` to `14.2.35` (80->51 CVEs); documented remaining mitigations in `docs/security/cve-audit-2026-12-14.md` |
+| `[x] P12.08` | Build dynamic cache invalidation test suite ensuring content updates flush instantly          | 🟠 High      | ✅ DONE         | P3.03        | Agent | 2026-12-14 | `services/api/src/phase12-hardening.integration.test.ts` passes against real Redis |
+| `[x] P12.09` | Instrument `prom-client` golden signals and OpenTelemetry distributed tracing                 | 🔴 Critical  | ✅ DONE         | P12.03       | Agent | 2026-12-14 | `metrics.ts` (`prom-client`) + `otel.ts` W3C `traceparent` hook in `server.ts`; verified by integration test |
+| `[x] P12.10` | Configure Prometheus alert rules with links to `docs/runbook.md` and deploy status page       | 🟠 High      | ✅ DONE         | P12.04       | Agent | 2026-12-14 | Added `runbook_url` to `infra/alerts/rules.yml` + `/status` page (`apps/web/src/app/status/page.tsx`) |
+| `[x] P12.11` | Configure Cloudflare WAF, bot management, and origin IP lockdown                              | 🔴 Critical  | ✅ DONE         | P12.05       | Agent | 2026-12-14 | `infra/cloudflare/waf-rules.json` & `infra/cloudflare/origin-lockdown.md` |
 
 ---
 

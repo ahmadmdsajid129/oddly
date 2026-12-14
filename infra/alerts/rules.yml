@@ -11,6 +11,7 @@ groups:
         annotations:
           summary: "Node.js Event Loop Lag High (> 100ms)"
           description: "API process event loop latency is {{ $value }}s, exceeding 100ms threshold."
+          runbook_url: "https://oddly.game/docs/runbook.md#event-loop-lag"
 
       - alert: P95SubmitLatencyHigh
         expr: histogram_quantile(0.95, sum(rate(oddly_http_request_duration_seconds_bucket{route="/v1/submissions"}[5m])) by (le)) > 0.5
@@ -21,6 +22,7 @@ groups:
         annotations:
           summary: "POST /v1/submissions p95 Latency High"
           description: "p95 submission latency is {{ $value }}s, breaching the 500ms SLO target."
+          runbook_url: "https://oddly.game/docs/runbook.md#submit-latency"
 
       - alert: PostgresPoolExhausted
         expr: oddly_db_pool_connections_waiting > 5
@@ -31,6 +33,7 @@ groups:
         annotations:
           summary: "Postgres Connection Pool Saturation"
           description: "There are {{ $value }} requests blocked waiting for a Postgres connection."
+          runbook_url: "https://oddly.game/docs/runbook.md#postgres-pool"
 
       - alert: BreakerOpen
         expr: oddly_circuit_breaker_state == 2
@@ -41,6 +44,7 @@ groups:
         annotations:
           summary: "Circuit Breaker Tripped Open"
           description: "Circuit breaker {{ $labels.name }} has tripped open and is failing fast or using fallback."
+          runbook_url: "https://oddly.game/docs/runbook.md#circuit-breaker"
 
       - alert: DefaultPartitionActive
         expr: oddly_default_partition_rows_total > 0
@@ -71,6 +75,7 @@ groups:
         annotations:
           summary: "System Operating in Emergency Degradation (L3/L4)"
           description: "Degradation level is currently L{{ $value }}. Synchronous matching and sign-ups deferred."
+          runbook_url: "https://oddly.game/docs/runbook.md#degradation-levels"
 
       - alert: DropUnavailableAtOpen
         expr: probe_success{job="oddly-drop-today"} == 0
@@ -81,4 +86,5 @@ groups:
         annotations:
           summary: "Daily Drop Endpoint Unavailable at 07:00 IST"
           description: "GET /v1/lanes or /v1/drop/today failed health/availability probe."
+          runbook_url: "https://oddly.game/docs/runbook.md#drop-unavailable"
 

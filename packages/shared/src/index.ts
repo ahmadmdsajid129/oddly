@@ -48,6 +48,10 @@ export * from "./redis/keys.js";
 export * from "./redis/client.js";
 export * from "./blueprint-generator.js";
 export * from "./lane-definitions.js";
+export * from "./observability/pii-scrubber.js";
+export * from "./observability/sentry.js";
+export * from "./observability/otel.js";
+export * from "./telemetry/posthog.js";
 export {
   PrismaClient,
   type Prisma,

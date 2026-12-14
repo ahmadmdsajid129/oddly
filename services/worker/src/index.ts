@@ -19,6 +19,7 @@ import { CollectorBadgesJob } from "./jobs/collector-badges.job.js";
 import { checkLaneRunway } from "./jobs/runway-check.job.js";
 import { prisma } from "./db.js";
 import { dlqManager } from "./dlq.js";
+import { initSentry, captureExceptionSafe } from "@oddly/shared";
 
 export * from "./clock.js";
 export * from "./scheduler.js";
@@ -267,7 +268,13 @@ process.on("SIGTERM", () => shutdownWorker("SIGTERM"));
 process.on("SIGINT", () => shutdownWorker("SIGINT"));
 
 if (process.env.NODE_ENV !== "test") {
-  bootstrap().catch((err) => {
+  initSentry({
+    service: "worker",
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.NODE_ENV || "development",
+  });
+  bootstrap().catch(async (err) => {
+    await captureExceptionSafe(err, { phase: "worker_bootstrap" });
     console.error("[Oddly Worker] Bootstrap fatal error:", err);
     process.exit(1);
   });

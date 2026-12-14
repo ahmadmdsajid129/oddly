@@ -1,0 +1,37 @@
+{
+  "phase": "P12.11",
+  "provider": "cloudflare",
+  "waf_rules": [
+    {
+      "id": "rl-answers-submit",
+      "description": "Rate-limit POST /v1/answers to 20 requests/min per IP",
+      "expression": "(http.request.method eq \"POST\" and http.request.uri.path eq \"/v1/answers\")",
+      "action": "block",
+      "ratelimit": {
+        "characteristics": ["ip.src"],
+        "period": 60,
+        "requests_per_period": 20,
+        "mitigation_timeout": 300
+      }
+    },
+    {
+      "id": "rl-auth-otp",
+      "description": "Strict rate-limit on auth & session endpoints",
+      "expression": "(http.request.uri.path starts_with \"/v1/auth/\")",
+      "action": "managed_challenge",
+      "ratelimit": {
+        "characteristics": ["ip.src"],
+        "period": 60,
+        "requests_per_period": 15,
+        "mitigation_timeout": 600
+      }
+    },
+    {
+      "id": "bot-fight-api",
+      "description": "Block automated non-browser bots with bot score < 30 on write endpoints",
+      "expression": "(http.request.method eq \"POST\" and cf.bot_management.score lt 30 and not cf.bot_management.verified_bot)",
+      "action": "managed_challenge"
+    }
+  ]
+}
+

@@ -1,0 +1,41 @@
+{
+  "dashboards": [
+    {
+      "id": "g0-alpha-funnel",
+      "name": "Oddly G0 Alpha Funnel (50 Players)",
+      "consent_required": true,
+      "steps": [
+        "lane_viewed",
+        "drop_viewed",
+        "submission_completed",
+        "result_viewed",
+        "share_tapped"
+      ],
+      "retention": {
+        "cohort_event": "submission_completed",
+        "return_event": "submission_completed",
+        "windows_days": [1, 7]
+      }
+    },
+    {
+      "id": "g1-beta-funnel",
+      "name": "Oddly G1 Beta Funnel & Unlock (1,000 Players)",
+      "consent_required": true,
+      "steps": [
+        "lane_viewed",
+        "lane_selected",
+        "drop_viewed",
+        "submission_completed",
+        "result_viewed",
+        "keep_sent",
+        "unlock_reached"
+      ],
+      "retention": {
+        "cohort_event": "submission_completed",
+        "return_event": "submission_completed",
+        "windows_days": [1, 7, 28]
+      }
+    }
+  ]
+}
+

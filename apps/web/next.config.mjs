@@ -2,10 +2,23 @@
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ["@oddly/shared", "@oddly/ui-tokens", "@oddly/api-client"],
+  experimental: {
+    serverComponentsExternalPackages: [
+      "@resvg/resvg-js",
+      "@prisma/client",
+      "piscina",
+      "ioredis",
+      "pg",
+    ],
+  },
   webpack: (config, { isServer, webpack }) => {
     config.resolve.extensionAlias = {
       ".js": [".ts", ".tsx", ".js"],
       ".mjs": [".mts", ".mjs"],
+    };
+    config.resolve.alias = {
+      ...config.resolve.alias,
+      "@resvg/resvg-js": false,
     };
     if (!isServer) {
       config.plugins.push(
@@ -36,6 +49,31 @@ const nextConfig = {
       };
     }
     return config;
+  },
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value:
+              "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://app.posthog.com https://*.ingest.sentry.io; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+          },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains; preload",
+          },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+        ],
+      },
+    ];
   },
   async rewrites() {
     const apiUrl = process.env.API_URL || "http://localhost:4000";
