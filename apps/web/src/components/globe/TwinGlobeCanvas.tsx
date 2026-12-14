@@ -19,7 +19,7 @@ import {
   PointsMaterial,
 } from "three";
 import landTopology from "world-atlas/land-110m.json";
-import type { GlobeArc, UserOrbitLine } from "@oddly/api-client";
+import type { GlobeArc, GlobeRegionHeat, UserOrbitLine } from "@oddly/api-client";
 import { GLOBE_COLORS, getLaneSkin } from "./globePalette";
 import {
   aggregatePinCounts,
@@ -41,7 +41,17 @@ const LAND: object[] = (
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
 /* ------------------------------------------------------------------ */
-type ArcKind = "twinBase" | "twin" | "orbit" | "orbitGlow" | "reveal" | "tour";
+type ArcKind =
+  | "twinBase"
+  | "twin"
+  | "orbit"
+  | "orbitGlow"
+  | "keep"
+  | "keepGlow"
+  | "superTwin"
+  | "antiTwin"
+  | "reveal"
+  | "tour";
 
 interface ArcDatum {
   id: string;
@@ -56,7 +66,8 @@ interface ArcDatum {
 interface RingDatum {
   lat: number;
   lng: number;
-  kind: "pin" | "me" | "twin";
+  kind: "pin" | "me" | "twin" | "heat" | "superStar";
+  heatCount?: number;
 }
 
 interface Pov {
@@ -84,6 +95,9 @@ export interface TwinGlobeCanvasProps {
   lane?: string;
   replayToken?: number;
   twinReveal?: TwinRevealData;
+  superTwinArcs?: GlobeArc[];
+  antiTwinArc?: GlobeArc | null;
+  regionHeat?: GlobeRegionHeat[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -133,6 +147,9 @@ export default function TwinGlobeCanvas({
   lane,
   replayToken,
   twinReveal,
+  superTwinArcs = [],
+  antiTwinArc = null,
+  regionHeat = [],
 }: TwinGlobeCanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const globeRef = useRef<GlobeMethods | undefined>(undefined);
@@ -145,6 +162,7 @@ export default function TwinGlobeCanvas({
   const [activePin, setActivePin] = useState<string | null>(null);
   const [showRevealCard, setShowRevealCard] = useState(Boolean(twinReveal));
   const [tourIndex, setTourIndex] = useState<number | null>(null);
+  const [constellation, setConstellation] = useState(false);
 
   const skin = useMemo(() => getLaneSkin(lane), [lane]);
 
@@ -189,8 +207,35 @@ export default function TwinGlobeCanvas({
         endLng: uo.partner_coords[1],
         count: 0,
       };
-      out.push({ id: `glow-${uo.orbit_id}`, kind: "orbitGlow", ...base });
-      out.push({ id: `orbit-${uo.orbit_id}`, kind: "orbit", ...base });
+      if (uo.is_keep) {
+        out.push({ id: `keep-glow-${uo.orbit_id}`, kind: "keepGlow", ...base });
+        out.push({ id: `keep-${uo.orbit_id}`, kind: "keep", ...base });
+      } else {
+        out.push({ id: `glow-${uo.orbit_id}`, kind: "orbitGlow", ...base });
+        out.push({ id: `orbit-${uo.orbit_id}`, kind: "orbit", ...base });
+      }
+    }
+    for (const st of superTwinArcs) {
+      out.push({
+        id: `super-${st.id}`,
+        kind: "superTwin",
+        startLat: st.from_coords[0],
+        startLng: st.from_coords[1],
+        endLat: st.to_coords[0],
+        endLng: st.to_coords[1],
+        count: st.count,
+      });
+    }
+    if (antiTwinArc) {
+      out.push({
+        id: `anti-${antiTwinArc.id}`,
+        kind: "antiTwin",
+        startLat: antiTwinArc.from_coords[0],
+        startLng: antiTwinArc.from_coords[1],
+        endLat: antiTwinArc.to_coords[0],
+        endLng: antiTwinArc.to_coords[1],
+        count: antiTwinArc.count,
+      });
     }
     if (twinReveal?.meCoords && twinReveal?.twinCoords) {
       out.push({
@@ -215,24 +260,32 @@ export default function TwinGlobeCanvas({
       });
     }
     return out;
-  }, [arcs, userOrbits, twinReveal, activeTourArc]);
+  }, [arcs, userOrbits, superTwinArcs, antiTwinArc, twinReveal, activeTourArc]);
 
-  /* ---- Rings data: pin pulses + reveal beacons ---- */
+  /* ---- Rings data: pin pulses + reveal beacons + region heat glow (GL-12) + Super Twin star (GL-09) ---- */
   const ringsData = useMemo<RingDatum[]>(() => {
-    if (reduced) return [];
-    const list: RingDatum[] = pins.map((p) => ({
-      lat: p.lat,
-      lng: p.lng,
-      kind: "pin",
-    }));
-    if (twinReveal?.meCoords) {
-      list.push({ lat: twinReveal.meCoords[0], lng: twinReveal.meCoords[1], kind: "me" });
+    const list: RingDatum[] = [];
+    for (const h of regionHeat) {
+      if (h.count >= 20) {
+        list.push({ lat: h.coords[0], lng: h.coords[1], kind: "heat", heatCount: h.count });
+      }
     }
-    if (twinReveal?.twinCoords) {
-      list.push({ lat: twinReveal.twinCoords[0], lng: twinReveal.twinCoords[1], kind: "twin" });
+    for (const st of superTwinArcs) {
+      list.push({ lat: st.to_coords[0], lng: st.to_coords[1], kind: "superStar" });
+    }
+    if (!reduced) {
+      for (const p of pins) {
+        list.push({ lat: p.lat, lng: p.lng, kind: "pin" });
+      }
+      if (twinReveal?.meCoords) {
+        list.push({ lat: twinReveal.meCoords[0], lng: twinReveal.meCoords[1], kind: "me" });
+      }
+      if (twinReveal?.twinCoords) {
+        list.push({ lat: twinReveal.twinCoords[0], lng: twinReveal.twinCoords[1], kind: "twin" });
+      }
     }
     return list;
-  }, [reduced, pins, twinReveal]);
+  }, [reduced, pins, twinReveal, regionHeat, superTwinArcs]);
 
   /* ---- Opening POV (fills ~80% of card height) ---- */
   const initialPov = useMemo<Pov>(() => {
@@ -549,31 +602,45 @@ export default function TwinGlobeCanvas({
   const arcColor = useCallback(
     (d: object): string | string[] => {
       switch ((d as ArcDatum).kind) {
+        case "keep":
+          return skin.accent;
+        case "keepGlow":
+          return skin.accentGlow;
         case "orbit":
           return skin.accent;
         case "orbitGlow":
           return skin.accentGlow;
+        case "superTwin":
+          return [GLOBE_COLORS.sun, "#FFF8F0"];
+        case "antiTwin":
+          return [GLOBE_COLORS.ink, GLOBE_COLORS.coral];
         case "reveal":
           return [GLOBE_COLORS.sun, GLOBE_COLORS.coral];
         case "tour":
           return GLOBE_COLORS.sun;
         case "twinBase":
-          return "rgba(238,234,254,0.22)";
+          return constellation ? "rgba(255,248,240,0.35)" : "rgba(238,234,254,0.22)";
         default:
-          return [GLOBE_COLORS.lavender, skin.accent];
+          return constellation
+            ? [GLOBE_COLORS.cream, GLOBE_COLORS.sun]
+            : [GLOBE_COLORS.lavender, skin.accent];
       }
     },
-    [skin]
+    [skin, constellation]
   );
 
   const arcStroke = useCallback((d: object): number => {
     const a = d as ArcDatum;
+    if (a.kind === "keep") return 1.5;
+    if (a.kind === "keepGlow") return 2.8;
     if (a.kind === "orbit") return 0.9;
     if (a.kind === "orbitGlow") return 2.2;
+    if (a.kind === "superTwin") return 1.3;
+    if (a.kind === "antiTwin") return 0.7;
     if (a.kind === "reveal" || a.kind === "tour") return 1.4;
-    if (a.kind === "twinBase") return 0.25;
+    if (a.kind === "twinBase") return constellation ? 0.45 : 0.25;
     return clamp(0.35 + 0.12 * Math.log10(Math.max(a.count, 20)), 0.4, 0.85);
-  }, []);
+  }, [constellation]);
 
   const createLabelElement = useCallback(
     (d: object) => {
@@ -623,17 +690,18 @@ export default function TwinGlobeCanvas({
           rendererConfig={{ antialias: true, alpha: true }}
           onGlobeReady={handleReady}
           globeMaterial={globeMaterial}
+          showGlobe={!constellation}
           /* Atmosphere */
-          showAtmosphere
+          showAtmosphere={!constellation}
           atmosphereColor={skin.accent}
           atmosphereAltitude={0.2}
-          /* Land as filled polygons */
-          polygonsData={LAND}
+          /* Land as filled polygons (hidden in Constellation mode GL-14) */
+          polygonsData={constellation ? [] : LAND}
           polygonCapColor={() => skin.landCap}
           polygonSideColor={() => skin.landSide}
           polygonStrokeColor={() => GLOBE_COLORS.ink}
           polygonAltitude={0.012}
-          /* Twin arcs + comets + orbits + reveal + tour */
+          /* Twin arcs + comets + orbits + keeps + super twin + anti twin + reveal + tour */
           arcsData={arcData}
           arcStartLat="startLat"
           arcStartLng="startLng"
@@ -644,21 +712,23 @@ export default function TwinGlobeCanvas({
           arcAltitudeAutoScale={0.45}
           arcDashLength={(d) => {
             const k = (d as ArcDatum).kind;
+            if (k === "antiTwin") return 0.08;
             if (k === "twin" && !reduced) return 0.18;
-            if (k === "orbit" && !reduced) return 0.7;
+            if ((k === "orbit" || k === "keep") && !reduced) return 0.7;
             return 1;
           }}
           arcDashGap={(d) => {
             const k = (d as ArcDatum).kind;
+            if (k === "antiTwin") return 0.16;
             if (k === "twin" && !reduced) return 0.82;
-            if (k === "orbit" && !reduced) return 0.3;
+            if ((k === "orbit" || k === "keep") && !reduced) return 0.3;
             return 0;
           }}
           arcDashAnimateTime={(d) => {
             if (reduced) return 0;
             const k = (d as ArcDatum).kind;
-            if (k === "twin") return 2800;
-            if (k === "orbit") return 5000;
+            if (k === "twin" || k === "superTwin") return 2800;
+            if (k === "orbit" || k === "keep") return 5000;
             return 0;
           }}
           arcsTransitionDuration={600}
@@ -666,7 +736,7 @@ export default function TwinGlobeCanvas({
           pointsData={pins}
           pointLat="lat"
           pointLng="lng"
-          pointColor={() => GLOBE_COLORS.coral}
+          pointColor={() => (constellation ? GLOBE_COLORS.sun : GLOBE_COLORS.coral)}
           pointAltitude={0.014}
           pointRadius={(d) => ((d as AggregatedPin).name === activePin ? 0.8 : 0.55)}
           pointResolution={16}
@@ -692,11 +762,18 @@ export default function TwinGlobeCanvas({
           ringLng="lng"
           ringColor={(d: object) => (t: number) => {
             const kind = (d as RingDatum).kind;
+            if (kind === "superStar") return `rgba(255,210,63,${1 - t})`;
+            if (kind === "heat") return `rgba(255,107,94,${0.55 * (1 - t)})`;
             if (kind === "twin") return `rgba(255,107,94,${1 - t})`;
             if (kind === "me") return `rgba(108,76,241,${1 - t})`;
             return skin.accentGlow.replace(/[\d.]+\)$/, `${1 - t})`);
           }}
-          ringMaxRadius={(d) => ((d as RingDatum).kind === "pin" ? 4 : 6)}
+          ringMaxRadius={(d: object) => {
+            const r = d as RingDatum;
+            if (r.kind === "heat") return clamp(3 + Math.log10(Math.max(r.heatCount ?? 20, 20)) * 2.5, 4, 9);
+            if (r.kind === "superStar") return 5.5;
+            return r.kind === "pin" ? 4 : 6;
+          }}
           ringPropagationSpeed={1.4}
           ringRepeatPeriod={1800}
         />
@@ -745,6 +822,18 @@ export default function TwinGlobeCanvas({
           )}
         </div>
       )}
+
+      {/* Constellation Mode Toggle (GL-14) */}
+      <button
+        type="button"
+        aria-pressed={constellation}
+        onClick={() => setConstellation((c) => !c)}
+        className={`absolute top-3 right-3 min-h-[44px] px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker font-display text-xs font-extrabold cursor-pointer ${
+          constellation ? "bg-[#FFD23F] text-ink" : "bg-paper text-ink"
+        }`}
+      >
+        {constellation ? "✦ Constellation" : "✦ Night Sky"}
+      </button>
 
       {/* Zoom controls (44px touch targets) */}
       <div className="absolute bottom-3 right-3 flex flex-col gap-2">
