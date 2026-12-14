@@ -145,5 +145,9 @@ describe("P10B.06–P10B.08: Twin Globe API (/v1/globe)", () => {
     expect(body.arcs[0].from_region).toBe("South Asia");
     expect(body.arcs[0].to_region).toBe("East Asia");
     expect(body.arcs[0].count).toBe(24);
+    // GL-11 & GL-12: k >= 20 region_heat & suppressed counter below 20
+    expect(body.region_heat.some((r: { region: string; count: number }) => r.region === "Western Europe")).toBe(false);
+    expect(body.region_heat.some((r: { region: string; count: number }) => r.region === "South Asia" && r.count >= 20)).toBe(true);
+    expect(body.anti_twin_arc).toBeNull();
   });
 });
