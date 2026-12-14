@@ -341,13 +341,12 @@ export default function TwinGlobeCanvas({
           showAtmosphere
           atmosphereColor={C.violet}
           atmosphereAltitude={0.2}
-          /* Land as dots */
-          hexPolygonsData={LAND}
-          hexPolygonResolution={3}
-          hexPolygonMargin={0.4}
-          hexPolygonUseDots
-          hexPolygonAltitude={0.01}
-          hexPolygonColor={() => "rgba(20,18,58,0.8)"}
+          /* Land as filled polygons */
+          polygonsData={LAND}
+          polygonCapColor={() => "#CDBFFF"}
+          polygonSideColor={() => "rgba(108,76,241,0.35)"}
+          polygonStrokeColor={() => "#14123A"}
+          polygonAltitude={0.012}
           /* Twin arcs + your orbits */
           arcsData={arcData}
           arcStartLat="startLat"
