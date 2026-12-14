@@ -16,11 +16,11 @@
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%`                                                       |
-| **Current Active Stage**        | **Phase U0 15/17 DONE (U0.16 Founder `[LAW]`, U0.17 `UIA-0` open); D3/D4/D5 gated** |
+| **Current Active Stage**        | **Phase U0 16/17 DONE (only Founder `[LAW]` U0.16 open); D3/D4/D5 gated**        |
 | **Total Tasks Tracked**         | 527 tasks across 48 phases (496 active + 23 proposed + 8 roadmap `[-]`)          |
-| **Completed Tasks (`DONE`)**    | 464 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 465 tasks                                                                        |
 | **Implemented, Not Proven (`[~]`)** | 6 tasks                                                                      |
-| **Open (`TODO`)**               | 26 tasks                                                                         |
+| **Open (`TODO`)**               | 25 tasks                                                                         |
 | **Proposed (`PROPOSED`)**       | 23 tasks (excluded from %)                                                       |
 | **Roadmap (`[-]`)**             | 8 tasks (excluded from %)                                                        |
 
@@ -28,8 +28,8 @@
 Command:
 $done = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; $inprog = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; $proposed = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \].*PROPOSED').Count; $open = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count - $proposed; $roadmap = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count; "done=$done inprog=$inprog open=$open proposed=$proposed roadmap=$roadmap"
 Output:
-done=464 inprog=6 open=26 proposed=23 roadmap=8
-Active total = 464 + 6 + 26 = 496 (464/496 = 93.5%). Proposed (Phase NX = 23) and Roadmap (Phase R = 8) excluded from completion %.
+done=465 inprog=6 open=25 proposed=23 roadmap=8
+Active total = 465 + 6 + 25 = 496 (465/496 = 93.8%). Proposed (Phase NX = 23) and Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -105,7 +105,7 @@ Active total = 464 + 6 + 26 = 496 (464/496 = 93.5%). Proposed (Phase NX = 23) an
 | **Phase 14** | Cloud Deployment & Infrastructure           | Critical | 🟡 PARTIAL  | `🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 18%` | 2 / 11             | Stage 14              |
 | **Phase 15** | Beta Launch & Go/No-Go Decision Gates       | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage 15              |
 | **Phase 16** | Scale Readiness Gate (T1, T2, T3)           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 5              | Stage 16 (Scale Gate) |
-| **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 88%` | 15 / 17            | Stage DOC2 (UI Audit) |
+| **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%` | 16 / 17            | Stage DOC2 (UI Audit) |
 | **Phase GL** | Approved Globe Upgrades (GL-01 to GL-14)    | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 19 / 19            | Stage G3D-2 / DOC2    |
 | **Phase NX** | Proposed UI Additions (Awaiting Approval)   | Low      | ⏸️ PROPOSED | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 23 (proposed)  | Post-v1 / Founder Gate|
 
@@ -1012,7 +1012,7 @@ _Status: TODO | Target: Tier certifications (T1, T2, T3), breaking point measure
 
 ### Phase U0: UI Audit Security, Honesty & Bug Fixes (Stage DOC2)
 
-_Status: PARTIAL (15/17 done; U0.16 Founder `[LAW]` & U0.17 `UIA-0` audit open) | Target: Remediate security, CSP, hydration, dead-route, and mobile touch-target defects found in `docs/audit/ui-inventory.md`._
+_Status: PARTIAL (16/17 done; only Founder `[LAW]` sign-off U0.16 open) | Target: Remediate security, CSP, hydration, dead-route, and mobile touch-target defects found in `docs/audit/ui-inventory.md`._
 
 | ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 |---|---|---|---|---|---|---|---|
@@ -1032,7 +1032,7 @@ _Status: PARTIAL (15/17 done; U0.16 Founder `[LAW]` & U0.17 `UIA-0` audit open) 
 | `[x] U0.14` | Enlarge all `< 44x44px` touch targets at 390px (Home footer links, Globe tabs & `View Orbits`, History filters, Login links, Orbit back button, 404 button). **Done when:** Chrome 390px audit reports 0 targets `< 44x44px` on those pages. | 🟠 High | ✅ DONE | — | Agent | 2026-12-14 | Enlarged all targets to `>= 44x44px`; Chrome 390px audit reported `0` small targets across `/`, `/globe`, `/history`, `/login`, `/nonexistent-404` |
 | `[x] U0.15` | Turn Globe `Replay` static `<div>` (`apps/web/src/app/globe/page.tsx:67-79`) into a real `<button>` wired to `replayToken`. **Done when:** clicking Replay triggers the tour (`GL-08`). | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Clickable `Replay` button wired to `replayToken` in `globe/page.tsx`; `globe-g3d2-tour.png` verified |
 | `[ ] U0.16` | `[LAW]` Track `"Draft policy ... lawyer review required"` notice on `/privacy` and `/terms` as launch blocker under `NX-21` and `D4`/`D5` exit criteria (do not remove until reviewed). **Done when:** blocker is linked in `NX-21` and `D4.02`/`D5.02`. | 🔴 Critical | ⚪ TODO | — | Founder | — | `[LAW]` See `NX-21` |
-| `[ ] U0.17` | `UIA-0` Complete full authenticated UI audit (`report-only`): seed 1 Drop per open lane via repo seed, walk lane picker, 18+ gate, all formats, review, submit, searching, reveal, oddness, Keep, Orbit, doors, deliver all 5 matrices, and document root cause of the four 500s. **Done when:** updated audit report exists with pasted screenshots & matrices. | 🟠 High | ⚪ TODO | U0.03 | Agent | — | Report-only audit |
+| `[x] U0.17` | `UIA-0` Complete full authenticated UI audit (`report-only`): seed 1 Drop per open lane via repo seed, walk lane picker, 18+ gate, all formats, review, submit, searching, reveal, oddness, Keep, Orbit, doors, deliver all 5 matrices, and document root cause of the four 500s. **Done when:** updated audit report exists with pasted screenshots & matrices. | 🟠 High | ✅ DONE | U0.03 | Agent | 2026-12-14 | Seeded `everyday` + `memes` Drops; Chrome walkthrough (`http500s: []`), 10 `uia0-*.png` screenshots, 5 matrices & 500 root causes appended to `docs/audit/ui-inventory.md` |
 
 ---
 
