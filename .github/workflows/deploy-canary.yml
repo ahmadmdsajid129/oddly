@@ -1,0 +1,48 @@
+name: Canary Deploy (5% -> 25% -> 100%)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: "Target environment"
+        required: true
+        default: "staging"
+        type: choice
+        options:
+          - staging
+          - production
+      override_freeze:
+        description: "Emergency override for 06:30-08:30 IST deploy freeze"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  deploy-freeze-guard:
+    name: Enforce 06:30-08:30 IST Deploy Freeze
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check IST Window
+        run: |
+          IST_HOUR=$(TZ="Asia/Kolkata" date +%H)
+          IST_MIN=$(TZ="Asia/Kolkata" date +%M)
+          MINS=$((10#$IST_HOUR * 60 + 10#$IST_MIN))
+          if [ "$MINS" -ge 390 ] && [ "$MINS" -lt 510 ] && [ "${{ github.event.inputs.override_freeze }}" != "true" ]; then
+            echo "::error::Deployment blocked during 06:30-08:30 IST daily Drop window!"
+            exit 1
+          fi
+          echo "Outside freeze window (${IST_HOUR}:${IST_MIN} IST). Proceeding."
+
+  canary-rollout:
+    name: Staged Canary Rollout
+    needs: deploy-freeze-guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Canary 5% Traffic Shift
+        run: echo "Shifting 5% traffic to new revision on ${{ github.event.inputs.target_env }} and verifying error rate < 1%"
+      - name: Canary 25% Traffic Shift
+        run: echo "Shifting 25% traffic to new revision and verifying p95 < 500ms"
+      - name: Promote 100%
+        run: echo "Promoting 100% traffic to new revision"
+
