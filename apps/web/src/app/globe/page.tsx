@@ -12,6 +12,7 @@ export default function TwinGlobePage() {
   const [data, setData] = useState<GlobeResponse | null>(null);
   const [selectedLane, setSelectedLane] = useState<string>("everyday");
   const [activeMode, setActiveMode] = useState<"live" | "replay">("live");
+  const [replayToken, setReplayToken] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -63,20 +64,25 @@ export default function TwinGlobePage() {
           </div>
         </div>
 
-        {/* Live vs Replay Status Pill */}
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-pill border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold bg-paper">
+        {/* Live vs Replay Interactive Button (GL-08 / U0.15) */}
+        <button
+          type="button"
+          onClick={() => setReplayToken((n) => n + 1)}
+          aria-label={isLive ? "Replay live globe tour" : "Replay yesterday's twins tour"}
+          className="min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-pill border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold bg-paper cursor-pointer active:translate-x-[1px] active:translate-y-[1px]"
+        >
           {isLive ? (
             <span className="flex items-center gap-1.5 text-ink">
               <span className="w-2.5 h-2.5 rounded-pill bg-mint border border-ink animate-pulse" />
               <span>Live</span>
             </span>
           ) : (
-            <span className="flex items-center gap-1.5 text-muted">
+            <span className="flex items-center gap-1.5 text-ink">
               <Repeat className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>Replay</span>
             </span>
           )}
-        </div>
+        </button>
       </header>
 
       {/* Lane Filter Chips (P10R.04) */}
@@ -110,7 +116,33 @@ export default function TwinGlobePage() {
           arcs={data?.arcs || []}
           userOrbits={data?.user_orbits || []}
           lane={selectedLane}
+          replayToken={replayToken}
+          superTwinArcs={data?.super_twin_arcs || []}
+          antiTwinArc={data?.anti_twin_arc ?? null}
+          regionHeat={data?.region_heat || []}
+          twinReveal={
+            data?.twin_reveal
+              ? {
+                  alias: data.twin_reveal.alias,
+                  similarity: data.twin_reveal.similarity,
+                  twinRegion: data.twin_reveal.twin_region,
+                  twinCoords: data.twin_reveal.twin_coords,
+                  meCoords: data.twin_reveal.me_coords,
+                }
+              : undefined
+          }
         />
+
+        {/* GL-11: Aggregated Twins Formed Counter (only shown when k >= 20) */}
+        {data?.twins_formed_count != null && data.twins_formed_count >= 20 && (
+          <div className="px-4 py-2 rounded-m bg-lavender border-[2px] border-ink text-xs font-display font-extrabold text-ink flex items-center justify-between">
+            <span>
+              {data.twins_formed_count.toLocaleString()} twins formed{" "}
+              {data.twins_formed_window === "today" ? "today" : "yesterday"}
+            </span>
+            <span className="text-[11px] font-body text-muted">Aggregated (k &ge; 20)</span>
+          </div>
+        )}
 
         {/* Status Callout */}
         <div className="p-4 rounded-l bg-paper border-[2.5px] border-ink shadow-card flex items-center justify-between gap-3">
