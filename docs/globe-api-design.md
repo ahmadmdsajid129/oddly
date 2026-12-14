@@ -20,3 +20,4 @@
   - `super_twin_arcs?: GlobeArc[]` (`GL-09`: gold star arcs for caller's `SuperTwinResult` pairs when regions `>= 20`)
   - `anti_twin_arc?: GlobeArc | null` (`GL-10`: dotted far-side arc when lane pool `>= 200` and regions `>= 20`)
   - `twin_reveal?: { alias: string; similarity: number; twin_region: string | null; twin_coords: [number, number] | null; me_coords: [number, number] | null } | null` (`GL-07`)
+
