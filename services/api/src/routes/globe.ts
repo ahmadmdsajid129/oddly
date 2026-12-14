@@ -344,12 +344,12 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
             },
           });
           if (antiTwin) {
-            const opp = await prisma.player.findUnique({
-              where: { id: antiTwin.anti_player_id },
-              select: { region: true },
+            const oppSub = await prisma.submission.findUnique({
+              where: { id: antiTwin.opposite_submission_ref },
+              select: { player: { select: { region: true } } },
             });
             const myReg = player.region;
-            const oppReg = opp?.region;
+            const oppReg = oppSub?.player?.region;
             if (
               myReg &&
               oppReg &&
@@ -357,7 +357,7 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
               (regionCounts.get(oppReg) ?? 0) >= 20
             ) {
               antiTwinArc = {
-                id: `anti-${antiTwin.id}`,
+                id: `anti-${antiTwin.player_id}-${antiTwin.drop_date.toISOString().slice(0, 10)}`,
                 from_region: myReg,
                 from_coords: getCoordsForRegion(myReg),
                 to_region: oppReg,
