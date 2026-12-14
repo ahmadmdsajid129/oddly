@@ -102,11 +102,41 @@ async function main() {
     });
   }
 
+  // 3.5. Ensure core lanes exist before seeding Drops
+  const defaultEverydayLane = await prisma.lane.upsert({
+    where: { slug: "everyday" },
+    update: {},
+    create: {
+      id: "00000000-0000-4000-a000-000000000001",
+      slug: "everyday",
+      name_key: "lane.everyday.name",
+      description_key: "lane.everyday.desc",
+      accent_token: "violet",
+      icon_key: "sparkles",
+      status: "open",
+      sort_order: 1,
+    },
+  });
+  await prisma.lane.upsert({
+    where: { slug: "memes" },
+    update: {},
+    create: {
+      id: "00000000-0000-4000-a000-000000000002",
+      slug: "memes",
+      name_key: "lane.memes.name",
+      description_key: "lane.memes.desc",
+      accent_token: "sun",
+      icon_key: "smile",
+      status: "open",
+      sort_order: 2,
+      memes_presentation: true,
+    },
+  });
+
   // 4. Seed 14-day question batch (batch_001.json)
   const batchPath = join(__dirname, "seed", "batch_001.json");
   const batchData = JSON.parse(readFileSync(batchPath, "utf-8"));
-  const defaultEverydayLane = await prisma.lane.findUnique({ where: { slug: "everyday" } });
-  const everydayLaneId = defaultEverydayLane?.id || "00000000-0000-4000-a000-000000000001";
+  const everydayLaneId = defaultEverydayLane.id;
 
   console.log(`  Seeding ${batchData.drops.length} drops from ${batchData.batch_id}...`);
   for (const dropItem of batchData.drops) {
