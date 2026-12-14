@@ -196,6 +196,24 @@ export default function MissionControlHome() {
               >
                 Bonus Pool &amp; Badges →
               </Link>
+              <Link
+                href="/panel-test"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-lavender text-ink text-xs font-bold flex items-center"
+              >
+                Panel-Test Entropy →
+              </Link>
+              <Link
+                href="/text-safety"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-coral text-cream text-xs font-bold flex items-center"
+              >
+                Super Twin, Text Safety &amp; Push →
+              </Link>
+              <Link
+                href="/p2-surfaces"
+                className="min-h-[44px] px-4 py-2 rounded-lg border border-cream/40 text-cream text-xs font-bold flex items-center"
+              >
+                P2/P3 Admin Surfaces →
+              </Link>
             </div>
           </div>
         )}

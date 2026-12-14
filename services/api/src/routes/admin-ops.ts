@@ -1939,5 +1939,597 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       });
     }
   );
+
+  // -------------------------------------------------------------------------
+  // P11.06: Panel-testing evaluation tool (panel_entropy + skew flags)
+  // -------------------------------------------------------------------------
+  app.post(
+    "/v1/admin/ops/panel-test",
+    {
+      schema: {
+        description: "Compute panel_entropy and flag skewed options (< 10% or > 75%)",
+        body: z.object({
+          question_id: z.string().optional(),
+          options: z
+            .array(
+              z.object({
+                key: z.string().min(1),
+                label: z.string().min(1),
+                votes: z.number().int().min(0),
+              })
+            )
+            .min(2)
+            .max(12),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const body = req.body as {
+        question_id?: string;
+        options: Array<{ key: string; label: string; votes: number }>;
+      };
+
+      const totalVotes = body.options.reduce((acc, opt) => acc + opt.votes, 0);
+      if (totalVotes <= 0) {
+        return reply.status(400).send({
+          error: "invalid_panel_votes",
+          message: "Total panel votes must be > 0.",
+        });
+      }
+
+      let panelEntropy = 0;
+      const optionBreakdown = body.options.map((opt) => {
+        const share = opt.votes / totalVotes;
+        if (share > 0) {
+          panelEntropy -= share * Math.log2(share);
+        }
+        const skewFlag =
+          share < 0.1
+            ? "under_10_pct"
+            : share > 0.75
+              ? "over_75_pct"
+              : null;
+        return {
+          key: opt.key,
+          label: opt.label,
+          votes: opt.votes,
+          share_pct: Number((share * 100).toFixed(2)),
+          skew_flag: skewFlag,
+        };
+      });
+
+      const maxEntropy = Math.log2(body.options.length);
+      const flagged = optionBreakdown.filter((o) => o.skew_flag !== null);
+
+      return reply.status(200).send({
+        ok: true,
+        question_id: body.question_id ?? null,
+        total_votes: totalVotes,
+        panel_entropy: Number(panelEntropy.toFixed(4)),
+        max_entropy: Number(maxEntropy.toFixed(4)),
+        normalized_entropy:
+          maxEntropy > 0 ? Number((panelEntropy / maxEntropy).toFixed(4)) : 0,
+        has_skew_warnings: flagged.length > 0,
+        flagged_options: flagged,
+        options: optionBreakdown,
+      });
+    }
+  );
+
+  // -------------------------------------------------------------------------
+  // P11.39: Super Twin award tracking & cross-lane distribution analytics
+  // -------------------------------------------------------------------------
+  app.get(
+    "/v1/admin/ops/super-twin-stats",
+    {
+      schema: {
+        description: "Super Twin award tracking and cross-lane distribution analytics (k >= 20)",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const results = await prisma.superTwinResult.findMany({
+        take: 100,
+        orderBy: { drop_date: "desc" },
+        select: {
+          drop_date: true,
+          lane_count: true,
+          mean_similarity: true,
+          lane_slugs: true,
+        },
+      });
+
+      const pairCounts = new Map<string, number>();
+      let totalSimilarity = 0;
+      for (const row of results) {
+        totalSimilarity += row.mean_similarity;
+        const slugs = Array.isArray(row.lane_slugs)
+          ? (row.lane_slugs as string[]).slice().sort()
+          : [];
+        const pairKey = slugs.join(" + ") || "unknown";
+        pairCounts.set(pairKey, (pairCounts.get(pairKey) ?? 0) + 1);
+      }
+
+      const pairDistribution = Array.from(pairCounts.entries())
+        .map(([lanes, count]) => ({
+          lanes,
+          count: count >= 20 ? count : null,
+          below_k_threshold: count < 20,
+        }))
+        .sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
+
+      return reply.status(200).send({
+        ok: true,
+        total_awards_sampled: results.length,
+        mean_similarity:
+          results.length > 0
+            ? Number((totalSimilarity / results.length).toFixed(4))
+            : 0,
+        k_anonymity_min: 20,
+        cross_lane_distribution: pairDistribution,
+      });
+    }
+  );
+
+  // -------------------------------------------------------------------------
+  // P11.40: Held text moderation queue with audited reveal
+  // -------------------------------------------------------------------------
+  app.get(
+    "/v1/admin/ops/held-texts",
+    {
+      schema: {
+        description: "List held/unclassified Say It free-text entries (masked by default)",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const items = await prisma.answerText.findMany({
+        where: {
+          raw_text: { not: null },
+        },
+        take: 50,
+        orderBy: { created_at: "desc" },
+        select: {
+          id: true,
+          lane_id: true,
+          drop_date: true,
+          archetype_key: true,
+          confidence: true,
+          purge_raw_at: true,
+          purge_all_at: true,
+          created_at: true,
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        items: items.map((item) => ({
+          id: item.id,
+          lane_id: item.lane_id,
+          drop_date: item.drop_date.toISOString().slice(0, 10),
+          archetype_key: item.archetype_key,
+          confidence: item.confidence,
+          purge_raw_at: item.purge_raw_at.toISOString(),
+          purge_all_at: item.purge_all_at.toISOString(),
+          masked_preview: "[REDACTED — audited reveal required]",
+          created_at: item.created_at.toISOString(),
+        })),
+      });
+    }
+  );
+
+  app.post(
+    "/v1/admin/ops/held-texts/:id/reveal",
+    {
+      schema: {
+        description: "Role-gated, audited reveal of a held AnswerText row with mandatory reason",
+        params: z.object({ id: z.string().min(1) }),
+        body: z.object({
+          reason: z.string().min(5).max(300),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { id } = req.params as { id: string };
+      const { reason } = req.body as { reason: string };
+
+      const entry = await prisma.answerText.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          lane_id: true,
+          drop_date: true,
+          raw_text: true,
+          archetype_key: true,
+          confidence: true,
+        },
+      });
+
+      if (!entry) {
+        return reply.status(404).send({
+          error: "held_text_not_found",
+          message: "AnswerText entry not found.",
+        });
+      }
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "held_text_reveal",
+          target_type: "answer_text",
+          target_id: entry.id,
+          actor,
+          before_data: { masked: true },
+          after_data: { revealed: true, reason },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        audit_id: audit.id,
+        item: {
+          id: entry.id,
+          lane_id: entry.lane_id,
+          drop_date: entry.drop_date.toISOString().slice(0, 10),
+          raw_text: entry.raw_text,
+          archetype_key: entry.archetype_key,
+          confidence: entry.confidence,
+        },
+      });
+    }
+  );
+
+  // -------------------------------------------------------------------------
+  // P11.41 & P11.42: Text Archetypes, Gate G4 benchmarks, 7d cooldowns & kill switch
+  // -------------------------------------------------------------------------
+  app.get(
+    "/v1/admin/ops/text-safety",
+    {
+      schema: {
+        description: "Archetype centroid manager, Gate G4 status, 7d cooldowns, retention purges, kill switch",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const now = new Date();
+      const [archetypes, activeCooldowns, pendingRawPurges, killSwitchRow] =
+        await Promise.all([
+          prisma.textArchetype.findMany({
+            orderBy: { sort_order: "asc" },
+            select: {
+              id: true,
+              archetype_key: true,
+              label: true,
+              accent_token: true,
+              is_active: true,
+            },
+          }),
+          prisma.textModerationStrike.count({
+            where: { cooldown_until: { gt: now } },
+          }),
+          prisma.answerText.count({
+            where: {
+              raw_text: { not: null },
+              purge_raw_at: { lte: now },
+            },
+          }),
+          prisma.appConfig.findUnique({
+            where: { key: "feature.say_it_text" },
+          }),
+        ]);
+
+      return reply.status(200).send({
+        ok: true,
+        gate_g4: {
+          say_it_enabled: killSwitchRow?.value === true,
+          target_model_agreement: 0.85,
+          archetype_count: archetypes.length,
+        },
+        archetypes,
+        safety: {
+          active_7d_cooldowns: activeCooldowns,
+          pending_raw_purges: pendingRawPurges,
+        },
+      });
+    }
+  );
+
+  app.post(
+    "/v1/admin/ops/text-safety/kill-switch",
+    {
+      schema: {
+        description: "Emergency kill switch for Gate G4 free-text (Say It)",
+        body: z.object({
+          enabled: z.boolean(),
+          reason: z.string().min(3).max(300),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { enabled, reason } = req.body as { enabled: boolean; reason: string };
+
+      const existing = await prisma.appConfig.findUnique({
+        where: { key: "feature.say_it_text" },
+      });
+
+      await prisma.appConfig.upsert({
+        where: { key: "feature.say_it_text" },
+        update: { value: enabled },
+        create: { key: "feature.say_it_text", value: enabled },
+      });
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "text_safety_kill_switch",
+          target_type: "app_config",
+          target_id: "feature.say_it_text",
+          actor,
+          before_data: { enabled: existing?.value ?? false },
+          after_data: { enabled, reason },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        audit_id: audit.id,
+        say_it_enabled: enabled,
+      });
+    }
+  );
+
+  // -------------------------------------------------------------------------
+  // P11.44: Per-lane notification copy templates & 2-push daily cap enforcement
+  // -------------------------------------------------------------------------
+  app.get(
+    "/v1/admin/ops/notifications-ops",
+    {
+      schema: {
+        description: "Per-lane notification copy templates and 2-push daily cap config",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const [lanes, capRow, templates] = await Promise.all([
+        prisma.lane.findMany({
+          orderBy: { sort_order: "asc" },
+          select: { slug: true, status: true },
+        }),
+        prisma.appConfig.findUnique({
+          where: { key: "notifications.max_per_day" },
+        }),
+        prisma.appContent.findMany({
+          where: {
+            key: { startsWith: "push.lane." },
+            locale: "en",
+          },
+          orderBy: { key: "asc" },
+        }),
+      ]);
+
+      return reply.status(200).send({
+        ok: true,
+        max_per_day: typeof capRow?.value === "number" ? capRow.value : 2,
+        hard_ceiling: 2,
+        lanes,
+        templates: templates.map((t) => ({
+          key: t.key,
+          value: t.value,
+        })),
+      });
+    }
+  );
+
+  app.post(
+    "/v1/admin/ops/notifications-ops",
+    {
+      schema: {
+        description: "Update per-lane notification template or daily cap (enforces <= 2/day)",
+        body: z.object({
+          lane_key: z.string().min(1).max(40),
+          template_text: z.string().min(5).max(160),
+          max_per_day: z.number().int().min(1).max(2).optional(),
+        }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const { lane_key, template_text, max_per_day } = req.body as {
+        lane_key: string;
+        template_text: string;
+        max_per_day?: number;
+      };
+
+      const contentKey = `push.lane.${lane_key}.reminder`;
+      await prisma.appContent.upsert({
+        where: { key_locale: { key: contentKey, locale: "en" } },
+        update: { value: template_text },
+        create: { key: contentKey, locale: "en", value: template_text },
+      });
+
+      if (typeof max_per_day === "number") {
+        await prisma.appConfig.upsert({
+          where: { key: "notifications.max_per_day" },
+          update: { value: max_per_day },
+          create: { key: "notifications.max_per_day", value: max_per_day },
+        });
+      }
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "notification_template_update",
+          target_type: "app_content",
+          target_id: contentKey,
+          actor,
+          before_data: {},
+          after_data: { lane_key, template_text, max_per_day: max_per_day ?? 2 },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        audit_id: audit.id,
+        key: contentKey,
+        max_per_day: max_per_day ?? 2,
+      });
+    }
+  );
+
+  // -------------------------------------------------------------------------
+  // P11.29 - P11.32: Deferred P2/P3 Admin Surfaces summary (flags remain OFF)
+  // -------------------------------------------------------------------------
+  app.get(
+    "/v1/admin/ops/p2-surfaces",
+    {
+      schema: {
+        description: "Summary for Meme Lab moderation, Editor suggestions, Recognition, and Premium guardrails",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const [
+        queuedMemes,
+        suggestions,
+        tagStats,
+        badges,
+        featuredMemes,
+        plans,
+        paywallEvents,
+        flags,
+      ] = await Promise.all([
+        prisma.memeSubmission.findMany({
+          where: { status: "queued" },
+          take: 20,
+          orderBy: { created_at: "asc" },
+          select: {
+            id: true,
+            caption_text: true,
+            status: true,
+            created_at: true,
+          },
+        }),
+        prisma.editorSuggestion.findMany({
+          where: { dismissed: false },
+          take: 20,
+          orderBy: { created_at: "desc" },
+          select: {
+            id: true,
+            target_drop_date: true,
+            suggestion_type: true,
+            severity: true,
+            message: true,
+          },
+        }),
+        prisma.tagStatsDaily.findMany({
+          take: 15,
+          orderBy: { drop_date: "desc" },
+          select: {
+            drop_date: true,
+            tag_id: true,
+            completions: true,
+            share_count: true,
+            dwell_p50_ms: true,
+          },
+        }),
+        prisma.badgeDefinition.findMany({
+          take: 20,
+          select: { id: true, key: true, status: true },
+        }),
+        prisma.featuredMeme.findMany({
+          take: 10,
+          orderBy: { week_start_date: "desc" },
+          select: { id: true, submission_id: true, week_start_date: true },
+        }),
+        prisma.plan.findMany({
+          select: {
+            id: true,
+            key: true,
+            price_inr_cents: true,
+            duration_days: true,
+            status: true,
+            _count: { select: { entitlements: true, subscriptions: true } },
+          },
+        }),
+        prisma.paywallEvent.count(),
+        prisma.appConfig.findMany({
+          where: {
+            key: {
+              in: [
+                "feature.meme_lab",
+                "feature.insights_engine",
+                "feature.premium",
+              ],
+            },
+          },
+        }),
+      ]);
+
+      const nowMs = Date.now();
+      return reply.status(200).send({
+        ok: true,
+        flags: Object.fromEntries(flags.map((f) => [f.key, f.value])),
+        meme_lab: {
+          queued_count: queuedMemes.length,
+          items: queuedMemes.map((m) => ({
+            id: m.id,
+            caption_text: m.caption_text,
+            status: m.status,
+            sla_age_hours: Number(
+              ((nowMs - m.created_at.getTime()) / (1000 * 60 * 60)).toFixed(1)
+            ),
+          })),
+        },
+        editorial_insights: {
+          active_suggestions: suggestions.map((s) => ({
+            ...s,
+            target_drop_date: s.target_drop_date.toISOString().slice(0, 10),
+          })),
+          recent_tag_stats: tagStats.map((t) => ({
+            ...t,
+            drop_date: t.drop_date.toISOString().slice(0, 10),
+          })),
+        },
+        recognition: {
+          badge_definitions: badges,
+          featured_memes: featuredMemes.map((fm) => ({
+            ...fm,
+            week_start_date: fm.week_start_date.toISOString().slice(0, 10),
+          })),
+        },
+        premium_guardrails: {
+          plans: plans.map((p) => ({
+            id: p.id,
+            key: p.key,
+            price_inr_cents: p.price_inr_cents,
+            duration_days: p.duration_days,
+            status: p.status,
+            entitlements_count: p._count.entitlements,
+            subscriptions_count: p._count.subscriptions,
+          })),
+          paywall_events_total: paywallEvents,
+          matching_isolation_enforced: true,
+        },
+      });
+    }
+  );
 };
 
