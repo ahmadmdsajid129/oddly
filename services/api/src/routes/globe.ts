@@ -49,29 +49,54 @@ export const getCoordsForRegion = (regionName: string): [number, number] => {
   return [20.5937, 78.9629]; // fallback to Central India
 };
 
+const GlobeArcSchema = z.object({
+  id: z.string(),
+  from_region: z.string(),
+  from_coords: z.tuple([z.number(), z.number()]),
+  to_region: z.string(),
+  to_coords: z.tuple([z.number(), z.number()]),
+  count: z.number(),
+  kind: z.enum(["twin", "super_twin", "anti_twin"]).optional(),
+});
+
 const GlobeResponseSchema = z.object({
   ok: z.literal(true),
   mode: z.enum(["live", "replay"]),
   status_text: z.string(),
-  arcs: z.array(
-    z.object({
-      id: z.string(),
-      from_region: z.string(),
-      from_coords: z.tuple([z.number(), z.number()]),
-      to_region: z.string(),
-      to_coords: z.tuple([z.number(), z.number()]),
-      count: z.number(),
-    })
-  ),
+  arcs: z.array(GlobeArcSchema),
   user_orbits: z.array(
     z.object({
       orbit_id: z.string(),
       partner_region: z.string(),
       partner_coords: z.tuple([z.number(), z.number()]),
       user_coords: z.tuple([z.number(), z.number()]),
+      is_keep: z.boolean().optional(),
     })
   ),
   live_count: z.number(),
+  twins_formed_count: z.number().nullable().optional(),
+  twins_formed_window: z.enum(["today", "yesterday"]).optional(),
+  region_heat: z
+    .array(
+      z.object({
+        region: z.string(),
+        coords: z.tuple([z.number(), z.number()]),
+        count: z.number(),
+      })
+    )
+    .optional(),
+  super_twin_arcs: z.array(GlobeArcSchema).optional(),
+  anti_twin_arc: GlobeArcSchema.nullable().optional(),
+  twin_reveal: z
+    .object({
+      alias: z.string(),
+      similarity: z.number(),
+      twin_region: z.string().nullable(),
+      twin_coords: z.tuple([z.number(), z.number()]).nullable(),
+      me_coords: z.tuple([z.number(), z.number()]).nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 
 export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
@@ -183,16 +208,70 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
               to_region: val.to,
               to_coords: getCoordsForRegion(val.to),
               count: val.count,
+              kind: "twin" as const,
             }))
           : [];
 
-      // 5. Query user's active orbits if authenticated
+      // GL-11 & GL-12: Aggregated twins formed counter & region heat glow (strictly k >= 20)
+      const targetWindowDate = isLive
+        ? new Date(dropDateStr)
+        : new Date(new Date(Date.now() - 86400000).toISOString().split("T")[0]);
+      const windowMatchCount = await prisma.match.count({
+        where: {
+          drop_date: targetWindowDate,
+          ...(laneRecord ? { lane_id: laneRecord.id } : {}),
+        },
+      });
+      const twinsFormedCount = windowMatchCount >= 20 ? windowMatchCount : null;
+      const twinsFormedWindow = isLive ? ("today" as const) : ("yesterday" as const);
+
+      const regionCounts = new Map<string, number>();
+      for (const [, val] of pairCounts.entries()) {
+        regionCounts.set(val.from, (regionCounts.get(val.from) ?? 0) + val.count);
+        regionCounts.set(val.to, (regionCounts.get(val.to) ?? 0) + val.count);
+      }
+      const regionHeat = Array.from(regionCounts.entries())
+        .filter(([, count]) => count >= 20)
+        .map(([region, count]) => ({
+          region,
+          coords: getCoordsForRegion(region),
+          count,
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      // 5. Query user's active orbits, Keep lines (GL-13), Super Twin (GL-09), Anti-Twin (GL-10), & Twin Reveal (GL-07)
       const userOrbits: Array<{
         orbit_id: string;
         partner_region: string;
         partner_coords: [number, number];
         user_coords: [number, number];
+        is_keep?: boolean;
       }> = [];
+      const superTwinArcs: Array<{
+        id: string;
+        from_region: string;
+        from_coords: [number, number];
+        to_region: string;
+        to_coords: [number, number];
+        count: number;
+        kind: "super_twin";
+      }> = [];
+      let antiTwinArc: {
+        id: string;
+        from_region: string;
+        from_coords: [number, number];
+        to_region: string;
+        to_coords: [number, number];
+        count: number;
+        kind: "anti_twin";
+      } | null = null;
+      let twinReveal: {
+        alias: string;
+        similarity: number;
+        twin_region: string | null;
+        twin_coords: [number, number] | null;
+        me_coords: [number, number] | null;
+      } | null = null;
 
       if (player) {
         const activeOrbits = await prisma.orbit.findMany({
@@ -209,15 +288,112 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
 
         for (const orb of activeOrbits) {
           const isA = orb.player_a_id === player.id;
-          const userReg = (isA ? orb.player_a.region : orb.player_b.region) || "Western India";
-          const partnerReg = (isA ? orb.player_b.region : orb.player_a.region) || "Western Europe";
+          const userReg = (isA ? orb.player_a.region : orb.player_b.region) || "Global";
+          const partnerReg = (isA ? orb.player_b.region : orb.player_a.region) || "Global";
 
           userOrbits.push({
             orbit_id: orb.id,
             partner_region: partnerReg,
             partner_coords: getCoordsForRegion(partnerReg),
             user_coords: getCoordsForRegion(userReg),
+            is_keep: true,
           });
+        }
+
+        // GL-09: Super Twin gold arcs (only when both regions satisfy k >= 20)
+        const superTwins = await prisma.superTwinResult.findMany({
+          where: {
+            drop_date: targetWindowDate,
+            OR: [{ player_a_id: player.id }, { player_b_id: player.id }],
+          },
+          take: 3,
+        });
+        for (const st of superTwins) {
+          const partnerId = st.player_a_id === player.id ? st.player_b_id : st.player_a_id;
+          const partner = await prisma.player.findUnique({
+            where: { id: partnerId },
+            select: { region: true },
+          });
+          const myReg = player.region;
+          const partnerReg = partner?.region;
+          if (
+            myReg &&
+            partnerReg &&
+            (regionCounts.get(myReg) ?? 0) >= 20 &&
+            (regionCounts.get(partnerReg) ?? 0) >= 20
+          ) {
+            superTwinArcs.push({
+              id: `super-${st.id}`,
+              from_region: myReg,
+              from_coords: getCoordsForRegion(myReg),
+              to_region: partnerReg,
+              to_coords: getCoordsForRegion(partnerReg),
+              count: st.lane_count,
+              kind: "super_twin",
+            });
+          }
+        }
+
+        // GL-10: Anti-Twin dotted far-side arc (strictly hidden below 200 players in lane & k < 20)
+        if (liveCount >= 200 && laneRecord) {
+          const antiTwin = await prisma.antiTwinResult.findFirst({
+            where: {
+              player_id: player.id,
+              lane_id: laneRecord.id,
+              drop_date: targetWindowDate,
+            },
+          });
+          if (antiTwin) {
+            const opp = await prisma.player.findUnique({
+              where: { id: antiTwin.anti_player_id },
+              select: { region: true },
+            });
+            const myReg = player.region;
+            const oppReg = opp?.region;
+            if (
+              myReg &&
+              oppReg &&
+              (regionCounts.get(myReg) ?? 0) >= 20 &&
+              (regionCounts.get(oppReg) ?? 0) >= 20
+            ) {
+              antiTwinArc = {
+                id: `anti-${antiTwin.id}`,
+                from_region: myReg,
+                from_coords: getCoordsForRegion(myReg),
+                to_region: oppReg,
+                to_coords: getCoordsForRegion(oppReg),
+                count: 1,
+                kind: "anti_twin",
+              };
+            }
+          }
+        }
+
+        // GL-07: Twin Reveal for caller's locked final match (k >= 20 gated)
+        const latestMatch = await prisma.match.findFirst({
+          where: {
+            drop_date: targetWindowDate,
+            is_provisional: false,
+            ...(laneRecord ? { lane_id: laneRecord.id } : {}),
+            OR: [{ player_a_id: player.id }, { player_b_id: player.id }],
+          },
+          include: {
+            player_a: { select: { id: true, region: true } },
+            player_b: { select: { id: true, region: true } },
+          },
+        });
+        if (latestMatch) {
+          const isA = latestMatch.player_a_id === player.id;
+          const myReg = isA ? latestMatch.player_a.region : latestMatch.player_b.region;
+          const twinReg = isA ? latestMatch.player_b.region : latestMatch.player_a.region;
+          const twinKAnon = Boolean(twinReg && (regionCounts.get(twinReg) ?? 0) >= 20);
+          twinReveal = {
+            alias: `Twin-${latestMatch.id.slice(0, 6)}`,
+            similarity: latestMatch.similarity_score,
+            twin_region: twinKAnon ? twinReg : null,
+            twin_coords: twinKAnon && twinReg ? getCoordsForRegion(twinReg) : null,
+            me_coords: myReg ? getCoordsForRegion(myReg) : null,
+          };
         }
       }
 
@@ -234,6 +410,12 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
         arcs,
         user_orbits: userOrbits,
         live_count: liveCount,
+        twins_formed_count: twinsFormedCount,
+        twins_formed_window: twinsFormedWindow,
+        region_heat: regionHeat,
+        super_twin_arcs: superTwinArcs,
+        anti_twin_arc: antiTwinArc,
+        twin_reveal: twinReveal,
       });
     }
   );
