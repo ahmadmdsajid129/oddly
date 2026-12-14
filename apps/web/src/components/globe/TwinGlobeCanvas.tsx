@@ -181,15 +181,15 @@ export default function TwinGlobeCanvas({
       return {
         lat: first.user_coords[0],
         lng: first.user_coords[1],
-        altitude: 2.2,
+        altitude: 1.9,
       };
     }
     if (pins.length > 0) {
       const lat = pins.reduce((s, p) => s + p.lat, 0) / pins.length;
       const lng = pins.reduce((s, p) => s + p.lng, 0) / pins.length;
-      return { lat, lng, altitude: 2.2 };
+      return { lat, lng, altitude: 1.9 };
     }
-    return { lat: 20, lng: 78, altitude: 2.4 };
+    return { lat: 20, lng: 78, altitude: 1.9 };
   }, [userOrbits, pins]);
   const initialPovRef = useRef(initialPov);
   initialPovRef.current = initialPov;
@@ -214,7 +214,7 @@ export default function TwinGlobeCanvas({
       new MeshPhongMaterial({
         color: C.lavender,
         emissive: C.lilac,
-        emissiveIntensity: 0.28,
+        emissiveIntensity: 0.1,
         shininess: 0.5,
       }),
     []
@@ -346,8 +346,8 @@ export default function TwinGlobeCanvas({
           hexPolygonResolution={3}
           hexPolygonMargin={0.4}
           hexPolygonUseDots
-          hexPolygonAltitude={0.004}
-          hexPolygonColor={() => "rgba(20,18,58,0.5)"}
+          hexPolygonAltitude={0.01}
+          hexPolygonColor={() => "rgba(20,18,58,0.8)"}
           /* Twin arcs + your orbits */
           arcsData={arcData}
           arcStartLat="startLat"
