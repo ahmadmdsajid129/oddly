@@ -11,7 +11,7 @@ import {
   evaluateThreeDoors,
   type TrialAnswerEntry,
   type TrialPromptItem,
-} from "@oddly/shared";
+} from "@oddly/shared/chat-unlock";
 
 function cn(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));

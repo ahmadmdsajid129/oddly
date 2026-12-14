@@ -58,7 +58,7 @@ const nextConfig = {
           {
             key: "Content-Security-Policy",
             value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://app.posthog.com https://*.ingest.sentry.io; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+              "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://app.posthog.com https://*.ingest.sentry.io; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
           },
           {
             key: "Strict-Transport-Security",

@@ -5,7 +5,7 @@ import {
   initSentry,
   captureExceptionSafe,
   type LifecycleEventName,
-} from "@oddly/shared";
+} from "@oddly/shared/web-telemetry";
 
 let sentryInitialized = false;
 

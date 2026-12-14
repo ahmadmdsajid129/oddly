@@ -72,7 +72,7 @@ export default function StatusPage() {
           <p>
             Last Checked:{" "}
             <strong className="text-ink">
-              {health?.timestamp ?? new Date().toISOString()}
+              {loading ? "Checking..." : (health?.timestamp ?? "Unavailable")}
             </strong>
           </p>
         </div>

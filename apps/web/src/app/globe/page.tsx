@@ -11,9 +11,40 @@ import type { GlobeResponse } from "@oddly/api-client";
 export default function TwinGlobePage() {
   const [data, setData] = useState<GlobeResponse | null>(null);
   const [selectedLane, setSelectedLane] = useState<string>("everyday");
+  const [openLanes, setOpenLanes] = useState<Array<{ slug: string; label: string }>>([
+    { slug: "everyday", label: "Everyday" },
+    { slug: "memes", label: "Memes" },
+  ]);
   const [activeMode, setActiveMode] = useState<"live" | "replay">("live");
   const [replayToken, setReplayToken] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+    api.lanes
+      .list()
+      .then((res) => {
+        if (!mounted || !res?.lanes) return;
+        const live = res.lanes
+          .filter((l) => l.status === "open")
+          .map((l) => ({
+            slug: l.slug,
+            label: l.slug.charAt(0).toUpperCase() + l.slug.slice(1),
+          }));
+        if (live.length > 0) {
+          setOpenLanes(live);
+          if (!live.some((l) => l.slug === selectedLane)) {
+            setSelectedLane(live[0].slug);
+          }
+        }
+      })
+      .catch(() => {
+        // Keep safe fallback open lanes on transient error
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [selectedLane]);
 
   useEffect(() => {
     let isMounted = true;
@@ -49,7 +80,7 @@ export default function TwinGlobePage() {
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="w-10 h-10 rounded-pill bg-paper border-[2px] border-ink shadow-sticker flex items-center justify-center text-ink active:translate-x-[2px] active:translate-y-[2px] active:shadow-sticker-flat"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-pill bg-paper border-[2px] border-ink shadow-sticker flex items-center justify-center text-ink active:translate-x-[2px] active:translate-y-[2px] active:shadow-sticker-flat"
             aria-label="Back to home"
           >
             <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
@@ -85,13 +116,9 @@ export default function TwinGlobePage() {
         </button>
       </header>
 
-      {/* Lane Filter Chips (P10R.04) */}
+      {/* Lane Filter Chips (P10R.04 / U0.09) */}
       <div className="flex flex-wrap items-center gap-2 mb-4" role="tablist" aria-label="Filter globe by lane">
-        {[
-          { slug: "everyday", label: "Everyday" },
-          { slug: "memes", label: "Memes" },
-          { slug: "situations", label: "Situations" },
-        ].map((lane) => {
+        {openLanes.map((lane) => {
           const active = selectedLane === lane.slug;
           return (
             <button
@@ -100,7 +127,7 @@ export default function TwinGlobePage() {
               role="tab"
               aria-selected={active}
               onClick={() => setSelectedLane(lane.slug)}
-              className={`px-3 py-1.5 rounded-pill border-[2px] border-ink font-display text-xs font-extrabold cursor-pointer transition-transform ${
+              className={`min-h-[44px] px-4 py-2 rounded-pill border-[2px] border-ink font-display text-xs font-extrabold cursor-pointer transition-transform ${
                 active ? "bg-violet text-paper shadow-sticker-flat" : "bg-paper text-ink shadow-sticker"
               }`}
             >
@@ -158,7 +185,7 @@ export default function TwinGlobePage() {
           {data?.user_orbits && data.user_orbits.length > 0 ? (
             <Link
               href="/orbit"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill bg-violet text-paper border-[1.5px] border-ink font-display text-xs font-bold shadow-sticker-flat flex-shrink-0"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-pill bg-violet text-paper border-[1.5px] border-ink font-display text-xs font-bold shadow-sticker-flat flex-shrink-0"
             >
               <Heart className="w-3.5 h-3.5 fill-sun stroke-sun" />
               <span>{data.user_orbits.length} Active Orbit</span>
@@ -166,7 +193,7 @@ export default function TwinGlobePage() {
           ) : (
             <Link
               href="/orbit"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-pill bg-cream border-[1.5px] border-ink font-display text-xs font-bold text-ink shadow-sticker-flat flex-shrink-0"
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-pill bg-cream border-[1.5px] border-ink font-display text-xs font-bold text-ink shadow-sticker-flat flex-shrink-0"
             >
               <Sparkles className="w-3.5 h-3.5 text-coral" />
               <span>View Orbits</span>

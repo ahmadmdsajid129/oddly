@@ -1,7 +1,11 @@
-"use client";
+import { notFound } from "next/navigation";
+import DevUiGallery from "@/app/dev/ui/DevUiGalleryClient";
 
-import DevUiGallery from "@/app/dev/ui/page";
+export const dynamic = "force-dynamic";
 
 export default function DesignKitPage() {
+  if (process.env.NODE_ENV === "production") {
+    notFound();
+  }
   return <DevUiGallery />;
 }

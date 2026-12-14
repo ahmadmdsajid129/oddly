@@ -44,24 +44,22 @@ export const dropsRoutes: FastifyPluginAsyncZod = async (app) => {
       async () => {
         const dbDrop = await DropsRepository.getTodayDrop(todayIst, laneSlug);
         if (!dbDrop) {
-          // If non-everyday lane, check if lane exists and is resting (Rule L9)
-          if (laneSlug !== "everyday") {
-            const lane = await prisma.lane.findFirst({
-              where: { OR: [{ slug: laneSlug }, { id: laneSlug }] },
-            });
-            if (lane) {
-              return {
-                is_resting: true,
-                status: "resting",
-                lane: {
-                  id: lane.id,
-                  slug: lane.slug,
-                  name_key: lane.name_key,
-                  accent_token: lane.accent_token,
-                },
-                message: "This lane is resting today.",
-              };
-            }
+          // Check if lane exists and is resting today (Rule L9 / U0.03)
+          const lane = await prisma.lane.findFirst({
+            where: { OR: [{ slug: laneSlug }, { id: laneSlug }] },
+          });
+          if (lane) {
+            return {
+              is_resting: true,
+              status: "resting",
+              lane: {
+                id: lane.id,
+                slug: lane.slug,
+                name_key: lane.name_key,
+                accent_token: lane.accent_token,
+              },
+              message: "This lane is resting today.",
+            };
           }
           return null;
         }

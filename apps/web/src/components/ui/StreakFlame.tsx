@@ -30,7 +30,7 @@ export function StreakFlame({
         onClick={onFlameClick}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-pill border-[1.5px] border-ink font-display font-bold text-chip select-none cursor-pointer sticker-press min-h-[36px] ${
+        className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-pill border-[1.5px] border-ink font-display font-bold text-chip select-none cursor-pointer sticker-press min-h-[44px] min-w-[44px] ${
           isActive
             ? "bg-coral text-ink shadow-sm"
             : "bg-paper text-muted"

@@ -25,8 +25,7 @@ export default function PublicSharedBadgePage() {
   useEffect(() => {
     if (!shareId) return;
     let active = true;
-    const base = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-    fetch(`${base}/v1/badges/c/${encodeURIComponent(shareId)}`)
+    fetch(`/v1/badges/c/${encodeURIComponent(shareId)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (active && data?.ok && data.badge) {

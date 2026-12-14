@@ -13,22 +13,31 @@ function AntiTwinContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [dropId, setDropId] = useState<string | null>(searchParams.get("dropId"));
+  const [loading, setLoading] = useState<boolean>(!searchParams.get("dropId"));
   const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
+    let active = true;
     async function resolveDrop() {
       if (!dropId) {
         try {
           const todayDrop = await api.drops.getToday();
-          if (todayDrop && todayDrop.id) {
+          if (active && todayDrop && todayDrop.id) {
             setDropId(todayDrop.id);
           }
         } catch {
-          // If today drop fails, fallback or let component display error
+          // Handled by empty state below
+        } finally {
+          if (active) setLoading(false);
         }
+      } else {
+        setLoading(false);
       }
     }
     void resolveDrop();
+    return () => {
+      active = false;
+    };
   }, [dropId]);
 
   return (
@@ -61,11 +70,28 @@ function AntiTwinContent() {
             dropId={dropId}
             onShare={() => setShareOpen(true)}
           />
-        ) : (
+        ) : loading ? (
           <div className="p-6 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker text-center">
             <p className="font-body text-sm text-muted">
               Loading today&apos;s drop...
             </p>
+          </div>
+        ) : (
+          <div className="p-6 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker text-center space-y-4 max-w-sm">
+            <p className="font-display text-base font-extrabold text-ink">
+              No Drop today
+            </p>
+            <p className="font-body text-sm text-muted">
+              This lane is resting right now. Check back at 07:00 IST for the next Drop.
+            </p>
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full min-h-[44px]"
+              onClick={() => router.push("/")}
+            >
+              Back to Home
+            </Button>
           </div>
         )}
       </div>

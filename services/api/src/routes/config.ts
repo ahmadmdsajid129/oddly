@@ -10,6 +10,7 @@ import { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
 import { handleConditionalRequest } from "../cache/etag.js";
+import { parseConfigFlag, PARKED_FEATURE_KEYS } from "../config/flags.js";
 
 export const configRoutes: FastifyPluginAsyncZod = async (app) => {
 
@@ -54,13 +55,24 @@ export const configRoutes: FastifyPluginAsyncZod = async (app) => {
 
       for (const cfg of configs) {
         if (cfg.key.startsWith("features.")) {
-          features[cfg.key.replace("features.", "")] = cfg.value;
+          const shortKey = cfg.key.replace("features.", "");
+          features[shortKey] = parseConfigFlag(cfg.value, false);
+        } else if (cfg.key.startsWith("feature.")) {
+          const shortKey = cfg.key.replace("feature.", "");
+          features[shortKey] = parseConfigFlag(cfg.value, false);
         } else if (cfg.key.startsWith("timing.")) {
           timing[cfg.key.replace("timing.", "")] = cfg.value;
         } else if (cfg.key === "degradation_level") {
           degradationLevel = Number(cfg.value) || 0;
         } else if (cfg.key === "banner_copy_key") {
           bannerCopyKey = String(cfg.value);
+        }
+      }
+
+      // Ensure parked feature keys always have a canonical boolean default (false)
+      for (const parkedKey of PARKED_FEATURE_KEYS) {
+        if (!(parkedKey in features)) {
+          features[parkedKey] = false;
         }
       }
 

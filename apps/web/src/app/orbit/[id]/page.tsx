@@ -125,7 +125,7 @@ export default function OrbitDetailPage() {
       <header className="flex items-center justify-between py-2 mb-6">
         <Link
           href="/orbit"
-          className="w-10 h-10 rounded-pill bg-paper border-[2px] border-ink shadow-sticker flex items-center justify-center text-ink active:translate-x-[2px] active:translate-y-[2px] active:shadow-sticker-flat"
+          className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-pill bg-paper border-[2px] border-ink shadow-sticker flex items-center justify-center text-ink active:translate-x-[2px] active:translate-y-[2px] active:shadow-sticker-flat"
           aria-label="Back to orbits list"
         >
           <ArrowLeft className="w-4 h-4 stroke-[2.5]" />

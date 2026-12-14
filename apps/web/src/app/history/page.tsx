@@ -94,7 +94,7 @@ export default function HistoryPage() {
             type="button"
             onClick={() => setSelectedLane(lane)}
             className={cn(
-              "px-3 py-1 rounded-pill text-xs font-display font-extrabold border-[1.5px] border-ink transition-all sticker-press shadow-sticker",
+              "min-h-[44px] px-4 py-2 rounded-pill text-xs font-display font-extrabold border-[1.5px] border-ink transition-all sticker-press shadow-sticker",
               selectedLane === lane
                 ? "bg-ink text-cream"
                 : "bg-paper text-ink hover:bg-lavender"

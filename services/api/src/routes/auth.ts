@@ -114,11 +114,15 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       let email = "";
       let displayName = "Player";
 
-      // Allow mock tokens in non-production environments for automated testing
-      if (
-        process.env.NODE_ENV !== "production" &&
-        id_token.startsWith("mock-google-token-")
-      ) {
+      // Allow mock tokens ONLY in non-production environments for automated testing
+      if (id_token.startsWith("mock-google-token-")) {
+        if (process.env.NODE_ENV === "production") {
+          return reply.status(401).send({
+            ok: false,
+            error: "INVALID_GOOGLE_TOKEN",
+            message: "Mock Google tokens are rejected in production",
+          });
+        }
         const parts = id_token.replace("mock-google-token-", "").split("-");
         googleSub = `sub_${parts[0] || "test_user"}`;
         email = `${parts[0] || "test_user"}@oddly.app`;

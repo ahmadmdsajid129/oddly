@@ -2,235 +2,171 @@
  * @file page.tsx
  * @package @oddly/web
  *
- * S9 Morning Recap Screen (P9.04).
- * Surfaces yesterday's sealed Stranger Twin, final immutable Oddness score & tier,
- * global rarity distribution stat, and seamless CTA to today's fresh drop.
- * Styled with Sticker Pop.
+ * S9 Morning Recap Screen (P9.04 / U0.04).
+ * Surfaces the player's latest sealed Stranger Twin & Oddness score from GET /v1/history,
+ * or an honest empty state when no sealed Drop exists yet.
  */
 
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { TierBadge } from "@/components/ui/Card";
 import { BrandMark } from "@/components/icons";
 import { ShareSheet } from "@/components/share/ShareSheet";
 import { KeepButton } from "@/components/orbit/KeepButton";
+import { api } from "@/lib/api";
+import type { HistoryResponse } from "@oddly/api-client";
 import {
   Sparkles,
   Share2,
   ArrowRight,
-  TrendingUp,
   MapPin,
-  CheckCircle2,
-  XCircle,
+  ArrowLeft,
 } from "lucide-react";
 
-export interface RecapData {
-  yesterdayDate: string;
-  dropNumber: number;
-  dropId: string;
-  matchedPicks: number;
-  totalPicks: number;
-  twinCity: string;
-  percentile: number;
-  tier: "Common" | "Uncommon" | "Rare" | "Mythic";
-  globalMatchRate: number; // e.g., 4.8 (%)
-  picksSummary: Array<{
-    question: string;
-    playerPick: string;
-    twinPick: string;
-    isMatched: boolean;
-  }>;
-}
-
-const DEFAULT_RECAP_DATA: RecapData = {
-  yesterdayDate: new Date(Date.now() - 86400000).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  }),
-  dropNumber: 42,
-  dropId: "yesterday-drop-sealed",
-  matchedPicks: 4,
-  totalPicks: 5,
-  twinCity: "Matched Region",
-  percentile: 84.6,
-  tier: "Rare",
-  globalMatchRate: 4.8,
-  picksSummary: [
-    {
-      question: "Coffee vs Chai on a rainy morning",
-      playerPick: "Chai",
-      twinPick: "Chai",
-      isMatched: true,
-    },
-    {
-      question: "Number intuition 1 to 50",
-      playerPick: "27",
-      twinPick: "27",
-      isMatched: true,
-    },
-    {
-      question: "Comfort palette swatch",
-      playerPick: "Midnight Violet",
-      twinPick: "Midnight Violet",
-      isMatched: true,
-    },
-    {
-      question: "Window seat or aisle seat",
-      playerPick: "Window",
-      twinPick: "Window",
-      isMatched: true,
-    },
-    {
-      question: "One word for your ideal Sunday",
-      playerPick: "Stillness",
-      twinPick: "Wander",
-      isMatched: false,
-    },
-  ],
-};
+type HistoryItem = HistoryResponse["items"][number];
 
 export default function MorningRecapPage() {
   const router = useRouter();
-  const [data] = useState<RecapData>(DEFAULT_RECAP_DATA);
-  const [isShareOpen, setIsShareOpen] = useState(false);
+  const [item, setItem] = useState<HistoryItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [shareOpen, setShareOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.history
+      .get({ limit: 1 })
+      .then((res) => {
+        if (active && res?.ok && Array.isArray(res.items) && res.items.length > 0) {
+          setItem(res.items[0]);
+        }
+      })
+      .catch(() => {
+        // Unauthenticated or empty history -> render honest empty state
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const tier = (
+    item?.sharerTier === "Common" ||
+    item?.sharerTier === "Uncommon" ||
+    item?.sharerTier === "Rare" ||
+    item?.sharerTier === "Mythic"
+      ? item.sharerTier
+      : "Common"
+  ) as "Common" | "Uncommon" | "Rare" | "Mythic";
 
   return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col justify-between p-4 sm:p-6 max-w-xl mx-auto pb-12 select-none">
-      {/* Header */}
-      <header className="flex items-center justify-between py-2 mb-4">
+    <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-lg mx-auto pb-16">
+      <header className="flex items-center justify-between py-2 mb-6">
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => router.push("/")}
+          className="min-h-[44px]"
+        >
+          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+          <span>Home</span>
+        </Button>
         <div className="flex items-center gap-2">
           <BrandMark size={28} />
-          <span className="font-display font-extrabold text-lg text-ink">oddly recap</span>
+          <h1 className="font-display text-xl font-extrabold text-ink">
+            Morning Recap
+          </h1>
         </div>
-        <span className="text-caption font-display font-bold text-muted bg-paper px-3 py-1 rounded-pill border-[1.5px] border-ink">
-          Drop #{data.dropNumber} Sealed
-        </span>
+        <div className="w-16" />
       </header>
 
-      {/* Main Content Container */}
-      <div className="space-y-4 my-auto">
-        {/* Hero Sealed Twin Card */}
-        <div className="p-6 rounded-l bg-paper border-[2.5px] border-ink shadow-card space-y-4">
-          <div className="flex items-center justify-between border-b-[1.5px] border-ink/20 pb-3">
-            <div className="space-y-0.5">
-              <span className="text-caption font-display font-bold text-muted uppercase tracking-wider">
-                Yesterday&apos;s Match
-              </span>
-              <div className="font-display text-lg font-extrabold text-ink flex items-center gap-1.5">
-                <MapPin className="w-4 h-4 text-violet stroke-[2.5]" />
-                <span>Stranger in {data.twinCity}</span>
-              </div>
-            </div>
-            <TierBadge tier={data.tier} />
-          </div>
-
-          {/* Big Score Display */}
-          <div className="flex items-center justify-between py-2">
-            <div>
-              <div className="font-display text-display-xl font-extrabold text-ink leading-none">
-                {data.matchedPicks} of {data.totalPicks}
-              </div>
-              <p className="font-body text-body-s text-muted mt-1">
-                Shared choices locked at 07:00 IST
-              </p>
-            </div>
-
-            <div className="text-right space-y-1">
-              <div className="inline-flex items-center gap-1 text-xs font-display font-bold text-ink bg-sun px-2.5 py-1 rounded-pill border border-ink">
-                <Sparkles className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>{data.percentile.toFixed(1)}% Odd</span>
-              </div>
-              <p className="text-[11px] font-display font-bold text-muted">
-                Top tier connection
-              </p>
-            </div>
-          </div>
-
-          {/* Global Rarity Callout */}
-          <div className="p-3.5 rounded-m bg-cream border-[2px] border-ink flex items-center gap-3">
-            <div className="w-8 h-8 rounded-pill bg-paper border-[1.5px] border-ink flex items-center justify-center flex-shrink-0">
-              <TrendingUp className="w-4 h-4 text-violet stroke-[2.5]" />
-            </div>
-            <p className="font-body text-caption text-ink">
-              Only <strong>{data.globalMatchRate}%</strong> of players found a 4-or-5 pick twin yesterday.
+      <div className="my-auto space-y-5">
+        {loading ? (
+          <div className="p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker text-center">
+            <p className="font-display text-sm font-bold text-muted">
+              Loading your sealed recap...
             </p>
           </div>
-
-          {/* 5 Picks Breakdown */}
-          <div className="space-y-2 pt-2 border-t-[1.5px] border-ink/20">
-            <span className="text-caption font-display font-bold text-muted uppercase tracking-wider block mb-1">
-              Choice Breakdown
-            </span>
-            {data.picksSummary.map((pick, i) => (
-              <div
-                key={i}
-                className="flex items-center justify-between text-caption font-display font-bold p-2.5 rounded-s bg-cream border-[1.5px] border-ink"
-              >
-                <div className="truncate max-w-[200px] sm:max-w-xs text-ink">
-                  {i + 1}. {pick.question}
-                </div>
-                {pick.isMatched ? (
-                  <span className="inline-flex items-center gap-1 text-ink px-2 py-0.5 rounded-pill bg-mint border border-ink text-xs font-bold">
-                    <CheckCircle2 className="w-3 h-3 stroke-[3]" />
-                    Matched
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-muted px-2 py-0.5 rounded-pill bg-lavender border border-ink text-xs font-bold">
-                    <XCircle className="w-3 h-3 stroke-[2]" />
-                    Differs
-                  </span>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {/* Keep Twin & Share Actions */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            <KeepButton dropId={data.dropId} isProvisional={false} />
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => setIsShareOpen(true)}
-            >
-              <Share2 className="w-4 h-4 stroke-[2.5] shrink-0" />
-              <span>Share Yesterday&apos;s Card</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* Seamless Forward CTA to Today's Drop */}
-        <div className="p-5 rounded-l bg-sun/40 border-[2.5px] border-ink shadow-sticker text-center space-y-3">
-          <div className="space-y-0.5">
+        ) : !item ? (
+          <div className="p-6 sm:p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker text-center space-y-4">
+            <div className="w-12 h-12 mx-auto rounded-pill bg-lavender border-[2px] border-ink flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-violet stroke-[2.5]" />
+            </div>
             <h2 className="font-display text-display-m font-extrabold text-ink">
-              Today&apos;s Drop is Live!
+              No sealed recap yet
             </h2>
-            <p className="font-body text-body-s text-ink/80 max-w-xs mx-auto">
-              5 new questions are waiting. Meet your new stranger twin today.
+            <p className="font-body text-sm text-muted">
+              Play today&apos;s Drop and come back after 07:00 IST to see your sealed Stranger Twin and final Oddness score.
             </p>
-          </div>
-
-          <div className="flex justify-center">
             <Button
               variant="primary"
               size="lg"
+              className="w-full min-h-[44px]"
               onClick={() => router.push("/")}
             >
-              <span>Play Today&apos;s Five</span>
-              <ArrowRight className="w-4 h-4 stroke-[3] shrink-0" />
+              <span>Play Today&apos;s Drop</span>
+              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
             </Button>
           </div>
-        </div>
+        ) : (
+          <div className="p-6 rounded-l bg-paper border-[2.5px] border-ink shadow-card space-y-5">
+            <div className="flex items-center justify-between">
+              <span className="px-3 py-1 rounded-pill bg-lavender border-[1.5px] border-ink font-display text-xs font-extrabold text-ink">
+                {item.dropDate}
+              </span>
+              <TierBadge tier={tier} />
+            </div>
+
+            <div className="text-center space-y-1 py-2">
+              <p className="font-display text-xs font-bold uppercase tracking-wider text-muted">
+                Final Oddness Score
+              </p>
+              <p className="font-display text-4xl font-extrabold text-ink">
+                {Math.round(item.sharerPercentile)}% Odd
+              </p>
+              <p className="font-body text-xs text-muted flex items-center justify-center gap-1.5 pt-1">
+                <MapPin className="w-3.5 h-3.5 text-coral stroke-[2.5]" />
+                <span>Matched Twin Region: {item.twinCity || "Hidden for privacy"}</span>
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              <KeepButton dropId={item.dropId} className="flex-1 min-h-[44px]" />
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={() => setShareOpen(true)}
+                className="min-h-[44px] flex items-center justify-center gap-2"
+              >
+                <Share2 className="w-4 h-4 stroke-[2.5]" />
+                <span>Share</span>
+              </Button>
+            </div>
+
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full min-h-[44px]"
+              onClick={() => router.push("/")}
+            >
+              <span>Go to Today&apos;s Drop</span>
+              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+            </Button>
+          </div>
+        )}
       </div>
 
-      {/* Share Sheet */}
-      <ShareSheet
-        isOpen={isShareOpen}
-        onClose={() => setIsShareOpen(false)}
-        dropId={data.dropId}
-      />
+      {item && (
+        <ShareSheet
+          isOpen={shareOpen}
+          onClose={() => setShareOpen(false)}
+          dropId={item.dropId}
+        />
+      )}
     </main>
   );
 }

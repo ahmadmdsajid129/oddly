@@ -38,7 +38,7 @@ export function FirstRunConsentBanner() {
           <strong className="font-display font-bold">Privacy first:</strong> We collect zero tracking analytics by default under the DPDP Act. Review in{" "}
           <Link
             href="/me"
-            className="underline font-bold text-violet hover:text-ink"
+            className="inline-flex items-center min-h-[44px] px-1 underline font-bold text-violet hover:text-ink"
             onClick={handleDismiss}
           >
             Settings
@@ -50,7 +50,7 @@ export function FirstRunConsentBanner() {
       <button
         type="button"
         onClick={handleDismiss}
-        className="p-1 rounded-pill hover:bg-lavender text-ink cursor-pointer shrink-0 min-w-[32px] min-h-[32px] flex items-center justify-center"
+        className="p-1 rounded-pill hover:bg-lavender text-ink cursor-pointer shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center"
         aria-label="Dismiss privacy notice"
       >
         <X className="w-4 h-4 stroke-[2.5]" />

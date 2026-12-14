@@ -24,11 +24,14 @@ export function LoginModal({ open, onOpenChange }: LoginModalProps) {
     setLoading(true);
     setError(null);
     try {
-      // In dev/test or when external GIS client isn't loaded, use mock token
-      const mockToken = `mock-google-token-user${Math.floor(1000 + Math.random() * 9000)}-OddlyPlayer`;
-      const res = await auth.loginWithGoogleToken(mockToken);
-      if (!res.ok) {
-        setError(res.error || "Failed to sign in. Please try again.");
+      if (process.env.NODE_ENV !== "production") {
+        const mockToken = `mock-google-token-user${Math.floor(1000 + Math.random() * 9000)}-OddlyPlayer`;
+        const res = await auth.loginWithGoogleToken(mockToken);
+        if (!res.ok) {
+          setError(res.error || "Failed to sign in. Please try again.");
+        }
+      } else {
+        setError("Google Sign-In is not configured in this environment. You can continue playing as a guest.");
       }
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred");
@@ -110,30 +113,32 @@ export function LoginModal({ open, onOpenChange }: LoginModalProps) {
           <span>{loading ? "Signing in..." : "Continue with Google"}</span>
         </button>
 
-        {/* Collapsible ID Token for tests / dev */}
-        <div className="w-full mb-6">
-          <button
-            type="button"
-            onClick={() => setShowAdvanced(!showAdvanced)}
-            className="text-xs text-text-muted hover:text-text underline"
-          >
-            {showAdvanced ? "Hide manual token" : "Developer: enter custom ID token"}
-          </button>
-          {showAdvanced && (
-            <form onSubmit={handleCustomTokenSubmit} className="mt-3 flex flex-col gap-2">
-              <input
-                type="text"
-                placeholder="Google ID Token (e.g. mock-google-token-alice-Alice)"
-                value={customToken}
-                onChange={(e) => setCustomToken(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl bg-surface-alt border border-border text-text placeholder:text-text-muted focus:outline-none focus:border-violet"
-              />
-              <Button type="submit" variant="secondary" size="sm" isLoading={loading}>
-                Submit Token
-              </Button>
-            </form>
-          )}
-        </div>
+        {/* Collapsible ID Token for tests / dev only */}
+        {process.env.NODE_ENV !== "production" && (
+          <div className="w-full mb-6">
+            <button
+              type="button"
+              onClick={() => setShowAdvanced(!showAdvanced)}
+              className="text-xs text-text-muted hover:text-text underline"
+            >
+              {showAdvanced ? "Hide manual token" : "Developer: enter custom ID token"}
+            </button>
+            {showAdvanced && (
+              <form onSubmit={handleCustomTokenSubmit} className="mt-3 flex flex-col gap-2">
+                <input
+                  type="text"
+                  placeholder="Google ID Token (e.g. mock-google-token-alice-Alice)"
+                  value={customToken}
+                  onChange={(e) => setCustomToken(e.target.value)}
+                  className="w-full px-3 py-2 text-xs rounded-xl bg-surface-alt border border-border text-text placeholder:text-text-muted focus:outline-none focus:border-violet"
+                />
+                <Button type="submit" variant="secondary" size="sm" isLoading={loading}>
+                  Submit Token
+                </Button>
+              </form>
+            )}
+          </div>
+        )}
 
         {/* Reassurance Grid */}
         <div className="w-full pt-4 border-t border-border flex flex-col gap-2 text-left">

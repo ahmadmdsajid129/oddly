@@ -52,11 +52,7 @@ interface AdminOverview {
   reports: AdminReport[];
 }
 
-const ADMIN_HEADERS: Record<string, string> = {
-  "Content-Type": "application/json",
-  "x-admin-role": "owner",
-  "x-admin-id": "mission_control_ui",
-};
+const ADMIN_SECRET_STORAGE_KEY = "oddly_admin_ops_secret";
 
 export default function AdminPage() {
   const [data, setData] = useState<AdminOverview | null>(null);
@@ -64,28 +60,71 @@ export default function AdminPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [adminSecret, setAdminSecret] = useState<string>("");
+  const [secretInput, setSecretInput] = useState<string>("");
+  const [needsAuth, setNeedsAuth] = useState<boolean>(false);
 
-  const loadOverview = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/v1/admin/ops/overview", { headers: ADMIN_HEADERS });
-      const json = await res.json();
-      if (!res.ok || !json.ok) {
-        setError(json.message || "Failed to load admin overview");
-      } else {
-        setData(json);
+  const buildHeaders = useCallback(
+    (secretOverride?: string): Record<string, string> => {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      const token = (secretOverride ?? adminSecret).trim();
+      if (token) {
+        headers["x-admin-secret"] = token;
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      return headers;
+    },
+    [adminSecret]
+  );
+
+  const loadOverview = useCallback(
+    async (secretOverride?: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch("/v1/admin/ops/overview", {
+          headers: buildHeaders(secretOverride),
+        });
+        const json = await res.json();
+        if (res.status === 401 || res.status === 403) {
+          setNeedsAuth(true);
+          setData(null);
+          setError(json.message || "Admin authorization required");
+        } else if (!res.ok || !json.ok) {
+          setError(json.message || "Failed to load admin overview");
+        } else {
+          setNeedsAuth(false);
+          setData(json);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Network error");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [buildHeaders]
+  );
 
   useEffect(() => {
-    loadOverview();
+    const saved = typeof window !== "undefined" ? sessionStorage.getItem(ADMIN_SECRET_STORAGE_KEY) || "" : "";
+    if (saved) {
+      setAdminSecret(saved);
+      setSecretInput(saved);
+      loadOverview(saved);
+    } else {
+      loadOverview("");
+    }
   }, [loadOverview]);
+
+  const handleAuthSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = secretInput.trim();
+    if (!trimmed) return;
+    setAdminSecret(trimmed);
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem(ADMIN_SECRET_STORAGE_KEY, trimmed);
+    }
+    loadOverview(trimmed);
+  };
 
   const handleToggleLaneStatus = async (lane: AdminLane) => {
     const nextStatus = lane.status === "open" ? "resting" : "open";
@@ -94,7 +133,7 @@ export default function AdminPage() {
     try {
       const res = await fetch(`/v1/admin/ops/lanes/${encodeURIComponent(lane.slug)}/status`, {
         method: "POST",
-        headers: ADMIN_HEADERS,
+        headers: buildHeaders(),
         body: JSON.stringify({ status: nextStatus, reason: "Mission Control toggle" }),
       });
       const json = await res.json();
@@ -116,7 +155,7 @@ export default function AdminPage() {
     try {
       const res = await fetch(`/v1/admin/ops/lanes/${encodeURIComponent(lane.slug)}/kill-switch`, {
         method: "POST",
-        headers: ADMIN_HEADERS,
+        headers: buildHeaders(),
         body: JSON.stringify({ killed, reason: killed ? "Emergency kill-switch" : "Restore lane" }),
       });
       const json = await res.json();
@@ -139,7 +178,7 @@ export default function AdminPage() {
     try {
       const res = await fetch(`/v1/admin/ops/reports/${encodeURIComponent(reportId)}/review`, {
         method: "POST",
-        headers: ADMIN_HEADERS,
+        headers: buildHeaders(),
         body: JSON.stringify({ decision, note: `Reviewed via /admin (${decision})` }),
       });
       const json = await res.json();
@@ -178,7 +217,7 @@ export default function AdminPage() {
           </div>
           <button
             type="button"
-            onClick={loadOverview}
+            onClick={() => loadOverview()}
             disabled={loading}
             className="min-h-[44px] px-4 py-2 bg-sun text-ink font-display text-xs font-bold rounded-pill border-[2px] border-ink shadow-sticker sticker-press flex items-center gap-1.5"
           >
@@ -199,6 +238,30 @@ export default function AdminPage() {
             <AlertTriangle className="w-4 h-4 text-coral stroke-[2.5]" />
             <span>{error}</span>
           </div>
+        )}
+
+        {needsAuth && (
+          <form
+            onSubmit={handleAuthSubmit}
+            className="bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-5 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end"
+          >
+            <label className="flex-1 flex flex-col gap-1.5 text-xs font-display font-bold">
+              <span>Admin Ops Secret</span>
+              <input
+                type="password"
+                value={secretInput}
+                onChange={(e) => setSecretInput(e.target.value)}
+                placeholder="Enter ADMIN_OPS_SECRET"
+                className="min-h-[44px] px-3 py-2 bg-cream border-[2px] border-ink rounded-m font-body text-sm"
+              />
+            </label>
+            <button
+              type="submit"
+              className="min-h-[44px] px-5 py-2 bg-violet text-white font-display text-xs font-bold rounded-pill border-[2px] border-ink shadow-sticker sticker-press"
+            >
+              Unlock Mission Control
+            </button>
+          </form>
         )}
 
         {loading && !data ? (

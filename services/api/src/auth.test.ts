@@ -445,4 +445,43 @@ describe("Stage 7: Authentication & Login Integration Tests (P7.01 – P7.09)", 
       expect(body.player_id).not.toBe("forged_player_id");
     });
   });
+
+  describe("U0.01 & U0.02: Production Security Guards", () => {
+    it("U0.01: rejects mock-google-token-* with 401 when NODE_ENV=production", async () => {
+      const prevEnv = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      DegradationManager.setManualOverride(0);
+      try {
+        const res = await app.inject({
+          method: "POST",
+          url: "/v1/auth/oauth",
+          headers: { origin: "https://oddly.game" },
+          payload: {
+            provider: "google",
+            id_token: "mock-google-token-evil-Attacker",
+          },
+        });
+        const body = JSON.parse(res.body);
+        expect(body).toMatchObject({
+          ok: false,
+          error: "INVALID_GOOGLE_TOKEN",
+        });
+        expect(res.statusCode).toBe(401);
+      } finally {
+        DegradationManager.setManualOverride(null);
+        process.env.NODE_ENV = prevEnv;
+      }
+    });
+
+    it("U0.02: /v1/admin/ops/overview rejects unauthenticated calls with 403", async () => {
+      const res = await app.inject({
+        method: "GET",
+        url: "/v1/admin/ops/overview",
+      });
+      expect(res.statusCode).toBe(403);
+      const body = JSON.parse(res.body);
+      expect(body.ok).toBe(false);
+      expect(body.error).toBe("FORBIDDEN");
+    });
+  });
 });

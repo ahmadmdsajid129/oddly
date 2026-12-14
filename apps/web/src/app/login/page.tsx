@@ -22,12 +22,16 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     try {
-      const mockToken = `mock-google-token-web${Math.floor(1000 + Math.random() * 9000)}-WebPlayer`;
-      const res = await auth.loginWithGoogleToken(mockToken);
-      if (res.ok) {
-        router.push("/");
+      if (process.env.NODE_ENV !== "production") {
+        const mockToken = `mock-google-token-web${Math.floor(1000 + Math.random() * 9000)}-WebPlayer`;
+        const res = await auth.loginWithGoogleToken(mockToken);
+        if (res.ok) {
+          router.push("/");
+        } else {
+          setError(res.error || "Failed to sign in. Please try again.");
+        }
       } else {
-        setError(res.error || "Failed to sign in. Please try again.");
+        setError("Google Sign-In is not configured in this environment. You can continue playing as a guest.");
       }
     } catch (err: any) {
       setError(err?.message || "An unexpected error occurred");
@@ -86,11 +90,11 @@ export default function LoginPage() {
 
         <p className="font-body text-caption text-muted">
           By signing in, you agree to our{" "}
-          <a href="/terms" className="text-violet underline font-bold">
+          <a href="/terms" className="inline-flex items-center min-h-[44px] px-2 text-violet underline font-bold">
             Terms
           </a>{" "}
           and{" "}
-          <a href="/privacy" className="text-violet underline font-bold">
+          <a href="/privacy" className="inline-flex items-center min-h-[44px] px-1 text-violet underline font-bold">
             Privacy Notice
           </a>
           .

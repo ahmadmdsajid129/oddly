@@ -25,8 +25,8 @@ export default function NotFound() {
         </div>
 
         <div className="pt-2">
-          <Link href="/">
-            <Button variant="primary" size="lg" className="w-full">
+          <Link href="/" className="inline-block w-full">
+            <Button variant="primary" size="lg" className="w-full min-h-[44px]">
               Play Today&apos;s Drop
             </Button>
           </Link>

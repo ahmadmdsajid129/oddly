@@ -306,6 +306,61 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
   );
 
   /**
+   * GET /v1/keeps/status?drop_id=...
+   * Server source of truth for a player's Keep status on a given drop (U0.13).
+   */
+  app.get<{ Querystring: { drop_id: string } }>(
+    "/v1/keeps/status",
+    {
+      schema: {
+        tags: ["Orbit"],
+        summary: "Get Keep status for a specific drop",
+        querystring: z.object({
+          drop_id: z.string().min(1),
+        }),
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            status: z.enum(["none", "pending", "accepted"]),
+          }),
+        },
+      },
+    },
+    async (req, reply) => {
+      const player = await resolveAuthenticatedPlayer(req);
+      if (!player || !player.isGoogleAuthenticated) {
+        return reply.send({ ok: true, status: "none" });
+      }
+
+      const drop = await prisma.drop.findUnique({
+        where: { id: req.query.drop_id },
+        select: { drop_date: true, lane_id: true },
+      });
+      if (!drop) {
+        return reply.send({ ok: true, status: "none" });
+      }
+
+      const keepReq = await prisma.twinKeep.findFirst({
+        where: {
+          drop_date: drop.drop_date,
+          ...(drop.lane_id ? { lane_id: drop.lane_id } : {}),
+          OR: [{ from_player_id: player.id }, { to_player_id: player.id }],
+        },
+        orderBy: { created_at: "desc" },
+        select: { status: true },
+      });
+
+      if (keepReq?.status === "accepted") {
+        return reply.send({ ok: true, status: "accepted" });
+      }
+      if (keepReq?.status === "pending") {
+        return reply.send({ ok: true, status: "pending" });
+      }
+      return reply.send({ ok: true, status: "none" });
+    }
+  );
+
+  /**
    * POST /v1/keeps/:id/respond
    * Accept or decline an incoming Keep request.
    */

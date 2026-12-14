@@ -753,27 +753,31 @@ function HomePageInner() {
       {/* Footer */}
       <footer className="relative z-20 text-center pb-4 space-y-2">
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-caption font-bold font-display text-muted">
-          <button type="button" onClick={() => router.push("/about")} className="hover:text-ink cursor-pointer">
+          <button type="button" onClick={() => router.push("/about")} className="min-h-[44px] px-2 hover:text-ink cursor-pointer">
             About
           </button>
+          {publicConfig?.features?.meme_lab === true && (
+            <>
+              <span>•</span>
+              <button type="button" onClick={() => router.push("/memes/new")} className="min-h-[44px] px-2 hover:text-ink cursor-pointer">
+                Meme Lab
+              </button>
+            </>
+          )}
           <span>•</span>
-          <button type="button" onClick={() => router.push("/memes/new")} className="hover:text-ink cursor-pointer">
-            Meme Lab
-          </button>
-          <span>•</span>
-          <button type="button" onClick={() => router.push("/history")} className="hover:text-ink cursor-pointer">
+          <button type="button" onClick={() => router.push("/history")} className="min-h-[44px] px-2 hover:text-ink cursor-pointer">
             Archive
           </button>
           <span>•</span>
-          <button type="button" onClick={() => router.push("/me")} className="hover:text-ink cursor-pointer">
+          <button type="button" onClick={() => router.push("/me")} className="min-h-[44px] px-2 hover:text-ink cursor-pointer">
             Settings
           </button>
           <span>•</span>
-          <button type="button" onClick={() => router.push("/privacy")} className="hover:text-ink cursor-pointer">
+          <button type="button" onClick={() => router.push("/privacy")} className="min-h-[44px] px-2 hover:text-ink cursor-pointer">
             Privacy
           </button>
           <span>•</span>
-          <button type="button" onClick={() => router.push("/terms")} className="hover:text-ink cursor-pointer">
+          <button type="button" onClick={() => router.push("/terms")} className="min-h-[44px] px-2 hover:text-ink cursor-pointer">
             Terms
           </button>
         </div>

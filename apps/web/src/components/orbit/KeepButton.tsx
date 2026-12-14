@@ -31,18 +31,32 @@ export function KeepButton({
   const { toast, success, error, info } = useToast();
   const [status, setStatus] = useState<"idle" | "loading" | "sent" | "accepted">("idle");
 
-  // Load initial keep state from localStorage if previously sent
+  // Load initial keep state from server source of truth (U0.13)
   useEffect(() => {
-    if (typeof window !== "undefined" && dropId) {
-      try {
-        const saved = localStorage.getItem(`oddly_keep_${dropId}`);
-        if (saved === "pending") setStatus("sent");
-        if (saved === "accepted") setStatus("accepted");
-      } catch {
-        // ignore
-      }
+    let cancelled = false;
+    if (!dropId || !isAuthenticated) {
+      setStatus("idle");
+      return;
     }
-  }, [dropId]);
+
+    fetch(`/v1/keeps/status?drop_id=${encodeURIComponent(dropId)}`, {
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.ok) return;
+        if (data.status === "accepted") setStatus("accepted");
+        else if (data.status === "pending") setStatus("sent");
+        else setStatus("idle");
+      })
+      .catch(() => {
+        // Ignore transient network errors; keep button interactive
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [dropId, isAuthenticated]);
 
   const handleKeepClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
     // Crucial: Stop click event propagation so parent flip-cards do NOT flip back
@@ -68,18 +82,12 @@ export function KeepButton({
       if (res && res.ok) {
         if (res.status === "accepted") {
           setStatus("accepted");
-          try {
-            localStorage.setItem(`oddly_keep_${dropId}`, "accepted");
-          } catch {}
           feedback.triggerHaptic("reveal");
           feedback.playSound("celebrate");
           success("Mutual Keep! Your Orbit is now active ✨");
           onKeepSuccess?.("accepted");
         } else {
           setStatus("sent");
-          try {
-            localStorage.setItem(`oddly_keep_${dropId}`, "pending");
-          } catch {}
           feedback.triggerHaptic("select");
           feedback.playSound("tick");
           success("Keep request sent. Waiting for twin to respond within 48h.");
