@@ -1689,5 +1689,200 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       return reply.status(200).send({ ok: true, orbit_id: orbit.id, audit_id: audit.id });
     }
   );
+
+  // P11.26: Tag & Template Manager
+  app.get(
+    "/v1/admin/ops/taxonomy-templates",
+    { schema: { tags: ["Admin"], summary: "Taxonomy tags and vector template library with license/alt text" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const [tags, templates] = await Promise.all([
+        prisma.tag.findMany({ orderBy: { key: "asc" } }),
+        prisma.memeTemplate.findMany({ orderBy: { key: "asc" } }),
+      ]);
+
+      return reply.status(200).send({
+        ok: true,
+        tags: tags.map((t) => ({
+          id: t.id,
+          key: t.key,
+          label_i18n: t.label_i18n,
+          status: t.is_active ? "active" : "retired",
+        })),
+        templates: templates.map((m) => ({
+          id: m.id,
+          key: m.key,
+          illustration_registry_key: m.illustration_registry_key,
+          alt_text_i18n: m.alt_text_i18n,
+          license_note: m.license_note,
+          status: m.status,
+        })),
+      });
+    }
+  );
+
+  app.post<{ Params: { id: string }; Body: { reason: string } }>(
+    "/v1/admin/ops/tags/:id/retire",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Retire a taxonomy tag with AuditLog",
+        params: z.object({ id: z.string().min(1) }),
+        body: z.object({ reason: z.string().min(3).max(280) }),
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const tag = await prisma.tag.findUnique({ where: { id: req.params.id } });
+      if (!tag) {
+        return reply.status(404).send({ ok: false, error: "NOT_FOUND", message: "Tag not found" });
+      }
+
+      const updated = await prisma.tag.update({
+        where: { id: tag.id },
+        data: { is_active: false },
+      });
+
+      const audit = await prisma.auditLog.create({
+        data: {
+          action: "retire_tag",
+          target_type: "tag",
+          target_id: tag.id,
+          actor,
+          before_data: { is_active: tag.is_active },
+          after_data: { is_active: false, reason: req.body.reason },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        tag: { id: updated.id, key: updated.key, status: updated.is_active ? "active" : "retired" },
+        audit_id: audit.id,
+      });
+    }
+  );
+
+  // P11.27 & P11.28: Question Quality & Signals/Consent Admin
+  app.get(
+    "/v1/admin/ops/insights-signals",
+    { schema: { tags: ["Admin"], summary: "Question quality stats (k>=20) and signals/consent admin view" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const [questionStats, consents, signalsFlag] = await Promise.all([
+        prisma.questionStatsDaily.findMany({ take: 50, orderBy: { drop_date: "desc" } }),
+        prisma.consent.findMany({ select: { purpose: true, withdrawn_at: true } }),
+        prisma.appConfig.findUnique({ where: { key: "feature.signals" } }),
+      ]);
+
+      const consentCounts = new Map<string, { granted: number; withdrawn: number }>();
+      for (const c of consents) {
+        const cur = consentCounts.get(c.purpose) ?? { granted: 0, withdrawn: 0 };
+        if (c.withdrawn_at) cur.withdrawn++;
+        else cur.granted++;
+        consentCounts.set(c.purpose, cur);
+      }
+
+      return reply.status(200).send({
+        ok: true,
+        question_quality: questionStats
+          .filter((s) => s.shown_count >= 20)
+          .map((s) => ({
+            question_id: s.question_id,
+            drop_date: s.drop_date.toISOString().slice(0, 10),
+            shown_count: s.shown_count,
+            answered_count: s.answered_count,
+            dwell_p50_ms: s.dwell_p50_ms,
+            change_rate: s.change_rate,
+            abandon_rate: s.abandon_rate,
+            entropy: s.entropy,
+          })),
+        signals_enabled: signalsFlag?.value !== false,
+        consent_summary: Array.from(consentCounts.entries()).map(([purpose, counts]) => ({
+          purpose,
+          granted: counts.granted,
+          withdrawn: counts.withdrawn,
+        })),
+      });
+    }
+  );
+
+  // P11.33, P11.38, P11.43, P11.45: Lanes Manager, Tie Dashboard & Lane Health Scorecard
+  app.get(
+    "/v1/admin/ops/lanes-ops",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Lanes Manager, Gate L-A readiness, Health Scorecard, Tie Breakdown, and Matching Config",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const todayStr = getTwinDay(new Date());
+      const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
+
+      const [lanes, futureDrops, todayMatches, matchConfigs] = await Promise.all([
+        prisma.lane.findMany({ orderBy: { sort_order: "asc" } }),
+        prisma.drop.findMany({
+          where: { drop_date: { gte: todayDate }, status: { in: ["pending", "live"] } },
+          select: { lane_id: true },
+        }),
+        prisma.match.findMany({
+          where: { drop_date: todayDate, is_provisional: false },
+          select: { lane_id: true, is_mutual: true, tie_break_reason: true, tie_group_size: true },
+        }),
+        prisma.appConfig.findMany({
+          where: { OR: [{ key: { startsWith: "match." } }, { key: { startsWith: "lane." } }] },
+          orderBy: { key: "asc" },
+        }),
+      ]);
+
+      const queuedByLaneId = new Map<string, number>();
+      for (const d of futureDrops) {
+        if (d.lane_id) queuedByLaneId.set(d.lane_id, (queuedByLaneId.get(d.lane_id) ?? 0) + 1);
+      }
+
+      const tieBreakCounts: Record<string, number> = {};
+      const laneMatchStats = new Map<string, { total: number; mutual: number }>();
+      for (const m of todayMatches) {
+        const lid = m.lane_id ?? "everyday";
+        const cur = laneMatchStats.get(lid) ?? { total: 0, mutual: 0 };
+        cur.total++;
+        if (m.is_mutual) cur.mutual++;
+        laneMatchStats.set(lid, cur);
+        const reason = m.tie_break_reason || "score";
+        tieBreakCounts[reason] = (tieBreakCounts[reason] ?? 0) + 1;
+      }
+
+      return reply.status(200).send({
+        ok: true,
+        lanes: lanes.map((l) => {
+          const queued = queuedByLaneId.get(l.id) ?? 0;
+          const mStats = laneMatchStats.get(l.id) ?? { total: 0, mutual: 0 };
+          return {
+            id: l.id,
+            slug: l.slug,
+            name_key: l.name_key,
+            description_key: l.description_key,
+            accent_token: l.accent_token,
+            status: l.status,
+            queued_drops: queued,
+            gate_la_ready: queued >= 3,
+            matches_today: mStats.total,
+            mutual_rate_today: mStats.total > 0 ? Number((mStats.mutual / mStats.total).toFixed(3)) : 0,
+          };
+        }),
+        tie_breakdown: todayMatches.length >= 20 ? tieBreakCounts : {},
+        matching_configs: matchConfigs,
+      });
+    }
+  );
 };
 

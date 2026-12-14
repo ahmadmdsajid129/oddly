@@ -92,6 +92,20 @@ export function hasPermission(role: AdminRole, permission: AdminPermission): boo
 }
 
 /**
+ * P11.46: Lane-scoped admin permission check (owner/admin have global access;
+ * lane-scoped editors/approvers can only mutate their assigned lanes).
+ */
+export function canAccessLane(
+  role: AdminRole,
+  laneSlug: string,
+  assignedLanes?: readonly string[]
+): boolean {
+  if (role === "owner" || role === "admin") return true;
+  if (!assignedLanes || assignedLanes.length === 0) return false;
+  return assignedLanes.includes(laneSlug);
+}
+
+/**
  * Generates a 6-digit RFC 6238 TOTP code using HMAC-SHA1 and 30-second time steps.
  */
 export function generateTotpCode(secret: string, nowMs = Date.now()): string {

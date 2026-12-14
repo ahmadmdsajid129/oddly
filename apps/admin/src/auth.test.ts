@@ -15,6 +15,7 @@ import {
   verifyAdminSession,
   generateTotpCode,
   verifyTotpCode,
+  canAccessLane,
 } from "./lib/auth.js";
 
 describe("Phase 11 (P11.01): Admin Host Auth, Allowlist & Role Guards", () => {
@@ -57,6 +58,12 @@ describe("Phase 11 (P11.01): Admin Host Auth, Allowlist & Role Guards", () => {
     expect(verifyTotpCode(secret, code, nowMs)).toBe(true);
     expect(verifyTotpCode(secret, code, nowMs + 25_000)).toBe(true);
     expect(verifyTotpCode(secret, "000000", nowMs)).toBe(false);
+  });
+
+  it("enforces lane-scoped admin permissions (P11.46)", () => {
+    expect(canAccessLane("owner", "memes", [])).toBe(true);
+    expect(canAccessLane("approver", "memes", ["memes"])).toBe(true);
+    expect(canAccessLane("approver", "everyday", ["memes"])).toBe(false);
   });
 });
 

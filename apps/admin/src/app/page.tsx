@@ -184,6 +184,12 @@ export default function MissionControlHome() {
               >
                 Command Center &amp; Matching Ops →
               </Link>
+              <Link
+                href="/lanes"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-violet text-cream text-xs font-bold flex items-center"
+              >
+                Lanes, Taxonomy &amp; Signals →
+              </Link>
             </div>
           </div>
         )}
