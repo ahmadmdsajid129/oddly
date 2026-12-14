@@ -15,6 +15,7 @@ import { z } from "zod";
 import { prisma } from "../db/client.js";
 import { DegradationManager } from "../resilience/degradation.js";
 import {
+  evaluateDropEntropy,
   findForbiddenTopicInText,
   getRedisClient,
   getTwinDay,
@@ -23,6 +24,7 @@ import {
   RedisKeys,
   type DropScheduleInput,
   type Prisma,
+  type QuestionFormat,
 } from "@oddly/shared";
 
 const ALLOWED_ADMIN_ROLES = new Set(["owner", "admin", "approver", "editor", "moderator"]);
@@ -475,10 +477,21 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
         };
       });
 
+      const tomorrowStr = new Date(startDate.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const tomorrowLanes = new Set(
+        drops
+          .filter((d) => d.drop_date.toISOString().slice(0, 10) === tomorrowStr)
+          .map((d) => d.lane?.slug ?? "everyday")
+      );
+      const missingDrop24h = lanes
+        .filter((l) => l.status === "open" && !tomorrowLanes.has(l.slug))
+        .map((l) => l.slug);
+
       return reply.status(200).send({
         ok: true,
         today: todayStr,
         d2_cutoff: d2Cutoff.toISOString().slice(0, 10),
+        missing_drop_24h: missingDrop24h,
         runway,
         schedule: drops.map((d) => ({
           id: d.id,
@@ -1511,6 +1524,11 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
         where: { action: "approve_drop", target_type: "drop", target_id: drop.id },
       });
 
+      const entropySummary = evaluateDropEntropy(
+        qs.map((q) => ({ format: (q.format || "pick1") as QuestionFormat })),
+        10_000
+      );
+
       const checks = [
         { id: 1, name: "five_questions_ordered", passed: has5 },
         { id: 2, name: "valid_formats", passed: validFormats },
@@ -1520,6 +1538,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
         { id: 6, name: "memes_lane_isolation", passed: memeIsolation },
         { id: 7, name: "telepathy_eligible_question", passed: telepathyEligible },
         { id: 8, name: "two_person_approved", passed: Boolean(approvalLog) },
+        { id: 9, name: "lane_active_status", passed: drop.lane?.status === "open" },
       ];
 
       return reply.status(200).send({
@@ -1527,6 +1546,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
         drop_id: drop.id,
         all_passed: checks.every((c) => c.passed),
         checks,
+        entropy_summary: entropySummary,
       });
     }
   );
@@ -1881,6 +1901,41 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
         }),
         tie_breakdown: todayMatches.length >= 20 ? tieBreakCounts : {},
         matching_configs: matchConfigs,
+      });
+    }
+  );
+
+  // P11.49: Bonus Round Monitoring Dashboard (aggregate stats, zero raw answers)
+  app.get(
+    "/v1/admin/ops/bonus-monitoring",
+    {
+      schema: {
+        tags: ["Admin"],
+        summary: "Bonus Round monitoring stats (tie-group sizes & participation, zero raw answers)",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const rounds = await prisma.bonusRound.findMany({
+        take: 30,
+        orderBy: { created_at: "desc" },
+        include: {
+          _count: { select: { participants: true } },
+        },
+      });
+
+      return reply.status(200).send({
+        ok: true,
+        rounds: rounds.map((r) => ({
+          id: r.id,
+          lane_id: r.lane_id,
+          drop_date: r.created_at.toISOString().slice(0, 10),
+          status: r.status,
+          tie_group_size: r._count.participants,
+          participants_count: r._count.participants,
+        })),
       });
     }
   );

@@ -190,6 +190,12 @@ export default function MissionControlHome() {
               >
                 Lanes, Taxonomy &amp; Signals →
               </Link>
+              <Link
+                href="/bonus-badges"
+                className="min-h-[44px] px-4 py-2 rounded-lg bg-sun text-ink text-xs font-bold flex items-center"
+              >
+                Bonus Pool &amp; Badges →
+              </Link>
             </div>
           </div>
         )}

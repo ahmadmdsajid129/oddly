@@ -50,6 +50,18 @@ describe("Phase 11 (P11.02): Polymorphic Phone Preview", () => {
       })
     );
     expect(sliderHtml).toContain('type="range"');
+
+    const sayItHtml = renderToStaticMarkup(
+      React.createElement(PhonePreview, {
+        question: {
+          lane: "everyday",
+          format: "say_it",
+          prompt: "One sentence on Sundays?",
+          options: [],
+        },
+      })
+    );
+    expect(sayItHtml).toContain("0 / 140");
   });
 });
 

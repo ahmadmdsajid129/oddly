@@ -124,7 +124,7 @@ describe("Phase 11 (P11.15, P11.16, P11.19, P11.20, P11.23): Command Center, 8 C
       headers: adminHeaders,
     });
     expect(chkRes.statusCode).toBe(200);
-    expect(chkRes.json().checks).toHaveLength(8);
+    expect(chkRes.json().checks).toHaveLength(9);
     expect(chkRes.json().all_passed).toBe(true);
   });
 

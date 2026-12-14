@@ -42,7 +42,7 @@ export default function QuestionsPage() {
 
   const handleFormatChange = (fmt: PreviewQuestion["format"]) => {
     let options = draft.options;
-    if (fmt === "slider7") options = [];
+    if (fmt === "slider7" || fmt === "say_it") options = [];
     else if (fmt === "pick2of6" && options.length < 6) {
       options = ["One", "Two", "Three", "Four", "Five", "Six"];
     } else if (fmt === "rank3" && options.length < 3) {
@@ -103,6 +103,7 @@ export default function QuestionsPage() {
                   <option value="rank3">rank3</option>
                   <option value="slider7">slider7</option>
                   <option value="scene">scene</option>
+                  <option value="say_it">say_it (Gate G4)</option>
                 </select>
               </label>
             </div>
@@ -117,7 +118,7 @@ export default function QuestionsPage() {
               />
             </label>
 
-            {draft.format !== "slider7" && (
+            {draft.format !== "slider7" && draft.format !== "say_it" && (
               <div className="space-y-2">
                 <div className="text-xs text-cream/70">Options ({draft.options.length})</div>
                 {draft.options.map((opt, idx) => (

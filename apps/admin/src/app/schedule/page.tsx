@@ -39,6 +39,7 @@ const ADMIN_HEADERS: Record<string, string> = {
 
 export default function SchedulePage() {
   const [runway, setRunway] = useState<RunwayRow[]>([]);
+  const [missing24h, setMissing24h] = useState<string[]>([]);
   const [schedule, setSchedule] = useState<ScheduleDropRow[]>([]);
   const [logs, setLogs] = useState<AuditEntry[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
@@ -53,6 +54,7 @@ export default function SchedulePage() {
     const aJson = await aRes.json();
     if (sJson?.ok) {
       setRunway(sJson.runway || []);
+      setMissing24h(sJson.missing_drop_24h || []);
       setSchedule(sJson.schedule || []);
     }
     if (aJson?.ok) {
@@ -127,6 +129,12 @@ export default function SchedulePage() {
           <div className="p-3 rounded-lg border border-coral bg-coral/10 text-xs font-bold flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-coral" />
             <span>{err}</span>
+          </div>
+        )}
+        {missing24h.length > 0 && (
+          <div className="p-3 rounded-lg border border-sun bg-sun/15 text-xs font-bold flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-sun" />
+            <span>24h Missing-Drop Alert: Open lanes missing tomorrow&apos;s Drop: {missing24h.join(", ")}</span>
           </div>
         )}
 

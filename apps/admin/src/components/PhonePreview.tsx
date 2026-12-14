@@ -4,7 +4,7 @@ import React from "react";
 
 export interface PreviewQuestion {
   lane: string;
-  format: "pick1" | "pick2of6" | "rank3" | "slider7" | "scene";
+  format: "pick1" | "pick2of6" | "rank3" | "slider7" | "scene" | "say_it";
   prompt: string;
   options: string[];
 }
@@ -32,6 +32,16 @@ export function PhonePreview({ question }: { question: PreviewQuestion }) {
             <span>4</span>
             <span>7 (High)</span>
           </div>
+        </div>
+      ) : question.format === "say_it" ? (
+        <div className="space-y-2 pt-1">
+          <textarea
+            readOnly
+            rows={3}
+            placeholder="Free-text response (Gate G4, <= 140 chars)..."
+            className="w-full p-3 rounded-xl bg-paper border-[2px] border-ink text-xs text-muted"
+          />
+          <div className="text-[11px] font-bold text-muted text-right">0 / 140</div>
         </div>
       ) : (
         <div className="space-y-2">
