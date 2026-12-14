@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import type { GlobeArc, UserOrbitLine } from "@oddly/api-client";
+import type { GlobeArc, GlobeRegionHeat, UserOrbitLine } from "@oddly/api-client";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { TwinGlobeMapFlat } from "./TwinGlobeMapFlat";
@@ -32,6 +32,9 @@ export interface TwinGlobeMapProps {
   lane?: string;
   replayToken?: number;
   twinReveal?: TwinRevealData;
+  superTwinArcs?: GlobeArc[];
+  antiTwinArc?: GlobeArc | null;
+  regionHeat?: GlobeRegionHeat[];
 }
 
 const IS_DEMO_MODE = process.env.NEXT_PUBLIC_GLOBE_DEMO === "1";
@@ -69,6 +72,9 @@ export function TwinGlobeMap({
   lane,
   replayToken,
   twinReveal,
+  superTwinArcs = [],
+  antiTwinArc = null,
+  regionHeat = [],
 }: TwinGlobeMapProps) {
   const [webgl, setWebgl] = useState<boolean | null>(null);
   useEffect(() => setWebgl(hasWebGL()), []);
@@ -117,6 +123,9 @@ export function TwinGlobeMap({
           lane={lane}
           replayToken={replayToken}
           twinReveal={effectiveReveal}
+          superTwinArcs={superTwinArcs}
+          antiTwinArc={antiTwinArc}
+          regionHeat={regionHeat}
         />
       )}
     </div>
