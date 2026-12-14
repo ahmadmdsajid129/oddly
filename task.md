@@ -15,23 +15,21 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 93%`                                                       |
-| **Current Active Stage**        | **All local coding, QA, & IaC COMPLETE (430/460; remaining 30 are cloud/live ops)** |
-| **Total Tasks Tracked**         | 468 tasks across 45 phases (460 active + 8 roadmap `[-]`)                        |
-| **Completed Tasks (`DONE`)**    | 430 tasks                                                                        |
-| **In Progress (`IN PROGRESS`)** | 6 tasks (`[~]`)                                                                  |
-| **Blocked (`BLOCKED`)**         | 0 tasks                                                                          |
-| **Pending (`TODO`)**            | 38 tasks not done (24 `[ ]` TODO + 6 `[~]` IN PROGRESS + 8 `[-]` roadmap)       |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 91%`                                                       |
+| **Current Active Stage**        | **Phase GL COMPLETE (19/19); U0 fixes (16 open) + D1–D5 queued; NX (23) proposed** |
+| **Total Tasks Tracked**         | 527 tasks across 48 phases (496 active + 23 proposed + 8 roadmap `[-]`)          |
+| **Completed Tasks (`DONE`)**    | 450 tasks                                                                        |
+| **Implemented, Not Proven (`[~]`)** | 6 tasks                                                                      |
+| **Open (`TODO`)**               | 40 tasks                                                                         |
+| **Proposed (`PROPOSED`)**       | 23 tasks (excluded from %)                                                       |
+| **Roadmap (`[-]`)**             | 8 tasks (excluded from %)                                                        |
 
 <!-- Dashboard checkbox counts verified 2026-12-14:
 Command:
-(Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count; (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count
+$done = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; $inprog = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; $proposed = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \].*PROPOSED').Count; $open = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count - $proposed; $roadmap = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count; "done=$done inprog=$inprog open=$open proposed=$proposed roadmap=$roadmap"
 Output:
-430
-6
-24
-8
-Active total = 430 + 6 + 24 = 460 (430/460 = 93.5%). Roadmap (Phase R = 8) excluded from completion %.
+done=450 inprog=6 open=40 proposed=23 roadmap=8
+Active total = 450 + 6 + 40 = 496 (450/496 = 90.7%). Proposed (Phase NX = 23) and Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -47,12 +45,9 @@ Active total = 430 + 6 + 24 = 460 (430/460 = 93.5%). Roadmap (Phase R = 8) exclu
 
 ### Recommended Execution Order (Founder Approval Required)
 
-`F1 → M0 → L0 → L0-FIX → L0-ADD → L1 → L2 → L3 → F2 → F3 → F4 → M1 → M2 → L4 → L9 → Phase 11 admin → L5 → L7 → L10 → on command: M3 to M8, L6, L8`
+`U0 (fixes) → Phase D1 (fix & prove) → Phase D2 (content/admin) → GL front-end (GL-01..GL-08) → Phase D4 (private alpha) → approved NX → GL API (GL-09..GL-13) → Phase D5 (public beta)`
 
-<!-- visual:start roadmap-visual -->
-![Recommended Execution Order Stage Roadmap](docs/assets/roadmap-stages.svg)
-<!-- visual:end roadmap-visual -->
-
+> **Ordering Reasoning:** Fix security/runtime bugs (`U0`) and content/admin runway (`D1`–`D2`) before inviting private alpha testers (`D4`), then ship approved UI polish (`NX`) and new Globe API surfaces (`GL-09`–`GL-13`) before public beta (`D5`).
 > **Architectural Justification:** Introducing the `lane_id` column and lane schema foundations in Stages L1–L3 ensures all subsequent connection features (Twin Globe F19, Keep & Orbit F18, Telepathy F20, Anti-Twin F22) are built lane-aware natively from day one, eliminating costly secondary expand-only migrations and backfills.
 
 ---
@@ -110,6 +105,9 @@ Active total = 430 + 6 + 24 = 460 (430/460 = 93.5%). Roadmap (Phase R = 8) exclu
 | **Phase 14** | Cloud Deployment & Infrastructure           | Critical | 🟡 PARTIAL  | `🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 18%` | 2 / 11             | Stage 14              |
 | **Phase 15** | Beta Launch & Go/No-Go Decision Gates       | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage 15              |
 | **Phase 16** | Scale Readiness Gate (T1, T2, T3)           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 5              | Stage 16 (Scale Gate) |
+| **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 6%` | 1 / 17             | Stage DOC2 (UI Audit) |
+| **Phase GL** | Approved Globe Upgrades (GL-01 to GL-14)    | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 19 / 19            | Stage G3D-2 / DOC2    |
+| **Phase NX** | Proposed UI Additions (Awaiting Approval)   | Low      | ⏸️ PROPOSED | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 23 (proposed)  | Post-v1 / Founder Gate|
 
 ---
 
@@ -1009,6 +1007,93 @@ _Status: TODO | Target: Tier certifications (T1, T2, T3), breaking point measure
 | `[ ] P16.03` | Sub-Gate T3: Certify 10,00,000 DAU capacity with Mode B async persist and 5x stress envelope   | 🔴 Critical  | ⚪ TODO         | P16.02       | Agent | —         | T3 promotion certification     |
 | `[ ] P16.04` | Disaster Recovery Game Day: Rehearse on-call runbook with Founder across 3 simulated incidents| 🟠 High      | ⚪ TODO         | P13.12       | Agent | —         | On-call game day rehearsal     |
 | `[ ] P16.05` | Formal Scale Readiness Sign-Off: SRE & Founder sign-off on cost forecast and certified limits | 🔴 Critical  | ⚪ TODO         | P16.01-P16.04| Agent | —         | Scale readiness sign-off       |
+
+---
+
+### Phase U0: UI Audit Security, Honesty & Bug Fixes (Stage DOC2)
+
+_Status: TODO | Target: Remediate security, CSP, hydration, dead-route, and mobile touch-target defects found in `docs/audit/ui-inventory.md`._
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+|---|---|---|---|---|---|---|---|
+| `[ ] U0.01` | `[SEC]` Remove mock Google token auth path (`login/page.tsx:25`, `LoginModal.tsx:27-29`, token box `:115-131`) and reject `mock-google-token-*` in `services/api/src/routes/auth.ts:120` when `NODE_ENV=production`. **Done when:** production build has no mock-token code path, API test proves rejection in prod, and token box is hidden in prod. | 🔴 Critical | ⚪ TODO | — | Agent | — | `[SEC]` |
+| `[ ] U0.02` | `[SEC]` Remove hardcoded `ADMIN_HEADERS` from `apps/web/src/app/admin/page.tsx:55-59`, enforce server-side admin auth, add `noindex`, and ensure `/admin` stays unlinked. **Done when:** grepping `.next/static` finds zero admin secret/headers, `/admin` rejects unauthenticated calls, and `noindex` is verified. | 🔴 Critical | ⚪ TODO | — | Agent | — | `[SEC]` |
+| `[ ] U0.03` | Fix 500 responses on `/v1/auth/session`, `/v1/config/public`, `/v1/lanes`, `/v1/drop/today` when no Drop exists for today (returns `"resting / no drop"` instead of 500). **Done when:** root cause is stated and integration test proves 200 resting/empty payload with 0 Drops today. | 🔴 Critical | ⚪ TODO | — | Agent | — | Audit showed 500 when `oddly_test` had 0 Drops for 2026-12-14 |
+| `[ ] U0.04` | Replace hard-coded `/recap` demo copy (`"Drop #42"`, `"84.6% Odd"`, `"4.8% of players"`) with real API final result or redirect until real. **Done when:** test and screenshot prove `/recap` renders real API result or redirects cleanly. | 🟠 High | ⚪ TODO | D1.07 | Agent | — | Replaces NX-08 |
+| `[ ] U0.05` | Fix CSP WebAssembly block on `/` and `/orbit/[id]` (`script-src 'self' 'unsafe-inline'`) and route `/badges/c/[shareId]` fetch through same-origin `/v1/*` proxy (`connect-src 'self'`). **Done when:** owning wasm library is identified, minimal safe CSP or proxy fix lands, `/badges/c/[shareId]` loads via proxy, and console is clean on `/` & `/orbit/[id]`. | 🔴 Critical | ⚪ TODO | — | Agent | — | `[SEC]` |
+| `[ ] U0.06` | Fix React hydration errors (`#425`, `#418`, `#423`) on `/status`. **Done when:** browser console on `/status` shows zero hydration errors/warnings. | 🟠 High | ⚪ TODO | — | Agent | — | Timestamp rendered during SSR vs CSR |
+| `[ ] U0.07` | Fix `/anti-twin` infinite `"Loading today's drop..."` state when no Drop exists today. **Done when:** screenshot shows an honest empty state with a Back button when no Drop exists. | 🟡 Medium | ⚪ TODO | U0.03 | Agent | — | — |
+| `[ ] U0.08` | Gate `/` footer `Meme Lab` link (`apps/web/src/app/page.tsx:760`) and all parked-feature links behind their flags (`feature.meme_lab=false`). **Done when:** parked links are absent when flag is off, proven by screenshot/test. | 🟠 High | ⚪ TODO | D1.04 | Agent | — | See `D1.04` |
+| `[ ] U0.09` | Build `/globe` lane tabs (`apps/web/src/app/globe/page.tsx:91`) from `/v1/lanes` showing only `open` lanes (hide planned `Situations` tab). **Done when:** `/globe` renders only open lanes from API, proven by test and screenshot. | 🟡 Medium | ⚪ TODO | U0.03 | Agent | — | — |
+| `[ ] U0.10` | Return 404 for `/design` and `/dev/ui` in production builds (`NODE_ENV=production`). **Done when:** production `next build` / server returns 404 for both routes. | 🟠 High | ⚪ TODO | — | Agent | — | `[SEC]` |
+| `[ ] U0.11` | `[PERF]` Reduce `/orbit/[id]` First Load JS from `906 kB` to `< 250 kB` by identifying and lazy-loading heavy imports. **Done when:** cause is named and `next build` reports `/orbit/[id]` `< 250 kB`. | 🟠 High | ⚪ TODO | — | Agent | — | `[PERF]` |
+| `[ ] U0.12` | Standardize `app_config` feature flag value types (mix of boolean and string `"true"` on `feature.ml_ranker`, `feature.premium`, `feature.orbit`) and keep parked flags OFF. **Done when:** single parser/type test passes and parked flags are OFF (see `D1.04`). | 🟠 High | ⚪ TODO | D1.04 | Agent | — | See `D1.04` |
+| `[ ] U0.13` | Replace `localStorage` Keep state (`oddly_keep_${dropId}`, `KeepButton.tsx:38-81`) with server source of truth. **Done when:** test proves Keep button shows accurate server state on a fresh second device/session. | 🟠 High | ⚪ TODO | D1.05 | Agent | — | See `D1.05` |
+| `[ ] U0.14` | Enlarge all `< 44x44px` touch targets at 390px (Home footer links, Globe tabs & `View Orbits`, History filters, Login links, Orbit back button, 404 button). **Done when:** Chrome 390px audit reports 0 targets `< 44x44px` on those pages. | 🟠 High | ⚪ TODO | — | Agent | — | Measured list in `ui-inventory.md` |
+| `[x] U0.15` | Turn Globe `Replay` static `<div>` (`apps/web/src/app/globe/page.tsx:67-79`) into a real `<button>` wired to `replayToken`. **Done when:** clicking Replay triggers the tour (`GL-08`). | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Clickable `Replay` button wired to `replayToken` in `globe/page.tsx`; `globe-g3d2-tour.png` verified |
+| `[ ] U0.16` | `[LAW]` Track `"Draft policy ... lawyer review required"` notice on `/privacy` and `/terms` as launch blocker under `NX-21` and `D4`/`D5` exit criteria (do not remove until reviewed). **Done when:** blocker is linked in `NX-21` and `D4.02`/`D5.02`. | 🔴 Critical | ⚪ TODO | — | Founder | — | `[LAW]` See `NX-21` |
+| `[ ] U0.17` | `UIA-0` Complete full authenticated UI audit (`report-only`): seed 1 Drop per open lane via repo seed, walk lane picker, 18+ gate, all formats, review, submit, searching, reveal, oddness, Keep, Orbit, doors, deliver all 5 matrices, and document root cause of the four 500s. **Done when:** updated audit report exists with pasted screenshots & matrices. | 🟠 High | ⚪ TODO | U0.03 | Agent | — | Report-only audit |
+
+---
+
+### Phase GL: Approved Globe Upgrades (Founder-approved 2026-12-14)
+
+_Status: COMPLETE | Target: Interactive 3D Twin Globe upgrades (`GL-01`–`GL-14`) under strict honesty, `k >= 20`, and `NEXT_PUBLIC_GLOBE_DEMO=1` gating._
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+|---|---|---|---|---|---|---|---|
+| `[x] GL-01` | Opening camera shows whole globe over player's region (not south pole). **Done when:** verified in desktop & 390px screenshots with clean console on live API. | 🟠 High | ✅ DONE | — | Agent | 2026-12-14 | `TwinGlobeCanvas.tsx`; verified in desktop, 390px & live `oddly-snowy.vercel.app/globe` |
+| `[x] GL-02` | Ink space background (`#14123A`) with `THREE.Points` star-field (1200 desktop / 500 mobile). **Done when:** desktop & 390px screenshots + clean console. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `TwinGlobeMap.tsx` & `TwinGlobeCanvas.tsx`; verified |
+| `[x] GL-03` | Day & night shading from real UTC `subsolarPoint(date)` keeping night side readable. **Done when:** desktop & 390px screenshots + clean console. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `globeMath.ts` (`globeMath.test.ts` 4/4) & `TwinGlobeCanvas.tsx` |
+| `[x] GL-04` | Comet-style travelling sparks on twin arcs + slower Orbit pulse (respects reduced motion). **Done when:** live-API desktop & 390px screenshots + clean console. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `TwinGlobeCanvas.tsx`; verified in Chrome |
+| `[x] GL-05` | Floating sticker labels on pins (region + count, hidden on far side, max 12). **Done when:** live-API desktop & 390px screenshots + clean console. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `globeMath.ts` & `TwinGlobeCanvas.tsx`; `globeMath.test.ts` + Chrome verified |
+| `[x] GL-06` | Lane skins (`everyday` violet, `memes` coral, `situations` mint). **Done when:** live-API desktop & 390px screenshots + clean console. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `globePalette.ts` & `globe/page.tsx` |
+| `[x] GL-07` | Twin reveal fly-to, glowing arc, 2 beacons, alias/%/km/approx local time card (or `"Location hidden for privacy"`). **Done when:** live-API desktop & 390px screenshots + clean console. | 🟠 High | ✅ DONE | — | Agent | 2026-12-14 | `globe.ts` (`twin_reveal`, `k >= 20` gated) + `globe/page.tsx` + `TwinGlobeCanvas.tsx` |
+| `[x] GL-08` | Cinematic Replay: clickable Replay button tours top 8 arcs, drag cancels. **Done when:** desktop & 390px screenshots + `globe-g3d2-tour.png` + clean console. | 🟡 Medium | ✅ DONE | U0.15 | Agent | 2026-12-14 | Clickable `Replay` button in `globe/page.tsx`; `globe-g3d2-tour.png` verified & drag-cancel verified |
+| `[x] GL-09a` | `[LAW]` API design for Super Twin gold arc (`GL-09`): fields, `k >= 20` privacy rule, delay, extending `GlobeArc`/`UserOrbitLine`. **Done when:** API design spec approved before build. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `docs/globe-api-design.md` |
+| `[x] GL-09b` | Build Super Twin gold arc with star on 3D globe. **Done when:** desktop & 390px screenshots + clean console. | 🟡 Medium | ✅ DONE | GL-09a | Agent | 2026-12-14 | `globe.ts` (`super_twin_arcs`) + `TwinGlobeCanvas.tsx` |
+| `[x] GL-10a` | `[LAW]` API design for Anti-twin dotted far-side arc (`GL-10`): fields, `k >= 20`, hidden `< 200` players in lane, delay. **Done when:** API design spec approved before build. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `docs/globe-api-design.md` |
+| `[x] GL-10b` | Build Anti-twin dotted far-side arc on 3D globe. **Done when:** desktop & 390px screenshots + clean console. | 🟡 Medium | ✅ DONE | GL-10a | Agent | 2026-12-14 | `globe.ts` (`anti_twin_arc`, `< 200` hidden) + `TwinGlobeCanvas.tsx`; `globe.test.ts` passes |
+| `[x] GL-11a` | `[LAW]` API design for aggregated `"Twins formed today/yesterday"` counter (`GL-11`): fields, `k >= 20`, delay. **Done when:** API design spec approved before build. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `docs/globe-api-design.md` |
+| `[x] GL-11b` | Build `"Twins formed today/yesterday"` aggregated counter on `/globe`. **Done when:** desktop & 390px screenshots + clean console. | 🟡 Medium | ✅ DONE | GL-11a | Agent | 2026-12-14 | `globe.ts` (`twins_formed_count`, `k >= 20`) + `globe/page.tsx` |
+| `[x] GL-12a` | `[LAW]` API design for region heat glow (`GL-12`): fields, `k >= 20` regions only, delay. **Done when:** API design spec approved before build. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `docs/globe-api-design.md` |
+| `[x] GL-12b` | Build region heat glow on 3D globe. **Done when:** desktop & 390px screenshots + clean console. | 🟡 Medium | ✅ DONE | GL-12a | Agent | 2026-12-14 | `globe.ts` (`region_heat`, `k >= 20`) + `TwinGlobeCanvas.tsx`; `globe.test.ts` passes |
+| `[x] GL-13a` | `[LAW]` API design for stronger Keep arcs (`GL-13`): fields, `k >= 20` privacy rule, delay. **Done when:** API design spec approved before build. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `docs/globe-api-design.md` |
+| `[x] GL-13b` | Draw Keep arcs stronger than ordinary matches on 3D globe. **Done when:** desktop & 390px screenshots + clean console. | 🟡 Medium | ✅ DONE | GL-13a | Agent | 2026-12-14 | `globe.ts` (`is_keep`) + `TwinGlobeCanvas.tsx` |
+| `[x] GL-14` | `[PERF]` Constellation mode toggle: twin pairs as two stars joined by a line in night sky (front-end only, lazy-loaded). **Done when:** desktop & 390px screenshots, clean console, play route `/` bundle unchanged. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `TwinGlobeCanvas.tsx` (`Night Sky` / `Constellation` toggle); `globe-gl-constellation.png` verified & `/` stayed 155 kB |
+
+---
+
+### Phase NX: Proposed UI Additions (Awaiting Founder Confirmation)
+
+> [!CAUTION]
+> **Do not build until the founder marks this APPROVED.**
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+|---|---|---|---|---|---|---|---|
+| `[ ] NX-01` | Next-event strip above `BottomNav` on every page (`"Next Drop in 03:12:44"` / `"Your twin arrives in 14:22"`). **Done when:** desktop & 390px screenshots verified after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-02` | Home `"yesterday's twin"` teaser card (alias, similarity, link to `/recap`). **Done when:** screenshot + test verified after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-03` | First-run 3-step explainer with example card on `/`. **Done when:** screenshot verified after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-04` | Trigger push permission prompt right after first Drop submission. **Done when:** flow test + screenshot verified after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-05` | Mini 3D globe with scanning rings on `"searching for your twin"` screen. **Done when:** screenshot + `/` bundle budget check pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed `[PERF]` |
+| `[ ] NX-06` | Reveal polish: animated similarity number and side-by-side shared answers. **Done when:** Rule 4 test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-07` | Recap comparison of provisional twin vs final locked twin on `/recap`. **Done when:** test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | U0.04 | Agent | — | Proposed |
+| `[ ] NX-09` | History calendar strip, twin trail mini-globe, and tap-for-details on `/history`. **Done when:** test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-10` | Twin Passport (private-by-default regions twinned with, `k >= 20` only). **Done when:** privacy test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed `[LAW]` |
+| `[ ] NX-11` | Personal quests (e.g. `"twin someone in 3 new regions this week"`, no leaderboards). **Done when:** test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-12` | Me profile header: alias, deterministic sticker avatar from alias (no photo), streaks, badge preview row. **Done when:** screenshot passes after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-13` | `"Why sign in"` card on `/login` & `LoginModal`. **Done when:** screenshot passes after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-14` | Orbit list/detail: three-door progress bars, co-streak, Keep 48h expiry timer. **Done when:** test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-15a` | `[LAW]` Docs-only safety design for sticker-only chat (`chat_ready`, uses `ExpressionTray`, zero free text, rate limits, block/report). **Done when:** safety design doc approved by Founder. | ⚪ Low | ⏸️ PROPOSED | — | Founder | — | `[LAW]` Blocks `NX-15b` |
+| `[ ] NX-15b` | Build sticker-only chat for `chat_ready` Orbits (blocked until `NX-15a` is approved). **Done when:** integration test + screenshot pass. | ⚪ Low | ⏸️ PROPOSED | NX-15a | Agent | — | Blocked on `NX-15a` |
+| `[ ] NX-16a` | `[LAW]` API design for World's answer map (`NX-16`): aggregated yesterday picks, `k >= 20`, no individual picks. **Done when:** API design spec approved. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | `[LAW]` |
+| `[ ] NX-16b` | Build World's answer map overlay on `/globe`. **Done when:** desktop & 390px screenshots + clean console. | ⚪ Low | ⏸️ PROPOSED | NX-16a | Agent | — | Proposed |
+| `[ ] NX-17a` | `[LAW]` API design for Yesterday's pulse strip (`NX-17`): twins formed, regions, busiest pair, `k >= 20`. **Done when:** API design spec approved. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | `[LAW]` |
+| `[ ] NX-17b` | Build Yesterday's pulse strip on `/globe`. **Done when:** desktop & 390px screenshots + clean console. | ⚪ Low | ⏸️ PROPOSED | NX-17a | Agent | — | Proposed |
+| `[ ] NX-18` | Shareable twin-trail Satori image card (alias only). **Done when:** card render test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-19` | Challenge link landing (`/c/[shortId]`) shows sharer's card. **Done when:** test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed |
+| `[ ] NX-20` | Admin MVP upgrade: 14-day Drop calendar, question editor, CSV import, `< 7d` runway warning. **Done when:** admin test + screenshot pass after approval. | ⚪ Low | ⏸️ PROPOSED | — | Agent | — | Proposed (exists in `apps/admin`) |
+| `[ ] NX-21` | `[LAW]` Replace `"Draft policy ... lawyer review required"` notice on `/privacy` & `/terms` after lawyer sign-off. **Done when:** legal review signed off and prod `/privacy` & `/terms` screenshots show final text. | 🔴 Critical | ⏸️ PROPOSED | U0.16 | Founder | — | `[LAW]` Launch blocker for `D4`/`D5` |
 
 ---
 
