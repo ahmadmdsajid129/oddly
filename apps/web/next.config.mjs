@@ -79,6 +79,10 @@ const nextConfig = {
     const apiUrl = process.env.API_URL || "http://localhost:4000";
     return [
       {
+        source: "/v1/health",
+        destination: `${apiUrl}/health`,
+      },
+      {
         source: "/v1/:path*",
         destination: `${apiUrl}/v1/:path*`,
       },

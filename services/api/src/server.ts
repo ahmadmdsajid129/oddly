@@ -190,12 +190,14 @@ export async function buildServer(
   // 4. CORS
   await app.register(cors, {
     origin: (origin, cb) => {
-      // Allow localhost in development, or requests without origin (cURL, mobile PWA)
+      // Allow localhost in development, configured WEB_URL, or requests without origin (cURL, mobile PWA)
       if (
         !origin ||
         origin.includes("localhost") ||
         origin.includes("127.0.0.1") ||
         origin.endsWith(".oddly.game") ||
+        origin.endsWith(".vercel.app") ||
+        (process.env.WEB_URL && origin === process.env.WEB_URL) ||
         origin === "https://oddly.game"
       ) {
         cb(null, true);
