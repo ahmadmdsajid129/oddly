@@ -129,7 +129,6 @@ async function main() {
       icon_key: "smile",
       status: "open",
       sort_order: 2,
-      memes_presentation: true,
     },
   });
 
