@@ -7,7 +7,7 @@ import { AuthProvider } from "@/components/providers/AuthProvider";
 import { PwaProvider } from "@/components/providers/PwaProvider";
 import { MotionProvider } from "@/components/providers/MotionProvider";
 import { WebVitals } from "@/components/analytics/WebVitals";
-import { BottomNav } from "@/components/ui/BottomNav";
+import { AppShell } from "@/components/ui/AppShell";
 import { DemoBanner } from "@/components/ui/DemoBanner";
 import { OverlapBackground } from "@/components/ui/OverlapBackground";
 import "../styles/globals.css";
@@ -57,8 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <MotionProvider>
                   <DemoBanner />
                   <WebVitals />
-                  {children}
-                  <BottomNav />
+                  <AppShell>{children}</AppShell>
                   <LoginModal />
                 </MotionProvider>
               </PwaProvider>
