@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/FeedbackPrimitives";
 import { StreakFlame } from "@/components/ui/StreakFlame";
 import { PwaInstallButton } from "@/components/ui/PwaInstallButton";
 import { TopBar, Page } from "@/components/ui/AppShell";
+import { StatusDotLink } from "@/components/ui/StatusDotLink";
 import { useToast } from "@/components/ui/Toast";
 import { LaneChip } from "@/components/lanes/LaneChip";
 import { feedback } from "@/lib/feedback";
@@ -760,10 +761,17 @@ function HomePageInner() {
           <button type="button" onClick={() => router.push("/terms")} className="min-h-[44px] px-2 hover:text-ink cursor-pointer">
             Terms
           </button>
+          <span>•</span>
+          <button type="button" onClick={() => router.push("/numbers")} className="min-h-[44px] px-2 hover:text-ink cursor-pointer">
+            Numbers
+          </button>
         </div>
-        <p className="text-[11px] font-body text-muted">
-          A daily game of coincidences &amp; human connection
-        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <StatusDotLink />
+          <p className="text-[11px] font-body text-muted">
+            A daily game of coincidences &amp; human connection
+          </p>
+        </div>
       </footer>
 
       {/* Age Gate Modal */}

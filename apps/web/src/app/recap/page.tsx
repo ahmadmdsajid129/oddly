@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { TierBadge, OverlapHero } from "@/components/ui/Card";
 import { OverlapMeter } from "@/components/ui/OverlapMeter";
 import { Page, TopBar } from "@/components/ui/AppShell";
+import { MatchIntegrityReceipt } from "@/components/ui/MatchIntegrityReceipt";
 import { BrandMark } from "@/components/icons";
 import { ShareSheet } from "@/components/share/ShareSheet";
 import { KeepButton } from "@/components/orbit/KeepButton";
@@ -160,6 +161,11 @@ export default function MorningRecapPage() {
                   </span>
                 </div>
               </div>
+
+              <MatchIntegrityReceipt
+                shortHash={item.dropId.replace(/-/g, "").slice(0, 8)}
+                dropDate={item.dropId}
+              />
 
               <div className="flex flex-col sm:flex-row gap-3">
                 <KeepButton dropId={item.dropId} className="flex-1 min-h-[44px]" />

@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { ArrowLeft, X } from "lucide-react";
 import { ProgressDots } from "@/components/ui/FeedbackPrimitives";
+import { isEditableTarget } from "@/lib/play-shortcuts";
 import { Atmosphere } from "@/components/ui/Atmosphere";
 import { feedback } from "@/lib/feedback";
 import {
@@ -135,8 +136,15 @@ export function QuestionScreen({
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isEditableTarget(e.target)) return;
+
       if (e.key === "Escape") {
         onExit();
+        return;
+      }
+
+      if (e.key === "Enter" && currentAnswer) {
+        onNext();
         return;
       }
 
@@ -163,7 +171,7 @@ export function QuestionScreen({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [question, onExit, scheduleAutoAdvance]);
+  }, [question, currentAnswer, onNext, onExit, scheduleAutoAdvance]);
 
   return (
     <div className="min-h-screen flex flex-col justify-between p-4 sm:p-6 relative select-none bg-cream">
@@ -543,7 +551,7 @@ export function QuestionScreen({
       {/* Subtle keyboard hint on desktop */}
       <footer className="relative z-20 text-center pb-2 hidden sm:block">
         <span className="text-caption font-bold text-muted">
-          Press 1-4 for options • Esc to exit
+          Press 1-4 for options · Enter to continue · Esc to exit
         </span>
       </footer>
     </div>

@@ -9,6 +9,8 @@ import { ReportModal } from "@/components/ui/ReportModal";
 import { ProceduralAvatar } from "@/components/orbit/ProceduralAvatar";
 import { MeNxSection } from "@/components/me/MeNxSection";
 import { TopBar, Page } from "@/components/ui/AppShell";
+import { StatusDotLink } from "@/components/ui/StatusDotLink";
+import { PrivacyReceiptCard } from "@/components/ui/PrivacyReceiptCard";
 import { api } from "@/lib/api";
 import { isAnalyticsConsented, setAnalyticsConsentLocal } from "@/lib/signals";
 import {
@@ -461,7 +463,24 @@ export default function MePage() {
               <Flag className="w-4 h-4 text-coral stroke-[2]" />
               <span>Report an Issue</span>
             </Button>
+
+            <Button
+              variant="secondary"
+              size="md"
+              onClick={() => router.push("/changelog")}
+              className="flex items-center justify-start gap-2 text-xs"
+            >
+              <Sparkles className="w-4 h-4 text-violet stroke-[2]" />
+              <span>What&apos;s New</span>
+            </Button>
+
+            <StatusDotLink className="justify-start" />
           </div>
+
+          <PrivacyReceiptCard
+            isAuthenticated={auth.isAuthenticated}
+            onExport={handleExport}
+          />
         </div>
       </div>
       </Page>

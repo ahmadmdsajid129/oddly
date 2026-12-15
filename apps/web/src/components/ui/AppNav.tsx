@@ -148,6 +148,7 @@ export function AppNav() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
                   aria-current={isActive ? "page" : undefined}
                   aria-label={item.label}
                   className={cn(
@@ -218,6 +219,7 @@ export function AppNav() {
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
                   aria-current={isActive ? "page" : undefined}
                   aria-label={item.label}
                   className={cn(
