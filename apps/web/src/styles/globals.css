@@ -3,11 +3,12 @@
 @tailwind utilities;
 
 :root {
-  /* Typography Variables (Self-hosted / system fallback, no runtime Google requests per design.md) */
-  --font-bricolage: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-inter: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Typography Variables (next/font/google Bricolage Grotesque + Instrument Sans) */
+  --font-bricolage: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-instrument: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-inter: var(--font-instrument);
 
-  /* Sticker Pop Token Palette (cream desk, paper stickers, ink outlines) */
+  /* Core Brand Palette */
   --color-ink: #14123A;
   --color-cream: #FFF8F0;
   --color-paper: #FFFFFF;
@@ -20,33 +21,66 @@
   --color-lilac: #CDBFFF;
   --color-error: #D92D4B;
 
-  /* Outlines */
-  --outline: 2.5px solid #14123A;
-  --outline-thin: 1.5px solid #14123A;
+  /* Overlap Lane Plate Pairs (default / everyday) */
+  --plate-a: #6C4CF1;
+  --plate-b: #3DDBB0;
+  --plate-ab: #1A41A6;
 
-  /* Border Radii */
-  --radius-s: 10px;
-  --radius-m: 14px;
-  --radius-l: 20px;
+  /* Hairlines & Focus */
+  --hairline: 1.5px solid rgba(20, 18, 58, 0.12);
+  --outline: 1.5px solid rgba(20, 18, 58, 0.14);
+  --outline-thin: 1.5px solid rgba(20, 18, 58, 0.12);
+
+  /* Radii */
+  --radius-s: 14px;
+  --radius-m: 20px;
+  --radius-l: 28px;
   --radius-pill: 999px;
 
-  /* Hard Offset Shadows */
-  --shadow-sticker: 4px 4px 0 #14123A;
-  --shadow-sticker-lift: 6px 6px 0 #14123A;
-  --shadow-sticker-flat: 0 0 0 #14123A;
-  --shadow-card: 4px 4px 0 #14123A;
+  /* Soft Ambient Plate Shadows (no hard black offset shadows) */
+  --shadow-plate: 0 24px 48px -28px rgba(20, 18, 58, 0.28);
+  --shadow-sticker: 0 20px 40px -24px rgba(20, 18, 58, 0.22);
+  --shadow-sticker-lift: 0 28px 52px -26px rgba(20, 18, 58, 0.30);
+  --shadow-sticker-flat: 0 4px 12px -6px rgba(20, 18, 58, 0.14);
+  --shadow-card: 0 24px 48px -28px rgba(20, 18, 58, 0.28);
 
-  /* Motion Durations & Easings */
-  --dur-press: 120ms;
-  --dur-ui: 200ms;
+  /* Overlap Motion Tokens */
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 600ms;
+  --dur-press: 140ms;
+  --dur-ui: 240ms;
   --dur-sheet: 240ms;
   --dur-flip: 750ms;
 
-  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --ease-snap: cubic-bezier(0.3, 1.4, 0.5, 1);
+  --ease-overlap: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-snap: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Layout Shell Safe Variables */
+  --dock-h: calc(80px + env(safe-area-inset-bottom, 0px));
+  --rail-w: 0px;
 
   /* Holographic Sheen variable */
   --sheen-x: 0%;
+}
+
+[data-lane="everyday"] {
+  --plate-a: #6C4CF1;
+  --plate-b: #3DDBB0;
+  --plate-ab: #1A41A6;
+}
+
+[data-lane="memes"] {
+  --plate-a: #FF6B5E;
+  --plate-b: #FFD23F;
+  --plate-ab: #FF5817;
+}
+
+[data-lane="situations"] {
+  --plate-a: #3DDBB0;
+  --plate-b: #CDBFFF;
+  --plate-ab: #31A4B0;
 }
 
 html {
@@ -84,9 +118,48 @@ h4,
 
 @media (hover: hover) and (pointer: fine) {
   .sticker-press:hover {
-    transform: translate(-2px, -2px);
+    transform: translateY(-2px);
     box-shadow: var(--shadow-sticker-lift);
   }
+}
+
+/* Watermark animations (transform-only 60s loop) */
+@keyframes overlapDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(4vw, 3vh, 0) scale(1.04); }
+}
+
+@keyframes overlapDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-4vw, -3vh, 0) scale(1.04); }
+}
+
+.overlap-watermark-a {
+  background-color: var(--plate-a);
+  animation: overlapDriftA 60s var(--ease-overlap) infinite;
+}
+
+.overlap-watermark-b {
+  background-color: var(--plate-b);
+  animation: overlapDriftB 60s var(--ease-overlap) infinite;
+}
+
+.overlap-paused .overlap-watermark-a,
+.overlap-paused .overlap-watermark-b {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlap-watermark-a,
+  .overlap-watermark-b {
+    animation: none !important;
+  }
+}
+
+/* Accessible Focus Ring: 3px violet with 2px cream gap */
+:focus-visible {
+  outline: 3px solid var(--color-violet);
+  outline-offset: 2px;
 }
 
 .sticker-press:active {

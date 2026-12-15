@@ -46,10 +46,10 @@ export function OptionRow({
       disabled={disabled || locked}
       onClick={handleClick}
       className={cn(
-        "w-full min-h-[56px] px-4 py-3 rounded-m border-[2.5px] border-ink font-display font-bold text-button text-ink text-left transition-all duration-120 flex items-center justify-between gap-3 select-none cursor-pointer outline-none sticker-press",
+        "w-full min-h-[56px] px-5 py-3.5 rounded-[20px] border-[1.5px] font-display font-bold text-button text-ink text-left transition-all duration-[140ms] ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center justify-between gap-3 select-none cursor-pointer outline-none",
         selected
-          ? "bg-sun shadow-sticker"
-          : "bg-paper shadow-sticker",
+          ? "bg-lavender border-violet shadow-[4px_4px_0_var(--plate-b,#3DDBB0)]"
+          : "bg-paper border-ink/12 shadow-[0_14px_28px_-20px_rgba(20,18,58,0.22)] hover:border-ink/25",
         locked && !selected && "opacity-60 pointer-events-none",
         disabled && "pointer-events-none opacity-50",
         className

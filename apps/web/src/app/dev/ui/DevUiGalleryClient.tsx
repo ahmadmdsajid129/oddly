@@ -4,7 +4,8 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { OptionRow } from "@/components/ui/OptionRow";
 import { colors } from "@oddly/ui-tokens";
-import { Chip, TierBadge } from "@/components/ui/Card";
+import { Chip, TierBadge, OverlapHero } from "@/components/ui/Card";
+import { OverlapMeter } from "@/components/ui/OverlapMeter";
 import { Input, Checkbox, Toggle } from "@/components/ui/FormControls";
 import { ProgressDots, Skeleton } from "@/components/ui/FeedbackPrimitives";
 import { ResponsiveDialog } from "@/components/ui/Dialogs";
@@ -65,11 +66,31 @@ export default function DevUiGallery() {
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-pill bg-paper border-[2px] border-ink font-display text-xs font-bold shadow-xs">
-          <span className="w-2.5 h-2.5 rounded-pill bg-mint inline-block border border-ink" />
-          <span>Cream Desk (v1.0)</span>
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-pill bg-paper border-[1.5px] border-ink/15 font-display text-xs font-bold shadow-sm">
+          <span className="w-2.5 h-2.5 rounded-pill bg-mint inline-block" />
+          <span>Overlap Design (DS1)</span>
         </div>
       </header>
+
+      {/* Section 0: Overlap Signature Primitives */}
+      <section className="space-y-4">
+        <h2 className="font-display text-display-m font-extrabold text-ink">
+          0. Overlap Hero &amp; OverlapMeter
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <OverlapHero>
+            <h3 className="font-display text-lg font-extrabold text-ink">Overlap Hero Plate</h3>
+            <p className="font-body text-sm text-muted mt-1">
+              Two offset translucent plates (--plate-a / --plate-b) with multiply blend that snap together on press.
+            </p>
+          </OverlapHero>
+          <div className="p-6 rounded-[28px] bg-paper border-[1.5px] border-ink/10 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] flex flex-wrap items-center gap-4">
+            <OverlapMeter similarity={0.25} size="sm" />
+            <OverlapMeter similarity={0.5} size="md" />
+            <OverlapMeter similarity={0.86} size="md" animate />
+          </div>
+        </div>
+      </section>
 
       {/* Section 1: Buttons */}
       <section className="space-y-4">

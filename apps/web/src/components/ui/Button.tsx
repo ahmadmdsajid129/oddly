@@ -59,38 +59,34 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       onClick?.(e);
     };
 
-    // Base button styling - Section 5: Display 700, 16px, radius-m (14px), outline (2.5px solid ink), min-height 44px
-    // All interactive touch targets must be at least 44x44px. Button width hugs content.
     const baseStyles =
-      "relative inline-flex flex-row items-center justify-center font-display font-bold select-none cursor-pointer outline-none transition-all duration-120 sticker-press disabled:pointer-events-none disabled:bg-lavender disabled:text-muted disabled:border-muted disabled:shadow-none min-h-[44px] w-auto whitespace-nowrap shrink-0";
+      "relative inline-flex flex-row items-center justify-center font-display font-bold select-none cursor-pointer outline-none transition-all duration-[140ms] ease-[cubic-bezier(0.22,1,0.36,1)] disabled:pointer-events-none disabled:bg-lavender disabled:text-muted disabled:border-ink/10 disabled:shadow-none min-h-[44px] w-auto whitespace-nowrap shrink-0";
 
-    // Size variants: compact width according to the word, touch targets >= 44x44px
     const sizeStyles: Record<ButtonSize, string> = {
-      sm: "min-h-[44px] px-3.5 py-1 text-xs rounded-m gap-1.5",
-      md: "min-h-[44px] px-4 py-2 text-sm rounded-m gap-2",
-      lg: "min-h-[52px] px-6 py-2.5 text-base rounded-m gap-2.5",
+      sm: "min-h-[44px] px-4 py-1.5 text-xs rounded-[14px] gap-1.5",
+      md: "min-h-[44px] px-5 py-2.5 text-sm rounded-[14px] gap-2",
+      lg: "min-h-[52px] px-6 py-3 text-base rounded-[20px] gap-2.5",
     };
 
-    // Variant styling - Section 5
     const variantStyles: Record<ButtonVariant, string> = {
       primary:
-        "bg-violet text-paper border-[2.5px] border-ink shadow-sticker",
+        "bg-violet text-paper border-0 shadow-[5px_5px_0_var(--plate-b,#3DDBB0)] hover:shadow-[7px_7px_0_var(--plate-b,#3DDBB0)] hover:-translate-x-[1px] hover:-translate-y-[1px] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none",
       secondary:
-        "bg-paper text-ink border-[2.5px] border-ink shadow-sticker",
+        "bg-paper text-ink border-[1.5px] border-ink/15 shadow-[0_16px_32px_-20px_rgba(20,18,58,0.24)] hover:bg-cream active:scale-[0.98]",
       tertiary:
         "bg-transparent text-violet border-none shadow-none hover:underline focus:underline min-h-[44px] px-2",
       ghost:
         "bg-transparent text-violet border-none shadow-none hover:underline focus:underline min-h-[44px] px-2",
       danger:
-        "bg-paper text-error border-[2.5px] border-error shadow-[4px_4px_0_var(--color-error)]",
+        "bg-error text-paper border-0 shadow-[0_16px_32px_-18px_rgba(217,45,75,0.4)] active:scale-[0.98]",
       destructive:
-        "bg-paper text-error border-[2.5px] border-error shadow-[4px_4px_0_var(--color-error)]",
+        "bg-error text-paper border-0 shadow-[0_16px_32px_-18px_rgba(217,45,75,0.4)] active:scale-[0.98]",
       success:
-        "bg-mint text-ink border-[2.5px] border-ink shadow-sticker",
+        "bg-mint text-ink border-0 shadow-[5px_5px_0_var(--plate-a,#6C4CF1)] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none",
       icon:
-        "p-0 min-w-[48px] min-h-[48px] rounded-m bg-paper text-ink border-[2.5px] border-ink shadow-sticker",
+        "p-0 min-w-[44px] min-h-[44px] rounded-[14px] bg-paper text-ink border-[1.5px] border-ink/15 shadow-[0_12px_24px_-16px_rgba(20,18,58,0.22)] active:scale-[0.97]",
       close:
-        "p-0 min-w-[44px] min-h-[44px] rounded-pill bg-paper text-ink border-[2.5px] border-ink shadow-sticker group",
+        "p-0 min-w-[44px] min-h-[44px] rounded-pill bg-paper text-ink border-[1.5px] border-ink/15 shadow-[0_12px_24px_-16px_rgba(20,18,58,0.22)] group",
     };
 
     if (variant === "close") {

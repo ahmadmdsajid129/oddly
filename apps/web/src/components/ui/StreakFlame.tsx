@@ -30,10 +30,10 @@ export function StreakFlame({
         onClick={onFlameClick}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
-        className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-pill border-[1.5px] border-ink font-display font-bold text-chip select-none cursor-pointer sticker-press min-h-[44px] min-w-[44px] ${
+        className={`flex items-center justify-center gap-1.5 px-3 py-1 rounded-pill border-[1.5px] border-ink/15 font-display font-bold text-chip select-none cursor-pointer transition-transform duration-[140ms] active:scale-[0.97] min-h-[44px] min-w-[44px] ${
           isActive
-            ? "bg-coral text-ink shadow-sm"
-            : "bg-paper text-muted"
+            ? "bg-coral text-ink shadow-[3px_3px_0_var(--plate-b,#FFD23F)]"
+            : "bg-paper text-muted shadow-[0_8px_18px_-12px_rgba(20,18,58,0.2)]"
         }`}
         aria-label={`${streak} day streak`}
         title={`${streak} day streak`}

@@ -22,22 +22,62 @@ export function Card({
   children,
   ...props
 }: CardProps) {
-  // Static layout containers use outline-thin (1.5px) with no shadow.
-  // Tappable containers use outline (2.5px solid ink) with shadow-sticker.
   const isInteractive = interactive || variant === "interactive";
 
   return (
     <div
       className={cn(
-        "rounded-l p-5 sm:p-6 bg-paper text-ink",
-        isInteractive
-          ? "border-[2.5px] border-ink shadow-sticker sticker-press cursor-pointer"
-          : "border-[1.5px] border-ink",
+        "rounded-[28px] p-5 sm:p-7 bg-paper text-ink border-[1.5px] border-ink/10 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)]",
+        isInteractive &&
+          "transition-transform duration-[140ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 active:translate-y-0 cursor-pointer",
         className
       )}
       {...props}
     >
       {children}
+    </div>
+  );
+}
+
+/**
+ * Overlap Hero (Stage DS1 §3.4):
+ * Two offset translucent plates (--plate-a & --plate-b) with mix-blend-mode: multiply
+ * that slide together (offset 8px -> 0) in 140ms on press.
+ */
+export function OverlapHero({
+  className,
+  children,
+  onClick,
+}: {
+  className?: string;
+  children: React.ReactNode;
+  onClick?: () => void;
+}) {
+  return (
+    <div
+      onClick={onClick}
+      className={cn(
+        "relative isolate group",
+        onClick && "cursor-pointer",
+        className
+      )}
+    >
+      {/* Plate A (top-left offset) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 rounded-[28px] opacity-[0.16] mix-blend-multiply -translate-x-2 -translate-y-2 transition-transform duration-[140ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-0 group-active:translate-y-0 pointer-events-none"
+        style={{ backgroundColor: "var(--plate-a, #6C4CF1)" }}
+      />
+      {/* Plate B (bottom-right offset) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 rounded-[28px] opacity-[0.20] mix-blend-multiply translate-x-2 translate-y-2 transition-transform duration-[140ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-active:translate-x-0 group-active:translate-y-0 pointer-events-none"
+        style={{ backgroundColor: "var(--plate-b, #3DDBB0)" }}
+      />
+      {/* Content Plate */}
+      <div className="relative rounded-[28px] p-6 sm:p-7 bg-paper/95 text-ink border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)]">
+        {children}
+      </div>
     </div>
   );
 }
@@ -72,8 +112,10 @@ export function Chip({
         onClick={onClick}
         aria-pressed={selected}
         className={cn(
-          "inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-pill font-display font-bold text-chip border-[1.5px] border-ink transition-all duration-120 select-none cursor-pointer sticker-press min-h-[44px]",
-          selected ? "bg-sun shadow-sticker" : cn(fillStyles[fill], "shadow-sticker"),
+          "inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-pill font-display font-bold text-chip border-[1.5px] border-ink/15 transition-all duration-[140ms] select-none cursor-pointer min-h-[44px]",
+          selected
+            ? "bg-violet text-paper shadow-[3px_3px_0_var(--plate-b,#3DDBB0)]"
+            : cn(fillStyles[fill], "shadow-[0_8px_18px_-12px_rgba(20,18,58,0.22)]"),
           className
         )}
       >
