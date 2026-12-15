@@ -57,6 +57,7 @@ import { bonusRoutes } from "./routes/bonus.js";
 import { adminL9L10Routes } from "./routes/admin-l9-l10.js";
 import { adminOpsRoutes } from "./routes/admin-ops.js";
 import { presenceRoutes } from "./routes/presence.js";
+import { numbersRoutes } from "./routes/numbers.js";
 import { DegradationManager } from "./resilience/degradation.js";
 import { registerMetrics } from "./metrics.js";
 import {
@@ -399,6 +400,7 @@ export async function buildServer(
   await app.register(adminL9L10Routes);
   await app.register(adminOpsRoutes);
   await app.register(presenceRoutes);
+  await app.register(numbersRoutes);
 
   // 8. Global error handler mapping Zod errors cleanly
   app.setErrorHandler((error, request, reply) => {

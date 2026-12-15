@@ -593,4 +593,75 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
       });
     }
   );
+
+  /**
+   * GET /v1/me/privacy-receipt
+   * EF-08: Server-backed list of exactly what is stored about the player.
+   */
+  app.get(
+    "/v1/me/privacy-receipt",
+    {
+      schema: {
+        tags: ["DPDP Privacy"],
+        summary: "Server-backed summary of stored player records (EF-08)",
+        response: {
+          200: z.object({
+            ok: z.literal(true),
+            items: z.array(
+              z.object({
+                category: z.string(),
+                count: z.number().int(),
+                note: z.string(),
+              })
+            ),
+            generated_at: z.string(),
+          }),
+          401: z.object({ ok: z.literal(false), error: z.string() }),
+        },
+      },
+    },
+    async (req, reply) => {
+      const auth = await getAuthAccount(req);
+      const resolvedPlayer = await resolveAuthenticatedPlayer(req);
+      if (!auth?.accountId && !resolvedPlayer?.id) {
+        return reply.status(401).send({ ok: false, error: "UNAUTHORIZED" });
+      }
+
+      const playerIds: string[] = [];
+      if (resolvedPlayer?.id) playerIds.push(resolvedPlayer.id);
+      if (auth?.accountId) {
+        const linked = await prisma.player.findMany({
+          where: { account_id: auth.accountId },
+          select: { id: true },
+        });
+        for (const p of linked) {
+          if (!playerIds.includes(p.id)) playerIds.push(p.id);
+        }
+      }
+
+      const [submissions, matches, orbits, blocks, reports] = await Promise.all([
+        prisma.submission.count({ where: { player_id: { in: playerIds } } }),
+        prisma.match.count({
+          where: { OR: [{ player_a_id: { in: playerIds } }, { player_b_id: { in: playerIds } }] },
+        }),
+        prisma.orbit.count({
+          where: { OR: [{ player_a_id: { in: playerIds } }, { player_b_id: { in: playerIds } }] },
+        }),
+        prisma.block.count({ where: { blocker_id: { in: playerIds } } }),
+        prisma.report.count({ where: { reporter_id: { in: playerIds } } }),
+      ]);
+
+      return {
+        ok: true as const,
+        items: [
+          { category: "Account profile", count: auth?.accountId ? 1 : 0, note: "Alias & hashed Google ID only" },
+          { category: "Daily submissions", count: submissions, note: "Structured picks (no raw PII)" },
+          { category: "Twin pairings", count: matches, note: "Pseudonymous twin matches" },
+          { category: "Active & past Orbits", count: orbits, note: "Mutual keep connections" },
+          { category: "Blocks & reports", count: blocks + reports, note: "Safety preferences" },
+        ],
+        generated_at: new Date().toISOString(),
+      };
+    }
+  );
 };
