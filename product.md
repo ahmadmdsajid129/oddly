@@ -1554,10 +1554,10 @@ Rules for all items `GL-01`–`GL-14`: in production draw only data the API retu
 
 ---
 
-## 22. Engineered-Feel Features (Proposed — NOT yet in v1 scope)
+## 22. Engineered-Feel Features (Approved & Implemented 2026-12-15)
 
 > [!NOTE]
-> All items `EF-01`–`EF-14` below are **PROPOSED** and must not be built until Founder-approved. Honesty rule D10 applies to every item.
+> All items `EF-01`–`EF-14` below were **Founder-approved and implemented on 2026-12-15**. Honesty rule D10 applies to every item.
 
 - **EF-01 "Why you matched" with answer rarity (PROPOSED):** Show per-question how common each shared answer was (`"only 6% picked this, so it counted more"`) using existing weight $I(a) = \log_2(1/p)$ on Reveal and Result; hidden when the lane's sample for that question is under 30. *Data:* API rarity fields. *Rule:* D10 / sample >= 30.
 - **EF-02 Match integrity receipt (PROPOSED):** At 07:00 IST compute a Merkle root over canonical sorted pairs, store it, and show `"Match integrity ✓ #<short hash>"` with a one-tap explainer on Result/Recap; each player can verify their own pair with a Merkle proof without seeing other pairs. *Data:* Merkle root + per-player proof. *Rule:* D14 (states precisely that it proves published pairings were not altered after 07:00 IST, and does NOT prove the algorithm is fair).
