@@ -6,6 +6,7 @@ import { BrandMark, fireConfetti } from "@/components/icons";
 import { Atmosphere } from "@/components/ui/Atmosphere";
 import { Button } from "@/components/ui/Button";
 import { FlipCard, type LaneInfo } from "@/components/share/FlipCard";
+import { OverlapMeter } from "@/components/ui/OverlapMeter";
 import { LaneChip } from "@/components/lanes/LaneChip";
 import { feedback } from "@/lib/feedback";
 import { formatTieGroupBadge } from "@/lib/tie-group";
@@ -149,10 +150,18 @@ export function TwinRevealScreen({
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-ink pt-1">
             You have a twin today!
           </h1>
-          {/* NX-06: Animated Similarity Number */}
-          <p className="font-display text-lg font-extrabold text-violet tabular-nums">
-            {animatedSimPct}% Match
-          </p>
+          {/* Stage DS1: Signature OverlapMeter + Animated Similarity */}
+          <div className="flex flex-col items-center gap-1.5 pt-1">
+            <OverlapMeter
+              similarity={match.dice_coefficient ?? 0}
+              size="lg"
+              animate
+              showLabel={false}
+            />
+            <p className="font-display text-lg font-extrabold text-violet tabular-nums">
+              {animatedSimPct}% Match
+            </p>
+          </div>
         </div>
 
         {/* NX-06: Side-by-side Shared Answers Preview */}

@@ -157,8 +157,8 @@ export function ReviewScreen({
         <div className="w-11" />
       </header>
 
-      {/* Main Review Content */}
-      <main className="relative z-20 w-full max-w-lg mx-auto my-auto space-y-6 py-4">
+      {/* Main Review Content (Focus <= 760px) */}
+      <main className="relative z-20 w-full max-w-[760px] mx-auto my-auto space-y-6 py-4">
         <div className="text-center space-y-2">
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-ink">
             Review your five picks
@@ -175,7 +175,7 @@ export function ReviewScreen({
             return (
               <div
                 key={q.id}
-                className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker sticker-press flex items-center justify-between gap-4 cursor-pointer"
+                className="p-5 rounded-[24px] bg-paper border-[1.5px] border-ink/12 shadow-[0_18px_36px_-22px_rgba(20,18,58,0.22)] hover:-translate-y-0.5 transition-transform flex items-center justify-between gap-4 cursor-pointer"
                 onClick={() => onJumpToQuestion(idx)}
               >
                 <div className="flex flex-col text-left space-y-1 min-w-0 pr-2">

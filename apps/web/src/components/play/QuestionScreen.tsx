@@ -204,28 +204,28 @@ export function QuestionScreen({
           type="button"
           onClick={onExit}
           aria-label="Exit drop"
-          className="p-2.5 rounded-pill border-[2.5px] border-ink bg-paper text-ink shadow-sticker sticker-press cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
+          className="p-2.5 rounded-pill border border-ink/15 bg-paper text-ink shadow-[0_12px_24px_-16px_rgba(20,18,58,0.22)] cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
         >
-          <X className="w-5 h-5 stroke-[2.5]" />
+          <X className="w-5 h-5 stroke-[2.2]" />
         </button>
       </header>
 
-      {/* Question Content Body */}
-      <main className="relative z-20 w-full max-w-lg mx-auto my-auto flex flex-col items-center text-center space-y-4 py-2">
+      {/* Question Content Body (Focus layout <= 760px) */}
+      <main className="relative z-20 w-full max-w-[760px] mx-auto my-auto flex flex-col items-center text-center space-y-5 py-2">
         {/* Type or Meme Badge */}
         {question.render_variant === "meme" ? (
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center px-3 py-1 rounded-pill text-chip font-display font-bold uppercase tracking-wider bg-coral text-ink border-[1.5px] border-ink">
+            <span className="inline-flex items-center px-3.5 py-1 rounded-pill text-chip font-display font-bold uppercase tracking-wider bg-coral text-ink border border-ink/15">
               Meme Pick
             </span>
             {question.tags && question.tags.length > 0 && (
-              <span className="inline-flex items-center px-2.5 py-1 rounded-pill text-caption font-display font-bold bg-lavender text-ink border-[1.5px] border-ink">
+              <span className="inline-flex items-center px-3 py-1 rounded-pill text-caption font-display font-bold bg-lavender text-ink border border-ink/15">
                 #{question.tags[0].replace(/-/g, " ")}
               </span>
             )}
           </div>
         ) : (
-          <div className="inline-flex items-center px-3 py-1 rounded-pill text-chip font-display font-bold uppercase tracking-wider bg-lavender text-ink border-[1.5px] border-ink">
+          <div className="inline-flex items-center px-3.5 py-1 rounded-pill text-chip font-display font-bold uppercase tracking-wider bg-lavender text-ink border border-ink/15">
             {question.type === "text" && "Pick One"}
             {question.type === "number" && "Choose a Number"}
             {question.type === "colour" && "Pick a Colour"}
@@ -236,7 +236,7 @@ export function QuestionScreen({
 
         {/* Meme Vector Template Sticker Frame */}
         {question.render_variant === "meme" && (
-          <div className="w-full max-w-xs mx-auto p-3 bg-paper border-[2.5px] border-ink rounded-l shadow-sticker flex flex-col items-center justify-center">
+          <div className="w-full max-w-xs mx-auto p-3.5 bg-paper border border-ink/12 rounded-[24px] shadow-[0_20px_40px_-24px_rgba(20,18,58,0.22)] flex flex-col items-center justify-center">
             <DynamicIllustration
               assetKey={
                 question.template_illustration_key ||
@@ -380,7 +380,7 @@ export function QuestionScreen({
             question.payload.format !== "pick2of6" &&
             question.payload.format !== "rank3" &&
             question.payload.options && (
-              <div className="flex flex-col gap-3 w-full">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 w-full">
               {question.payload.options.map((opt) => (
                 <AnswerTile
                   key={opt.value}

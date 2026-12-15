@@ -53,18 +53,18 @@ export function ProgressDots({
           >
             {isCurrent ? (
               <m.div
-                initial={{ scale: 0.8 }}
+                initial={{ scale: 0.85 }}
                 animate={{ scale: 1 }}
-                className="w-7 h-2.5 rounded-pill bg-violet border-[1.5px] border-ink"
+                className="w-8 h-3 rounded-pill bg-violet shadow-[3px_3px_0_var(--plate-b,#3DDBB0)]"
                 transition={{ type: "spring", stiffness: 400, damping: 25 }}
               />
             ) : (
               <div
                 className={cn(
-                  "w-2.5 h-2.5 rounded-pill border-[1.5px] border-ink transition-colors duration-200",
+                  "w-3 h-3 rounded-pill transition-colors duration-200",
                   isCompleted
                     ? "bg-mint group-hover:scale-110 cursor-pointer"
-                    : "bg-lavender"
+                    : "bg-lavender border border-ink/15"
                 )}
               />
             )}

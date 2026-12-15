@@ -158,7 +158,7 @@ export function OddnessScreen({
 
         {/* Rarest Pick Card - Section 4: paper, outline 2.5px solid ink, shadow-sticker */}
         {rarestPick && (
-          <div className="w-full p-5 text-left space-y-3 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker">
+          <div className="w-full p-6 text-left space-y-3 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)]">
             <div className="flex items-center gap-2">
               <Flame className="w-4 h-4 text-coral stroke-[2.5]" />
               <span className="text-caption font-display font-extrabold uppercase tracking-wider text-coral">
@@ -170,7 +170,7 @@ export function OddnessScreen({
               {rarestPick.prompt}
             </p>
 
-            <div className="p-3.5 rounded-m bg-cream border-[1.5px] border-ink flex items-center justify-between gap-3">
+            <div className="p-3.5 rounded-[16px] bg-cream border border-ink/12 flex items-center justify-between gap-3">
               <span className="font-display font-extrabold text-sm sm:text-base text-ink truncate">
                 {rarestPick.value_label}
               </span>
