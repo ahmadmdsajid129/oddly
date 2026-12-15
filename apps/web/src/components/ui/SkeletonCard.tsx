@@ -14,3 +14,4 @@ export function SkeletonPlate({ className = "" }: { className?: string }) {
     </div>
   );
 }
+

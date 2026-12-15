@@ -110,3 +110,4 @@ export function verifyMatchMerkleProof(
   }
   return acc === expectedRootHash;
 }
+

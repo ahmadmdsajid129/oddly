@@ -47,3 +47,4 @@ export function DropOpensCeremony({
     </div>
   );
 }
+

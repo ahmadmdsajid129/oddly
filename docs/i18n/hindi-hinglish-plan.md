@@ -15,3 +15,4 @@
 1. Export extracted keys to `packages/shared/content/locales/hi.json` and `hi-Latn.json` with `reviewed_by` and `reviewed_at` metadata.
 2. CI check rejects any locale key missing `reviewed_by` when `NODE_ENV=production`.
 3. Native Hinglish & Hindi reviewers verify tone parity with Oddly's warm, non-shaming brand voice (`product.md §5.3`).
+

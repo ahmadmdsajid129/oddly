@@ -33,3 +33,4 @@ describe("EF-06 desktop play keyboard shortcuts", () => {
     expect(onPickIndex).not.toHaveBeenCalled();
   });
 });
+

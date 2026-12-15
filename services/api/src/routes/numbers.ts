@@ -85,3 +85,4 @@ export const numbersRoutes: FastifyPluginAsyncZod = async (app) => {
     }
   );
 };
+

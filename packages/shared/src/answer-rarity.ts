@@ -41,3 +41,4 @@ export function computeAnswerRarityDisplay({
     label: `only ${percent}% picked this, so it counted more`,
   };
 }
+

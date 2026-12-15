@@ -38,3 +38,4 @@ describe("EF-02 [MATH][LAW] Match Integrity Merkle Tree", () => {
     expect(verifyMatchMerkleProof(tampered, proof0, tree.rootHash)).toBe(false);
   });
 });
+

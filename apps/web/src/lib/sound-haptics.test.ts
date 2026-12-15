@@ -32,3 +32,4 @@ describe("EF-10 sound & haptics toggles", () => {
     expect(triggerHaptic(15)).toBe(false);
   });
 });
+

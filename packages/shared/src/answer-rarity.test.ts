@@ -19,3 +19,4 @@ describe("EF-01 [MATH] answer rarity display", () => {
     expect(res.label).toBe("only 6% picked this, so it counted more");
   });
 });
+
