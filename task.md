@@ -108,6 +108,7 @@ Active total = 487 + 6 + 26 = 519 (487/519 = 93.8%). Proposed (0) and Roadmap (P
 | **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%` | 16 / 17            | Stage DOC2 (UI Audit) |
 | **Phase GL** | Approved Globe Upgrades (GL-01 to GL-14)    | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 19 / 19            | Stage G3D-2 / DOC2    |
 | **Phase NX** | Approved UI Additions (NX-01 to NX-21)     | Medium   | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 96%` | 22 / 23            | Founder-approved 2026-12-14 |
+| **Phase DS** | Overlap Visual Redesign (Stage DS1)         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 17%` | 1 / 6              | Branch `design/overlap`     |
 
 ---
 
@@ -1093,6 +1094,21 @@ _Status: PARTIAL (22/23 done; only Founder `[LAW]` `NX-21` lawyer review open) |
 | `[x] NX-19` | Challenge link landing (`/c/[shortId]`) shows sharer's card. **Done when:** `share-challenge.test.ts` & `next build` pass. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | `ChallengeClientView.tsx` + `apps/web/src/app/c/[shortId]/page.tsx` |
 | `[x] NX-20` | Admin MVP upgrade: 14-day Drop calendar, question pull, batch JSON import, `< 7d` runway warning. **Done when:** `next build` passes. | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Wired in `apps/web/src/app/admin/page.tsx` |
 | `[ ] NX-21` | `[LAW]` Replace `"Draft policy ... lawyer review required"` notice on `/privacy` & `/terms` after lawyer sign-off. **Done when:** legal review signed off and prod `/privacy` & `/terms` screenshots show final text. | 🔴 Critical | ⚪ TODO | U0.16 | Founder | — | `[LAW]` Launch blocker for `D4`/`D5` (Approved; awaiting lawyer review) |
+
+---
+
+### Phase DS: Overlap Visual Redesign (Stage DS1 — Branch `design/overlap`)
+
+_Status: IN PROGRESS | Target: Whole-app visual redesign to the Overlap Design Language (`docs/design/overlap-design-language.md`)._
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+|---|---|---|---|---|---|---|---|
+| `[x] DS.00` | Stage 0: Create `docs/design/overlap-design-language.md`, mark `design.md` superseded, update `product.md` & `task.md`. **Done when:** docs committed on `design/overlap`. | 🟠 High | ✅ DONE | — | Agent | 2026-12-15 | `docs/design/overlap-design-language.md` created; `design.md` marked superseded |
+| `[ ] DS.01` | Stage 1: Foundation (fonts, CSS vars, `[data-lane]`, watermark + grain, `OverlapMeter` `[MATH]`, `contrastRatio` `[MATH]`, primitives + `/dev/ui`). **Done when:** tests, lint, typecheck & `/dev/ui` 390/1280 screenshots pass. | 🔴 Critical | ⚪ TODO | DS.00 | Agent | — | `[MATH]` |
+| `[ ] DS.02` | Stage 2: `AppShell`, `Page` variants, Top Bar, `AppNav` (mobile dock + desktop rail), banner queue, safe-area scroll proof. **Done when:** 390/768/1280/1920 bottom scroll verified. | 🔴 Critical | ⚪ TODO | DS.01 | Agent | — | — |
+| `[ ] DS.03a` | Stage 3a: Home Overlap layout (hero, auto-fit lane grid, context column). **Done when:** 4-size screenshots (first-time, returning, no-Drop) presented & Founder approves `continue`. | 🔴 Critical | ⚪ TODO | DS.02 | Agent | — | **STOP POINT** |
+| `[ ] DS.03b` | Stage 3b: Play flow, searching, reveal, oddness with align animation & `OverlapMeter`. **Done when:** 390/1280 screenshots & tests pass. | 🟠 High | ⚪ TODO | DS.03a | Agent | — | — |
+| `[ ] DS.03c` | Stage 3c: Result/Recap, History, Me, Orbit, Globe chrome, Login, Share, Challenge, Static & Admin restyle + Stage 4 QA wrap-up. **Done when:** full QA matrix, bundle & AA contrast checks pass. | 🟠 High | ⚪ TODO | DS.03b | Agent | — | — |
 
 ---
 

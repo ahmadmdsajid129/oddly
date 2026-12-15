@@ -4,6 +4,7 @@ Project: Oddly v1 | Last updated: 2026-12-12 | Owner: Founder + AI agent
 Purpose of this file: Definitive product blueprint, scope, user personas, brand identity, matching mechanics, feature definitions, edge cases, and legal/safety boundaries.
 
 ### Change Log (2026-12-12)
+- 2026-12-14: Stage DOC2 update from UI audit — added Screen Map (`§18`), Approved Globe Upgrades `GL-01`–`GL-14` (`§19`), Proposed UI Additions `NX-01`–`NX-21` (`§20`), updated Twin Globe to 3D WebGL + flat SVG fallback, documented `/admin` MVP scope, Home `/` sub-screens, and recorded UI audit contradictions/launch blockers.
 - Replaced §0 with the **Founder-confirmed 2026-12-12** v1 definition (all §7 numbers & §8 defaults).
 - Resolved "straight into Everyday / no lane picker" -> lane picker is the first screen after 18+ tick, with "Continue in <last lane>" (D1).
 - Resolved "no chat" -> Three Doors unlock to `chat_ready` is in v1; the chat message screen itself is NOT in v1 (D7, §7.11).
@@ -23,7 +24,7 @@ Purpose of this file: Definitive product blueprint, scope, user personas, brand 
 > - **Lanes:** Pick a lane first (Everyday and Memes open today); each lane has its own daily Drop, twin and streak, and matching never crosses lanes.
 > - **Honest Matching:** Find your Twin and your Oddness rarity percentile with no profiles or feeds. Chat can only unlock inside a mutual Orbit (unlock flow only; no messaging screen yet).
 > - **Safe by Design:** Structured answers, 18+ only, zero shaming, no sensitive inference, non-political.
-> - **Tactile Pop:** Physical paper sticker aesthetic on warm cream desk (`#FFF8F0`) with ink outlines and hard shadows.
+> - **Overlap Design Language:** Two offset translucent plates in lane pairs (`#FFF8F0` cream canvas, `#FFFFFF` plate surface, `--plate-a` / `--plate-b` / `--plate-ab` overlap) that align on action; see `docs/design/overlap-design-language.md`.
 <!-- visual:end product-at-a-glance -->
 
 ## 0. Product Definition (Founder-confirmed 2026-12-12): read this first
@@ -35,7 +36,8 @@ Purpose of this file: Definitive product blueprint, scope, user personas, brand 
 Oddly is a daily game where you answer 5 quick questions in a lane you pick, and at 07:00 IST you find out which stranger answered most like you: your twin.
 
 1. **Landing & 18+ gate:** One page, one promise, one button. 18+ tick is required (DPDP Act 2023) and stored server-side with a timestamp.
-2. **Lane picker (first screen after the tick):** A grid of lanes (9 exist; Everyday and Memes are live). Each card shows lane name, Drop status (`Open` / `Resting` / `Closed`), time left or time to open, and today's player count only when $\ge 20$. Returning players also see a **"Continue in \<last lane\>"** card at the top. A player may play several lanes the same day (D5).
+2. **Home (`/`) single-route play flow & Lane picker:** The `/` route (`apps/web/src/app/page.tsx`) hosts the `LanePicker` (first screen after the 18+ tick), `AgeGateModal`, `Under18Screen`, five-question `QuestionScreen`, `ReviewScreen`, `SearchMapAnimation`, `TwinRevealScreen`, and `OddnessScreen` (under `apps/web/src/components/play/`). Nine lanes exist in the database (`everyday` and `memes` are `open`; seven are `planned` with "Coming Soon" cards and express-interest buttons). Returning players see a **"Continue in \<last lane\>"** card at the top. A player may play several lanes the same day (D5).
+   - *Known UI audit issues:* `/globe` currently shows a `Situations` tab even though `situations` is `planned` (`U0.09`), and `/` footer still links to `/memes/new` even though Meme Lab is parked (`U0.08`).
 3. **Daily Drop:** 5 questions. Opens 07:00 IST, closes 06:59:59 the next day. One Drop per lane per day. Formats: `pick1`, `pick2of6`, `rank3`, `slider7`, `scene`, `colour`, `word`, and legacy `number` 1–50. Answers save on the server; guest play uses an alias and a signed anonymous session.
 4. **Provisional twin ("Closest so far"):** After submitting, the player sees the closest match among players so far (refreshed ~every 5 minutes; upgrade push only for $\ge +0.10$ or $3 \to 4$ picks, max once/day). Below 200 players in the lane it is labelled **"Closest so far"**, never "Your twin".
 5. **07:00 IST lock & 07:05 IST recap:** The final batch locks 1:1 mutual twins at 07:00 IST (never changes afterward). At 07:05 IST recap, the player sees twin alias, similarity %, per-question comparison, "why you matched" bits, and Oddness tier.
@@ -58,14 +60,15 @@ Oddly is a daily game where you answer 5 quick questions in a lane you pick, and
   - **Door 3 (Sync):** Sync $\ge 0.60$ over 5 Telepathy rounds.
   Then both confirm to reach `chat_ready`. No paid lives, ever (D7).
 - **Anti-twin:** Sampled from 2,000, hidden below 200 players, zero partner picks shown.
-- **Twin Globe:** Flat SVG map, delayed display, regions with $\ge 20$ players (`privacy.k_anonymity_min_size` = 20), labelled as replay of aggregate data, never invented arcs.
+- **Twin Globe:** Interactive 3D WebGL globe (`TwinGlobeCanvas.tsx`) with a flat SVG fallback (`TwinGlobeMapFlat.tsx`), delayed display, regions with $\ge 20$ players (`privacy.k_anonymity_min_size` = 20), labelled as replay of aggregate data, never invented arcs. (See `§19` for approved upgrades `GL-01`–`GL-14`.)
 - **Super twin:** Matched as twin in 2+ lanes on the same day (or mean $S \ge 0.80$ across 2+ lanes).
 - **Bonus rounds (D6):** Additive tie-breaker; never replaces locked twin. Offered when tie group $\ge 3$ (`bonus.min_tie_size` = 3) and needs $\ge 3$ participants (`bonus.min_participants` = 3). Closes and computes at 07:01 IST.
 - **Collector badges (D8):** Private by default, opt-in sharing. Rarity % shown only when real population $\ge 500$; otherwise "Early badge". No leaderboards in v1 (D9).
 
 ### 0.4 Privacy, Safety, Parked & Roadmap
-- **DPDP & Safety:** 18+ server-confirmed; $k \ge 20$; absolute bidirectional blocks; report categories reviewable by admin; `DELETE /v1/me` and `POST /v1/me/export` cover ALL tables; deletion removes account and raw answers while keeping only anonymised aggregates *(default, founder may change)*.
-- **Parked (flag OFF, not v1):** Oddly Deck, Friend-invite Orbit, Friends Compare, Meme Lab, ML ranker, Premium.
+- **DPDP & Safety:** 18+ server-confirmed; $k \ge 20$; absolute bidirectional blocks; report categories reviewable by admin; `DELETE /v1/me` and `POST /v1/me/export` cover ALL tables; deletion removes account and raw answers while keeping only anonymised aggregates *(default, founder may change)*. Privacy (`/privacy`) and Terms (`/terms`) currently display a `"Draft policy ... lawyer review required"` notice (launch blocker `U0.16` / `NX-21`).
+- **Admin MVP (`/admin`):** An orphan `"Mission Control (MVP)"` page exists at `/admin` (`apps/web/src/app/admin/page.tsx`) supporting lane status toggle, lane kill-switch, and report review; it has **no** Drop calendar, question editor, or CSV/JSON import. (Full admin app is in `apps/admin`.)
+- **Parked (flag OFF, not v1):** Oddly Deck, Friend-invite Orbit, Friends Compare, Meme Lab (footer link on `/` to `/memes/new` is a known bug `U0.08`), ML ranker, Premium.
 - **Not in v1 (Roadmap Only):** Chat messaging screen, profiles, games, party rooms, leaderboards, own AI, advertising, native apps (each requires a docs-only design stage first; see §17).
 
 ### 0.5 Open founder decisions (defaults in force)
@@ -432,7 +435,7 @@ _Seeded dynamically via JSON importer in `seed/oddly_batch_001_first_14_days.jso
 ## 8. Result System and Honesty Rules
 
 ### 8.1 The Three-Stage Reveal Sequence
-Results are revealed with playful suspense, emphasizing the tactile physical sticker metaphor:
+Results are revealed with playful suspense, emphasizing the Overlap design language (converging plates and Overlap Meter):
 1. **Stage 1: The Lane Match Stamp:** Universal Lane Chip and accent color animate in with a tactile ink stamp. Displays headline match percentage ($S \in [0, 100]\%$) and honest group size ("4 of 5 with someone in Lagos. 312 people matched you this way").
 2. **Stage 2: Oddness & Twin Profile:** Shows the player's rarity percentile within that lane's daily cohort, the provisional twin's age band and country, and the Anti-twin.
 3. **Stage 3: Deep Match Breakdown & "Why You Two?":** Displays question-by-question agreement indicators. For tied twins, reveals the "Why you two?" accordion listing rare answers shared by both players. Below the card, a "Play another lane" row invites immediate exploration of remaining open lanes.
@@ -650,7 +653,7 @@ To prevent deanonymisation of players:
 
 - **Purpose:** Provide a calm, ambient visual sense of global scale and shared human instinct by displaying anonymous arcs connecting matched regions as twins form around the world, plus persistent glowing lines for your active Orbits.
 - **Exact Behaviour:**
-  - Flat dotted world map rendered via a lightweight, static SVG loaded on its own dedicated route (`/globe`); **strictly no 3D globe and no external map libraries** to protect bundle budget ($\le 159.5\text{ KB}$ play route) and performance on mid-range Android devices.
+  - Interactive 3D WebGL globe (`TwinGlobeCanvas.tsx` via `react-globe.gl` / `three`, lazy-loaded client-side on `/globe` so play route bundle stays within budget) with `TwinGlobeMapFlat.tsx` SVG fallback for devices without WebGL.
   - Displays arcs between **coarse macro-regions** (e.g. Western Europe to Western India) when twins form. Region precision strictly enforces k-anonymity: a specific country is shown only if at least *(config: `globe.k_anonymity_min`, default: 20)* players from it completed the Drop today; otherwise, coarse continental macro-regions are displayed using `privacy.ts` helpers.
   - Arcs are batched and delayed (*(config: `globe.batch_window_minutes`, default: 5)* minute batches, *(config: `globe.delay_minutes`, default: 5 to 10)* minute delay). No individual player identification, no exact timestamps, and no counts below $k$.
   - **Live Mode vs. Replay Mode:**
@@ -1437,6 +1440,93 @@ Oddly involves zero real-money stakes, zero entry fees, and zero financial payou
 - **Leaderboards:** Recommended later only as room, Orbit, or friend boards and "top X%" bands; no global ranking.
 - **v1.5 flagged features (Library-only, flags OFF):** Oddly Deck, Friend-invite Orbit, Friends Compare *(default, founder may change)*.
 - **Parked backend/docs (flags OFF, not v1):** Creator Badges (F29).
-- **In v1 (Founder-approved 2026-12-12):** Meme Lab (`/memes/new`, `/v1/memes/*`, Rule 18 100-char captions, Wilson scoring, 80/20 exposure engine, `feature.meme_lab` kill-switch), Insights Engine (`/v1/admin/insights/*`, consented `player_taste`, category performance, quality flags, editor suggestions), ML Ranker (`/v1/admin/ml-ranker/*`, offline training, shadow inference, Rule 14 audit, instant kill switch), and Premium Groundwork (Phase 10K: `plans`/`entitlements`/`subscriptions`, non-Drop perk flags, 14d/90d guardrails, single-tap cancellation; matching and chat unlock remain 100% free).
+- **Parked backend/docs (flags OFF, not v1):** Meme Lab, Insights Engine, ML Ranker, Premium Groundwork, and Creator Badges (`feature.meme_lab`, `feature.insights_engine`, `feature.ml_ranker`, `feature.premium` must remain OFF in v1).
 - **Later:** Own AI, advertising, native Android/iOS apps.
+
+---
+
+## 18. Screen Map (as built, 2026-12-14)
+
+Source: `docs/audit/ui-inventory.md` (unauthenticated Chrome crawl on `1280x800` & `390x844` + `next build`).
+
+| Route / Overlay | What it is | Who sees it | Lane-scoped | Flag | Status | First Load JS | Known Problems (ui-inventory.md) |
+|---|---|---|---|---|---|---|---|
+| `/` | Home: `LanePicker`, `AgeGateModal`, `Under18Screen`, `QuestionScreen`, `ReviewScreen`, `SearchMapAnimation`, `TwinRevealScreen`, `OddnessScreen` | Everyone | Yes | `feature.lanes` | **Verified** | 155 kB | `/v1/auth/session`, `/v1/config/public`, `/v1/drop/today`, `/v1/lanes` returned 500 when `oddly_test` had 0 Drops; 9 targets `< 44px` at 390px; footer links to parked `/memes/new` (`U0.08`) |
+| `/about` | Static About Oddly & rules page | Everyone | No | None | **Verified** | 99.9 kB | `/v1/auth/session` returned 500 in audit run |
+| `/admin` | Orphan "Mission Control (MVP)": lane toggle, kill-switch, report review | Admin (`ADMIN_HEADERS`) | Yes | None | **Verified** | 101 kB | Orphan; client sends hardcoded `ADMIN_HEADERS` (`U0.02`); no Drop calendar, question editor, or import |
+| `/anti-twin` | Most-opposite stranger match view | Signed-in/guest | Yes | None | **Verified** | 126 kB | Stuck loading `"Loading today's drop..."` when no Drop exists (`U0.07`) |
+| `/badges/c/[shareId]` | Public shared collector badge card | Everyone | Yes | `feature.recognition` | **Verified** | 99.1 kB | Fetches API URL blocked by `connect-src 'self'` CSP (`U0.05`) |
+| `/c/[shortId]` | Friend challenge link landing page | Everyone | Yes | None | **Verified** | 150 kB | Returns `"Challenge Link Expired"` on 404 `/v1/shares/:shortId` |
+| `/design` | Dev-only Sticker Pop UI gallery | Dev only | No | None | **Verified** | 162 kB | Publicly reachable (`U0.10`); overflows 390px (`418px`); 1 button missing `aria-label` |
+| `/dev/ui` | Dev-only Sticker Pop UI gallery alias | Dev only | No | None | **Verified** | 162 kB | Publicly reachable (`U0.10`); overflows 390px (`418px`); 1 button missing `aria-label` |
+| `/featured` | Disabled Meme Lab surface (`notFound()` by design) | Nobody (404) | No | `feature.meme_lab` | **Broken** (404) | 88.4 kB | Calls `notFound()` in `apps/web/src/app/featured/page.tsx:4` |
+| `/globe` | Interactive 3D Twin Globe + SVG fallback | Everyone | Yes | None | **Verified** | 114 kB | Replay badge is a static `<div>` (`U0.15`); shows `Situations` tab even though planned (`U0.09`); 5 targets `< 44px` |
+| `/history` | Past Drops, twins & streak archive | Player | Yes | None | **Verified** | 113 kB | 3 filter targets `< 44px` at 390px (`U0.14`) |
+| `/login` | Standalone Google Sign-In page | Signed-out | No | None | **Verified** | 123 kB | Contains mock-token path (`U0.01`); 2 links `< 44px` (`U0.14`) |
+| `/me` | Account, consents, export, deletion, settings | Player | No | None | **Verified** | 141 kB | Clean render (`0` console errors) |
+| `/me/badges` | Collector badges & Super Twin viewer | Signed-in | Yes | `feature.recognition` | **Verified** | 122 kB | 401 on `/v1/me/collector-badges` & `/v1/me/super-twin` when signed out |
+| `/me/streaks` | Per-lane streaks & overall days played | Player | Yes | None | **Verified** | 113 kB | Clean render (`0` console errors) |
+| `/memes/new` | Parked Meme Lab caption composer | Signed-in | Yes | `feature.meme_lab` | **Verified** | 124 kB | Linked from `/` footer despite `feature.meme_lab=false` (`U0.08`); `/v1/memes/templates` 404 |
+| `/offline` | PWA offline fallback screen | Offline | No | None | **Verified** | 99.4 kB | Clean render (`0` console errors) |
+| `/orbit` | Active Orbits & incoming Keep requests | Signed-in | Yes | `feature.orbit` | **Verified** | 134 kB | 2 targets `< 44px` at 390px (`U0.14`) |
+| `/orbit/[id]` | Orbit detail: Wave, Telepathy, Sync, 3 Doors, Leave | Orbit member | Yes | `feature.orbit` | **Verified** | 906 kB | First Load JS 906 kB (`U0.11`); WebAssembly CSP block (`U0.05`); 401 when signed out |
+| `/privacy` | DPDP Privacy Notice & grievance contact | Everyone | No | None | **Verified** | 99.4 kB | Shows `"Draft policy ... lawyer review required"` (`U0.16`) |
+| `/recap` | 07:05 IST daily twin recap screen | Player | Yes | None | **Verified** | 128 kB | Shows hard-coded demo text with no API call (`U0.04`) |
+| `/result/[lane]/[date]` | Lane-scoped Result Hub | Player | Yes | None | **Verified** | 133 kB | 404 `/v1/drop/today` when no Drop exists for date |
+| `/status` | Live API health & degradation status | Everyone | No | None | **Verified** | 97.9 kB | React hydration errors #425/#418/#423 (`U0.06`) |
+| `/terms` | Terms of Service page | Everyone | No | None | **Verified** | 99.1 kB | Shows `"Draft policy ... lawyer review required"` (`U0.16`) |
+| `not-found.tsx` | Custom 404 page | Everyone | No | None | **Verified** | 88.4 kB | 1 target `< 44px` at 390px (`U0.14`) |
+| `error.tsx` | Root React error boundary | On crash | No | None | **Implemented-untested** | — | Not triggered during crawl |
+| Overlays (`AgeGateModal`, `LoginModal`, `ShareSheet`, `ReportModal`, `ExitConfirmDialog`, `ToastProvider`) | Modals, sheets, dialogs, global toast | Context-triggered | Mixed | None | **Verified** / **Implemented-untested** | dynamic | `LoginModal` exposes mock-token UI (`U0.01`) |
+
+---
+
+## 19. Approved Globe Upgrades (Founder-approved 2026-12-14)
+
+Rules for all items `GL-01`–`GL-14`: in production draw only data the API returned (no invented arcs); regions only at $k \ge 20$; display delayed as today; demo data only behind `NEXT_PUBLIC_GLOBE_DEMO=1` with a visible `"DEMO DATA, not real players"` banner.
+
+| ID | Upgrade | Scope | Current Code Status (2026-12-14) |
+|---|---|---|---|
+| `GL-01` | Opening camera shows whole globe over player's region (not south pole) | Front-end | **Implemented** (`TwinGlobeCanvas.tsx:221-235, 325-339`) |
+| `GL-02` | Ink space background (`#14123A`) with `THREE.Points` star-field (1200 desktop / 500 mobile) | Front-end | **Implemented** (`TwinGlobeMap.tsx:86`, `TwinGlobeCanvas.tsx:341-409`) |
+| `GL-03` | Day & night shading from real UTC `subsolarPoint(date)` | Front-end | **Implemented** (`globeMath.ts:28-44`, `TwinGlobeCanvas.tsx:411-434`) |
+| `GL-04` | Comet-style travelling sparks on twin arcs + slower Orbit pulse | Front-end | **Implemented** (`TwinGlobeCanvas.tsx:167-189, 646-666`) |
+| `GL-05` | Floating sticker labels on pins (region + count, far-side hidden, max 12) | Front-end | **Implemented** (`globeMath.ts:81-123`, `TwinGlobeCanvas.tsx:557-579, 677-687`) |
+| `GL-06` | Lane skins (`everyday` violet, `memes` coral, `situations` mint) | Front-end | **Implemented** (`globePalette.ts:27-53`, `globe/page.tsx:112`) |
+| `GL-07` | Twin reveal fly-to, glowing arc, 2 beacons, alias/%/km/approx local time card, `"Location hidden for privacy"` when null | Front-end | **Implemented** in `TwinGlobeCanvas.tsx:436-455, 581-587, 709-733`; unwired in `globe/page.tsx` (needs API fields) |
+| `GL-08` | Cinematic Replay: clickable Replay button tours top 8 arcs, drag cancels | Front-end | **Partly implemented** (`replayToken` tour in `TwinGlobeCanvas.tsx:457-494`; `globe/page.tsx:67-79` Replay badge is still a static `<div>`, see `U0.15`) |
+| `GL-09` | Super twin: gold arc with a star | Needs API | **Not built** |
+| `GL-10` | Anti-twin: dotted far-side arc; hidden below 200 players in lane | Needs API | **Not built** |
+| `GL-11` | `"Twins formed today/yesterday"` aggregated counter | Needs API | **Not built** |
+| `GL-12` | Region heat glow ($k \ge 20$ regions only) | Needs API | **Not built** |
+| `GL-13` | Keep arcs drawn stronger than ordinary matches | Needs API | **Not built** |
+| `GL-14` | Constellation mode toggle: twin pairs as two stars joined by a line in night sky | Front-end (lazy) | **Not built** |
+
+---
+
+## 20. Proposed UI Additions (NOT yet in v1 scope, founder to confirm)
+
+> [!NOTE]
+> The items below are **proposed additions awaiting Founder confirmation**. None are in v1 scope yet.
+
+- **NX-01 Next-event strip:** Slim strip above `BottomNav` on every page (`"Next Drop in 03:12:44"` / `"Your twin arrives in 14:22"`). *Data:* Drop clock. *Privacy:* public timing only.
+- **NX-02 Home "yesterday's twin" teaser card:** Alias, similarity %, link to `/recap` on `/`. *Data:* yesterday's locked `ResultResponse`. *Privacy:* alias only.
+- **NX-03 First-run explainer:** 3-step explainer with example card on `/` for first-time guests. *Data:* static `app_content`. *Privacy:* none.
+- **NX-04 Post-submit push prompt:** Trigger `PushPermissionPrompt` immediately after first submission on `/`. *Data:* client submit state. *Privacy:* consent-gated.
+- **NX-05 Mini 3D globe searching screen:** Replace/upgrade `SearchMapAnimation` on `/` with mini 3D globe + scanning rings. *Data:* none. *Privacy:* no real player coords.
+- **NX-06 Reveal polish:** Animated similarity count-up + side-by-side shared answers on `TwinRevealScreen`. *Data:* `ResultResponse` + own picks. *Privacy:* Rule 4 (never reveal partner unshared picks).
+- **NX-07 Recap provisional vs final:** Show provisional vs final locked twin comparison on `/recap`. *Data:* provisional + final `Match`. *Privacy:* alias only.
+- **NX-09 History calendar & twin trail:** Calendar strip of days played, small globe trail, tap past twin for details on `/history`. *Data:* `GET /v1/history`. *Privacy:* $k \ge 20$ regions.
+- **NX-10 Twin Passport:** Private-by-default collection of regions twinned with on `/me` / `/history`. *Data:* `GET /v1/history`. *Privacy:* $k \ge 20$ regions only, private by default.
+- **NX-11 Personal quests:** Private milestones (e.g. `"twin someone in 3 new regions this week"`) on `/me`. *Data:* user history. *Privacy:* no leaderboards.
+- **NX-12 Me profile header:** Alias, deterministic sticker avatar from alias (no photo), streaks, badge preview row on `/me`. *Data:* `/v1/me`, `/v1/me/streaks`, `/v1/me/collector-badges`. *Privacy:* alias only, no photos.
+- **NX-13 "Why sign in" card:** Clear value card on `/login` / `LoginModal` (keep streaks & twins across devices). *Data:* static copy. *Privacy:* none.
+- **NX-14 Orbit progress & expiry UI:** Three-door progress bars, co-streak, Keep 48h expiry timer on `/orbit` & `/orbit/[id]`. *Data:* `/v1/orbits`, `/v1/keeps/incoming`. *Privacy:* alias only.
+- **NX-15 Sticker-only chat for `chat_ready`:** Uses existing `ExpressionTray` (no free text), rate-limited, block/report. **GATE:** docs-only safety design must be approved first. *Data:* Orbit messages. *Privacy:* zero free text.
+- **NX-16 World's answer map:** Globe coloured by aggregated yesterday question picks ($k \ge 20$, needs API). *Data:* new aggregate endpoint. *Privacy:* $k \ge 20$, no individual picks.
+- **NX-17 Yesterday's pulse strip:** Aggregated twins formed, active regions, busiest pair on `/globe` (needs API). *Data:* new aggregate endpoint. *Privacy:* $k \ge 20$ only.
+- **NX-18 Shareable twin-trail card:** Satori image route for twin trail, alias only. *Data:* user history. *Privacy:* no real names/photos.
+- **NX-19 Challenge link card preview:** Show sharer's share card on `/c/[shortId]`. *Data:* `GET /v1/shares/:shortId`. *Privacy:* alias/tier only.
+- **NX-20 Admin MVP upgrade:** Add 14-day Drop calendar, question editor, CSV import, and `< 7d` runway warning to `/admin` (or link `apps/admin`). *Data:* `/v1/admin/ops/*`. *Privacy:* role-gated + audited.
+- **NX-21 Legal review `[LAW]`:** Replace `"Draft policy ... lawyer review required"` notice on `/privacy` and `/terms` after lawyer sign-off. *Data:* static legal copy. *Privacy:* DPDP Act 2023.
 

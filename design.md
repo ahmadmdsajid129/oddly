@@ -1,3 +1,5 @@
+> **SUPERSEDED by [docs/design/overlap-design-language.md](docs/design/overlap-design-language.md) on 2026-12-15. The Sticker Pop style (thick outlines, hard offset shadows) is retired.**
+
 # Oddly: design.md (design system and UI redesign prompt)
 
 Direction: **Sticker pop** (v1.4), with a subtle holographic sheen on the share card front.
