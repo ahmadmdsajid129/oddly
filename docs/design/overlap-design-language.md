@@ -80,3 +80,11 @@ Replaces `BottomNav` and the separate `"Next Drop"` strip:
 
 - Fast `140ms`, base `240ms`, slow `600ms`, ease `cubic-bezier(0.22, 1, 0.36, 1)`. `transform` and `opacity` only; instant under `prefers-reduced-motion`.
 
+
+
+---
+
+## Stage 4 Verified Metrics (`2026-12-15`)
+- **Fonts (`next/font/google`):** `Bricolage Grotesque` + `Instrument Sans` (`latin` subset, `display: "swap"`), `5` `.woff2` files totaling `109,024` bytes (`106.5 KB`).
+- **AA Contrast Verification:** 14 token/plate text-background pairs verified in `apps/web/src/lib/overlap-math.test.ts` (`contrastRatio`).
+- **Production Bundle (`next build`):** `/` = `158 kB` (`<= 159.5 KB`), `/orbit/[id]` = `155 kB` (`<= 250 KB`).

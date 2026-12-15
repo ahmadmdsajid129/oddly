@@ -16,11 +16,11 @@
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%`                                                       |
-| **Current Active Stage**        | **Phase NX 22/23 DONE; U0 16/17 DONE; only cloud/ops/alpha/beta/legal gates open** |
+| **Current Active Stage**        | **Phase DS 6/6 DONE (`design/overlap`); Phase NX 22/23 DONE; U0 16/17 DONE**    |
 | **Total Tasks Tracked**         | 527 tasks across 48 phases (519 active + 0 proposed + 8 roadmap `[-]`)           |
-| **Completed Tasks (`DONE`)**    | 487 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 489 tasks                                                                        |
 | **Implemented, Not Proven (`[~]`)** | 6 tasks                                                                      |
-| **Open (`TODO`)**               | 26 tasks                                                                         |
+| **Open (`TODO`)**               | 24 tasks                                                                         |
 | **Proposed (`PROPOSED`)**       | 0 tasks (excluded from %)                                                        |
 | **Roadmap (`[-]`)**             | 8 tasks (excluded from %)                                                        |
 
@@ -108,7 +108,7 @@ Active total = 487 + 6 + 26 = 519 (487/519 = 93.8%). Proposed (0) and Roadmap (P
 | **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%` | 16 / 17            | Stage DOC2 (UI Audit) |
 | **Phase GL** | Approved Globe Upgrades (GL-01 to GL-14)    | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 19 / 19            | Stage G3D-2 / DOC2    |
 | **Phase NX** | Approved UI Additions (NX-01 to NX-21)     | Medium   | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 96%` | 22 / 23            | Founder-approved 2026-12-14 |
-| **Phase DS** | Overlap Visual Redesign (Stage DS1)         | High     | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 67%` | 4 / 6              | Branch `design/overlap`     |
+| **Phase DS** | Overlap Visual Redesign (Stage DS1)         | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 6 / 6              | Branch `design/overlap`     |
 
 ---
 
@@ -1099,7 +1099,7 @@ _Status: PARTIAL (22/23 done; only Founder `[LAW]` `NX-21` lawyer review open) |
 
 ### Phase DS: Overlap Visual Redesign (Stage DS1 — Branch `design/overlap`)
 
-_Status: IN PROGRESS | Target: Whole-app visual redesign to the Overlap Design Language (`docs/design/overlap-design-language.md`)._
+_Status: COMPLETE | Target: Whole-app visual redesign to the Overlap Design Language (`docs/design/overlap-design-language.md`)._
 
 | ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 |---|---|---|---|---|---|---|---|
@@ -1107,8 +1107,8 @@ _Status: IN PROGRESS | Target: Whole-app visual redesign to the Overlap Design L
 | `[x] DS.01` | Stage 1: Foundation (fonts, CSS vars, `[data-lane]`, watermark + grain, `OverlapMeter` `[MATH]`, `contrastRatio` `[MATH]`, primitives + `/dev/ui`). **Done when:** tests, lint, typecheck & `/dev/ui` 390/1280 screenshots pass. | 🔴 Critical | ✅ DONE | DS.00 | Agent | 2026-12-15 | `0b03f3b`; `overlap-math.test.ts` (3/3), `dev-ui-390.png` & `dev-ui-1280.png` verified |
 | `[x] DS.02` | Stage 2: `AppShell`, `Page` variants, Top Bar, `AppNav` (mobile dock + desktop rail), banner queue, safe-area scroll proof. **Done when:** 390/768/1280/1920 bottom scroll verified. | 🔴 Critical | ✅ DONE | DS.01 | Agent | 2026-12-15 | `7794605`; 20 viewport/route scroll checks (`horizontalOverflow: false`), dock toggle verified |
 | `[x] DS.03a` | Stage 3a: Home Overlap layout (hero, auto-fit lane grid, context column). **Done when:** 4-size screenshots (first-time, returning, no-Drop) presented & Founder approves `continue`. | 🔴 Critical | ✅ DONE | DS.02 | Agent | 2026-12-15 | `home-390.png`, `home-768.png`, `home-1280.png`, `home-1920.png`, `home-returning-1280.png` verified |
-| `[ ] DS.03b` | Stage 3b: Play flow, searching, reveal, oddness with align animation & `OverlapMeter`. **Done when:** 390/1280 screenshots & tests pass. | 🟠 High | ⚪ TODO | DS.03a | Agent | — | — |
-| `[ ] DS.03c` | Stage 3c: Result/Recap, History, Me, Orbit, Globe chrome, Login, Share, Challenge, Static & Admin restyle + Stage 4 QA wrap-up. **Done when:** full QA matrix, bundle & AA contrast checks pass. | 🟠 High | ⚪ TODO | DS.03b | Agent | — | — |
+| `[x] DS.03b` | Stage 3b: Play flow, searching, reveal, oddness with align animation & `OverlapMeter`. **Done when:** 390/1280 screenshots & tests pass. | 🟠 High | ✅ DONE | DS.03a | Agent | 2026-12-15 | `334ef99`; `FeedbackPrimitives`, `QuestionScreen`, `ReviewScreen`, `TwinRevealScreen`, `OddnessScreen` restyled; `158/158` tests pass |
+| `[x] DS.03c` | Stage 3c: Result/Recap, History, Me, Orbit, Globe chrome, Login, Share, Challenge, Static & Admin restyle + Stage 4 QA wrap-up. **Done when:** full QA matrix, bundle & AA contrast checks pass. | 🟠 High | ✅ DONE | DS.03b | Agent | 2026-12-15 | `19fcb3e`; `23/23` Playwright viewport/overflow/touch/aria checks & `next build` (`/` `158 kB`, `/orbit/[id]` `155 kB`) pass |
 
 ---
 
