@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Sparkles, Globe, History, User, ChevronUp, Clock } from "lucide-react";
 import { BrandMark } from "@/components/icons";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { getSyncedNowMs, syncServerClock } from "@/lib/server-clock";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -78,7 +79,8 @@ export function AppNav() {
   const visible = shouldShowAppNav(pathname);
 
   useEffect(() => {
-    const update = () => setCountdown(formatNextDropCountdown(Date.now()));
+    void syncServerClock().then(() => setCountdown(formatNextDropCountdown(getSyncedNowMs())));
+    const update = () => setCountdown(formatNextDropCountdown(getSyncedNowMs()));
     update();
     const id = setInterval(update, 1000);
     return () => clearInterval(id);

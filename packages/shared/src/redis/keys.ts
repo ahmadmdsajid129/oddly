@@ -88,5 +88,12 @@ export const RedisKeys = {
     push: () => "queue:push_notifications" as const,
     shareCards: () => "queue:share_cards" as const,
   },
+  presence: {
+    laneZSet: (laneSlug: string) => `presence:lane:${laneSlug}:sessions` as const,
+    cacheCounts: () => "cache:presence:counts" as const,
+  },
+  hll: {
+    uniquePlayers: (windowKey: string) => `hll:players:${windowKey}` as const,
+  },
 };
 

@@ -8,6 +8,8 @@ import { useToast } from "@/components/ui/Toast";
 import { getLaneIcon } from "./LaneChip";
 import { OverlapHero } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { LiveStatsBadge } from "@/components/ui/LiveStatsBadge";
+import { usePresence } from "@/lib/use-presence";
 import { Bell, Check, Clock, Users, Sparkles, ArrowRight, CheckCircle2 } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -67,6 +69,7 @@ export function LanePicker({
   const queryClient = useQueryClient();
   const completedResults = usePlayStore((state) => state.completedResults);
   const [interestedLanes, setInterestedLanes] = useState<Record<string, boolean>>({});
+  const presence = usePresence(selectedSlug || "everyday");
 
   // Fetch all lanes
   const { data, isLoading } = useQuery({
@@ -160,14 +163,22 @@ export function LanePicker({
       )}
 
       {/* Header bar */}
-      <div className="flex items-center justify-between px-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-violet stroke-[2.5]" />
           <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-muted">
             Choose Your Lane
           </h2>
         </div>
-        <span className="text-xs font-mono text-muted">07:00 IST – 06:59 IST Cycle</span>
+        <div className="flex items-center gap-3">
+          <LiveStatsBadge
+            playedToday={sortedLanes
+              .filter((l) => l.status === "open" || l.status === "preview")
+              .reduce((sum, l) => sum + (l.players_today ?? 0), 0)}
+            hereNow={presence.total_here_now}
+          />
+          <span className="hidden sm:inline text-xs font-mono text-muted">07:00 IST – 06:59 IST Cycle</span>
+        </div>
       </div>
 
       <div className="grid gap-4 grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
@@ -299,10 +310,11 @@ export function LanePicker({
                   <span className="font-mono text-muted">Resumes next cycle</span>
                 ) : (
                   <>
-                    <span className="flex items-center gap-1 font-mono text-muted">
-                      <Users className="w-3 h-3 text-muted" />
-                      <span>{lane.players_today ?? 0} playing today</span>
-                    </span>
+                    <LiveStatsBadge
+                      playedToday={lane.players_today ?? 0}
+                      hereNow={presence.lanes[lane.slug] ?? 0}
+                      className="text-[11px]"
+                    />
                     <button
                       type="button"
                       onClick={() => onSelectLane(lane, isPlayedToday ? "view_twin" : "play")}

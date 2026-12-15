@@ -83,6 +83,13 @@ Oddly is a daily game where you answer 5 quick questions in a lane you pick, and
 | 7 | Party room size (when designed post-v1) | 12 *(default, founder may change)* |
 | 8 | Chat message screen launch gate | No chat message screen until a docs-only safety design stage is approved *(default, founder may change)* |
 
+### 0.6 Founder Decisions (2026-12-15)
+- **D10 Live numbers are real and honest.** The app shows two numbers per lane: `"played today"` (everyone who submitted in that lane today) and `"here now"` (distinct sessions currently connected and visible), e.g. `"1,284 played today · 37 here now"`. Never fake, pad, or inflate any number. Below 20 the app shows `"Be among the first today"` instead of a tiny number. Display rounding: exact below 100, nearest 5 up to 1,000, then `"1.2k"` style. Numbers are anonymous (signed session id only; no IP, no personal data).
+- **D11 Realtime architecture.** After the production server is purchased, a separate realtime gateway (WebSocket) carries live counts and events. Until then, an HTTP heartbeat fallback that works on serverless hosting is used. The count method (`§21`) counts distinct sessions in memory, runs one timer tick every 5 seconds, and publishes once to a `"stats"` topic only when the rounded value changes; Redis is used only for per-node counts with a 15-second expiry when more than one node runs.
+- **D12 Overlap design language adopted** for the whole app (see `docs/design/overlap-design-language.md`). The old Sticker Pop style is retired.
+- **D13 Layout uses the screen.** No narrow centred column on large screens: a left rail on 768px and up, a floating dock on mobile, and the countdown in the top bar (mobile) and rail header (desktop), with Install App moved to `/me` and a one-time slim banner.
+- **D14 Honest wording for integrity features.** Any "match integrity" feature must state precisely what it proves (that published pairings were not altered after 07:00 IST) and what it does not prove (that the algorithm is fair).
+
 ---
 
 ## 1. What We Are Making
@@ -1509,7 +1516,7 @@ Rules for all items `GL-01`–`GL-14`: in production draw only data the API retu
 > [!NOTE]
 > The items below are **proposed additions awaiting Founder confirmation**. None are in v1 scope yet.
 
-- **NX-01 Next-event strip:** Slim strip above `BottomNav` on every page (`"Next Drop in 03:12:44"` / `"Your twin arrives in 14:22"`). *Data:* Drop clock. *Privacy:* public timing only.
+- **NX-01 Top-bar countdown:** Countdown in the top bar (mobile) and the rail header (desktop) (`"Next Drop in 03:12:44"` / `"Your twin arrives in 14:22"`), replacing the old separate strip above the bottom nav. Top bar holds logo, countdown chip, streak chip, and one profile button; Install App moves to `/me` and a one-time slim banner. *Data:* Drop clock. *Privacy:* public timing only.
 - **NX-02 Home "yesterday's twin" teaser card:** Alias, similarity %, link to `/recap` on `/`. *Data:* yesterday's locked `ResultResponse`. *Privacy:* alias only.
 - **NX-03 First-run explainer:** 3-step explainer with example card on `/` for first-time guests. *Data:* static `app_content`. *Privacy:* none.
 - **NX-04 Post-submit push prompt:** Trigger `PushPermissionPrompt` immediately after first submission on `/`. *Data:* client submit state. *Privacy:* consent-gated.
@@ -1530,3 +1537,39 @@ Rules for all items `GL-01`–`GL-14`: in production draw only data the API retu
 - **NX-20 Admin MVP upgrade:** Add 14-day Drop calendar, question editor, CSV import, and `< 7d` runway warning to `/admin` (or link `apps/admin`). *Data:* `/v1/admin/ops/*`. *Privacy:* role-gated + audited.
 - **NX-21 Legal review `[LAW]`:** Replace `"Draft policy ... lawyer review required"` notice on `/privacy` and `/terms` after lawyer sign-off. *Data:* static legal copy. *Privacy:* DPDP Act 2023.
 
+
+
+---
+
+## 21. Realtime and Live Stats (spec)
+
+- **Counting method:** Each gateway process keeps an in-memory map of session id to open-socket count per lane; `"here now"` is the number of distinct session ids with at least one visible, open socket. A connect or disconnect only changes that map (no Redis, no database per event). A WebSocket ping/pong every ~30 seconds removes dead connections. One timer tick every 5 seconds builds a tiny message (for example `{"h":37,"p":1284}`), applies D10 display rounding, and publishes it ONCE to a `"stats"` topic only when the rounded value changed. Clients animate between values. Multi-node: each node writes its own count to a Redis key with a 15-second expiry; the total is the sum of those few keys, so a crashed node drops out automatically (a single global counter would drift). Sticky routing by session id is preferred so a session lands on one node.
+- **"Played today":** A plain Redis counter incremented once when a submission commits, reconciled nightly against the database count, and sent with the same 5-second tick.
+- **Unique players over a time window** (for the public numbers page): use HyperLogLog (`PFADD` / `PFCOUNT`), not sets.
+- **Stampede protection at 07:00 IST:** Clients reconnect with random jitter and exponential backoff; sockets open only on screens that need live data and close when the tab is hidden; opening the Drop is staged; the gateway rate-limits connects per IP and per session.
+- **Events carried by the gateway:** `stats` (counts), `drop_open`, `twin_arrived`, `keep_request`, `orbit_wave`; later chat and party rooms. If the socket is down, the app falls back to polling every 15 seconds and shows a calm `"Reconnecting..."` chip.
+- **Interim (before the production server):** An HTTP heartbeat. `POST /v1/presence/ping` (signed session id) does a Redis sorted-set add with the current time; `GET /v1/presence` removes entries older than 60 seconds, returns the count, and is cached for ~5 seconds; the client pings about every 25 seconds only while the tab is visible; both endpoints are rate-limited.
+- **Cost estimate (to be measured, not promised):** A 20-byte message to 10,000 clients every 5 seconds is about 40 KB/s; the real cost is memory per idle connection. The load test in `RT-05` must replace this estimate with measured numbers.
+- **Privacy:** Count only anonymous sessions; no IP or personal data stored; all numbers follow D10.
+
+---
+
+## 22. Engineered-Feel Features (Proposed — NOT yet in v1 scope)
+
+> [!NOTE]
+> All items `EF-01`–`EF-14` below are **PROPOSED** and must not be built until Founder-approved. Honesty rule D10 applies to every item.
+
+- **EF-01 "Why you matched" with answer rarity (PROPOSED):** Show per-question how common each shared answer was (`"only 6% picked this, so it counted more"`) using existing weight $I(a) = \log_2(1/p)$ on Reveal and Result; hidden when the lane's sample for that question is under 30. *Data:* API rarity fields. *Rule:* D10 / sample >= 30.
+- **EF-02 Match integrity receipt (PROPOSED):** At 07:00 IST compute a Merkle root over canonical sorted pairs, store it, and show `"Match integrity ✓ #<short hash>"` with a one-tap explainer on Result/Recap; each player can verify their own pair with a Merkle proof without seeing other pairs. *Data:* Merkle root + per-player proof. *Rule:* D14 (states precisely that it proves published pairings were not altered after 07:00 IST, and does NOT prove the algorithm is fair).
+- **EF-03 Calm failure UX (PROPOSED):** `"Reconnecting..."` chip, silent retries with exponential backoff and jitter, verified offline answer queue sync, and layout-shaped skeletons instead of spinners across all screens. *Data:* network/queue state. *Rule:* honest state copy.
+- **EF-04 Instant-feel navigation (PROPOSED):** Prefetch, page transitions, and measured budgets (`LCP < 2.5s`, `INP < 200ms`, `CLS < 0.1` on mid-range phone on 4G) across app shell. *Data:* Web Vitals telemetry. *Rule:* no synthetic progress bars.
+- **EF-05 Live status dot (PROPOSED):** Status dot in `/me` and footer linking to `/status`, reusing the degradation banner for incidents. *Data:* `/v1/status`. *Rule:* D10 honest status.
+- **EF-06 Desktop keyboard shortcuts (PROPOSED):** In-play shortcuts (`1`–`4` pick, `Enter` lock in, arrows, `Esc`) with a discreet hint on `/`; disabled inside text inputs. *Data:* local UI state. *Rule:* accessibility-safe.
+- **EF-07 Hindi and Hinglish UI toggle (PROPOSED):** Docs-only string-extraction inventory, i18n approach, and human translation review first; no machine-only translation shipped. *Data:* `app_content`. *Rule:* human-reviewed copy only.
+- **EF-08 Privacy receipt in `/me` (PROPOSED):** Server-backed list of exactly what is stored about the player, linked to export and delete on `/me`. *Data:* `/v1/me` summary. *Rule:* DPDP transparency.
+- **EF-09 Public "numbers" page (PROPOSED):** Twins formed, regions ($k \ge 20$ only), and uptime on a public stats page. *Data:* aggregated metrics + HyperLogLog (`RT-09`). *Rule:* D10, $k \ge 20$ aggregates only.
+- **EF-10 Sound and haptics pass (PROPOSED):** Subtle lock-in and reveal sound/haptics on `/` respecting existing toggles, small assets. *Data:* `/me` audio/haptic prefs. *Rule:* opt-out respected.
+- **EF-11 Branded empty and error states catalogue (PROPOSED):** Friendly, honest empty/error states across all routes (extends `U0.07`). *Data:* route states. *Rule:* no misleading placeholders.
+- **EF-12 "Drop opens" ceremony at 07:00 IST (PROPOSED):** Live ceremony for players present at 07:00 IST showing `"N here now"` on `/`. *Data:* gateway `drop_open` & `stats` (`RT-06`). *Rule:* D10 (hidden/honest copy under 20).
+- **EF-13 Regional activity ripples on Globe (PROPOSED):** Real aggregated, delayed regional ripples on `/globe` for regions with $k \ge 20$. *Data:* delayed aggregate feed (`GL` + `RT-05`). *Rule:* $k \ge 20$ only, delayed.
+- **EF-14 "What's new" changelog and public roadmap (PROPOSED):** In-app changelog page linked from `/me` and public roadmap link. *Data:* static release notes. *Rule:* honest shipped status only.

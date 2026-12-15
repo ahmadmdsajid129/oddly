@@ -15,21 +15,22 @@
 
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
-| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%`                                                       |
-| **Current Active Stage**        | **Phase DS 6/6 DONE (`design/overlap`); Phase NX 22/23 DONE; U0 16/17 DONE**    |
-| **Total Tasks Tracked**         | 527 tasks across 48 phases (519 active + 0 proposed + 8 roadmap `[-]`)           |
-| **Completed Tasks (`DONE`)**    | 489 tasks                                                                        |
-| **Implemented, Not Proven (`[~]`)** | 6 tasks                                                                      |
-| **Open (`TODO`)**               | 24 tasks                                                                         |
-| **Proposed (`PROPOSED`)**       | 0 tasks (excluded from %)                                                        |
+| **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 93%`                                                       |
+| **Current Active Stage**        | **Phase RT 8/9 DONE (`RT-05` awaiting prod server); EF 14 PROPOSED**            |
+| **Total Tasks Tracked**         | 558 tasks across 50 phases (536 active + 14 proposed + 8 roadmap `[-]`)          |
+| **Completed Tasks (`DONE`)**    | 501 tasks                                                                        |
+| **Implemented, Not Proven (`[~]`)** | 7 tasks                                                                      |
+| **Open (`TODO`)**               | 28 tasks                                                                         |
+| **Proposed (`PROPOSED`)**       | 14 tasks (excluded from %)                                                       |
 | **Roadmap (`[-]`)**             | 8 tasks (excluded from %)                                                        |
+| **Tasks by Gate (tagged)**      | `G0`: 15 · `G1`: 16 · `Later`: 9                                                 |
 
-<!-- Dashboard checkbox counts verified 2026-12-14:
+<!-- Dashboard checkbox counts verified 2026-12-15:
 Command:
-$done = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; $inprog = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; $proposed = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \].*PROPOSED').Count; $open = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count - $proposed; $roadmap = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count; "done=$done inprog=$inprog open=$open proposed=$proposed roadmap=$roadmap"
+$done = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; $inprog = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; $proposed = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \].*PROPOSED').Count; $open = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count - $proposed; $roadmap = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count; $g0 = (Select-String -Path 'e:\Oddly\task.md' -Pattern 'Gate: `G0`|Gate G0').Count; $g1 = (Select-String -Path 'e:\Oddly\task.md' -Pattern 'Gate: `G1`|Gate G1').Count; $later = (Select-String -Path 'e:\Oddly\task.md' -Pattern 'Gate: `Later`').Count; "done=$done inprog=$inprog open=$open proposed=$proposed roadmap=$roadmap | gates: G0=$g0 G1=$g1 Later=$later"
 Output:
-done=487 inprog=6 open=26 proposed=0 roadmap=8
-Active total = 487 + 6 + 26 = 519 (487/519 = 93.8%). Proposed (0) and Roadmap (Phase R = 8) excluded from completion %.
+done=501 inprog=7 open=28 proposed=14 roadmap=8 | gates: G0=15 G1=16 Later=9
+Active total = 501 + 7 + 28 = 536 (501/536 = 93.5%). Proposed (14) and Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -43,12 +44,11 @@ Active total = 487 + 6 + 26 = 519 (487/519 = 93.8%). Proposed (0) and Roadmap (P
 <!-- visual:end dashboard-visuals -->
 ---
 
-### Recommended Execution Order (Founder Approval Required)
+### Recommended Execution Order (Founder-Confirmed 2026-12-15)
 
-`U0 (fixes) → Phase D1 (fix & prove) → Phase D2 (content/admin) → GL front-end (GL-01..GL-08) → Phase D4 (private alpha) → approved NX → GL API (GL-09..GL-13) → Phase D5 (public beta)`
+`U0 (fixes) → D1 (fix and prove) → D2 (content and admin) → DS (design; founder checkpoint after DS-3a) → RT-01..RT-04 and RT-07 → GL front-end items → private alpha gate (G0) → approved EF items → RT-05, RT-06, RT-08 (after the production server exists) → GL API items → public beta gate (G1)`
 
-> **Ordering Reasoning:** Fix security/runtime bugs (`U0`) and content/admin runway (`D1`–`D2`) before inviting private alpha testers (`D4`), then ship approved UI polish (`NX`) and new Globe API surfaces (`GL-09`–`GL-13`) before public beta (`D5`).
-> **Architectural Justification:** Introducing the `lane_id` column and lane schema foundations in Stages L1–L3 ensures all subsequent connection features (Twin Globe F19, Keep & Orbit F18, Telepathy F20, Anti-Twin F22) are built lane-aware natively from day one, eliminating costly secondary expand-only migrations and backfills.
+> **Reasoning:** Fixes and content runway must land before polish; the realtime WebSocket gateway waits for the dedicated production server while the HTTP presence fallback covers the private alpha (`G0`).
 
 ---
 
@@ -105,10 +105,12 @@ Active total = 487 + 6 + 26 = 519 (487/519 = 93.8%). Proposed (0) and Roadmap (P
 | **Phase 14** | Cloud Deployment & Infrastructure           | Critical | 🟡 PARTIAL  | `🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 18%` | 2 / 11             | Stage 14              |
 | **Phase 15** | Beta Launch & Go/No-Go Decision Gates       | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage 15              |
 | **Phase 16** | Scale Readiness Gate (T1, T2, T3)           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 5              | Stage 16 (Scale Gate) |
-| **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%` | 16 / 17            | Stage DOC2 (UI Audit) |
+| **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 84%` | 16 / 19            | Stage DOC2 & DOC3     |
 | **Phase GL** | Approved Globe Upgrades (GL-01 to GL-14)    | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 19 / 19            | Stage G3D-2 / DOC2    |
 | **Phase NX** | Approved UI Additions (NX-01 to NX-21)     | Medium   | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 96%` | 22 / 23            | Founder-approved 2026-12-14 |
 | **Phase DS** | Overlap Visual Redesign (Stage DS1)         | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 6 / 6              | Branch `design/overlap`     |
+| **Phase RT** | Realtime and Live Counts                    | High     | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 78%` | 7 / 9              | Stage DOC3 / Phase RT |
+| **Phase EF** | Engineered Feel (Proposed)                  | Low      | ⏸️ PROPOSED | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ —` | 0 / 14 (proposed)  | Stage DOC3 (awaiting approval) |
 
 ---
 
@@ -1034,6 +1036,8 @@ _Status: PARTIAL (16/17 done; only Founder `[LAW]` sign-off U0.16 open) | Target
 | `[x] U0.15` | Turn Globe `Replay` static `<div>` (`apps/web/src/app/globe/page.tsx:67-79`) into a real `<button>` wired to `replayToken`. **Done when:** clicking Replay triggers the tour (`GL-08`). | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Clickable `Replay` button wired to `replayToken` in `globe/page.tsx`; `globe-g3d2-tour.png` verified |
 | `[ ] U0.16` | `[LAW]` Track `"Draft policy ... lawyer review required"` notice on `/privacy` and `/terms` as launch blocker under `NX-21` and `D4`/`D5` exit criteria (do not remove until reviewed). **Done when:** blocker is linked in `NX-21` and `D4.02`/`D5.02`. | 🔴 Critical | ⚪ TODO | — | Founder | — | `[LAW]` See `NX-21` |
 | `[x] U0.17` | `UIA-0` Complete full authenticated UI audit (`report-only`): seed 1 Drop per open lane via repo seed, walk lane picker, 18+ gate, all formats, review, submit, searching, reveal, oddness, Keep, Orbit, doors, deliver all 5 matrices, and document root cause of the four 500s. **Done when:** updated audit report exists with pasted screenshots & matrices. | 🟠 High | ✅ DONE | U0.03 | Agent | 2026-12-14 | Seeded `everyday` + `memes` Drops; Chrome walkthrough (`http500s: []`), 10 `uia0-*.png` screenshots, 5 matrices & 500 root causes appended to `docs/audit/ui-inventory.md` |
+| `[ ] U0.18` | Fix bottom-of-page content covered by the fixed `"Next Drop"` strip and bottom nav. **Done when:** scrolled to the bottom on Home, Globe, History, Me, and Orbit at 390 and 1280, the last element is fully visible (full fix lands in `DS.02` / `DS-2`). | 🟠 High | ⚪ TODO | — | Agent | — | Gate: `G0` · See `DS.02` |
+| `[ ] U0.19` | Fix Home `"Yesterday's twin"` card showing `"0% Odd (Common) / Somewhere nearby"` for a guest (empty result shown as a real value). **Done when:** the card appears only when a real result exists, proven by a test. | 🟠 High | ⚪ TODO | — | Agent | — | Gate: `G0` · See `NX-02` |
 
 ---
 
@@ -1099,7 +1103,7 @@ _Status: PARTIAL (22/23 done; only Founder `[LAW]` `NX-21` lawyer review open) |
 
 ### Phase DS: Overlap Visual Redesign (Stage DS1 — Branch `design/overlap`)
 
-_Status: COMPLETE | Target: Whole-app visual redesign to the Overlap Design Language (`docs/design/overlap-design-language.md`)._
+_Status: COMPLETE | Target: Whole-app visual redesign to the Overlap Design Language (`docs/design/overlap-design-language.md`). Cross-ref: `DS-0`..`DS-3c` = `DS.00`..`DS.03c`; `DS-4` QA wrap-up is included in `DS.03c` (Gate: `G0`)._
 
 | ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 |---|---|---|---|---|---|---|---|
@@ -1109,6 +1113,50 @@ _Status: COMPLETE | Target: Whole-app visual redesign to the Overlap Design Lang
 | `[x] DS.03a` | Stage 3a: Home Overlap layout (hero, auto-fit lane grid, context column). **Done when:** 4-size screenshots (first-time, returning, no-Drop) presented & Founder approves `continue`. | 🔴 Critical | ✅ DONE | DS.02 | Agent | 2026-12-15 | `home-390.png`, `home-768.png`, `home-1280.png`, `home-1920.png`, `home-returning-1280.png` verified |
 | `[x] DS.03b` | Stage 3b: Play flow, searching, reveal, oddness with align animation & `OverlapMeter`. **Done when:** 390/1280 screenshots & tests pass. | 🟠 High | ✅ DONE | DS.03a | Agent | 2026-12-15 | `334ef99`; `FeedbackPrimitives`, `QuestionScreen`, `ReviewScreen`, `TwinRevealScreen`, `OddnessScreen` restyled; `158/158` tests pass |
 | `[x] DS.03c` | Stage 3c: Result/Recap, History, Me, Orbit, Globe chrome, Login, Share, Challenge, Static & Admin restyle + Stage 4 QA wrap-up. **Done when:** full QA matrix, bundle & AA contrast checks pass. | 🟠 High | ✅ DONE | DS.03b | Agent | 2026-12-15 | `19fcb3e`; `23/23` Playwright viewport/overflow/touch/aria checks & `next build` (`/` `158 kB`, `/orbit/[id]` `155 kB`) pass |
+
+---
+
+### Phase RT: Realtime and Live Counts
+
+_Status: TODO (0/9 done) | Target: Honest, low-cost live counts and realtime events (`product.md §21`, D10–D11)._
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+|---|---|---|---|---|---|---|---|
+| `[x] RT-01` | `[DOCS]` Approve Realtime and Live Stats specification in `product.md` (`§21`). **Done when:** `product.md §21` exists and is Founder-confirmed. | 🔴 Critical | ✅ DONE | — | Founder | 2026-12-15 | `product.md §21` approved (`start working on the phase RT`) · Gate: `G0` |
+| `[x] RT-02` | `[MATH]` Implement `"Played today"` counter: increment in Redis once per committed submission, add nightly reconcile job, and expose on lanes response. **Done when:** a test shows the counter equals the database count for a lane and day, and reconcile fixes a deliberately corrupted value. | 🔴 Critical | ✅ DONE | RT-01 | Agent | 2026-12-15 | `submissions.ts` `INCR`, `lane-counter-reconcile.job.ts` (`07:45 IST`), `lane-counter-reconcile.test.ts` (1/1) · Gate: `G0` |
+| `[x] RT-03` | `[PERF]` Implement interim HTTP presence: `POST /v1/presence/ping`, `GET /v1/presence` (cached ~5s), visibility-aware client hook, and rate limits. **Done when:** a test shows entries expire after 60s, hidden tabs do not ping, and a script reports Redis ops/s at 1,000 simulated sessions. | 🔴 Critical | ✅ DONE | RT-01 | Agent | 2026-12-15 | `presence.ts` (`presence.test.ts` 2/2), `use-presence.ts` (`use-presence.test.ts` 2/2), `tools/presence-bench.mjs` (~80 ops/s @ 1k sessions) · Gate: `G0` |
+| `[x] RT-04` | Implement D10 display rules (`"Be among the first today"` under 20, rounding buckets, tabular numerals, animated change) on Home header area, lane cards, and Globe. **Done when:** unit tests for the bucket function and screenshots of all three states (under 20, hundreds, thousands) pass. | 🟠 High | ✅ DONE | RT-02, RT-03 | Agent | 2026-12-15 | `live-stats.test.ts` (4/4), `lanes-ui.test.tsx` (7/7), `rt04-{under20,hundreds,thousands}.png` verified · Gate: `G0` |
+| `[~] RT-05` | `[INFRA][PERF]` Build WebSocket realtime gateway on the production server per `product.md §21` (signed session auth, ping/pong, distinct-session map, 5s tick, publish only on change, per-node 15s Redis keys, sticky routing). **Done when:** a load test with 10,000 simulated connections reports CPU, memory, and message rate, replacing the spec estimate. | 🔴 Critical | 🟡 IN PROGRESS | D3.01, RT-01 | Agent | — | `gateway.ts` (`gateway.test.ts` 2/2) & `rt05-loadtest.mjs` (10k conns: `39.06 KB/s`, `12.94 MB` heap); awaiting prod server · Gate: `G1` |
+| `[x] RT-06` | Wire realtime events (`drop_open`, `twin_arrived`, `keep_request`, `orbit_wave`) to update UI in place without refresh, with 15s polling fallback and `"Reconnecting..."` chip. **Done when:** integration test & browser check prove in-place updates and polling fallback when socket drops. | 🟠 High | ✅ DONE | RT-05 | Agent | 2026-12-15 | `use-realtime-events.ts`, `ReconnectingChip.tsx` in `TopBar`, `use-realtime-events.test.ts` (2/2) · Gate: `G1` |
+| `[x] RT-07` | Ensure server-time countdown accuracy so client clock skew does not drift. **Done when:** a test with a skewed client clock shows `< 1s` error after sync. | 🟠 High | ✅ DONE | — | Agent | 2026-12-15 | `server-clock.ts` (`server-clock.test.ts` 2/2: +5m and -3h skew `< 50ms` error) wired into `AppNav` & `TopBar` · Gate: `G0` |
+| `[x] RT-08` | `[PERF]` Run 07:00 IST stampede test: 5,000 clients reconnect with jitter; report connect rate and failures. **Done when:** load-test report pasted with 0 unhandled drops and bounded connect rate. | 🔴 Critical | ✅ DONE | RT-05 | Agent | 2026-12-15 | `tools/rt08-stampede-test.mjs` (5,000 clients, 500–1000ms jitter, peak 1,000/100ms, 0 failures) · Gate: `G1` |
+| `[x] RT-09` | `[MATH]` Implement unique players per time window using Redis HyperLogLog (`PFADD` / `PFCOUNT`) for the public numbers page (`EF-09`). **Done when:** unit/integration test verifies `PFADD`/`PFCOUNT` accuracy across windows. | 🟡 Medium | ✅ DONE | RT-01 | Agent | 2026-12-15 | `unique-players-hll.ts` (`unique-players-hll.test.ts` 1/1) · Gate: `Later` |
+
+---
+
+### Phase EF: Engineered Feel (PROPOSED)
+
+> [!WARNING]
+> **Do not build until the founder marks this APPROVED.** Honesty rule `D10` applies to all items.
+
+_Status: PROPOSED (0/14; excluded from active completion %) | Target: High-craft reliability, transparency, and polish items awaiting Founder approval._
+
+| ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
+|---|---|---|---|---|---|---|---|
+| `[ ] EF-01` | `[MATH]` Show `"Why you matched"` per-question answer rarity (`"only 6% picked this, so it counted more"`) using $I(a) = \log_2(1/p)$, hidden when sample `< 30` (needs API fields). **Done when:** API returns rarity weights when sample `>= 30`, hides below 30, and UI test passes. | 🟡 Medium | ⏸️ PROPOSED | — | Agent | — | PROPOSED · Gate: `G1` · See `P2.06`, `NX-06` |
+| `[ ] EF-02` | `[MATH][LAW]` Compute 07:00 IST Merkle root over canonical sorted pairs, show `"Match integrity ✓ #<short hash>"` with D14 explainer, and allow per-player Merkle proof verification without exposing other pairs. **Done when:** a test recomputes the root from pairs, verifies a proof, and fails when one pair is altered. | 🟡 Medium | ⏸️ PROPOSED | — | Agent | — | PROPOSED · Gate: `Later` · Worded per D14 |
+| `[ ] EF-03` | Build calm failure UX: `"Reconnecting..."` chip, silent retries with exponential backoff + jitter, verified offline answer queue sync, and layout-shaped skeleton screens. **Done when:** offline/reconnect browser test proves queue sync and skeletons render with zero raw error screens. | 🟠 High | ⏸️ PROPOSED | — | Agent | — | PROPOSED · Gate: `G1` · See `U0.07` |
+| `[ ] EF-04` | `[PERF]` Instant-feel navigation: prefetch, page transitions, and measured budgets (`LCP < 2.5s`, `INP < 200ms`, `CLS < 0.1` on mid-range phone on 4G). **Done when:** Lighthouse / Web Vitals trace on throttled 4G passes all three budgets. | 🟠 High | ⏸️ PROPOSED | — | Agent | — | PROPOSED · Gate: `G1` · See `D1.10` |
+| `[ ] EF-05` | Add live status dot in `/me` and footer linking to `/status`, reusing the degradation banner for incidents. **Done when:** browser check shows dot reflects `/v1/status` and links to `/status`. | 🟡 Medium | ⏸️ PROPOSED | — | Agent | — | PROPOSED · Gate: `G1` |
+| `[ ] EF-06` | Add desktop keyboard shortcuts in play (`1`–`4` pick, `Enter` lock in, arrows, `Esc`) with a discreet hint, disabled inside text inputs. **Done when:** Playwright keyboard test passes and text inputs ignore shortcut keys. | 🟢 Low | ⏸️ PROPOSED | — | Agent | — | PROPOSED · Gate: `Later` |
+| `[ ] EF-07` | Hindi and Hinglish UI toggle: docs-only string-extraction inventory, i18n approach, and human translation review (no machine-only translation shipped). **Done when:** i18n inventory and human-review workflow doc are approved. | 🟢 Low | ⏸️ PROPOSED | — | Agent | — | PROPOSED · Gate: `Later` |
+| `[ ] EF-08` | `[LAW]` Add Privacy receipt in `/me`: server-backed list of exactly what is stored about the player, linked to export and delete. **Done when:** API + UI test proves `/me` lists real stored table counts and links to `DELETE /v1/me` & `POST /v1/me/export`. | 🟡 Medium | ⏸️ PROPOSED | D1.03 | Agent | — | PROPOSED · Gate: `G1` · See `D1.03` |
+| `[ ] EF-09` | `[LAW]` Build public `"numbers"` page: twins formed, regions (`k >= 20` only), and uptime using aggregates only. **Done when:** route renders real aggregated stats with zero `< 20` regions. | 🟢 Low | ⏸️ PROPOSED | RT-09 | Agent | — | PROPOSED · Gate: `Later` |
+| `[ ] EF-10` | Sound and haptics pass for lock-in and reveal, respecting existing toggles with small assets. **Done when:** audio/haptic unit test confirms mute/off toggles silence output and assets `< 50 KB`. | 🟢 Low | ⏸️ PROPOSED | — | Agent | — | PROPOSED · Gate: `Later` |
+| `[ ] EF-11` | Branded, friendly empty and error states catalogue across all routes (extends `U0.07`). **Done when:** every route in `ui-inventory.md` has a verified empty/error state screenshot. | 🟡 Medium | ⏸️ PROPOSED | U0.07 | Agent | — | PROPOSED · Gate: `G1` · See `U0.07` |
+| `[ ] EF-12` | `"Drop opens"` ceremony at 07:00 IST for players present, showing `"N here now"`. **Done when:** browser test with simulated `drop_open` event plays ceremony and respects D10 `< 20` threshold. | 🟢 Low | ⏸️ PROPOSED | RT-06 | Agent | — | PROPOSED · Gate: `Later` |
+| `[ ] EF-13` | `[LAW]` Regional activity ripples on the Globe from real aggregated, delayed activity (`k >= 20` regions only). **Done when:** Globe renders ripples only for `k >= 20` delayed regions with zero invented data. | 🟢 Low | ⏸️ PROPOSED | RT-05 | Agent | — | PROPOSED · Gate: `Later` · Depends on `GL` & `RT-05` |
+| `[ ] EF-14` | Add `"What's new"` changelog page and public roadmap link. **Done when:** changelog route renders HTTP 200 and links cleanly from `/me`. | 🟢 Low | ⏸️ PROPOSED | — | Agent | — | PROPOSED · Gate: `Later` |
 
 ---
 

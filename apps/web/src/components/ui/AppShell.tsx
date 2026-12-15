@@ -8,6 +8,9 @@ import { BrandMark } from "@/components/icons";
 import { StreakFlame } from "@/components/ui/StreakFlame";
 import { AppNav, formatNextDropCountdown, shouldShowAppNav } from "@/components/ui/AppNav";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { getSyncedNowMs, syncServerClock } from "@/lib/server-clock";
+import { useRealtimeEvents } from "@/lib/use-realtime-events";
+import { ReconnectingChip } from "@/components/ui/ReconnectingChip";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -25,9 +28,11 @@ export function TopBar({
   const router = useRouter();
   const auth = useAuth();
   const [countdown, setCountdown] = useState<string | null>(null);
+  const { isReconnecting } = useRealtimeEvents("everyday");
 
   useEffect(() => {
-    const update = () => setCountdown(formatNextDropCountdown(Date.now()));
+    void syncServerClock().then(() => setCountdown(formatNextDropCountdown(getSyncedNowMs())));
+    const update = () => setCountdown(formatNextDropCountdown(getSyncedNowMs()));
     update();
     const id = setInterval(update, 1000);
     return () => clearInterval(id);
@@ -55,6 +60,7 @@ export function TopBar({
       )}
 
       <div className="flex items-center gap-2 shrink-0">
+        <ReconnectingChip visible={isReconnecting} />
         {countdown && (
           <div className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender/80 text-ink font-display text-[11px] font-bold tabular-nums">
             <Clock className="w-3 h-3 text-violet shrink-0" />

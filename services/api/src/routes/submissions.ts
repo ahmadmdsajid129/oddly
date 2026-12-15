@@ -20,6 +20,7 @@ import {
   StoredAnswer,
   SubmissionForMatching,
   ValidatedAnswerPayload,
+  RedisKeys,
 } from "@oddly/shared";
 import { prisma } from "../db/client.js";
 import { SubmissionsRepository } from "../db/submissions.repo.js";
@@ -318,6 +319,24 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         request_id,
         answers: storedAnswers,
       });
+
+      // RT-02: Increment per-lane "played today" Redis counter once per committed submission
+      try {
+        const laneId = submission.lane_id ?? (drop as { lane_id?: string }).lane_id;
+        if (laneId) {
+          const lane = await prisma.lane.findUnique({
+            where: { id: laneId },
+            select: { slug: true },
+          });
+          if (lane?.slug) {
+            const counterKey = RedisKeys.counter.lanePlayersToday(lane.slug);
+            await redis.incr(counterKey);
+            await redis.expire(counterKey, 172800);
+          }
+        }
+      } catch {
+        // Non-blocking: nightly reconcile job fixes any Redis counter drift
+      }
 
       if (isBotFlagged) {
         await prisma.submission.update({

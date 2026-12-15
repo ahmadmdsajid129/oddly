@@ -133,6 +133,11 @@ export class DailyScheduler {
         cron: "0 2 * * *",
         description: "07:30 IST: Warn when any open lane has fewer than 7 days of Drops queued (D2.04)",
       },
+      {
+        name: "lane-counter-reconcile",
+        cron: "15 2 * * *",
+        description: "07:45 IST: Reconcile per-lane played today Redis counters against DB (RT-02)",
+      },
     ];
   }
 

@@ -154,8 +154,8 @@ describe("Stage L1: Responsive LanePicker UI (P10L.06 & Rule L10)", () => {
     // Open lanes
     expect(html).toContain("data-testid=\"lane-card-everyday\"");
     expect(html).toContain("data-testid=\"lane-card-memes\"");
-    expect(html).toContain("1250");
-    expect(html).toContain("playing today");
+    expect(html).toContain("1.3k");
+    expect(html).toContain("played today");
 
     // Planned lane with coming soon
     expect(html).toContain("data-testid=\"lane-card-gaming\"");

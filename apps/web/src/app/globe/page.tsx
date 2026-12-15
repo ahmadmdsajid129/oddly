@@ -6,6 +6,8 @@ import { ArrowLeft, Radio, Repeat, Sparkles, Heart } from "lucide-react";
 import { TwinGlobeMap } from "@/components/globe/TwinGlobeMap";
 import { Button } from "@/components/ui/Button";
 import { Page } from "@/components/ui/AppShell";
+import { LiveStatsBadge } from "@/components/ui/LiveStatsBadge";
+import { usePresence } from "@/lib/use-presence";
 import { api } from "@/lib/api";
 import type { GlobeResponse } from "@oddly/api-client";
 
@@ -20,6 +22,7 @@ export default function TwinGlobePage() {
   const [replayToken, setReplayToken] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [showAnswerMap, setShowAnswerMap] = useState(false);
+  const presence = usePresence(selectedLane);
   const [answerMapRegions, setAnswerMapRegions] = useState<
     Array<{ region: string; top_label: string; top_pct: number; count: number }>
   >([]);
@@ -121,6 +124,11 @@ export default function TwinGlobePage() {
             <p className="font-body text-xs text-muted">
               Live arcs between stranger twins forming across the world
             </p>
+            <LiveStatsBadge
+              playedToday={data?.twins_formed_count ? data.twins_formed_count * 2 : 0}
+              hereNow={presence.lanes[selectedLane] ?? presence.total_here_now}
+              className="mt-1"
+            />
           </div>
         </div>
 

@@ -24,6 +24,7 @@ export * from "./memes.js";
 export * from "./memes-lane.js";
 export * from "./situations-lane.js";
 export * from "./say-it.js";
+export * from "./live-stats.js";
 export * from "./formats.js";
 export * from "./chat-unlock.js";
 export * from "./bonus-rounds.js";
