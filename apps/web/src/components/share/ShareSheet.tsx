@@ -188,11 +188,11 @@ export function ShareSheet({
       aria-labelledby="share-sheet-title"
     >
       <div
-        className="w-full sm:max-w-md bg-paper border-[2.5px] border-ink sm:rounded-l rounded-t-l shadow-card flex flex-col max-h-[92vh] overflow-hidden animate-in slide-in-from-bottom duration-240"
+        className="w-full sm:max-w-md bg-paper/95 backdrop-blur-md border-[1.5px] border-ink/12 sm:rounded-[28px] rounded-t-[28px] shadow-[0_24px_48px_-28px_rgba(20,18,58,0.35)] flex flex-col max-h-[92vh] overflow-hidden animate-in slide-in-from-bottom duration-240"
       >
         {/* Header with drag handle and close */}
-        <div className="flex flex-col px-6 pt-4 pb-3 border-b-[1.5px] border-ink/20">
-          <div className="w-10 h-1.5 bg-ink rounded-pill mx-auto mb-3 sm:hidden" />
+        <div className="flex flex-col px-6 pt-4 pb-3 border-b-[1.5px] border-ink/10">
+          <div className="w-10 h-1.5 bg-ink/20 rounded-pill mx-auto mb-3 sm:hidden" />
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <BrandMark size={24} />
@@ -203,7 +203,7 @@ export function ShareSheet({
             <button
               onClick={onClose}
               aria-label="Close share sheet"
-              className="w-11 h-11 flex items-center justify-center text-ink rounded-pill border-[2px] border-ink bg-paper hover:bg-cream transition-colors text-base font-bold"
+              className="w-11 h-11 flex items-center justify-center text-ink rounded-pill border-[1.5px] border-ink/15 bg-paper hover:bg-cream transition-colors text-base font-bold"
             >
               ✕
             </button>
@@ -217,10 +217,10 @@ export function ShareSheet({
             <button
               type="button"
               onClick={() => setShareMode("front")}
-              className={`flex-1 py-2 px-3 rounded-m border-[2px] border-ink font-display text-xs font-bold transition-all ${
+              className={`min-h-[44px] flex-1 py-2 px-3 rounded-[14px] border-[1.5px] font-display text-xs font-bold transition-all ${
                 shareMode === "front"
-                  ? "bg-violet text-paper shadow-sticker"
-                  : "bg-paper text-ink hover:bg-cream"
+                  ? "bg-violet text-paper border-violet"
+                  : "bg-paper text-ink border-ink/12 hover:bg-cream"
               }`}
             >
               Share front (default)
@@ -228,10 +228,10 @@ export function ShareSheet({
             <button
               type="button"
               onClick={() => setShareMode("both")}
-              className={`flex-1 py-2 px-3 rounded-m border-[2px] border-ink font-display text-xs font-bold transition-all ${
+              className={`min-h-[44px] flex-1 py-2 px-3 rounded-[14px] border-[1.5px] font-display text-xs font-bold transition-all ${
                 shareMode === "both"
-                  ? "bg-violet text-paper shadow-sticker"
-                  : "bg-paper text-ink hover:bg-cream"
+                  ? "bg-violet text-paper border-violet"
+                  : "bg-paper text-ink border-ink/12 hover:bg-cream"
               }`}
             >
               Share both (front + back)
@@ -239,14 +239,14 @@ export function ShareSheet({
           </div>
 
           {/* Format Selector Tabs */}
-          <div className="flex p-1 bg-cream rounded-m border-[2px] border-ink gap-1">
+          <div className="flex p-1 bg-cream rounded-[16px] border-[1.5px] border-ink/12 gap-1">
             {(["story", "square", "link"] as ShareFormat[]).map((fmt) => (
               <button
                 key={fmt}
                 onClick={() => setFormat(fmt)}
-                className={`flex-1 py-2 text-xs font-display font-bold rounded-s capitalize transition-all ${
+                className={`min-h-[44px] flex-1 py-2 text-xs font-display font-bold rounded-[12px] capitalize transition-all ${
                   format === fmt
-                    ? "bg-paper text-ink border-[1.5px] border-ink shadow-sm"
+                    ? "bg-paper text-ink border-[1.5px] border-ink/12 shadow-sm"
                     : "text-muted hover:text-ink"
                 }`}
               >
@@ -256,7 +256,7 @@ export function ShareSheet({
           </div>
 
           {/* Card Preview Area */}
-          <div className="relative w-full aspect-[4/5] bg-cream rounded-m border-[2px] border-ink flex items-center justify-center overflow-hidden p-2">
+          <div className="relative w-full aspect-[4/5] bg-cream rounded-[20px] border-[1.5px] border-ink/12 flex items-center justify-center overflow-hidden p-2">
             {loading ? (
               <div className="flex flex-col items-center gap-3">
                 <div className="w-10 h-10 border-4 border-violet border-t-transparent rounded-full animate-spin" />

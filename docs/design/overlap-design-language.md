@@ -79,3 +79,4 @@ Replaces `BottomNav` and the separate `"Next Drop"` strip:
 ## 3.9 Motion
 
 - Fast `140ms`, base `240ms`, slow `600ms`, ease `cubic-bezier(0.22, 1, 0.36, 1)`. `transform` and `opacity` only; instant under `prefers-reduced-motion`.
+

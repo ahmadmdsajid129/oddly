@@ -24,9 +24,9 @@ export function AgeGateModal({ open, onOpenChange, onConfirm, onUnder18 }: AgeGa
       description="Oddly is a game for adults. We never ask for your name, phone number, or password."
     >
       <div className="space-y-6 pt-2">
-        <div className="p-4 rounded-xl bg-card border border-border flex items-start gap-3">
-          <ShieldCheck className="w-5 h-5 text-mint shrink-0 mt-0.5" />
-          <div className="text-sm text-text-secondary leading-relaxed">
+        <div className="p-4 rounded-[20px] bg-lavender/45 border-[1.5px] border-ink/12 flex items-start gap-3">
+          <ShieldCheck className="w-5 h-5 text-violet shrink-0 mt-0.5" />
+          <div className="text-sm text-muted leading-relaxed">
             Under India&apos;s Digital Personal Data Protection (DPDP) Act, Oddly is strictly restricted to adults aged 18 and older. No account is required to play.
           </div>
         </div>

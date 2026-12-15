@@ -46,7 +46,7 @@ export default function StreaksPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-2xl mx-auto pb-16">
+    <main className="min-h-screen bg-transparent text-ink flex flex-col p-4 sm:p-6 max-w-3xl mx-auto pb-16">
       {/* Header */}
       <header className="flex items-center justify-between py-2 mb-6">
         <Button
@@ -54,7 +54,7 @@ export default function StreaksPage() {
           size="sm"
           onClick={() => router.push("/me")}
         >
-          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+          <ArrowLeft className="w-4 h-4 stroke-[2]" />
           <span>Settings</span>
         </Button>
 
@@ -67,7 +67,7 @@ export default function StreaksPage() {
 
       <div className="space-y-6">
         {/* Overall Streak Hero Card */}
-        <div className="p-5 rounded-l bg-paper border-[2.5px] border-ink shadow-card space-y-4">
+        <div className="p-6 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <span className="text-[11px] font-display font-extrabold text-muted uppercase tracking-wider">
@@ -88,18 +88,18 @@ export default function StreaksPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 pt-2 border-t-[1.5px] border-ink/10">
-            <div className="p-3 rounded-m bg-cream border-[1.5px] border-ink text-center">
+            <div className="p-3 rounded-[20px] bg-cream/80 border-[1.5px] border-ink/12 text-center">
               <div className="text-caption font-display font-bold text-muted">All-Time Longest</div>
               <div className="font-display text-base font-extrabold text-ink flex items-center justify-center gap-1 mt-0.5">
-                <Trophy className="w-4 h-4 stroke-[2.5] text-sun" />
+                <Trophy className="w-4 h-4 stroke-[2] text-sun" />
                 <span>{overall.longest} days</span>
               </div>
             </div>
 
-            <div className="p-3 rounded-m bg-cream border-[1.5px] border-ink text-center">
+            <div className="p-3 rounded-[20px] bg-cream/80 border-[1.5px] border-ink/12 text-center">
               <div className="text-caption font-display font-bold text-muted">Total Days Played</div>
               <div className="font-display text-base font-extrabold text-ink flex items-center justify-center gap-1 mt-0.5">
-                <Sparkles className="w-4 h-4 stroke-[2.5] text-violet" />
+                <Sparkles className="w-4 h-4 stroke-[2] text-violet" />
                 <span>{overall.total_played} drops</span>
               </div>
             </div>
@@ -117,9 +117,9 @@ export default function StreaksPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             {/* Everyday Lane Streak Card */}
-            <div className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker space-y-3">
+            <div className="p-5 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="px-2.5 py-0.5 rounded-pill bg-lavender text-ink font-display text-xs font-extrabold border-[1.5px] border-ink shadow-sticker-flat">
+                <span className="px-2.5 py-0.5 rounded-pill bg-lavender text-ink font-display text-xs font-extrabold border-[1.5px] border-ink/12">
                   Everyday
                 </span>
                 <span className="text-xs font-mono font-bold text-muted">07:00 IST</span>
@@ -127,7 +127,7 @@ export default function StreaksPage() {
 
               <div>
                 <div className="font-display text-display-m font-extrabold text-ink flex items-center gap-1.5">
-                  <Flame className="w-5 h-5 stroke-[2.5] text-coral" />
+                  <Flame className="w-5 h-5 stroke-[2] text-coral" />
                   <span>{lanes.everyday?.current ?? 0} days</span>
                 </div>
                 <div className="text-caption font-body text-muted mt-0.5">
@@ -146,9 +146,9 @@ export default function StreaksPage() {
             </div>
 
             {/* Memes Lane Streak Card */}
-            <div className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker space-y-3">
+            <div className="p-5 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-3">
               <div className="flex items-center justify-between">
-                <span className="px-2.5 py-0.5 rounded-pill bg-sun text-ink font-display text-xs font-extrabold border-[1.5px] border-ink shadow-sticker-flat">
+                <span className="px-2.5 py-0.5 rounded-pill bg-sun/60 text-ink font-display text-xs font-extrabold border-[1.5px] border-ink/12">
                   Memes
                 </span>
                 <span className="text-xs font-mono font-bold text-muted">07:00 IST</span>
@@ -156,7 +156,7 @@ export default function StreaksPage() {
 
               <div>
                 <div className="font-display text-display-m font-extrabold text-ink flex items-center gap-1.5">
-                  <Flame className="w-5 h-5 stroke-[2.5] text-coral" />
+                  <Flame className="w-5 h-5 stroke-[2] text-coral" />
                   <span>{lanes.memes?.current ?? 0} days</span>
                 </div>
                 <div className="text-caption font-body text-muted mt-0.5">
@@ -177,9 +177,9 @@ export default function StreaksPage() {
         </div>
 
         {/* Milestone Progression Roadmap */}
-        <div className="p-5 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker space-y-4">
+        <div className="p-5 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-4">
           <div className="flex items-center gap-2">
-            <Award className="w-5 h-5 stroke-[2.5] text-violet" />
+            <Award className="w-5 h-5 stroke-[2] text-violet" />
             <h3 className="font-display text-display-s font-extrabold text-ink">
               Milestone Badges
             </h3>
@@ -191,16 +191,16 @@ export default function StreaksPage() {
               return (
                 <div
                   key={m.days}
-                  className={`p-3 rounded-m border-[1.5px] border-ink flex items-center justify-between transition-all ${
+                  className={`p-3 rounded-[20px] border-[1.5px] border-ink/12 flex items-center justify-between transition-all ${
                     achieved
-                      ? "bg-mint/30 shadow-sticker-flat"
+                      ? "bg-mint/25"
                       : "bg-cream/60 opacity-80"
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className={`w-9 h-9 rounded-pill border-[1.5px] border-ink flex items-center justify-center font-display font-bold text-xs ${
-                        achieved ? "bg-mint text-ink" : "bg-paper text-muted"
+                      className={`w-9 h-9 rounded-pill border-[1.5px] border-ink/12 flex items-center justify-center font-display font-bold text-xs ${
+                        achieved ? "bg-mint/40 text-ink" : "bg-paper text-muted"
                       }`}
                     >
                       {achieved ? (

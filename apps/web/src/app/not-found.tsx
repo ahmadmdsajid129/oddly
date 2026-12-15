@@ -6,9 +6,9 @@ import "../styles/globals.css";
 
 export default function NotFound() {
   return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col items-center justify-center p-6 text-center select-none">
-      <div className="w-full max-w-md p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-card space-y-6">
-        <div className="w-16 h-16 rounded-pill bg-cream border-[2.5px] border-ink shadow-sticker mx-auto flex items-center justify-center">
+    <main className="min-h-screen text-ink flex flex-col items-center justify-center p-6 text-center select-none">
+      <div className="w-full max-w-md p-8 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-6">
+        <div className="w-16 h-16 rounded-pill bg-cream border border-ink/12 shadow-[0_12px_24px_-14px_rgba(20,18,58,0.22)] mx-auto flex items-center justify-center">
           <BrandMark size={36} />
         </div>
 

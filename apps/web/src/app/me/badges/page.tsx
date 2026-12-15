@@ -54,10 +54,10 @@ export default function MeBadgesPage() {
   };
 
   return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-xl mx-auto pb-16">
+    <main className="min-h-screen bg-transparent text-ink flex flex-col p-4 sm:p-6 max-w-3xl mx-auto pb-16">
       <header className="flex items-center justify-between py-2 mb-6">
         <Button variant="secondary" size="sm" onClick={() => router.push("/me")}>
-          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+          <ArrowLeft className="w-4 h-4 stroke-[2]" />
           <span>Me</span>
         </Button>
 
@@ -70,9 +70,9 @@ export default function MeBadgesPage() {
 
       <div className="space-y-6">
         {/* Super Twin Cross-Lane Card */}
-        <section className="p-5 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker space-y-2">
+        <section className="p-5 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-violet stroke-[2.5]" />
+            <Sparkles className="w-5 h-5 text-violet stroke-[2]" />
             <h2 className="font-display text-base font-extrabold text-ink">
               Super Twin (Cross-Lane)
             </h2>
@@ -80,7 +80,7 @@ export default function MeBadgesPage() {
           {loading ? (
             <p className="font-body text-caption text-muted">Checking today&apos;s lanes...</p>
           ) : superTwin?.is_super_twin ? (
-            <div className="p-3 rounded-m bg-mint/30 border-[2px] border-ink space-y-1">
+            <div className="p-3 rounded-[20px] bg-mint/25 border-[1.5px] border-ink/12 space-y-1">
               <div className="font-display text-sm font-extrabold text-ink">
                 {superTwin.partner_alias} — {Math.round(superTwin.mean_similarity * 100)}% across{" "}
                 {superTwin.shared_lanes.join(" + ")}
@@ -105,24 +105,24 @@ export default function MeBadgesPage() {
           </div>
 
           {loading ? (
-            <div className="p-5 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker text-caption text-muted">
+            <div className="p-5 rounded-[28px] bg-paper/90 border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] text-caption text-muted">
               Loading badges...
             </div>
           ) : badges.length === 0 ? (
-            <div className="p-5 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker text-caption text-muted">
+            <div className="p-5 rounded-[28px] bg-paper/90 border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] text-caption text-muted">
               Sign in and play across lanes to unlock private collector badges.
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {badges.map((badge) => (
                 <div
                   key={badge.id}
-                  className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker flex items-center justify-between gap-3"
+                  className="p-4 rounded-[20px] bg-paper/90 border-[1.5px] border-ink/12 shadow-[0_12px_28px_-16px_rgba(20,18,58,0.22)] flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3">
                     <div
-                      className={`w-10 h-10 rounded-pill border-[2px] border-ink flex items-center justify-center shrink-0 ${
-                        badge.earned ? "bg-sun text-ink" : "bg-cream text-muted"
+                      className={`w-10 h-10 rounded-pill border-[1.5px] border-ink/12 flex items-center justify-center shrink-0 ${
+                        badge.earned ? "bg-sun/60 text-ink" : "bg-cream text-muted"
                       }`}
                     >
                       {badge.earned ? (

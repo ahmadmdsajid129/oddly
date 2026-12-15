@@ -9,7 +9,7 @@ export default function PrivacyPage() {
   const router = useRouter();
 
   return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-2xl mx-auto pb-16">
+    <main className="min-h-screen text-ink flex flex-col p-4 sm:p-6 max-w-[720px] mx-auto pb-16">
       {/* Header */}
       <header className="flex items-center justify-between py-2 mb-6">
         <Button
@@ -35,7 +35,7 @@ export default function PrivacyPage() {
           <span>Notice: Draft policy for platform launch — lawyer review required before commercial scale.</span>
         </div>
 
-        <div className="p-6 sm:p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker space-y-6 leading-relaxed">
+        <div className="p-6 sm:p-8 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-6 leading-relaxed">
           <div className="space-y-2 border-b-[1.5px] border-ink/20 pb-4">
             <div className="flex items-center gap-2 text-ink font-display font-bold text-xs uppercase tracking-wider">
               <Shield className="w-4 h-4 text-violet stroke-[2.5]" />

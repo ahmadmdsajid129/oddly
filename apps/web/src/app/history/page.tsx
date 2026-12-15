@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/Button";
 import { TierBadge } from "@/components/ui/Card";
+import { OverlapMeter } from "@/components/ui/OverlapMeter";
+import { TopBar, Page } from "@/components/ui/AppShell";
 import { api } from "@/lib/api";
 import type { HistoryResponse } from "@oddly/api-client";
 import { ArrowLeft, Calendar, Trophy, Share2, Sparkles, Flame } from "lucide-react";
@@ -37,58 +39,34 @@ export default function HistoryPage() {
     next_milestone: 7,
   };
 
-  return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-2xl mx-auto pb-16">
-      {/* Header */}
-      <header className="flex items-center justify-between py-2 mb-6">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => router.push("/")}
-        >
-          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-          <span>Home</span>
-        </Button>
-
-        <h1 className="font-display text-display-m font-extrabold text-ink">
-          Twin Archive
-        </h1>
-
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-coral border-[1.5px] border-ink text-ink font-display text-xs font-bold shadow-xs">
-          <Flame className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span>{streak.current}d</span>
+  const statsRail = (
+    <div className="space-y-4">
+      <div className="grid grid-cols-3 xl:grid-cols-1 gap-3">
+        <div className="p-4 rounded-[24px] bg-paper border-[1.5px] border-ink/12 shadow-[0_20px_40px_-24px_rgba(20,18,58,0.22)] flex items-center justify-between">
+          <span className="text-xs font-display font-bold text-muted">Current Streak</span>
+          <span className="font-display text-xl font-extrabold text-ink flex items-center gap-1 tabular-nums">
+            <Flame className="w-4 h-4 text-coral stroke-[2.5]" />
+            {streak.current}
+          </span>
         </div>
-      </header>
-
-      {/* Stats Summary Strip */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        <div className="p-3.5 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker text-center">
-          <div className="text-caption font-display font-bold text-muted mb-0.5">Current Streak</div>
-          <div className="font-display text-display-m font-extrabold text-ink flex items-center justify-center gap-1">
-            <Flame className="w-4 h-4 stroke-[2.5] text-coral" />
-            <span>{streak.current}</span>
-          </div>
-        </div>
-
-        <div className="p-3.5 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker text-center">
-          <div className="text-caption font-display font-bold text-muted mb-0.5">Best Streak</div>
-          <div className="font-display text-display-m font-extrabold text-ink flex items-center justify-center gap-1">
+        <div className="p-4 rounded-[24px] bg-paper border-[1.5px] border-ink/12 shadow-[0_20px_40px_-24px_rgba(20,18,58,0.22)] flex items-center justify-between">
+          <span className="text-xs font-display font-bold text-muted">Best Streak</span>
+          <span className="font-display text-xl font-extrabold text-ink flex items-center gap-1 tabular-nums">
             <Trophy className="w-4 h-4 text-sun stroke-[2.5]" />
-            <span>{streak.longest}</span>
-          </div>
+            {streak.longest}
+          </span>
         </div>
-
-        <div className="p-3.5 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker text-center">
-          <div className="text-caption font-display font-bold text-muted mb-0.5">Total Sealed</div>
-          <div className="font-display text-display-m font-extrabold text-ink flex items-center justify-center gap-1">
+        <div className="p-4 rounded-[24px] bg-paper border-[1.5px] border-ink/12 shadow-[0_20px_40px_-24px_rgba(20,18,58,0.22)] flex items-center justify-between">
+          <span className="text-xs font-display font-bold text-muted">Total Sealed</span>
+          <span className="font-display text-xl font-extrabold text-ink flex items-center gap-1 tabular-nums">
             <Sparkles className="w-4 h-4 text-violet stroke-[2.5]" />
-            <span>{streak.total_played}</span>
-          </div>
+            {streak.total_played}
+          </span>
         </div>
       </div>
 
       {/* NX-09: 7-Day Calendar Strip & Twin Trail Summary */}
-      <div className="mb-5 p-3.5 rounded-l bg-paper border-[2px] border-ink shadow-sticker space-y-2.5">
+      <div className="p-5 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_20px_40px_-24px_rgba(20,18,58,0.22)] space-y-2.5">
         <div className="flex items-center justify-between text-xs font-display font-extrabold text-ink">
           <span className="flex items-center gap-1.5">
             <Calendar className="w-3.5 h-3.5 text-violet stroke-[2.5]" />
@@ -106,7 +84,7 @@ export default function HistoryPage() {
             return (
               <div
                 key={iso}
-                className={`py-1.5 rounded-m border-[1.5px] border-ink text-center text-[10px] font-display font-bold ${
+                className={`py-1.5 rounded-[12px] border border-ink/12 text-center text-[10px] font-display font-bold tabular-nums ${
                   played ? "bg-mint text-ink" : "bg-cream text-muted"
                 }`}
                 title={iso}
@@ -117,6 +95,26 @@ export default function HistoryPage() {
           })}
         </div>
       </div>
+    </div>
+  );
+
+  return (
+    <main className="min-h-screen text-ink flex flex-col">
+      <TopBar streak={streak.current} />
+      <Page variant="fluid" rightRail={statsRail} className="flex-1">
+        <div className="flex items-center justify-between mb-5">
+          <h1 className="font-display text-display-m font-extrabold text-ink">
+            Twin Archive
+          </h1>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => router.push("/")}
+          >
+            <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+            <span>Home</span>
+          </Button>
+        </div>
 
       {/* Lane Filter Strip */}
       <div className="flex items-center gap-2 mb-4">
@@ -211,6 +209,11 @@ export default function HistoryPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <OverlapMeter
+                    similarity={Math.min(1, Math.max(0, item.sharerPercentile / 100))}
+                    size="sm"
+                    showLabel={false}
+                  />
                   {item.shareCardUrl && (
                     <Button
                       variant="secondary"
@@ -247,16 +250,17 @@ export default function HistoryPage() {
           className="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4 cursor-pointer"
           onClick={() => setSelectedCardUrl(null)}
         >
-          <div className="max-w-xs w-full rounded-l overflow-hidden border-[2.5px] border-ink shadow-card bg-paper p-2">
+          <div className="max-w-xs w-full rounded-[24px] overflow-hidden border-[1.5px] border-ink/15 shadow-[0_24px_48px_-20px_rgba(20,18,58,0.4)] bg-paper p-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={selectedCardUrl}
               alt="Past Oddly Card"
-              className="w-full h-auto object-contain rounded-m"
+              className="w-full h-auto object-contain rounded-[18px]"
             />
           </div>
         </div>
       )}
+      </Page>
     </main>
   );
 }

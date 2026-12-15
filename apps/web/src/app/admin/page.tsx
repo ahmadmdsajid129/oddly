@@ -247,20 +247,20 @@ export default function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-cream text-ink p-4 md:p-8 pb-24">
+    <div className="min-h-screen bg-transparent text-ink p-4 md:p-8 pb-24">
       <div className="max-w-5xl mx-auto space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-3 bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] rounded-[28px] p-4 sm:p-5">
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="min-h-[44px] min-w-[44px] px-3 py-2 bg-cream border-[2px] border-ink rounded-pill shadow-sticker sticker-press flex items-center gap-1.5 font-display text-xs font-bold"
+              className="min-h-[44px] min-w-[44px] px-3 py-2 bg-cream border-[1.5px] border-ink/12 rounded-pill hover:bg-lavender/50 transition-colors flex items-center gap-1.5 font-display text-xs font-bold"
             >
-              <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+              <ArrowLeft className="w-4 h-4 stroke-[2]" />
               <span>App</span>
             </Link>
             <div>
               <h1 className="font-display text-xl font-extrabold flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-violet stroke-[2.5]" />
+                <Sparkles className="w-5 h-5 text-violet stroke-[2]" />
                 <span>Mission Control (MVP)</span>
               </h1>
               <p className="text-xs text-muted">
@@ -272,23 +272,23 @@ export default function AdminPage() {
             type="button"
             onClick={() => loadOverview()}
             disabled={loading}
-            className="min-h-[44px] px-4 py-2 bg-sun text-ink font-display text-xs font-bold rounded-pill border-[2px] border-ink shadow-sticker sticker-press flex items-center gap-1.5"
+            className="min-h-[44px] px-4 py-2 bg-sun/80 hover:bg-sun text-ink font-display text-xs font-bold rounded-pill border-[1.5px] border-ink/15 transition-colors flex items-center gap-1.5"
           >
-            <RefreshCw className="w-4 h-4 stroke-[2.5]" />
+            <RefreshCw className="w-4 h-4 stroke-[2]" />
             <span>Refresh</span>
           </button>
         </header>
 
         {actionMsg && (
-          <div className="bg-mint/30 border-[2px] border-ink rounded-m p-3 text-xs font-bold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
+          <div className="bg-mint/25 border-[1.5px] border-mint/45 rounded-[20px] p-3 text-xs font-bold flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 stroke-[2]" />
             <span>{actionMsg}</span>
           </div>
         )}
 
         {error && (
-          <div className="bg-coral/20 border-[2px] border-ink rounded-m p-3 text-xs font-bold flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-coral stroke-[2.5]" />
+          <div className="bg-coral/15 border-[1.5px] border-coral/35 rounded-[20px] p-3 text-xs font-bold flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-coral stroke-[2]" />
             <span>{error}</span>
           </div>
         )}
@@ -296,7 +296,7 @@ export default function AdminPage() {
         {needsAuth && (
           <form
             onSubmit={handleAuthSubmit}
-            className="bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-5 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end"
+            className="bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] rounded-[28px] p-5 flex flex-col sm:flex-row gap-3 items-stretch sm:items-end"
           >
             <label className="flex-1 flex flex-col gap-1.5 text-xs font-display font-bold">
               <span>Admin Ops Secret</span>
@@ -305,12 +305,12 @@ export default function AdminPage() {
                 value={secretInput}
                 onChange={(e) => setSecretInput(e.target.value)}
                 placeholder="Enter ADMIN_OPS_SECRET"
-                className="min-h-[44px] px-3 py-2 bg-cream border-[2px] border-ink rounded-m font-body text-sm"
+                className="min-h-[44px] px-3 py-2 bg-cream border-[1.5px] border-ink/12 rounded-[14px] font-body text-sm"
               />
             </label>
             <button
               type="submit"
-              className="min-h-[44px] px-5 py-2 bg-violet text-white font-display text-xs font-bold rounded-pill border-[2px] border-ink shadow-sticker sticker-press"
+              className="min-h-[44px] px-5 py-2 bg-violet text-white font-display text-xs font-bold rounded-pill hover:opacity-95 transition-opacity"
             >
               Unlock Mission Control
             </button>
@@ -318,13 +318,13 @@ export default function AdminPage() {
         )}
 
         {loading && !data ? (
-          <div className="bg-paper border-[2.5px] border-ink rounded-l p-6 text-center text-sm text-muted">
+          <div className="bg-paper/90 border-[1.5px] border-ink/12 rounded-[28px] p-6 text-center text-sm text-muted">
             Loading Mission Control...
           </div>
         ) : data ? (
           <>
             {/* 1. Lanes & Kill-Switch */}
-            <section className="bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-5 space-y-4">
+            <section className="bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] rounded-[28px] p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="font-display text-lg font-extrabold">Lanes &amp; Kill-Switches</h2>
                 <span className="text-xs font-bold text-muted">{data.lanes.length} lanes</span>
@@ -333,7 +333,7 @@ export default function AdminPage() {
                 {data.lanes.map((lane) => (
                   <div
                     key={lane.id}
-                    className="bg-cream border-[2px] border-ink rounded-m p-3.5 flex flex-col gap-3"
+                    className="bg-cream/80 border-[1.5px] border-ink/12 rounded-[20px] p-3.5 flex flex-col gap-3"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div>

@@ -8,6 +8,7 @@ import { useToast } from "@/components/ui/Toast";
 import { ReportModal } from "@/components/ui/ReportModal";
 import { ProceduralAvatar } from "@/components/orbit/ProceduralAvatar";
 import { MeNxSection } from "@/components/me/MeNxSection";
+import { TopBar, Page } from "@/components/ui/AppShell";
 import { api } from "@/lib/api";
 import { isAnalyticsConsented, setAnalyticsConsentLocal } from "@/lib/signals";
 import {
@@ -117,7 +118,9 @@ export default function MePage() {
   };
 
   return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-xl mx-auto pb-16">
+    <main className="min-h-screen text-ink flex flex-col">
+      <TopBar />
+      <Page variant="fluid" className="flex-1">
       {/* Header */}
       <header className="flex items-center justify-between py-2 mb-6">
         <Button
@@ -125,7 +128,7 @@ export default function MePage() {
           size="sm"
           onClick={() => router.push("/")}
         >
-          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+          <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
           <span>Home</span>
         </Button>
 
@@ -136,9 +139,9 @@ export default function MePage() {
         <div className="w-12" />
       </header>
 
-      <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Account Profile Card */}
-        <div className="p-5 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker space-y-4">
+        <div className="p-6 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               {/* NX-12: Deterministic Sticker Avatar from Alias (No Photo) */}
@@ -461,6 +464,7 @@ export default function MePage() {
           </div>
         </div>
       </div>
+      </Page>
 
       {/* Delete Confirmation Sheet */}
       {showDeleteConfirm && (

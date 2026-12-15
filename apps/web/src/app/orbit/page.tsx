@@ -82,16 +82,16 @@ export default function OrbitListPage() {
   };
 
   return (
-    <main className="min-h-screen bg-cream text-ink p-4 sm:p-6 max-w-xl mx-auto pb-24 select-none">
+    <main className="min-h-screen bg-transparent text-ink p-4 sm:p-6 max-w-4xl mx-auto pb-24 select-none">
       {/* Top Header */}
       <header className="flex items-center justify-between py-2 mb-6">
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="w-10 h-10 rounded-pill bg-paper border-[2px] border-ink shadow-sticker flex items-center justify-center text-ink active:translate-x-[2px] active:translate-y-[2px] active:shadow-sticker-flat"
+            className="w-11 h-11 rounded-pill bg-paper/90 border-[1.5px] border-ink/12 shadow-[0_8px_20px_-8px_rgba(20,18,58,0.22)] flex items-center justify-center text-ink hover:bg-cream transition-colors"
             aria-label="Back to home"
           >
-            <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+            <ArrowLeft className="w-4 h-4 stroke-[2]" />
           </Link>
           <div>
             <h1 className="font-display text-display-m font-extrabold text-ink leading-tight">
@@ -105,18 +105,18 @@ export default function OrbitListPage() {
 
         <Link
           href="/globe"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-pill bg-lavender border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold text-ink active:translate-x-[2px] active:translate-y-[2px] active:shadow-sticker-flat"
+          className="min-h-[44px] flex items-center gap-1.5 px-4 py-2 rounded-pill bg-lavender/80 border-[1.5px] border-ink/12 text-xs font-display font-extrabold text-ink hover:bg-lavender transition-colors"
         >
-          <Globe className="w-3.5 h-3.5 text-violet stroke-[2.5]" />
+          <Globe className="w-3.5 h-3.5 text-violet stroke-[2]" />
           <span>Globe</span>
         </Link>
       </header>
 
       {!isAuthenticated && !authLoading ? (
         // Guest Soft Sign-In Callout
-        <div className="p-6 rounded-l bg-paper border-[2.5px] border-ink shadow-card text-center space-y-4 my-8">
-          <div className="w-14 h-14 rounded-pill bg-cream border-[2.5px] border-ink shadow-sticker mx-auto flex items-center justify-center">
-            <Heart className="w-7 h-7 text-coral fill-coral stroke-ink stroke-[1.5]" />
+        <div className="p-6 sm:p-8 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] text-center space-y-4 my-8 max-w-lg mx-auto">
+          <div className="w-14 h-14 rounded-pill bg-coral/15 border-[1.5px] border-coral/30 mx-auto flex items-center justify-center">
+            <Heart className="w-7 h-7 text-coral fill-coral" />
           </div>
 
           <div className="space-y-1">
@@ -132,7 +132,7 @@ export default function OrbitListPage() {
             <Button
               variant="primary"
               size="md"
-              className="bg-coral hover:bg-coral text-ink border-[2.5px] border-ink shadow-sticker px-6"
+              className="px-6"
               onClick={openLoginModal}
             >
               Sign in with Google
@@ -178,8 +178,8 @@ export default function OrbitListPage() {
             </div>
 
             {orbits.length === 0 && !isLoading ? (
-              <div className="p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-card text-center space-y-3">
-                <div className="w-12 h-12 rounded-pill bg-cream border-[2px] border-ink shadow-sticker mx-auto flex items-center justify-center">
+              <div className="p-8 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] text-center space-y-3">
+                <div className="w-12 h-12 rounded-pill bg-cream border-[1.5px] border-ink/12 mx-auto flex items-center justify-center">
                   <Users className="w-6 h-6 text-muted" />
                 </div>
                 <h3 className="font-display text-base font-extrabold text-ink">
@@ -195,7 +195,7 @@ export default function OrbitListPage() {
                 </Link>
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {orbits.map((orbit, idx) => (
                   <OrbitListRow
                     key={orbit.orbit_id}

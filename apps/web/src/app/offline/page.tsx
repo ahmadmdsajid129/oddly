@@ -27,7 +27,7 @@ export default function OfflinePage() {
   };
 
   return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col justify-between p-6 select-none">
+    <main className="min-h-screen bg-transparent text-ink flex flex-col justify-between p-6 select-none">
       {/* Header */}
       <header className="flex items-center justify-between w-full max-w-xl mx-auto pt-2">
         <div className="flex items-center gap-2">
@@ -37,9 +37,9 @@ export default function OfflinePage() {
       </header>
 
       {/* Main card */}
-      <div className="w-full max-w-md mx-auto my-auto text-center space-y-6 py-6 p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-card">
-        <div className="w-16 h-16 rounded-pill bg-coral border-[2.5px] border-ink shadow-sticker mx-auto flex items-center justify-center text-ink">
-          <WifiOff className="w-8 h-8 stroke-[2.5]" />
+      <div className="w-full max-w-md mx-auto my-auto text-center space-y-6 py-6 p-8 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)]">
+        <div className="w-16 h-16 rounded-pill bg-coral/20 border-[1.5px] border-coral/35 mx-auto flex items-center justify-center text-ink">
+          <WifiOff className="w-8 h-8 stroke-[2] text-coral" />
         </div>
 
         <div className="space-y-2">

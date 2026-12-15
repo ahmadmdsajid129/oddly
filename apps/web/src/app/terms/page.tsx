@@ -9,7 +9,7 @@ export default function TermsPage() {
   const router = useRouter();
 
   return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-2xl mx-auto pb-16">
+    <main className="min-h-screen bg-transparent text-ink flex flex-col p-4 sm:p-6 max-w-[720px] mx-auto pb-16">
       {/* Header */}
       <header className="flex items-center justify-between py-2 mb-6">
         <Button
@@ -17,7 +17,7 @@ export default function TermsPage() {
           size="sm"
           onClick={() => router.back()}
         >
-          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+          <ArrowLeft className="w-4 h-4 stroke-[2]" />
           <span>Back</span>
         </Button>
 
@@ -30,13 +30,13 @@ export default function TermsPage() {
 
       <div className="space-y-6">
         {/* Lawyer Review Required Notice */}
-        <div className="p-3.5 rounded-m bg-sun/40 border-[2px] border-ink flex items-center gap-3 text-ink text-xs font-display font-bold shadow-xs">
-          <AlertTriangle className="w-5 h-5 flex-shrink-0 text-coral stroke-[2.5]" />
+        <div className="p-3.5 rounded-[20px] bg-sun/35 border-[1.5px] border-ink/15 flex items-center gap-3 text-ink text-xs font-display font-bold">
+          <AlertTriangle className="w-5 h-5 flex-shrink-0 text-coral stroke-[2]" />
           <span>Notice: Draft policy for platform launch — lawyer review required before commercial scale.</span>
         </div>
 
-        <div className="p-6 sm:p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker space-y-6 leading-relaxed">
-          <div className="space-y-2 border-b-[1.5px] border-ink/20 pb-4">
+        <div className="p-6 sm:p-8 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-6 leading-relaxed">
+          <div className="space-y-2 border-b-[1.5px] border-ink/12 pb-4">
             <div className="flex items-center gap-2 text-ink font-display font-bold text-xs uppercase tracking-wider">
               <FileText className="w-4 h-4 text-violet stroke-[2.5]" />
               <span>Platform Terms &amp; Conditions</span>

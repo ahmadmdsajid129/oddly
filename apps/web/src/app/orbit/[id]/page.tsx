@@ -137,86 +137,92 @@ export default function OrbitDetailPage() {
         </span>
       </header>
 
-      <div className="space-y-6">
-        {/* Partner Hero Card */}
-        <div className="p-6 rounded-l bg-paper border-[2.5px] border-ink shadow-card space-y-4">
-          <div className="flex items-center gap-4">
-            <ProceduralAvatar seed={orbit.id} size={56} />
+      <div className="max-w-5xl mx-auto space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Hero, Staged Unlocks, Chat Doors */}
+          <div className="lg:col-span-5 space-y-6">
+            {/* Partner Hero Card */}
+            <div className="p-6 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-4">
+              <div className="flex items-center gap-4">
+                <ProceduralAvatar seed={orbit.id} size={56} />
 
-            <div className="space-y-1 min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-xl font-extrabold text-ink truncate">
-                  Twin Connection
-                </h1>
-                {isEnded ? (
-                  <span className="text-xs font-display font-bold text-muted bg-cream px-2 py-0.5 rounded-pill border border-ink">
-                    Ended
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold text-ink bg-coral px-2.5 py-0.5 rounded-pill border border-ink shadow-sticker-flat">
-                    <Flame className="w-3.5 h-3.5 fill-ink stroke-ink" />
-                    <span>{orbit.co_streak_current} Day Streak</span>
-                  </span>
-                )}
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="font-display text-xl font-extrabold text-ink truncate">
+                      Twin Connection
+                    </h1>
+                    {isEnded ? (
+                      <span className="text-xs font-display font-bold text-muted bg-cream px-2.5 py-0.5 rounded-pill border border-ink/12">
+                        Ended
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs font-display font-extrabold text-ink bg-coral/20 px-2.5 py-0.5 rounded-pill border border-coral/35">
+                        <Flame className="w-3.5 h-3.5 text-coral fill-coral" />
+                        <span>{orbit.co_streak_current} Day Streak</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3 text-xs font-display font-bold text-muted">
+                    <span className="flex items-center gap-1 truncate">
+                      <MapPin className="w-3.5 h-3.5 text-violet stroke-[2]" />
+                      <span>{orbit.partner.region}</span>
+                    </span>
+                    <span>•</span>
+                    <span className="flex items-center gap-1">
+                      <User className="w-3.5 h-3.5" />
+                      <span>Age {orbit.partner.age_band}</span>
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              <div className="flex items-center gap-3 text-xs font-display font-bold text-muted">
-                <span className="flex items-center gap-1 truncate">
-                  <MapPin className="w-3.5 h-3.5 text-violet stroke-[2.5]" />
-                  <span>{orbit.partner.region}</span>
-                </span>
-                <span>•</span>
+              <div className="pt-2 border-t-[1.5px] border-ink/10 flex items-center justify-between text-xs font-display font-bold text-muted">
                 <span className="flex items-center gap-1">
-                  <User className="w-3.5 h-3.5" />
-                  <span>Age {orbit.partner.age_band}</span>
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Orbit started {orbit.started_on}</span>
                 </span>
+                <span>Best streak: {orbit.co_streak_best}d</span>
               </div>
             </div>
+
+            {/* Staged Unlocks Progression Track */}
+            <StagedUnlocks
+              currentStreak={orbit.co_streak_current}
+              bestStreak={orbit.co_streak_best}
+            />
+
+            {/* Three Doors Chat Unlock Engine (Stage B0 Slice A12 / P10V.15) */}
+            {!isEnded && (
+              <ChatUnlockDoorsCard
+                orbitId={orbitId}
+                coStreak={orbit.co_streak_current}
+              />
+            )}
           </div>
 
-          <div className="pt-2 border-t-[1.5px] border-ink/20 flex items-center justify-between text-xs font-display font-bold text-muted">
-            <span className="flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Orbit started {orbit.started_on}</span>
-            </span>
-            <span>Best streak: {orbit.co_streak_best}d</span>
-          </div>
-        </div>
+          {/* Right Column: Telepathy, Subject Sync, Expression Tray */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* Daily Telepathy (Instinct Sync) */}
+            {!isEnded && (
+              <TelepathyGameCard
+                orbitId={orbitId}
+                onSyncUpdated={() => void loadOrbit()}
+              />
+            )}
 
-        {/* Staged Unlocks Progression Track */}
-        <StagedUnlocks
-          currentStreak={orbit.co_streak_current}
-          bestStreak={orbit.co_streak_best}
-        />
+            {/* Mutual Subject Sync (Rule 19) */}
+            {!isEnded && (
+              <SubjectSyncCard orbitId={orbitId} />
+            )}
 
-        {/* Daily Telepathy (Instinct Sync) */}
-        {!isEnded && (
-          <TelepathyGameCard
-            orbitId={orbitId}
-            onSyncUpdated={() => void loadOrbit()}
-          />
-        )}
-
-        {/* Mutual Subject Sync (Rule 19) */}
-        {!isEnded && (
-          <SubjectSyncCard orbitId={orbitId} />
-        )}
-
-        {/* Three Doors Chat Unlock Engine (Stage B0 Slice A12 / P10V.15) */}
-        {!isEnded && (
-          <ChatUnlockDoorsCard
-            orbitId={orbitId}
-            coStreak={orbit.co_streak_current}
-          />
-        )}
-
-        {/* Daily Expression Tray (The Wave) */}
-        {!isEnded && (
-          <ExpressionTray
-            canExpressToday={orbit.can_express_today}
-            onSend={handleSendExpression}
-          />
-        )}
+            {/* Daily Expression Tray (The Wave) */}
+            {!isEnded && (
+              <ExpressionTray
+                canExpressToday={orbit.can_express_today}
+                onSend={handleSendExpression}
+              />
+            )}
 
         {/* NX-15b: Sticker-Only Chat when chat_ready */}
         {!isEnded && orbit.chat_state === "chat_ready" && (
@@ -301,17 +307,18 @@ export default function OrbitDetailPage() {
               Keep Orbit
             </Button>
             <Button
-              variant="primary"
+              variant="danger"
               size="md"
               isLoading={isEnding}
               onClick={handleConfirmEndOrbit}
-              className="bg-coral hover:bg-coral text-ink border-[2px] border-ink"
             >
               End Orbit
             </Button>
           </div>
         </div>
       </ResponsiveDialog>
+        </div>
+      </div>
     </main>
   );
 }

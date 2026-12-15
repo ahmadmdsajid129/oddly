@@ -10,7 +10,7 @@ export default function AboutPage() {
   const router = useRouter();
 
   return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-2xl mx-auto pb-16">
+    <main className="min-h-screen bg-transparent text-ink flex flex-col p-4 sm:p-6 max-w-[720px] mx-auto pb-16">
       {/* Header */}
       <header className="flex items-center justify-between py-2 mb-6">
         <Button
@@ -18,7 +18,7 @@ export default function AboutPage() {
           size="sm"
           onClick={() => router.back()}
         >
-          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+          <ArrowLeft className="w-4 h-4 stroke-[2]" />
           <span>Back</span>
         </Button>
 
@@ -32,7 +32,7 @@ export default function AboutPage() {
       <div className="space-y-6">
         {/* Brand Emblem */}
         <div className="flex flex-col items-center text-center space-y-4 py-4">
-          <div className="w-20 h-20 rounded-pill bg-paper border-[2.5px] border-ink shadow-sticker flex items-center justify-center">
+          <div className="w-20 h-20 rounded-pill bg-paper/90 border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] flex items-center justify-center">
             <BrandMark size={44} />
           </div>
 
@@ -46,7 +46,7 @@ export default function AboutPage() {
           </div>
         </div>
 
-        <div className="p-6 sm:p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker space-y-6 leading-relaxed">
+        <div className="p-6 sm:p-8 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-6 leading-relaxed">
           <section className="space-y-3">
             <div className="flex items-center gap-2 text-ink font-display font-bold text-xs uppercase tracking-wider">
               <Compass className="w-4 h-4 text-violet stroke-[2.5]" />

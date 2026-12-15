@@ -25,8 +25,8 @@ export function OrbitListRow({ orbit, index, className }: OrbitListRowProps) {
     <Link
       href={`/orbit/${orbit.orbit_id}`}
       className={cn(
-        "block p-4 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker",
-        "hover:bg-cream transition-all active:translate-x-[2px] active:translate-y-[2px] active:shadow-sticker-flat",
+        "block p-5 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_20px_40px_-24px_rgba(20,18,58,0.22)]",
+        "hover:-translate-y-0.5 transition-all",
         "focus-visible:ring-3 focus-visible:ring-violet focus-visible:outline-none min-h-[56px]",
         isEnded && "opacity-60 bg-cream/50",
         className

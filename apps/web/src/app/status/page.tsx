@@ -46,7 +46,7 @@ export default function StatusPage() {
         </Link>
       </div>
 
-      <section className="rounded-xl border-2 border-ink bg-cream p-6 space-y-4">
+      <section className="rounded-[28px] border-[1.5px] border-ink/12 bg-paper shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] p-6 space-y-4">
         <div className="flex items-center justify-between">
           <span className="font-bold">Core API &amp; Daily Drop</span>
           <span

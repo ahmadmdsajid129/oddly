@@ -67,8 +67,8 @@ export default function ChallengeClientView({
 
   if (error || !shareData) {
     return (
-      <main className="min-h-screen bg-cream text-ink flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-16 h-16 rounded-pill bg-paper border-[2.5px] border-ink shadow-sticker flex items-center justify-center mb-6">
+      <main className="min-h-screen bg-transparent text-ink flex flex-col items-center justify-center p-6 text-center">
+        <div className="w-16 h-16 rounded-pill bg-paper/90 border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] flex items-center justify-center mb-6">
           <BrandMark size={32} />
         </div>
         <h1 className="font-display text-display-l font-extrabold mb-2">Challenge Link Expired</h1>
@@ -212,16 +212,16 @@ export default function ChallengeClientView({
           {comparisons.map((c, i) => (
             <div
               key={c.id}
-              className={`p-4 rounded-m border-[2.5px] border-ink bg-paper shadow-sticker flex flex-col gap-2`}
+              className="p-4 rounded-[20px] border-[1.5px] border-ink/12 bg-paper/90 shadow-[0_12px_28px_-16px_rgba(20,18,58,0.22)] flex flex-col gap-2"
             >
               <div className="flex items-center justify-between text-caption font-display font-bold">
                 <span className="text-muted">Question {i + 1}</span>
                 {c.isMatch ? (
-                  <span className="px-2 py-0.5 rounded-pill bg-mint border border-ink text-ink font-bold">
+                  <span className="px-2 py-0.5 rounded-pill bg-mint/30 border border-mint/45 text-ink font-bold">
                     ✓ Matched
                   </span>
                 ) : (
-                  <span className="px-2 py-0.5 rounded-pill bg-lavender border border-ink text-muted font-bold">
+                  <span className="px-2 py-0.5 rounded-pill bg-lavender border border-ink/12 text-muted font-bold">
                     Different
                   </span>
                 )}
@@ -229,7 +229,7 @@ export default function ChallengeClientView({
               <p className="font-display text-sm font-bold text-ink">{c.prompt}</p>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
-                <div className="p-2.5 rounded-s bg-cream border-[1.5px] border-ink">
+                <div className="p-2.5 rounded-[14px] bg-cream border-[1.5px] border-ink/12">
                   <span className="block text-[10px] font-bold text-muted uppercase mb-0.5 font-display">
                     Your Choice
                   </span>
@@ -238,8 +238,8 @@ export default function ChallengeClientView({
                   </span>
                 </div>
                 <div
-                  className={`p-2.5 rounded-s border-[1.5px] border-ink ${
-                    c.isMatch ? "bg-sun/40" : "bg-cream"
+                  className={`p-2.5 rounded-[14px] border-[1.5px] border-ink/12 ${
+                    c.isMatch ? "bg-sun/35" : "bg-cream"
                   }`}
                 >
                   <span className="block text-[10px] font-bold text-muted uppercase mb-0.5 font-display">

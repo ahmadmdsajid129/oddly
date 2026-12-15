@@ -12,7 +12,9 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { TierBadge } from "@/components/ui/Card";
+import { TierBadge, OverlapHero } from "@/components/ui/Card";
+import { OverlapMeter } from "@/components/ui/OverlapMeter";
+import { Page, TopBar } from "@/components/ui/AppShell";
 import { BrandMark } from "@/components/icons";
 import { ShareSheet } from "@/components/share/ShareSheet";
 import { KeepButton } from "@/components/orbit/KeepButton";
@@ -64,48 +66,47 @@ export default function MorningRecapPage() {
   ) as "Common" | "Uncommon" | "Rare" | "Mythic";
 
   return (
-    <main className="min-h-screen bg-cream text-ink flex flex-col p-4 sm:p-6 max-w-lg mx-auto pb-16">
-      <header className="flex items-center justify-between py-2 mb-6">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => router.push("/")}
-          className="min-h-[44px]"
-        >
-          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-          <span>Home</span>
-        </Button>
-        <div className="flex items-center gap-2">
-          <BrandMark size={28} />
-          <h1 className="font-display text-xl font-extrabold text-ink">
+    <main className="min-h-screen text-ink flex flex-col">
+      <TopBar />
+      <Page variant="fluid" className="flex-1">
+        <div className="flex items-center justify-between mb-6">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => router.push("/")}
+            className="min-h-[44px]"
+          >
+            <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+            <span>Home</span>
+          </Button>
+          <h1 className="font-display text-2xl font-extrabold text-ink">
             Morning Recap
           </h1>
+          <div className="w-16" />
         </div>
-        <div className="w-16" />
-      </header>
 
-      <div className="my-auto space-y-5">
+        <div className="max-w-3xl mx-auto space-y-5">
         {loading ? (
-          <div className="p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker text-center">
+          <div className="p-8 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] text-center">
             <p className="font-display text-sm font-bold text-muted">
               Loading your sealed recap...
             </p>
           </div>
         ) : !item ? (
-          <div className="p-6 sm:p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker text-center space-y-4">
-            <div className="w-12 h-12 mx-auto rounded-pill bg-lavender border-[2px] border-ink flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-violet stroke-[2.5]" />
+          <div className="p-8 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] text-center space-y-4">
+            <div className="w-12 h-12 mx-auto rounded-pill bg-lavender flex items-center justify-center">
+              <Sparkles className="w-5 h-5 text-violet stroke-[2.2]" />
             </div>
             <h2 className="font-display text-display-m font-extrabold text-ink">
               No sealed recap yet
             </h2>
-            <p className="font-body text-sm text-muted">
+            <p className="font-body text-sm text-muted max-w-md mx-auto">
               Play today&apos;s Drop and come back after 07:00 IST to see your sealed Stranger Twin and final Oddness score.
             </p>
             <Button
               variant="primary"
               size="lg"
-              className="w-full min-h-[44px]"
+              className="min-h-[44px]"
               onClick={() => router.push("/")}
             >
               <span>Play Today&apos;s Drop</span>
@@ -113,72 +114,80 @@ export default function MorningRecapPage() {
             </Button>
           </div>
         ) : (
-          <div className="p-6 rounded-l bg-paper border-[2.5px] border-ink shadow-card space-y-5">
-            <div className="flex items-center justify-between">
-              <span className="px-3 py-1 rounded-pill bg-lavender border-[1.5px] border-ink font-display text-xs font-extrabold text-ink">
-                {item.dropDate}
-              </span>
-              <TierBadge tier={tier} />
-            </div>
-
-            <div className="text-center space-y-1 py-2">
-              <p className="font-display text-xs font-bold uppercase tracking-wider text-muted">
-                Final Oddness Score
-              </p>
-              <p className="font-display text-4xl font-extrabold text-ink">
-                {Math.round(item.sharerPercentile)}% Odd
-              </p>
-              <p className="font-body text-xs text-muted flex items-center justify-center gap-1.5 pt-1">
-                <MapPin className="w-3.5 h-3.5 text-coral stroke-[2.5]" />
-                <span>Matched Twin Region: {item.twinCity || "Hidden for privacy"}</span>
-              </p>
-            </div>
-
-            {/* NX-07: Provisional vs Final Locked Twin comparison */}
-            <div className="grid grid-cols-2 gap-2.5 pt-1">
-              <div className="p-3 rounded-m bg-cream border-[1.5px] border-ink text-left">
-                <span className="text-[10px] font-display font-bold uppercase text-muted block">
-                  Provisional Twin
-                </span>
-                <span className="font-display text-xs font-extrabold text-ink">
-                  Instant Match (Before 07:00 IST)
-                </span>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+            <OverlapHero>
+              <div className="space-y-4 text-center">
+                <div className="flex items-center justify-between">
+                  <span className="px-3 py-1 rounded-pill bg-lavender font-display text-xs font-extrabold text-ink">
+                    {item.dropDate}
+                  </span>
+                  <TierBadge tier={tier} />
+                </div>
+                <div className="flex justify-center py-2">
+                  <OverlapMeter
+                    similarity={Math.min(1, Math.max(0, item.sharerPercentile / 100))}
+                    size="lg"
+                    animate
+                  />
+                </div>
+                <p className="font-display text-3xl font-extrabold text-ink tabular-nums">
+                  {Math.round(item.sharerPercentile)}% Odd
+                </p>
+                <p className="font-body text-xs text-muted flex items-center justify-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-coral stroke-[2.5]" />
+                  <span>Matched Twin Region: {item.twinCity || "Hidden for privacy"}</span>
+                </p>
               </div>
-              <div className="p-3 rounded-m bg-mint/30 border-[1.5px] border-ink text-left">
-                <span className="text-[10px] font-display font-bold uppercase text-ink block">
-                  Final Locked Twin
-                </span>
-                <span className="font-display text-xs font-extrabold text-ink">
-                  {item.twinCity || "Sealed"} • {Math.round(item.sharerPercentile)}% Odd
-                </span>
-              </div>
-            </div>
+            </OverlapHero>
 
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
-              <KeepButton dropId={item.dropId} className="flex-1 min-h-[44px]" />
+            <div className="p-6 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-5">
+              {/* NX-07: Provisional vs Final Locked Twin comparison */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-[18px] bg-cream border border-ink/10 text-left">
+                  <span className="text-[10px] font-display font-bold uppercase text-muted block">
+                    Provisional Twin
+                  </span>
+                  <span className="font-display text-xs font-extrabold text-ink">
+                    Instant Match (Before 07:00 IST)
+                  </span>
+                </div>
+                <div className="p-3.5 rounded-[18px] bg-mint/25 border border-ink/10 text-left">
+                  <span className="text-[10px] font-display font-bold uppercase text-ink block">
+                    Final Locked Twin
+                  </span>
+                  <span className="font-display text-xs font-extrabold text-ink">
+                    {item.twinCity || "Sealed"} • {Math.round(item.sharerPercentile)}% Odd
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3">
+                <KeepButton dropId={item.dropId} className="flex-1 min-h-[44px]" />
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => setShareOpen(true)}
+                  className="min-h-[44px] flex items-center justify-center gap-2"
+                >
+                  <Share2 className="w-4 h-4 stroke-[2.2]" />
+                  <span>Share</span>
+                </Button>
+              </div>
+
               <Button
-                variant="secondary"
-                size="md"
-                onClick={() => setShareOpen(true)}
-                className="min-h-[44px] flex items-center justify-center gap-2"
+                variant="primary"
+                size="lg"
+                className="w-full min-h-[44px]"
+                onClick={() => router.push("/")}
               >
-                <Share2 className="w-4 h-4 stroke-[2.5]" />
-                <span>Share</span>
+                <span>Go to Today&apos;s Drop</span>
+                <ArrowRight className="w-4 h-4 stroke-[2.5]" />
               </Button>
             </div>
-
-            <Button
-              variant="primary"
-              size="lg"
-              className="w-full min-h-[44px]"
-              onClick={() => router.push("/")}
-            >
-              <span>Go to Today&apos;s Drop</span>
-              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-            </Button>
           </div>
         )}
-      </div>
+        </div>
+      </Page>
 
       {item && (
         <ShareSheet

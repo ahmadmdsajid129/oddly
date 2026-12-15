@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Radio, Repeat, Sparkles, Heart } from "lucide-react";
 import { TwinGlobeMap } from "@/components/globe/TwinGlobeMap";
 import { Button } from "@/components/ui/Button";
+import { Page } from "@/components/ui/AppShell";
 import { api } from "@/lib/api";
 import type { GlobeResponse } from "@oddly/api-client";
 
@@ -101,17 +102,18 @@ export default function TwinGlobePage() {
   const isLive = data?.mode === "live";
 
   return (
-    <main className="min-h-screen bg-cream text-ink p-4 sm:p-6 max-w-2xl mx-auto pb-24 select-none">
-      {/* Header */}
-      <header className="flex items-center justify-between py-2 mb-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-pill bg-paper border-[2px] border-ink shadow-sticker flex items-center justify-center text-ink active:translate-x-[2px] active:translate-y-[2px] active:shadow-sticker-flat"
-            aria-label="Back to home"
-          >
-            <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-          </Link>
+    <Page variant="bleed" lane={selectedLane}>
+      <main className="min-h-screen text-ink p-4 sm:p-6 max-w-[1440px] mx-auto pb-8 select-none">
+        {/* Header */}
+        <header className="flex items-center justify-between py-2 mb-4">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-pill bg-paper border border-ink/15 shadow-[0_10px_24px_-14px_rgba(20,18,58,0.24)] flex items-center justify-center text-ink"
+              aria-label="Back to home"
+            >
+              <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
+            </Link>
           <div>
             <h1 className="font-display text-display-m font-extrabold text-ink leading-tight">
               Twin Globe
@@ -302,6 +304,7 @@ export default function TwinGlobePage() {
         </div>
       </div>
     </main>
+    </Page>
   );
 }
 
