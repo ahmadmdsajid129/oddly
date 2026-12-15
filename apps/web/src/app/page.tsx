@@ -11,6 +11,7 @@ import { Countdown } from "@/components/ui/Countdown";
 import { Skeleton } from "@/components/ui/FeedbackPrimitives";
 import { StreakFlame } from "@/components/ui/StreakFlame";
 import { PwaInstallButton } from "@/components/ui/PwaInstallButton";
+import { TopBar, Page } from "@/components/ui/AppShell";
 import { useToast } from "@/components/ui/Toast";
 import { LaneChip } from "@/components/lanes/LaneChip";
 import { feedback } from "@/lib/feedback";
@@ -708,85 +709,29 @@ function HomePageInner() {
     );
   }
 
-  // 7. S1 Landing Screen
+  // 7. S1 Landing Screen (Overlap fluid layout + TopBar + rightRail context column)
   return (
-    <main className="min-h-screen flex flex-col justify-between px-4 py-5 pb-24 sm:p-6 relative select-none overflow-x-hidden">
-      <Atmosphere />
+    <main className="min-h-screen flex flex-col justify-between select-none overflow-x-hidden">
+      <TopBar streak={auth.isAuthenticated ? 1 : 0} />
       <OfflineBanner isOnline={isOnline} />
       <DegradationBanner level={degradationLevel} />
 
-      {/* Top Header */}
-      <header className="relative z-20 flex items-center justify-between w-full max-w-xl mx-auto pt-2">
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <BrandMark size={32} />
-          <span className="font-display text-xl font-extrabold tracking-tight text-ink">oddly</span>
-        </div>
-
-        <div className="flex items-center gap-1.5 sm:gap-2">
-          <StreakFlame
-            streak={auth.isAuthenticated ? 1 : 0}
-            longestStreak={auth.isAuthenticated ? 1 : 0}
-            onFlameClick={() => router.push("/history")}
-          />
-
-          <PwaInstallButton className="hidden sm:inline-flex" />
-
-          <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-pill bg-paper border-[1.5px] border-ink text-chip font-display font-bold text-ink">
-            <span className="w-2 h-2 rounded-pill bg-mint border border-ink" />
-            Live
-          </div>
-
-          <button
-            type="button"
-            onClick={() => router.push("/me")}
-            className="p-2 rounded-m border-[2.5px] border-ink bg-paper text-ink shadow-sticker sticker-press cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
-            aria-label="Settings"
-            title="Settings"
-          >
-            <Settings className="w-4 h-4 stroke-[2.5]" />
-          </button>
-
-          {auth.isAuthenticated ? (
-            <div className="flex items-center gap-1.5">
-              <span className="text-chip font-display font-bold px-3 py-1 rounded-pill bg-lavender border-[1.5px] border-ink text-ink max-w-[100px] truncate">
-                {auth.account?.displayName || "Player"}
-              </span>
-              <button
-                type="button"
-                onClick={() => auth.logout()}
-                className="p-2 rounded-m border-[2.5px] border-ink bg-paper text-ink shadow-sticker sticker-press cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"
-                aria-label="Sign out"
-                title="Sign out"
-              >
-                <LogOut className="w-4 h-4 stroke-[2.5]" />
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => auth.openLoginModal()}
-              className="px-2.5 sm:px-3.5 py-1.5 text-chip font-display font-bold rounded-m border-[2.5px] border-ink bg-paper text-ink shadow-sticker sticker-press cursor-pointer inline-flex flex-row items-center gap-1.5 min-h-[44px] whitespace-nowrap w-auto"
-            >
-              <User className="w-4 h-4 stroke-[2.5] text-violet shrink-0" />
-              <span>Sign in</span>
-            </button>
-          )}
-        </div>
-      </header>
-
-      {/* Primary Lane Picker Screen (Decision D1: First screen after 18+ confirmation) */}
-      <div className="relative z-20 w-full max-w-xl mx-auto my-auto py-2">
+      <Page
+        variant="fluid"
+        lane={currentLane.slug}
+        rightRail={<HomeNxCards />}
+        className="flex-1"
+      >
         <LanePicker
           selectedSlug={currentLane.slug}
           lastPlayedLaneSlug={lastPlayedLaneSlug}
           playedLanesToday={playedLanesToday}
           onSelectLane={handleSelectLane}
         />
-        <HomeNxCards />
-      </div>
+      </Page>
 
       {/* Footer */}
-      <footer className="relative z-20 text-center pb-4 space-y-2">
+      <footer className="relative z-20 text-center pb-6 px-4 space-y-2">
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 text-caption font-bold font-display text-muted">
           <button type="button" onClick={() => router.push("/about")} className="min-h-[44px] px-2 hover:text-ink cursor-pointer">
             About

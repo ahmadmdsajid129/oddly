@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { OverlapMeter } from "@/components/ui/OverlapMeter";
 import { Sparkles, ArrowRight, X, MapPin } from "lucide-react";
 
 const EXPLAINER_KEY = "oddly_explainer_dismissed";
@@ -53,27 +54,25 @@ export function HomeNxCards() {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto space-y-3 mt-4 px-2">
-      {/* NX-02: Home Yesterday's Twin Teaser Card */}
+    <div className="w-full space-y-4">
+      {/* NX-02: Home Yesterday's Twin Teaser Card with OverlapMeter */}
       {yesterday && (
         <Link
           href="/recap"
-          className="block p-3.5 rounded-l bg-lavender border-[2px] border-ink shadow-sticker sticker-press text-left"
+          className="block p-5 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] hover:-translate-y-0.5 transition-transform text-left"
         >
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <span className="text-[10px] font-display font-extrabold uppercase tracking-wider text-violet block">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <span className="text-[11px] font-display font-bold uppercase tracking-wider text-violet block">
                 Yesterday&apos;s Twin
               </span>
-              <p className="font-display text-sm font-extrabold text-ink truncate">
-                {yesterday.percentile}% Odd ({yesterday.tier})
-              </p>
+              <OverlapMeter similarity={yesterday.percentile / 100} size="sm" />
               <p className="font-body text-xs text-muted flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-coral stroke-[2.5]" />
                 <span>{yesterday.twinCity}</span>
               </p>
             </div>
-            <span className="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 rounded-pill bg-paper border-[1.5px] border-ink font-display text-xs font-bold text-ink shrink-0">
+            <span className="min-h-[44px] inline-flex items-center gap-1 px-3.5 py-1.5 rounded-pill bg-lavender text-ink font-display text-xs font-bold shrink-0">
               <span>Recap</span>
               <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
             </span>
@@ -85,7 +84,7 @@ export function HomeNxCards() {
       {showExplainer && (
         <section
           aria-label="How Oddly works"
-          className="p-4 rounded-l bg-paper border-[2px] border-ink shadow-sticker text-left space-y-2.5 relative"
+          className="p-5 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] text-left space-y-3 relative"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
@@ -103,17 +102,17 @@ export function HomeNxCards() {
               <X className="w-4 h-4 stroke-[2.5]" />
             </button>
           </div>
-          <ol className="grid grid-cols-3 gap-2 text-[11px] font-body text-ink">
-            <li className="p-2 rounded-m bg-cream border border-ink/20">
+          <ol className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-2 text-xs font-body text-ink">
+            <li className="p-3 rounded-[16px] bg-cream border border-ink/10">
               <strong className="font-display block text-violet">1. Pick 5</strong>
               Answer 5 quick everyday instincts.
             </li>
-            <li className="p-2 rounded-m bg-cream border border-ink/20">
+            <li className="p-3 rounded-[16px] bg-cream border border-ink/10">
               <strong className="font-display block text-coral">2. Match</strong>
               See your provisional stranger twin.
             </li>
-            <li className="p-2 rounded-m bg-cream border border-ink/20">
-              <strong className="font-display block text-mint">3. 07:00 IST</strong>
+            <li className="p-3 rounded-[16px] bg-cream border border-ink/10">
+              <strong className="font-display block text-ink">3. 07:00 IST</strong>
               Final twin locks &amp; unlocks Keep.
             </li>
           </ol>

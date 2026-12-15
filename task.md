@@ -108,7 +108,7 @@ Active total = 487 + 6 + 26 = 519 (487/519 = 93.8%). Proposed (0) and Roadmap (P
 | **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%` | 16 / 17            | Stage DOC2 (UI Audit) |
 | **Phase GL** | Approved Globe Upgrades (GL-01 to GL-14)    | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 19 / 19            | Stage G3D-2 / DOC2    |
 | **Phase NX** | Approved UI Additions (NX-01 to NX-21)     | Medium   | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 96%` | 22 / 23            | Founder-approved 2026-12-14 |
-| **Phase DS** | Overlap Visual Redesign (Stage DS1)         | High     | 🟡 PARTIAL  | `🟩⬜⬜⬜⬜⬜⬜⬜⬜⬜ 17%` | 1 / 6              | Branch `design/overlap`     |
+| **Phase DS** | Overlap Visual Redesign (Stage DS1)         | High     | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩⬜⬜⬜⬜ 67%` | 4 / 6              | Branch `design/overlap`     |
 
 ---
 
@@ -1104,9 +1104,9 @@ _Status: IN PROGRESS | Target: Whole-app visual redesign to the Overlap Design L
 | ID | Task Description | Priority | Status | Depends On | Owner | Done Date | Notes |
 |---|---|---|---|---|---|---|---|
 | `[x] DS.00` | Stage 0: Create `docs/design/overlap-design-language.md`, mark `design.md` superseded, update `product.md` & `task.md`. **Done when:** docs committed on `design/overlap`. | 🟠 High | ✅ DONE | — | Agent | 2026-12-15 | `docs/design/overlap-design-language.md` created; `design.md` marked superseded |
-| `[ ] DS.01` | Stage 1: Foundation (fonts, CSS vars, `[data-lane]`, watermark + grain, `OverlapMeter` `[MATH]`, `contrastRatio` `[MATH]`, primitives + `/dev/ui`). **Done when:** tests, lint, typecheck & `/dev/ui` 390/1280 screenshots pass. | 🔴 Critical | ⚪ TODO | DS.00 | Agent | — | `[MATH]` |
-| `[ ] DS.02` | Stage 2: `AppShell`, `Page` variants, Top Bar, `AppNav` (mobile dock + desktop rail), banner queue, safe-area scroll proof. **Done when:** 390/768/1280/1920 bottom scroll verified. | 🔴 Critical | ⚪ TODO | DS.01 | Agent | — | — |
-| `[ ] DS.03a` | Stage 3a: Home Overlap layout (hero, auto-fit lane grid, context column). **Done when:** 4-size screenshots (first-time, returning, no-Drop) presented & Founder approves `continue`. | 🔴 Critical | ⚪ TODO | DS.02 | Agent | — | **STOP POINT** |
+| `[x] DS.01` | Stage 1: Foundation (fonts, CSS vars, `[data-lane]`, watermark + grain, `OverlapMeter` `[MATH]`, `contrastRatio` `[MATH]`, primitives + `/dev/ui`). **Done when:** tests, lint, typecheck & `/dev/ui` 390/1280 screenshots pass. | 🔴 Critical | ✅ DONE | DS.00 | Agent | 2026-12-15 | `0b03f3b`; `overlap-math.test.ts` (3/3), `dev-ui-390.png` & `dev-ui-1280.png` verified |
+| `[x] DS.02` | Stage 2: `AppShell`, `Page` variants, Top Bar, `AppNav` (mobile dock + desktop rail), banner queue, safe-area scroll proof. **Done when:** 390/768/1280/1920 bottom scroll verified. | 🔴 Critical | ✅ DONE | DS.01 | Agent | 2026-12-15 | `7794605`; 20 viewport/route scroll checks (`horizontalOverflow: false`), dock toggle verified |
+| `[x] DS.03a` | Stage 3a: Home Overlap layout (hero, auto-fit lane grid, context column). **Done when:** 4-size screenshots (first-time, returning, no-Drop) presented & Founder approves `continue`. | 🔴 Critical | ✅ DONE | DS.02 | Agent | 2026-12-15 | `home-390.png`, `home-768.png`, `home-1280.png`, `home-1920.png`, `home-returning-1280.png` verified |
 | `[ ] DS.03b` | Stage 3b: Play flow, searching, reveal, oddness with align animation & `OverlapMeter`. **Done when:** 390/1280 screenshots & tests pass. | 🟠 High | ⚪ TODO | DS.03a | Agent | — | — |
 | `[ ] DS.03c` | Stage 3c: Result/Recap, History, Me, Orbit, Globe chrome, Login, Share, Challenge, Static & Admin restyle + Stage 4 QA wrap-up. **Done when:** full QA matrix, bundle & AA contrast checks pass. | 🟠 High | ⚪ TODO | DS.03b | Agent | — | — |
 

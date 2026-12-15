@@ -6,6 +6,8 @@ import { api } from "@/lib/api";
 import { usePlayStore } from "@/lib/play-store";
 import { useToast } from "@/components/ui/Toast";
 import { getLaneIcon } from "./LaneChip";
+import { OverlapHero } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
 import { Bell, Check, Clock, Users, Sparkles, ArrowRight, CheckCircle2 } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -121,40 +123,40 @@ export function LanePicker({
   });
 
   return (
-    <section aria-label="Subject Lanes" className={cn("w-full max-w-xl mx-auto px-4 py-2 space-y-4", className)}>
-      {/* Top Banner: Continue in Last Lane (D1) */}
+    <section aria-label="Subject Lanes" className={cn("w-full space-y-6", className)}>
+      {/* Overlap Hero: Continue in Last Lane (D1 / Stage DS1) */}
       {lastPlayedLane && (lastPlayedLane.status === "open" || lastPlayedLane.status === "preview") && (
-        <div className="bg-paper border-[2.5px] border-ink rounded-l shadow-sticker p-4 flex items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted flex items-center gap-1">
-              <Sparkles className="w-3.5 h-3.5 text-violet stroke-[2.5]" />
-              <span>Welcome Back</span>
-            </span>
-            <h3 className="font-display text-base font-extrabold text-ink">
-              Continue in {getLaneDisplayName(lastPlayedLane)}
-            </h3>
-            <p className="text-xs text-muted">
-              {playedLanesToday.includes(lastPlayedLane.slug)
-                ? "You've completed today's 5 picks in this lane."
-                : "Today's fresh 5 questions are waiting for you."}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              onSelectLane(
-                lastPlayedLane,
-                playedLanesToday.includes(lastPlayedLane.slug) ? "view_twin" : "play"
-              )
-            }
-            className="px-4 py-2 bg-sun text-ink font-display text-xs font-bold rounded-pill border-[2px] border-ink shadow-sticker sticker-press flex items-center gap-1.5 shrink-0"
-          >
-            <span>
+        <OverlapHero>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-violet flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5 text-violet stroke-[2.5]" />
+                <span>Welcome Back</span>
+              </span>
+              <h1 className="font-display text-[clamp(1.75rem,3.5vw,2.5rem)] font-extrabold text-ink leading-tight">
+                Continue in {getLaneDisplayName(lastPlayedLane)}
+              </h1>
+              <p className="text-sm text-muted">
+                {playedLanesToday.includes(lastPlayedLane.slug)
+                  ? "You've completed today's 5 picks in this lane."
+                  : "Today's fresh 5 questions are waiting for you."}
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              size="lg"
+              onClick={() =>
+                onSelectLane(
+                  lastPlayedLane,
+                  playedLanesToday.includes(lastPlayedLane.slug) ? "view_twin" : "play"
+                )
+              }
+              rightIcon={<ArrowRight className="w-4 h-4 stroke-[2.5]" />}
+            >
               {playedLanesToday.includes(lastPlayedLane.slug) ? "View Twin" : "Play Now"}
-            </span>
-            <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-          </button>
-        </div>
+            </Button>
+          </div>
+        </OverlapHero>
       )}
 
       {/* Header bar */}
@@ -168,7 +170,7 @@ export function LanePicker({
         <span className="text-xs font-mono text-muted">07:00 IST – 06:59 IST Cycle</span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <div className="grid gap-4 grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
         {sortedLanes.map((lane) => {
           const Icon = getLaneIcon(lane.icon_key, lane.slug);
           const isSelected = lane.slug === selectedSlug;
@@ -188,7 +190,7 @@ export function LanePicker({
                 key={lane.id}
                 data-testid={`lane-card-${lane.slug}`}
                 className={cn(
-                  "bg-cream border-[2px] border-dashed border-ink/40 rounded-l p-4 flex flex-col justify-between gap-3 opacity-90 transition-all",
+                  "bg-paper/70 border-[1.5px] border-dashed border-ink/20 rounded-[28px] p-5 flex flex-col justify-between gap-3 opacity-90 transition-all",
                   "hover:opacity-100"
                 )}
               >
@@ -244,13 +246,13 @@ export function LanePicker({
               key={lane.id}
               data-testid={`lane-card-${lane.slug}`}
               className={cn(
-                "w-full text-left bg-paper border-[2.5px] border-ink shadow-card rounded-l p-4 flex flex-col justify-between gap-2.5 relative transition-all min-h-[120px]",
-                "border-l-[6px]",
+                "w-full text-left bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] rounded-[28px] p-5 flex flex-col justify-between gap-3 relative transition-all min-h-[140px]",
+                "border-l-[5px]",
                 borderAccent,
-                isSelected && "ring-2 ring-violet ring-offset-2",
+                isSelected && "ring-2 ring-violet ring-offset-2 ring-offset-cream",
                 isResting
                   ? "opacity-60 cursor-not-allowed bg-cream/70"
-                  : "cursor-pointer sticker-press active:translate-x-1 active:translate-y-1 active:shadow-none hover:-translate-y-0.5"
+                  : "cursor-pointer hover:-translate-y-0.5"
               )}
             >
               <div>
