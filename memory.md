@@ -2,6 +2,12 @@
 
 Project: Oddly v1 | Last updated: 2026-12-16 | Owner: Founder + AI agent
 
+## 2026-12-16 type-check cleanup
+
+- The original 31 API and worker errors are resolved. Presence and numbers were already clean on main. Fixed the remaining 22 admin API errors and one worker error. Full tsc --noEmit passed in services/api, services/worker, packages/shared and apps/web.
+- Admin report counts use review audit events. Question library pages use creation time with an ID tie-break and keep the existing updated_at response key. Status comes from the parent Drop and approval records. No schema changes.
+- Eight local PostgreSQL/Redis admin integration tests and one worker rollup test passed.
+
 ## 2026-12-16 two-session check
 
 - Replayed the first guest's Everyday picks in Chrome. Both guests showed provisional 5/5 and 100% after the sweep. Final mutual IDs and authenticated Keep were unavailable before cutoff. Fixed stale return visits and connected Refresh to result polling.
@@ -32,7 +38,7 @@ Purpose of this file: Persistent institutional memory across coding sessions: sy
 
 1. **132 targeted tests passed** across shared code (62), worker (13), API (2), web (53) and Playwright (2). The [worker fixture](services/worker/src/final-pairs.test.ts) used 200 unique players. Twenty entered lane one, the other 180 entered lane two, and two also entered lane two. Ten identical submissions in lane one formed five distinct mutual pairs despite one blocked edge. Retries preserved match IDs. This exercised the finalizer directly with stubbed progress notifications. It was not a concurrent load test.
 2. The production web build passed. Desktop and mobile Chrome tested recap activities with API fixtures. Separate PostgreSQL integration tests covered real endpoints. The development bundle failed to hydrate under the existing script policy. Verify the complete browser-to-worker flow and benchmark larger pools before launch.
-3. Full type checks still reported 31 errors in untouched files — API `admin-ops.ts` (22), `numbers.ts` (4), `presence.ts` (4) and worker `admin-rollups.job.ts` (1).
+3. Resolved by the 2026-12-16 type-check cleanup. Original errors were API `admin-ops.ts` (22), `numbers.ts` (4), `presence.ts` (4) and worker `admin-rollups.job.ts` (1).
 4. **Deployment pending.** Migrations [024](packages/shared/prisma/migrations/024_drop_pairing.sql) and [025](packages/shared/prisma/migrations/025_opposite_drop.sql) ran only in isolated local QA. Follow the deployment notes, regenerate Prisma and check older scheduled Drops for midnight closing times.
 5. [AGENTS.md](AGENTS.md) records the founder's standing request to commit coherent changes during implementation and push the task branch after verification.
 

@@ -57,6 +57,7 @@ export * from "./observability/otel.js";
 export * from "./telemetry/posthog.js";
 export {
   PrismaClient,
+  countOpenReports,
   type Prisma,
   KeepStatus,
   OrbitStatus,

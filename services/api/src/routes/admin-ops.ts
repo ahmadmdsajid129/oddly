@@ -23,6 +23,7 @@ import {
 import { buildAuditChain, verifyAuditChain } from "../lib/admin-audit-chain.js";
 import {
   evaluateDropEntropy,
+  countOpenReports,
   findForbiddenTopicInText,
   getRedisClient,
   getTwinDay,
@@ -35,6 +36,11 @@ import {
 } from "@oddly/shared";
 
 const ALLOWED_ADMIN_ROLES = new Set(["owner", "admin", "approver", "editor", "moderator"]);
+
+function questionPrompt(payload: Prisma.JsonValue): string {
+  return payload && typeof payload === "object" && !Array.isArray(payload) &&
+    typeof payload.prompt === "string" ? payload.prompt : "";
+}
 
 function resolveAdminActor(req: FastifyRequest): string | null {
   const role = String(req.headers["x-admin-role"] ?? "").toLowerCase();
@@ -2605,7 +2611,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!actor) return;
 
       const requestId = req.id || crypto.randomUUID();
-      const redisClient = getRedisClient();
+      const redisClient = getRedisClient("cache");
 
       const sendWithEtag = (payloadObj: Record<string, unknown>) => {
         const envelope = {
@@ -2687,7 +2693,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
             where: { drop_date: { gte: todayDate } },
             select: { lane_id: true, drop_date: true },
           }),
-          prisma.report.count({ where: { status: "pending" } }).catch(() => 0),
+          countOpenReports(prisma),
           prisma.auditLog
             .findMany({
               orderBy: { created_at: "desc" },
@@ -2853,14 +2859,14 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       const drops = await prisma.drop.findMany({
         where: {
           drop_date: { gte: fromDate, lte: toDate },
-          ...(q.lane && lanes[0] ? { lane_id: lanes[0].id } : {}),
+          ...(q.lane ? { lane: { slug: q.lane } } : {}),
         },
         orderBy: { drop_date: "asc" },
         include: {
           lane: { select: { slug: true } },
           questions: {
-            orderBy: { order_index: "asc" },
-            select: { id: true, order_index: true, prompt: true, type: true, status: true },
+            orderBy: { position: "asc" },
+            select: { id: true, position: true, payload: true, type: true },
           },
         },
       });
@@ -2874,7 +2880,9 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
             lane: d.lane?.slug ?? "everyday",
             status: d.status,
             questions_count: d.questions.length,
-            questions: d.questions,
+            questions: d.questions.map(({ id, position, payload, type }) => ({
+              id, order_index: position, prompt: questionPrompt(payload), type, status: d.status,
+            })),
           })),
         },
         page: { next_cursor: null, has_more: false },
@@ -2913,12 +2921,12 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
         };
       });
 
-      const redisClient = getRedisClient();
+      const connected = await getRedisClient("cache").ping().then(p => p === "PONG", () => false);
       checks.push({
         id: "redis-conn",
         label: "Redis cache & rate-limit store reachable",
-        status: redisClient ? "ok" : "warn",
-        evidence: redisClient ? "Connected" : "Degraded fallback active",
+        status: connected ? "ok" : "warn",
+        evidence: connected ? "Connected" : "Degraded fallback active",
         href: "/health",
       });
 
@@ -2947,43 +2955,47 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       }) || {};
       const limit = Math.min(50, Math.max(1, Number(q.limit) || 50));
 
+      // Questions have a creation timestamp only. Keep the wire key for existing cursors.
       let cursorObj: { updated_at: string; id: string } | null = null;
       if (q.cursor) {
         try {
-          cursorObj = JSON.parse(Buffer.from(q.cursor, "base64url").toString("utf8"));
-        } catch {}
+          cursorObj = z.object({ updated_at: z.string().datetime(), id: z.string().min(1) })
+            .parse(JSON.parse(Buffer.from(q.cursor, "base64url").toString("utf8")));
+        } catch {
+          return reply.code(400).send({ error: { code: "INVALID_CURSOR", message: "Invalid question cursor" } });
+        }
       }
 
-      const rows = await prisma.question.findMany({
-        where: {
-          ...(q.lane ? { lane: { slug: q.lane } } : {}),
-          ...(q.status ? { status: q.status } : {}),
-          ...(q.type ? { type: q.type } : {}),
-          ...(q.search && q.search.length >= 2
-            ? { prompt: { contains: q.search, mode: "insensitive" } }
-            : {}),
-          ...(cursorObj
-            ? {
-                OR: [
-                  { updated_at: { lt: new Date(cursorObj.updated_at) } },
-                  { updated_at: new Date(cursorObj.updated_at), id: { lt: cursorObj.id } },
-                ],
-              }
-            : {}),
-        },
-        orderBy: [{ updated_at: "desc" }, { id: "desc" }],
-        take: limit + 1,
-        select: {
-          id: true,
-          type: true,
-          prompt: true,
-          status: true,
-          tags: true,
-          updated_at: true,
-          lane: { select: { slug: true } },
-          _count: { select: { answerOptions: true } },
-        },
-      });
+      // Approval belongs to the Drop audit trail. Filter before taking the page.
+      const before = cursorObj ? new Date(cursorObj.updated_at) : null;
+      const search = q.search && q.search.length >= 2 ? q.search : "";
+      const rows = await prisma.$queryRaw<Array<{
+        id: string; lane: string; format: string; prompt: string; status: string;
+        subject_tags: Prisma.JsonValue; tag_keys: string[]; options_count: number; updated_at: Date;
+      }>>`
+        WITH library AS (
+          SELECT i.id, COALESCE(l.slug, 'everyday') AS lane, i.format,
+            COALESCE(i.payload->>'prompt', '') AS prompt, i.subject_tags, i.created_at AS updated_at,
+            CASE WHEN d.status = 'closed' THEN 'retired'
+                 WHEN d.status = 'live' THEN 'live'
+                 WHEN EXISTS (SELECT 1 FROM audit_logs a WHERE a.target_type = 'drop'
+                   AND a.action = 'approve_drop' AND a.target_id = d.id) THEN 'approved'
+                 ELSE 'scheduled' END AS status
+          FROM questions i JOIN drops d ON d.id = i.drop_id
+          LEFT JOIN lanes l ON l.id = COALESCE(i.lane_id, d.lane_id)
+          WHERE (${q.type || ""} = '' OR i.type::text = ${q.type || ""})
+            AND (${before}::timestamp IS NULL OR (i.created_at, i.id) < (${before}::timestamp, ${cursorObj?.id ?? ""}))
+        ), page AS (
+          SELECT * FROM library
+          WHERE (${q.lane || ""} = '' OR lane = ${q.lane || ""})
+            AND (${q.status || ""} = '' OR status = ${q.status || ""})
+            AND strpos(lower(prompt), lower(${search})) > 0
+          ORDER BY updated_at DESC, id DESC LIMIT ${Math.trunc(limit) + 1}
+        )
+        SELECT p.*, (SELECT count(*)::int FROM answer_options o WHERE o.question_id = p.id) AS options_count,
+          ARRAY(SELECT t.key FROM question_tags qt JOIN tags t ON t.id = qt.tag_id
+            WHERE qt.question_id = p.id ORDER BY t.key) AS tag_keys
+        FROM page p ORDER BY updated_at DESC, id DESC`;
 
       const hasMore = rows.length > limit;
       const items = rows.slice(0, limit);
@@ -2998,11 +3010,12 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       return {
         data: items.map((r) => ({
           id: r.id,
-          lane: r.lane?.slug ?? "everyday",
-          format: r.type,
+          lane: r.lane,
+          format: r.format,
           prompt: r.prompt,
-          options_count: r._count.answerOptions,
-          tags: r.tags,
+          options_count: r.options_count,
+          tags: [...new Set([...r.tag_keys, ...(Array.isArray(r.subject_tags)
+            ? r.subject_tags.filter((v): v is string => typeof v === "string") : [])])],
           status: r.status,
           updated_at: r.updated_at.toISOString(),
         })),
@@ -3057,7 +3070,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
           region: true,
           age_band: true,
           created_at: true,
-          _count: { select: { submissions: true, reportsMade: true } },
+          _count: { select: { submissions: true, reports: true } },
         },
       });
 
@@ -3078,7 +3091,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
           region: p.region ?? "Unknown",
           age_band: p.age_band ?? "18+",
           submissions_count: p._count.submissions,
-          reports_count: p._count.reportsMade,
+          reports_count: p._count.reports,
           created_at: p.created_at.toISOString(),
         })),
         page: { next_cursor: nextCursor, has_more: hasMore },
@@ -3110,7 +3123,12 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      const fields = Array.isArray(body.fields) && body.fields.length > 0 ? body.fields : ["region", "age_band"];
+      const requested = z.array(z.enum(["region", "age_band", "alias"])).min(1)
+        .safeParse(body.fields ?? ["region", "age_band"]);
+      if (!requested.success) {
+        return reply.code(400).send({ error: { code: "INVALID_FIELDS", message: "Choose valid player fields." } });
+      }
+      const fields = [...new Set(requested.data)];
       const player = await prisma.player.findUnique({
         where: { id },
         select: { id: true, region: true, age_band: true, account: { select: { display_name: true } } },
@@ -3126,9 +3144,9 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
         data: {
           actor,
           action: "user.personal_field.reveal",
-          entity_type: "player",
-          entity_id: id,
-          metadata_json: { reason, revealed_fields: fields, ttl_sec: 60 },
+          target_type: "player",
+          target_id: id,
+          after_data: { reason, revealed_fields: fields, ttl_sec: 60 },
         },
       });
 
@@ -3137,9 +3155,9 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
           id: player.id,
           ttl_sec: 60,
           revealed: {
-            region: player.region ?? "Unknown",
-            age_band: player.age_band ?? "18+",
-            alias: player.account?.display_name ?? "Guest",
+            ...(fields.includes("region") ? { region: player.region ?? "Unknown" } : {}),
+            ...(fields.includes("age_band") ? { age_band: player.age_band ?? "18+" } : {}),
+            ...(fields.includes("alias") ? { alias: player.account?.display_name ?? "Guest" } : {}),
           },
           audit_id: audit.id,
         },

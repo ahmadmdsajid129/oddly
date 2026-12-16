@@ -20,7 +20,7 @@ describe("Stage A3 runAdminRollupSnapshot", () => {
       },
       submission: { count: vi.fn(async () => 42) },
       match: { count: vi.fn(async () => 20) },
-      report: { count: vi.fn(async () => 1) },
+      $queryRaw: vi.fn(async () => [{ total: BigInt(1) }]),
       auditLog: { findMany: vi.fn(async () => []) },
       $executeRawUnsafe: execRaw,
     };

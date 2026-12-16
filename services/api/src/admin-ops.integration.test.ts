@@ -11,7 +11,7 @@
 
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@oddly/shared";
+import { countOpenReports, PrismaClient } from "@oddly/shared";
 import { buildServer } from "./server.js";
 
 const DATABASE_URL =
@@ -26,6 +26,7 @@ describe("Phase D2 (D2.02 & D2.03): Minimal Admin API & Safety Ops [Real Postgre
   const testDropId = randomUUID();
   const testPlayerId = randomUUID();
   const testSubId = randomUUID();
+  const marker = randomUUID();
   let testReportId = "";
   let createdAuditIds: string[] = [];
 
@@ -71,6 +72,13 @@ describe("Phase D2 (D2.02 & D2.03): Minimal Admin API & Safety Ops [Real Postgre
       },
     });
 
+    await prisma.question.createMany({
+      data: [2, 1].map(position => ({
+        position, lane_id: lane.id, drop_id: testDropId, type: "text" as const,
+        format: "pick1", payload: { prompt: `Admin ${marker} #${position}` },
+        subject_tags: ["test"], created_at: testDate,
+      })),
+    });
     await prisma.submission.create({
       data: {
         id: testSubId,
@@ -101,6 +109,7 @@ describe("Phase D2 (D2.02 & D2.03): Minimal Admin API & Safety Ops [Real Postgre
     }
     await prisma.report.deleteMany({ where: { id: testReportId } });
     await prisma.submission.deleteMany({ where: { id: testSubId } });
+    await prisma.question.deleteMany({ where: { drop_id: testDropId } });
     await prisma.drop.deleteMany({ where: { id: testDropId } });
     await prisma.player.deleteMany({ where: { id: testPlayerId } });
     await prisma.appConfig.deleteMany({ where: { key: "kill_switch.lane.everyday" } });
@@ -156,7 +165,44 @@ describe("Phase D2 (D2.02 & D2.03): Minimal Admin API & Safety Ops [Real Postgre
     expect(audit?.action).toBe("lane_kill_switch");
   });
 
+  it("orders calendar questions and pages equal timestamps without losing prompts or tags", async () => {
+    const get = async (url: string) => {
+      const response = await server.inject({ method: "GET", url, headers: adminHeaders });
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json();
+    };
+    const calendar = await get("/v1/admin/drops?from=2032-05-01&to=2032-05-01&lane=everyday");
+    const drop = calendar.data.drops.find((d: {id:string}) => d.id === testDropId);
+    expect(drop.questions.map((q: {order_index:number}) => q.order_index)).toEqual([1,2]);
+    expect(drop.questions[0].prompt).toBe(`Admin ${marker} #1`);
+    const url = `/v1/admin/questions?search=ADMIN%20${marker}&lane=everyday&type=text&status=live&limit=1`;
+    const first = await get(url);
+    expect(first.data[0]).toMatchObject({ format: "pick1", tags: ["test"], options_count: 0 });
+    expect(first.page.has_more).toBe(true);
+    const second = await get(url + "&cursor=" + first.page.next_cursor);
+    expect(second.data).toHaveLength(1);
+    expect(second.data[0].id).not.toBe(first.data[0].id);
+    expect(second.page.has_more).toBe(false);
+  });
+
+  it("counts reports by reporter and records the reveal audit target", async () => {
+    const users = await server.inject({method:"GET",url:`/v1/admin/users?prefix=${testPlayerId}`,headers:adminHeaders});
+    expect(users.json().data[0]).toMatchObject({ reports_count: 1, submissions_count: 1 });
+    const reveal = await server.inject({
+      method: "POST", url: `/v1/admin/users/${testPlayerId}/reveal`, headers: adminHeaders,
+      payload: {reason: "Review fixture data", fields: ["region"]},
+    });
+    expect(reveal.statusCode, reveal.body).toBe(200);
+    expect(reveal.json().data.revealed).toEqual({region:"IN"});
+    const id = reveal.json().data.audit_id;
+    createdAuditIds.push(id);
+    const audit = await prisma.auditLog.findUniqueOrThrow({where:{id}});
+    expect(audit).toMatchObject({target_type:"player",target_id:testPlayerId});
+    expect(audit.after_data).toEqual({reason:"Review fixture data",revealed_fields:["region"],ttl_sec:60});
+  });
+
   it("reviews a report, flags the submission, and writes an AuditLog entry", async () => {
+    const open = await countOpenReports(prisma);
     const res = await server.inject({
       method: "POST",
       url: `/v1/admin/ops/reports/${testReportId}/review`,
@@ -171,6 +217,7 @@ describe("Phase D2 (D2.02 & D2.03): Minimal Admin API & Safety Ops [Real Postgre
 
     const sub = await prisma.submission.findFirst({ where: { id: testSubId, drop_date: testDate } });
     expect(sub?.is_bot_flagged).toBe(true);
+    expect(await countOpenReports(prisma)).toBe(open - 1);
   });
 });
 

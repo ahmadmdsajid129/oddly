@@ -6,7 +6,7 @@
  * (admin_rollup_daily, admin_rollup_hourly, admin_counters, admin_overview_snapshot).
  */
 
-import { getTwinDay, RedisKeys } from "@oddly/shared";
+import { countOpenReports, getTwinDay, RedisKeys } from "@oddly/shared";
 import type { PrismaClient } from "@oddly/shared";
 import type { Redis } from "ioredis";
 
@@ -20,7 +20,7 @@ export interface AdminRollupSummary {
 export async function runAdminRollupSnapshot(
   prismaClient: Pick<
     PrismaClient,
-    "lane" | "drop" | "submission" | "match" | "report" | "auditLog" | "$executeRawUnsafe"
+    "lane" | "drop" | "submission" | "match" | "$queryRaw" | "auditLog" | "$executeRawUnsafe"
   >,
   redisClient: Pick<Redis, "get" | "set"> | null,
   now: Date = new Date()
@@ -43,7 +43,7 @@ export async function runAdminRollupSnapshot(
       where: { drop_date: { gte: todayDate } },
       select: { lane_id: true, drop_date: true },
     }),
-    prismaClient.report.count({ where: { status: "pending" } }).catch(() => 0),
+    countOpenReports(prismaClient),
     prismaClient.auditLog
       .findMany({
         orderBy: { created_at: "desc" },
