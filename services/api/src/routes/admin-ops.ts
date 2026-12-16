@@ -2954,5 +2954,142 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       };
     }
   );
+
+  // -------------------------------------------------------------------------
+  // Stage A5: Masked Keyset Users & Audited Reveal (No ILIKE '%x%')
+  // -------------------------------------------------------------------------
+  app.get(
+    "/v1/admin/users",
+    { schema: { description: "Masked, keyset-paginated player list (prefix/region/status only)" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const q = (req.query as {
+        prefix?: string;
+        region?: string;
+        cursor?: string;
+        limit?: string;
+      }) || {};
+      const limit = Math.min(50, Math.max(1, Number(q.limit) || 50));
+
+      let cursorObj: { created_at: string; id: string } | null = null;
+      if (q.cursor) {
+        try {
+          cursorObj = JSON.parse(Buffer.from(q.cursor, "base64url").toString("utf8"));
+        } catch {}
+      }
+
+      const rows = await prisma.player.findMany({
+        where: {
+          ...(q.prefix ? { id: { startsWith: q.prefix.trim() } } : {}),
+          ...(q.region ? { region: q.region.trim() } : {}),
+          ...(cursorObj
+            ? {
+                OR: [
+                  { created_at: { lt: new Date(cursorObj.created_at) } },
+                  { created_at: new Date(cursorObj.created_at), id: { lt: cursorObj.id } },
+                ],
+              }
+            : {}),
+        },
+        orderBy: [{ created_at: "desc" }, { id: "desc" }],
+        take: limit + 1,
+        select: {
+          id: true,
+          region: true,
+          age_band: true,
+          created_at: true,
+          _count: { select: { submissions: true, reportsMade: true } },
+        },
+      });
+
+      const hasMore = rows.length > limit;
+      const items = rows.slice(0, limit);
+      const last = items[items.length - 1];
+      const nextCursor =
+        hasMore && last
+          ? Buffer.from(
+              JSON.stringify({ created_at: last.created_at.toISOString(), id: last.id })
+            ).toString("base64url")
+          : null;
+
+      return {
+        data: items.map((p) => ({
+          id: p.id,
+          id_masked: `${p.id.slice(0, 8)}…`,
+          region: p.region ?? "Unknown",
+          age_band: p.age_band ?? "18+",
+          submissions_count: p._count.submissions,
+          reports_count: p._count.reportsMade,
+          created_at: p.created_at.toISOString(),
+        })),
+        page: { next_cursor: nextCursor, has_more: hasMore },
+        meta: { request_id: req.id, generated_at: new Date().toISOString() },
+      };
+    }
+  );
+
+  app.post(
+    "/v1/admin/users/:id/reveal",
+    { schema: { description: "Audited 60s personal-field reveal (admin+ only, logs field names only)" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const role = String(req.headers["x-admin-role"] ?? "").toLowerCase();
+      if (role !== "owner" && role !== "admin") {
+        return reply.status(403).send({
+          error: { code: "FORBIDDEN", message: "admin+ role required to reveal personal fields", request_id: req.id },
+        });
+      }
+
+      const { id } = req.params as { id: string };
+      const body = (req.body as { reason?: string; fields?: string[] }) || {};
+      const reason = String(body.reason ?? "").trim();
+      if (reason.length < 10) {
+        return reply.status(400).send({
+          error: { code: "REASON_REQUIRED", message: "Reason must be at least 10 characters.", request_id: req.id },
+        });
+      }
+
+      const fields = Array.isArray(body.fields) && body.fields.length > 0 ? body.fields : ["region", "age_band"];
+      const player = await prisma.player.findUnique({
+        where: { id },
+        select: { id: true, region: true, age_band: true, account: { select: { display_name: true } } },
+      });
+      if (!player) {
+        return reply.status(404).send({
+          error: { code: "NOT_FOUND", message: "Player not found", request_id: req.id },
+        });
+      }
+
+      // Audit logs field names ONLY — never personal field values
+      const audit = await prisma.auditLog.create({
+        data: {
+          actor,
+          action: "user.personal_field.reveal",
+          entity_type: "player",
+          entity_id: id,
+          metadata_json: { reason, revealed_fields: fields, ttl_sec: 60 },
+        },
+      });
+
+      return {
+        data: {
+          id: player.id,
+          ttl_sec: 60,
+          revealed: {
+            region: player.region ?? "Unknown",
+            age_band: player.age_band ?? "18+",
+            alias: player.account?.display_name ?? "Guest",
+          },
+          audit_id: audit.id,
+        },
+        page: { next_cursor: null, has_more: false },
+        meta: { request_id: req.id, generated_at: new Date().toISOString() },
+      };
+    }
+  );
 };
 
