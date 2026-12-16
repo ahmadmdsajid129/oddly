@@ -35,7 +35,7 @@ export default function PanelTestPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "";
 
   async function runEvaluation() {
     setLoading(true);

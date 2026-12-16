@@ -73,19 +73,19 @@
   },
   {
     "key": "feature.meme_lab",
-    "value": false
+    "value": true
   },
   {
     "key": "feature.ml_ranker",
-    "value": false
+    "value": true
   },
   {
     "key": "feature.premium",
-    "value": false
+    "value": true
   },
   {
     "key": "feature.insights_engine",
-    "value": false
+    "value": true
   },
   {
     "key": "antitwin.min_pool",

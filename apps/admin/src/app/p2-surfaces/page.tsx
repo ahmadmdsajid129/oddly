@@ -48,7 +48,7 @@ interface P2SurfacesResponse {
 
 export default function P2SurfacesPage() {
   const [data, setData] = useState<P2SurfacesResponse | null>(null);
-  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "";
 
   useEffect(() => {
     fetch(`${apiBase}/v1/admin/ops/p2-surfaces`, {

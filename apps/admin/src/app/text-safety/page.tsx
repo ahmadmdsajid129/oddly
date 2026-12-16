@@ -61,7 +61,7 @@ export default function TextSafetyAndSuperTwinPage() {
   );
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000";
+  const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "";
 
   const loadAll = useCallback(async () => {
     const headers = { "x-admin-role": "admin" };
