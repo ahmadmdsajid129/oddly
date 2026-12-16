@@ -138,6 +138,11 @@ export class DailyScheduler {
         cron: "15 2 * * *",
         description: "07:45 IST: Reconcile per-lane played today Redis counters against DB (RT-02)",
       },
+      {
+        name: "admin-rollups",
+        cron: "*/5 * * * *",
+        description: "5-min sweep: Refresh admin overview snapshot and counters (Stage A3)",
+      },
     ];
   }
 

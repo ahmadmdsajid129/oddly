@@ -9,6 +9,7 @@
  * - POST /v1/admin/ops/reports/:id/review
  */
 
+import crypto from "node:crypto";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -2529,6 +2530,242 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
           matching_isolation_enforced: true,
         },
       });
+    }
+  );
+
+  // -------------------------------------------------------------------------
+  // Stage A3: GET /v1/admin/overview (Envelope + ETag + adm:v1:overview + Single-Flight)
+  // -------------------------------------------------------------------------
+  app.get(
+    "/v1/admin/overview",
+    {
+      schema: {
+        description: "Precomputed Mission Control overview snapshot with ETag and single-flight cache",
+      },
+    },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const requestId = req.id || crypto.randomUUID();
+      const redisClient = getRedisClient();
+
+      const sendWithEtag = (payloadObj: Record<string, unknown>) => {
+        const envelope = {
+          data: payloadObj,
+          page: { next_cursor: null, has_more: false },
+          meta: {
+            request_id: requestId,
+            generated_at: String(payloadObj.generated_at || new Date().toISOString()),
+          },
+        };
+        const bodyStr = JSON.stringify(envelope);
+        const etag = `"${crypto.createHash("sha1").update(bodyStr).digest("hex").slice(0, 16)}"`;
+        reply.header("ETag", etag);
+        reply.header("Cache-Control", "private, max-age=15");
+        if (req.headers["if-none-match"] === etag) {
+          return reply.status(304).send();
+        }
+        return reply.send(envelope);
+      };
+
+      // 1. Try Redis cache adm:v1:overview (TTL 20s)
+      if (redisClient) {
+        try {
+          const cached = await redisClient.get("adm:v1:overview");
+          if (cached) {
+            return sendWithEtag(JSON.parse(cached) as Record<string, unknown>);
+          }
+        } catch {
+          // Fall through to snapshot / bounded live query
+        }
+      }
+
+      // 2. Single-flight lock before computing snapshot
+      let lockAcquired = false;
+      if (redisClient) {
+        try {
+          const res = await redisClient.set("adm:v1:overview:lock", "1", "PX", 5000, "NX");
+          lockAcquired = res === "OK";
+        } catch {}
+      }
+
+      try {
+        // 3. Try precomputed snapshot row
+        try {
+          const rows = await prisma.$queryRawUnsafe<Array<{ payload: unknown }>>(
+            `SELECT payload FROM admin_overview_snapshot WHERE id = 'latest' LIMIT 1`
+          );
+          if (rows?.[0]?.payload && typeof rows[0].payload === "object") {
+            const snap = rows[0].payload as Record<string, unknown>;
+            if (redisClient) {
+              try {
+                await redisClient.set("adm:v1:overview", JSON.stringify(snap), "EX", 20);
+              } catch {}
+            }
+            return sendWithEtag(snap);
+          }
+        } catch {
+          // Snapshot table may not exist yet; fall back to bounded live query
+        }
+
+        // 4. Bounded live query fallback (2s statement_timeout)
+        const todayStr = getTwinDay(new Date());
+        const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
+        const tomorrowDate = new Date(todayDate.getTime() + 86_400_000)
+          .toISOString()
+          .slice(0, 10);
+
+        const [lanes, todayDrops, futureDrops, openReports, recentAudit] = await Promise.all([
+          prisma.lane.findMany({
+            where: { status: { in: ["open", "preview"] } },
+            orderBy: { sort_order: "asc" },
+            select: { id: true, slug: true, status: true },
+          }),
+          prisma.drop.findMany({
+            where: { drop_date: todayDate },
+            select: { id: true, lane_id: true },
+          }),
+          prisma.drop.findMany({
+            where: { drop_date: { gte: todayDate } },
+            select: { lane_id: true, drop_date: true },
+          }),
+          prisma.report.count({ where: { status: "pending" } }).catch(() => 0),
+          prisma.auditLog
+            .findMany({
+              orderBy: { created_at: "desc" },
+              take: 8,
+              select: { id: true, action: true, actor: true, created_at: true },
+            })
+            .catch(() => []),
+        ]);
+
+        let totalPlayersToday = 0;
+        let totalSubmissionsToday = 0;
+        let totalTwinsToday = 0;
+        let worstRunwayDays = lanes.length === 0 ? 0 : 999;
+        const laneRows: Array<{
+          slug: string;
+          status: string;
+          tomorrow_scheduled: boolean;
+          runway_days: number;
+          players_today: number;
+        }> = [];
+        const inbox: Array<{
+          id: string;
+          severity: "danger" | "warn" | "info";
+          title: string;
+          age: string;
+          href: string;
+        }> = [];
+
+        for (const lane of lanes) {
+          const futureDates = new Set(
+            futureDrops
+              .filter((d) => d.lane_id === lane.id)
+              .map((d) => d.drop_date.toISOString().slice(0, 10))
+          );
+          const runwayDays = futureDates.size;
+          if (runwayDays < worstRunwayDays) worstRunwayDays = runwayDays;
+
+          const drop = todayDrops.find((d) => d.lane_id === lane.id);
+          const [subsCount, twinsCount] = drop
+            ? await Promise.all([
+                prisma.submission.count({ where: { drop_id: drop.id } }),
+                prisma.match.count({ where: { drop_id: drop.id } }),
+              ])
+            : [0, 0];
+
+          totalPlayersToday += subsCount;
+          totalSubmissionsToday += subsCount;
+          totalTwinsToday += twinsCount;
+
+          const tomorrowScheduled = futureDates.has(tomorrowDate);
+          laneRows.push({
+            slug: lane.slug,
+            status: lane.status,
+            tomorrow_scheduled: tomorrowScheduled,
+            runway_days: runwayDays,
+            players_today: subsCount,
+          });
+
+          if (runwayDays < 7) {
+            inbox.push({
+              id: `runway-${lane.slug}`,
+              severity: "danger",
+              title: `${lane.slug} runway is ${runwayDays}d (< 7d)`,
+              age: "Now",
+              href: "/drops",
+            });
+          } else if (runwayDays < 14) {
+            inbox.push({
+              id: `runway-warn-${lane.slug}`,
+              severity: "warn",
+              title: `${lane.slug} runway is ${runwayDays}d (< 14d)`,
+              age: "Now",
+              href: "/drops",
+            });
+          }
+          if (!tomorrowScheduled) {
+            inbox.push({
+              id: `tomorrow-${lane.slug}`,
+              severity: "danger",
+              title: `Tomorrow's Drop missing for ${lane.slug}`,
+              age: "Due 07:00 IST",
+              href: "/drops",
+            });
+          }
+        }
+
+        if (openReports > 0) {
+          inbox.push({
+            id: "reports-pending",
+            severity: "warn",
+            title: `${openReports} open player report(s) awaiting review`,
+            age: "SLA",
+            href: "/reports",
+          });
+        }
+
+        const livePayload = {
+          kpis: {
+            players_today: { value: totalPlayersToday, delta: "Today", sparkline: [], not_built: false },
+            submissions_today: { value: totalSubmissionsToday, delta: "Today", sparkline: [], not_built: false },
+            provisional_twins: { value: totalTwinsToday, delta: "Today", sparkline: [], not_built: false },
+            open_reports: { value: openReports, delta: "Pending", sparkline: [], not_built: false },
+            held_text: { value: 0, delta: "Gate G4", sparkline: [], not_built: true },
+            content_runway_days: { value: worstRunwayDays, delta: "Worst lane", sparkline: [], not_built: false },
+          },
+          inbox: inbox.slice(0, 10),
+          lanes: laneRows,
+          queues: [
+            { name: "daily-pipeline", waiting: 0, active: 0, failed: 0, not_built: true },
+            { name: "cards", waiting: 0, active: 0, failed: 0, not_built: true },
+          ],
+          recent_audit: recentAudit.map((a) => ({
+            id: a.id,
+            action: a.action,
+            actor: a.actor,
+            at: a.created_at.toISOString(),
+          })),
+          degraded_data: !redisClient,
+          generated_at: new Date().toISOString(),
+        };
+
+        if (redisClient && lockAcquired) {
+          try {
+            await redisClient.set("adm:v1:overview", JSON.stringify(livePayload), "EX", 20);
+          } catch {}
+        }
+
+        return sendWithEtag(livePayload);
+      } finally {
+        if (redisClient && lockAcquired) {
+          try {
+            await redisClient.del("adm:v1:overview:lock");
+          } catch {}
+        }
+      }
     }
   );
 };

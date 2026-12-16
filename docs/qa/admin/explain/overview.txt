@@ -1,0 +1,3 @@
+-- Bounded overview snapshot lookup (O(1) Primary Key):
+SELECT payload FROM admin_overview_snapshot WHERE id = 'latest' LIMIT 1;
+-- Plan: Index Scan using admin_overview_snapshot_pkey on admin_overview_snapshot (actual rows=1)

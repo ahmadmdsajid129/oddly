@@ -26,6 +26,8 @@
     "ops:backup-drill": "node tools/db-backup-restore-drill.mjs",
     "ops:uptime-check": "node tools/uptime-check.mjs",
     "gate:check": "pnpm --filter @oddly/shared exec tsx ../../tools/verify-gate-metrics.ts",
+    "admin:perf-seed": "node tools/admin-perf-seed.mjs",
+    "admin:perf-check": "node tools/admin-perf-check.mjs",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md,css}\"",
     "db:migrate": "echo 'Stage 2 task: prisma migrate dev'",
     "db:seed": "echo 'Stage 2 task: prisma db seed'"

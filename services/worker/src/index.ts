@@ -18,6 +18,7 @@ import { SuperTwinJob } from "./jobs/super-twin.job.js";
 import { CollectorBadgesJob } from "./jobs/collector-badges.job.js";
 import { checkLaneRunway } from "./jobs/runway-check.job.js";
 import { reconcileLanePlayersToday } from "./jobs/lane-counter-reconcile.job.js";
+import { runAdminRollupSnapshot } from "./jobs/admin-rollups.job.js";
 import { prisma } from "./db.js";
 import { dlqManager } from "./dlq.js";
 import { initSentry, captureExceptionSafe } from "@oddly/shared";
@@ -164,6 +165,8 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
       return checkLaneRunway();
     case "lane-counter-reconcile":
       return reconcileLanePlayersToday(prisma, redis);
+    case "admin-rollups":
+      return runAdminRollupSnapshot(prisma, redis);
     default:
       console.warn(`[Oddly Worker] Unknown pipeline job type: ${job.name}`);
       return { skipped: true, reason: "unknown_job" };

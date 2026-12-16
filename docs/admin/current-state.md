@@ -26,3 +26,4 @@ Generated: `2026-12-16` from `apps/admin/src/` and `services/api/src/routes/admi
 2. **Clashing visual themes:** `/` and `/schedule` use dark navy, while `/text-safety` and `/p2-surfaces` render cream (`#FFF8F0`) Sticker Pop cards.
 3. **No operator inbox or shell:** Tile-only home screen, no sidebar, no `⌘K` command palette, no Drop Clock, no empty/loading skeletons, and ticket IDs (`P11.xx`) used as page titles.
 4. **Hard-coded fallback values:** `/p2-surfaces` falls back to `Matching isolation guardrail: CHECK` and `false` when unauthenticated or when fetch fails silently.
+

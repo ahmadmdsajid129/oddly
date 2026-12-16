@@ -33,3 +33,4 @@ Old routes redirect cleanly to new homes:
 - **Step-up token TTL:** `120s`, minimum reason length `10` characters *(default, founder may change)*.
 - **Reveal personal field TTL:** `60s` visibility window, `admin+` role required, field names audited without values *(default, founder may change)*.
 - **Demo mode:** Only active when `ADMIN_DEMO=1` in non-production builds, displaying a permanent red `DEMO DATA` bar *(default, founder may change)*.
+
