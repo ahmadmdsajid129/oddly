@@ -16,6 +16,11 @@ import { z } from "zod";
 import { prisma } from "../db/client.js";
 import { DegradationManager } from "../resilience/degradation.js";
 import {
+  consumeStepUpToken,
+  mintStepUpToken,
+  validateTypedConfigValue,
+} from "../lib/admin-step-up.js";
+import {
   evaluateDropEntropy,
   findForbiddenTopicInText,
   getRedisClient,
@@ -797,6 +802,29 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       const { value, reason } = req.body;
       const existing = await prisma.appConfig.findUnique({ where: { key } });
 
+      const typedCheck = validateTypedConfigValue(key, value, existing?.value);
+      if (!typedCheck.ok) {
+        return reply.status(400).send({
+          ok: false,
+          error: { code: "INVALID_CONFIG_TYPE", message: typedCheck.message, request_id: req.id },
+        });
+      }
+
+      const stepUpToken = String(req.headers["x-admin-step-up"] ?? "").trim();
+      if (stepUpToken || (process.env.NODE_ENV === "production" && key.startsWith("feature."))) {
+        const stepCheck = consumeStepUpToken({
+          token: stepUpToken,
+          actor,
+          action: "config.update",
+        });
+        if (!stepCheck.ok) {
+          return reply.status(403).send({
+            ok: false,
+            error: { code: stepCheck.code, message: stepCheck.message, request_id: req.id },
+          });
+        }
+      }
+
       const updated = await prisma.appConfig.upsert({
         where: { key },
         update: { value: value as Prisma.InputJsonValue },
@@ -1031,6 +1059,20 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!actor) return;
 
       const { level, reason } = req.body;
+      const stepUpToken = String(req.headers["x-admin-step-up"] ?? "").trim();
+      if (stepUpToken || process.env.NODE_ENV === "production") {
+        const stepCheck = consumeStepUpToken({
+          token: stepUpToken,
+          actor,
+          action: "degradation.override",
+        });
+        if (!stepCheck.ok) {
+          return reply.status(403).send({
+            ok: false,
+            error: { code: stepCheck.code, message: stepCheck.message, request_id: req.id },
+          });
+        }
+      }
       const prevLevel = await DegradationManager.getLevel();
       DegradationManager.setManualOverride(level);
       const nextLevel = await DegradationManager.getLevel();
@@ -1067,6 +1109,20 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       if (!actor) return;
 
       const { active, reason } = req.body;
+      const stepUpToken = String(req.headers["x-admin-step-up"] ?? "").trim();
+      if (stepUpToken || process.env.NODE_ENV === "production") {
+        const stepCheck = consumeStepUpToken({
+          token: stepUpToken,
+          actor,
+          action: "incident.toggle",
+        });
+        if (!stepCheck.ok) {
+          return reply.status(403).send({
+            ok: false,
+            error: { code: stepCheck.code, message: stepCheck.message, request_id: req.id },
+          });
+        }
+      }
       await prisma.appConfig.upsert({
         where: { key: "incident_mode.active" },
         update: { value: active },
@@ -3085,6 +3141,141 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
             alias: player.account?.display_name ?? "Guest",
           },
           audit_id: audit.id,
+        },
+        page: { next_cursor: null, has_more: false },
+        meta: { request_id: req.id, generated_at: new Date().toISOString() },
+      };
+    }
+  );
+
+  app.post(
+    "/v1/admin/step-up",
+    { schema: { description: "Mint a single-use 120s step-up confirmation token bound to actor and action" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const body = (req.body as { action?: string; reason?: string }) || {};
+      const minted = mintStepUpToken({
+        actor,
+        action: String(body.action ?? ""),
+        reason: String(body.reason ?? ""),
+      });
+
+      if (!minted.ok) {
+        return reply.status(400).send({
+          error: { code: minted.code, message: minted.message, request_id: req.id },
+        });
+      }
+
+      return {
+        data: {
+          token: minted.token,
+          expires_in_sec: minted.expiresInSec,
+          action: String(body.action ?? "").trim(),
+        },
+        page: { next_cursor: null, has_more: false },
+        meta: { request_id: req.id, generated_at: new Date().toISOString() },
+      };
+    }
+  );
+
+  app.get(
+    "/v1/admin/health",
+    { schema: { description: "System health, DB/Redis pings, and honest metrics status" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const dbStart = Date.now();
+      let dbStatus = "ok";
+      let dbLatencyMs = 0;
+      try {
+        await prisma.$queryRaw`SELECT 1`;
+        dbLatencyMs = Date.now() - dbStart;
+      } catch {
+        dbStatus = "error";
+        dbLatencyMs = Date.now() - dbStart;
+      }
+
+      const redis = getRedisClient("cache");
+      let redisStatus = redis ? "ok" : "unconfigured";
+      let redisLatencyMs: number | null = null;
+      if (redis) {
+        const rStart = Date.now();
+        try {
+          await redis.ping();
+          redisLatencyMs = Date.now() - rStart;
+        } catch {
+          redisStatus = "error";
+          redisLatencyMs = Date.now() - rStart;
+        }
+      }
+
+      let latestRollupAt: string | null = null;
+      try {
+        const rows = await prisma.$queryRaw<Array<{ computed_at: Date }>>`
+          SELECT computed_at FROM admin_daily_rollups ORDER BY computed_at DESC LIMIT 1
+        `;
+        if (rows[0]?.computed_at) latestRollupAt = rows[0].computed_at.toISOString();
+      } catch {
+        latestRollupAt = null;
+      }
+
+      const degradationLevel = await DegradationManager.getLevel();
+
+      return {
+        data: {
+          db: { status: dbStatus, latency_ms: dbLatencyMs },
+          redis: { status: redisStatus, latency_ms: redisLatencyMs },
+          degradation_level: degradationLevel,
+          latest_rollup_at: latestRollupAt,
+          p95_latency_ms: "Not built",
+          error_rate_pct: "Not built",
+          jobs: [
+            { name: "admin-rollups", status: latestRollupAt ? "ok" : "pending", last_run: latestRollupAt },
+            { name: "daily-matching", status: "scheduled", last_run: null },
+          ],
+        },
+        page: { next_cursor: null, has_more: false },
+        meta: { request_id: req.id, generated_at: new Date().toISOString() },
+      };
+    }
+  );
+
+  app.get(
+    "/v1/admin/team",
+    { schema: { description: "Owner-only admin allowlist and read-only role permission matrix" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const role = String(req.headers["x-admin-role"] ?? "").toLowerCase();
+      if (role !== "owner") {
+        return reply.status(403).send({
+          error: { code: "FORBIDDEN", message: "Owner role required to view team allowlist", request_id: req.id },
+        });
+      }
+
+      const rawAllowlist = String(process.env.ADMIN_EMAIL_ALLOWLIST ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      return {
+        data: {
+          allowlist: rawAllowlist.map((email) => ({
+            email,
+            source: "ADMIN_EMAIL_ALLOWLIST",
+            role: "owner",
+          })),
+          matrix: [
+            { role: "owner", operate: "full", content: "full", people: "full + reveal", matching: "full", system: "full + team" },
+            { role: "admin", operate: "full", content: "full", people: "full + reveal", matching: "full", system: "config + audit" },
+            { role: "editor", operate: "read", content: "edit + publish", people: "none", matching: "read", system: "none" },
+            { role: "moderator", operate: "none", content: "read", people: "reports + moderation", matching: "none", system: "none" },
+            { role: "analyst", operate: "read", content: "read", people: "none", matching: "read", system: "audit read" },
+          ],
         },
         page: { next_cursor: null, has_more: false },
         meta: { request_id: req.id, generated_at: new Date().toISOString() },

@@ -45,7 +45,6 @@ export default function PanelTestPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-admin-role": "editor",
         },
         body: JSON.stringify({
           question_id: questionId.trim() || undefined,
