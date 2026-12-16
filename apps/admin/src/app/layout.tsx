@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { AdminShell } from "@/components/shell/AdminShell";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -36,7 +37,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${bricolage.variable} ${instrument.variable} ${jetbrains.variable}`}
     >
-      <body className="min-h-screen bg-bg text-tx font-sans antialiased">{children}</body>
+      <body className="min-h-screen bg-bg text-tx font-sans antialiased">
+        <AdminShell>{children}</AdminShell>
+      </body>
     </html>
   );
 }

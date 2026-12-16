@@ -6,12 +6,15 @@ import { CheckCircle2, AlertTriangle, XCircle, Info, Clock } from "lucide-react"
 export function Chip({
   children,
   className = "",
+  title,
 }: {
   children: React.ReactNode;
   className?: string;
+  title?: string;
 }) {
   return (
     <span
+      title={title}
       className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-chip border border-line bg-s2 text-tx2 text-xs font-medium ${className}`}
     >
       {children}

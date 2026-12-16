@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 export const ADMIN_ROLES = [
   "owner",
   "admin",
+  "editor",
   "approver",
   "question_writer",
   "moderator",
@@ -43,6 +44,7 @@ export const ROLE_PERMISSIONS: Record<AdminRole, ReadonlySet<AdminPermission>> =
     "trigger_incident",
     "view_metrics",
   ]),
+  editor: new Set(["write_questions", "view_metrics"]),
   approver: new Set(["approve_drops", "view_audit_log", "view_metrics"]),
   question_writer: new Set(["write_questions", "view_metrics"]),
   moderator: new Set(["moderate_reports", "view_audit_log", "view_metrics"]),
