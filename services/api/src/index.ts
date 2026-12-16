@@ -59,6 +59,17 @@ const start = async () => {
   if (process.env.RENDER_SERVICE_ID === "srv-dcfokd0473hc73dauo7g") {
     const { migratePairing } = await import("./db/pairing-migration.js");
     console.log("[Oddly] Pairing migrations 024-025", await migratePairing(prisma, "oddly_db"));
+    const { openScheduled, runCycle } = await import("./db/render-cycle.js");
+    await openScheduled();
+    const tick = async () => {
+      try {
+        await runCycle();
+      } catch (error) {
+        console.error("[Oddly] Drop cycle will retry", error);
+      }
+      if (!isShuttingDown) setTimeout(tick, 60000).unref();
+    };
+    void tick();
   }
   const server = await buildServer({
     isShuttingDown: () => isShuttingDown,

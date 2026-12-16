@@ -310,6 +310,9 @@ importers:
       '@oddly/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@oddly/worker':
+        specifier: workspace:*
+        version: link:../worker
       fastify:
         specifier: ^4.28.1
         version: 4.29.1

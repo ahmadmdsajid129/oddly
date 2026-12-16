@@ -1,6 +1,12 @@
 # Living Project Memory — Oddly v1
 
 Project: Oddly v1 | Last updated: 2026-12-16 | Owner: Founder + AI agent
+
+## 2026-12-16 production repair
+
+- Render deployed 541c119 from main. The guarded 024/025 migration ran on oddly_db. Vercel returned schemaReady and both lane Drops. One guest completed both sets of five, reloaded, and recovered the Everyday sixth answer. Prediction and mystery saved. No eligible Twin was available to test Keep or chat.
+- Render has no standalone Oddly worker. Its API now checks scheduled Drops at startup and every minute while awake, corrects legacy midnight closes, runs provisional refresh and catches up final batches for seven days. No new questions are generated. Free hosting can delay the 07:00 IST run. PostgreSQL showed expiry on 2027-01-13.
+- Local QA verified a pending Drop after midnight, closing at 07:00 IST, and one final match for two players after two runs. Existing admin-ops.ts type errors remain.
 Purpose of this file: Persistent institutional memory across coding sessions: system snapshot, real-time status, architectural decisions, defect logs, learnings, environment parameters, and next actions.
 
 ---

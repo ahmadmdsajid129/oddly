@@ -34,10 +34,7 @@ export const dropsRoutes: FastifyPluginAsyncZod = async (app) => {
     const todayIst = todayDropDate();
     const laneSlug = req.query?.lane || "everyday";
 
-    const cacheKey =
-      laneSlug === "everyday"
-        ? RedisKeys.cache.dropToday()
-        : RedisKeys.cache.laneDrop(laneSlug, todayIst);
+    const cacheKey = RedisKeys.cache.laneDrop(laneSlug, todayIst) + ":cycle7";
 
     const { data: drop, isStale } = await StampedeProtectedCache.readThroughWithMutex(
       cacheKey,

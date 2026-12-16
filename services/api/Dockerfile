@@ -5,6 +5,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/shared/package.json packages/shared/
 COPY services/api/package.json services/api/
+COPY services/worker/package.json services/worker/
 
 RUN pnpm install --frozen-lockfile --filter @oddly/api...
 
