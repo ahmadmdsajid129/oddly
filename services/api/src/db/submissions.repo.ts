@@ -40,7 +40,8 @@ export class SubmissionsRepository {
       if (dropDate) {
         return await prisma.submission.findUnique({
           where: {
-            drop_date_player_id: {
+            drop_date_drop_id_player_id: {
+              drop_id: dropId,
               drop_date: dropDate,
               player_id: playerId,
             },
@@ -74,6 +75,8 @@ export class SubmissionsRepository {
     player_id: string;
     request_id: string;
     answers: StoredAnswer[];
+    rhythm?: Record<string,number>;
+    is_bot_flagged?: boolean;
   }) {
     let dropDate = data.drop_date;
     let laneId = data.lane_id ?? undefined;
@@ -93,6 +96,8 @@ export class SubmissionsRepository {
         drop_date: dropDate,
         player_id: data.player_id,
         request_id: data.request_id,
+        rhythm: data.rhythm,
+        is_bot_flagged: data.is_bot_flagged,
         answers: data.answers as unknown as Prisma.InputJsonValue,
       },
       include: {
@@ -106,7 +111,7 @@ export class SubmissionsRepository {
    */
   static async listByDrop(dropId: string, limit = 2000) {
     return prisma.submission.findMany({
-      where: { drop_id: dropId },
+      where: { drop_id: dropId, is_bot_flagged:false },
       orderBy: { submitted_at: "desc" },
       take: limit,
       select: {

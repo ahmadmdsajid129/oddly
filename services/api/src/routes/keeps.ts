@@ -129,7 +129,7 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       // Invariant: Final batch lock check (cannot keep provisional twin)
-      if (match.is_provisional) {
+      if (match.is_provisional || !match.is_mutual) {
         return reply.status(400).send({
           ok: false,
           error: "DROP_NOT_LOCKED",
@@ -166,7 +166,7 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       // Invariant: Single Keep per drop
-      const alreadySent = await KeepsRepository.hasSentKeepForDrop(match.drop_date, player.id);
+      const alreadySent = await KeepsRepository.hasSentKeepForDrop(match.drop_date, player.id,match.lane_id);
       if (alreadySent) {
         return reply.status(409).send({
           ok: false,
@@ -215,7 +215,7 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
       // Check if target already sent a keep to this player for today (instant mutual match!)
       const reverseKeep = await prisma.twinKeep.findFirst({
         where: {
-          drop_date: match.drop_date,
+          drop_date: match.drop_date, lane_id: match.lane_id,
           from_player_id: targetPlayerId,
           to_player_id: player.id,
           status: "pending",
@@ -237,7 +237,7 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       // Create new pending Keep
       const keep = await KeepsRepository.createKeep({
-        dropDate: match.drop_date,
+        dropDate: match.drop_date, laneId:match.lane_id,
         fromPlayerId: player.id,
         toPlayerId: targetPlayerId,
         similaritySnapshot: match.similarity_score,
@@ -480,7 +480,7 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
         await KeepsRepository.respondToKeep(keep.id, keep.drop_date, player.id, "accept");
         const originMatch = await prisma.match.findFirst({
           where: {
-            drop_date: keep.drop_date,
+            drop_date: keep.drop_date, lane_id:keep.lane_id,
             OR: [
               { player_a_id: keep.from_player_id, player_b_id: player.id },
               { player_a_id: player.id, player_b_id: keep.from_player_id },

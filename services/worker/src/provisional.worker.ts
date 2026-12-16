@@ -66,7 +66,7 @@ export class ProvisionalRefreshWorker {
       },
     });
 
-    if (!drop || drop.status !== "live") {
+    if (!drop || drop.pairing_locked_at || drop.status !== "live") {
       return { evaluatedCount: 0, upgradesFound: 0, notificationsEnqueued: 0, skippedQuietHours: 0 };
     }
 
@@ -122,7 +122,7 @@ export class ProvisionalRefreshWorker {
       const existingMatch = await prisma.match.findFirst({
         where: {
           drop_date: dropDate,
-          OR: [{ player_a_id: target.player_id }, { player_b_id: target.player_id }],
+          player_a_id:target.player_id, drop_id:dropId, is_provisional:true,
         },
       });
 
@@ -171,7 +171,7 @@ export class ProvisionalRefreshWorker {
                 player_b_id: newPartnerId,
                 submission_b_id: bestCandidateResult.submission_b_id,
                 similarity_score: newScore,
-                is_provisional: true,
+                is_provisional: true, is_mutual:false,
                 matched_at: now,
               },
             });
@@ -186,7 +186,7 @@ export class ProvisionalRefreshWorker {
                 submission_a_id: target.submission_id,
                 submission_b_id: bestCandidateResult.submission_b_id,
                 similarity_score: newScore,
-                is_provisional: true,
+                is_provisional: true, is_mutual:false,
                 matched_at: now,
               },
             });

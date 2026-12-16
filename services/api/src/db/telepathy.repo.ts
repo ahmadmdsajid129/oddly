@@ -135,7 +135,8 @@ export class TelepathyRepository {
     const [callerSub, partnerSub] = await Promise.all([
       prisma.submission.findUnique({
         where: {
-          drop_date_player_id: {
+          drop_date_drop_id_player_id: {
+            drop_id: drop.id,
             drop_date: dropDateObj,
             player_id: playerId,
           },
@@ -143,7 +144,8 @@ export class TelepathyRepository {
       }),
       prisma.submission.findUnique({
         where: {
-          drop_date_player_id: {
+          drop_date_drop_id_player_id: {
+            drop_id: drop.id,
             drop_date: dropDateObj,
             player_id: partnerId,
           },
@@ -351,7 +353,8 @@ export class TelepathyRepository {
     const [callerSub, partnerSub] = await Promise.all([
       prisma.submission.findUnique({
         where: {
-          drop_date_player_id: {
+          drop_date_drop_id_player_id: {
+            drop_id: drop.id,
             drop_date: dropDateObj,
             player_id: playerId,
           },
@@ -359,7 +362,8 @@ export class TelepathyRepository {
       }),
       prisma.submission.findUnique({
         where: {
-          drop_date_player_id: {
+          drop_date_drop_id_player_id: {
+            drop_id: drop.id,
             drop_date: dropDateObj,
             player_id: partnerId,
           },

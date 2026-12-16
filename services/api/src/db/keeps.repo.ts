@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto";
 import type { KeepStatus } from "@oddly/shared";
 
 export interface CreateKeepInput {
+  laneId?: string | null;
   dropDate: Date;
   fromPlayerId: string;
   toPlayerId: string;
@@ -35,11 +36,11 @@ export class KeepsRepository {
   /**
    * Check if a player already sent a Keep for this drop_date.
    */
-  static async hasSentKeepForDrop(dropDate: Date, fromPlayerId: string): Promise<boolean> {
+  static async hasSentKeepForDrop(dropDate: Date, fromPlayerId: string, laneId?: string | null): Promise<boolean> {
     const existing = await prisma.twinKeep.findFirst({
       where: {
         drop_date: dropDate,
-        from_player_id: fromPlayerId,
+        from_player_id: fromPlayerId, lane_id:laneId,
       },
     });
     return !!existing;
@@ -105,7 +106,7 @@ export class KeepsRepository {
     return prisma.twinKeep.create({
       data: {
         id: randomUUID(),
-        drop_date: data.dropDate,
+        drop_date: data.dropDate, lane_id:data.laneId,
         from_player_id: data.fromPlayerId,
         to_player_id: data.toPlayerId,
         similarity_snapshot: data.similaritySnapshot,

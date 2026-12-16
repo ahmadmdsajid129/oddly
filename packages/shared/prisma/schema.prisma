@@ -95,6 +95,7 @@ model Player {
   age_confirmed_at DateTime?
   is_synthetic    Boolean?  @default(false)
 
+  activities DiscoveryPlay[]
   submissions      Submission[]
   streakLogs       StreakLog[]
   pushSubscriptions PushSubscription[]
@@ -140,6 +141,7 @@ model Drop {
   status                DropStatus @default(pending)
   telepathy_question_id String?
   telepathy_question    Question?  @relation("DropTelepathyQuestion", fields: [telepathy_question_id], references: [id])
+  pairing_locked_at DateTime?
   theme_key             String?    @db.VarChar(50)
   lane_id               String?
   lane                  Lane?      @relation(fields: [lane_id], references: [id])
@@ -229,6 +231,7 @@ model Submission {
   request_id   String   @db.VarChar(64) // client-generated idempotency key
   answers      Json     // array of {question_id, value} — matches AnswerPayload[]
   submitted_at DateTime @default(now())
+  rhythm Json?
   is_bot_flagged Boolean @default(false)
   is_synthetic Boolean? @default(false)
 
@@ -238,7 +241,7 @@ model Submission {
 
   @@id([id, drop_date])
   @@unique([drop_date, request_id])
-  @@unique([drop_date, player_id])
+  @@unique([drop_date, drop_id, player_id])
   @@index([drop_date])
   @@index([drop_id])
   @@index([player_id])
@@ -317,7 +320,7 @@ model Match {
   finalized_at        DateTime?
 
   @@id([id, drop_date])
-  @@unique([drop_date, player_a_id])
+  @@unique([drop_date, drop_id, player_a_id])
   // Partial unique index matches_drop_player_b_final_uniq enforced in migration 021 (WHERE is_provisional = false)
   @@index([drop_date])
   @@index([drop_id])
@@ -585,7 +588,7 @@ model TwinKeep {
   decided_at          DateTime?
 
   @@id([id, drop_date])
-  @@unique([drop_date, from_player_id])
+  @@unique([drop_date, lane_id, from_player_id])
   @@index([drop_date])
   @@index([to_player_id, status])
   @@index([from_player_id, drop_date])
@@ -1634,3 +1637,15 @@ model BonusPoolQuestion {
 
 
 
+
+model DiscoveryPlay {
+  player_id String
+  player Player @relation(fields:[player_id], references:[id], onDelete:Cascade)
+  scope String
+  kind String
+  choice Int
+  created_at DateTime @default(now())
+  @@id([player_id, scope, kind])
+  @@index([scope, kind])
+  @@map("discovery_plays")
+}

@@ -48,7 +48,7 @@ export class MatchesRepository {
         submission_b_id: data.submission_b_id,
         similarity_score: data.similarity_score,
         tie_group_size: data.tie_group_size ?? 1,
-        is_mutual: data.is_mutual ?? true,
+        is_mutual: data.is_mutual ?? (data.is_provisional === false),
         tie_break_reason: data.tie_break_reason ?? "similarity",
         history_days: data.history_days ?? 0,
         is_provisional: data.is_provisional ?? true,
@@ -68,7 +68,7 @@ export class MatchesRepository {
       return await prisma.match.findFirst({
         where: {
           drop_id: dropId,
-          OR: [{ player_a_id: playerId }, { player_b_id: playerId }],
+          OR: [{ player_a_id: playerId }, { player_b_id: playerId, is_mutual:true, is_provisional:false }],
         },
         orderBy: [
           { is_provisional: "asc" }, // Locked matches take precedence over provisional
