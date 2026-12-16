@@ -109,6 +109,7 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
         : null;
 
       let matchedPicks=0;
+      let pickMatches: {question_number:number;label:string;matched:boolean}[] = [];
       let whyYouTwo: Array<{ question_id: string; value: unknown; rarity_percent: number }> = [];
       if (match && twinId) {
         const twinSubId = match.player_a_id === playerId ? match.submission_b_id : match.submission_a_id;
@@ -124,6 +125,8 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
             }
             const shared=extractWhyYouTwo(submission.answers as any,twinSub.answers as any,frequencies);
             matchedPicks=shared.length;
+            const ordered=await prisma.question.findMany({where:{drop_id:submission.drop_id},orderBy:{position:"asc"},select:{id:true,position:true}});
+            pickMatches=ordered.map(q=>({question_number:q.position,label:"Question "+q.position,matched:shared.some(a=>a.question_id===q.id)}));
             whyYouTwo=shared.filter(a=>frequencies.get(a.question_id)?.has(Array.isArray(a.value)?a.value.join(","):String(a.value)));
           }
         }
@@ -160,6 +163,7 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
               twin_token: hashTwinId(twinId, req.params.dropId),
               similarity_score: match.similarity_score,
               matched_picks: matchedPicks,
+              pick_matches: pickMatches,
               total_picks: 5,
               twin_region: twinRegion,
               twin_age_band: twinAgeBand,
@@ -227,6 +231,7 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
         : null;
 
       let matchedPicks=0;
+      let pickMatches: {question_number:number;label:string;matched:boolean}[] = [];
       let whyYouTwo: Array<{ question_id: string; value: unknown; rarity_percent: number }> = [];
       if (match && twinId) {
         const twinSubId = match.player_a_id === submission.player_id ? match.submission_b_id : match.submission_a_id;
@@ -242,6 +247,8 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
             }
             const shared=extractWhyYouTwo(submission.answers as any,twinSub.answers as any,frequencies);
             matchedPicks=shared.length;
+            const ordered=await prisma.question.findMany({where:{drop_id:submission.drop_id},orderBy:{position:"asc"},select:{id:true,position:true}});
+            pickMatches=ordered.map(q=>({question_number:q.position,label:"Question "+q.position,matched:shared.some(a=>a.question_id===q.id)}));
             whyYouTwo=shared.filter(a=>frequencies.get(a.question_id)?.has(Array.isArray(a.value)?a.value.join(","):String(a.value)));
           }
         }
@@ -278,6 +285,7 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
               twin_token: hashTwinId(twinId, submission.drop_id),
               similarity_score: match.similarity_score,
               matched_picks: matchedPicks,
+              pick_matches: pickMatches,
               total_picks: 5,
               twin_region: twinRegion,
               twin_age_band: twinAgeBand,

@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { APPROVED_EXPRESSIONS } from "./components/orbit/ExpressionTray";
+import { APPROVED_EXPRESSIONS, CHAT_STICKERS } from "./components/orbit/ExpressionTray";
 import { ORBIT_MILESTONES } from "./components/orbit/StagedUnlocks";
 import type { IncomingKeepItem, OrbitListItem, GlobeArc, UserOrbitLine } from "@oddly/api-client";
 
@@ -55,9 +55,13 @@ describe("Phase 10B: Orbit & Globe UI (Stage F2)", () => {
   });
 
   describe("P10B.04: Expression Tray (The Wave)", () => {
-    it("contains exactly 6 approved curated database stickers", () => {
-      expect(APPROVED_EXPRESSIONS.length).toBe(6);
-      const keys = APPROVED_EXPRESSIONS.map((e) => e.key);
+    it("uses the daily Wave API vocabulary", () => {
+      expect(APPROVED_EXPRESSIONS.map(e => e.key)).toEqual([
+        "wave_hand", "sparkle", "nod", "coffee", "high_five", "eyes",
+      ]);
+    });
+    it("keeps all six chat stickers separate from daily Waves", () => {
+      const keys = CHAT_STICKERS.map((e) => e.key);
       expect(keys).toEqual([
         "wave",
         "sparkles",
@@ -67,7 +71,7 @@ describe("Phase 10B: Orbit & Globe UI (Stage F2)", () => {
         "thinking",
       ]);
 
-      const emojis = APPROVED_EXPRESSIONS.map((e) => e.emoji);
+      const emojis = CHAT_STICKERS.map((e) => e.emoji);
       expect(emojis).toContain("👋");
       expect(emojis).toContain("✨");
       expect(emojis).toContain("💜");

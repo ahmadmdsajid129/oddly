@@ -648,7 +648,9 @@ function HomePageInner() {
   if(step==="reveal"&&submissionResult?.waiting){
     return <main className="max-w-xl mx-auto p-5 space-y-6">
       <h1 className="font-display font-bold text-3xl">Your five are in.</h1>
-      <p>No eligible match yet. Try a prediction while you wait.</p>
+      <p>{dropData?.closes_at && Date.parse(dropData.closes_at) < Date.now()
+        ? "This Drop ended without an eligible Twin. Try another lane or come back for the next five."
+        : "No eligible match yet. We’ll keep checking while the Drop is open. Try a prediction or another lane."}</p>
       {dropData?.id&&<Discovery key={dropData.id} id={dropData.id} onRefresh={pollMatchNow}/>}
       <Button onClick={()=>setStep("lane_picker")}>Explore another lane</Button>
     </main>;
@@ -748,10 +750,14 @@ function HomePageInner() {
         rightRail={<HomeNxCards />}
         className="flex-1"
       >
-        <label className="flex min-h-[44px] items-center gap-3 text-sm text-ink py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div><p className="text-violet text-xs font-display font-bold uppercase tracking-wider">Daily Drop · 7 AM IST</p>
+          <h1 className="font-display text-3xl font-extrabold">Five picks. Who thinks like you?</h1></div>
+        <label className="flex max-w-sm min-h-[44px] items-center gap-3 text-sm text-ink p-3 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker-flat">
           <input type="checkbox" className="size-5 accent-violet" checked={useRhythm} onChange={e=>setUseRhythm(e.target.checked)}/>
-          <span><strong>Use my answer rhythm for ties</strong><br/>Optional for this visit. Save time per question with my answers until pairing. Speed earns no points.</span>
+          <span><strong>Use my answer rhythm for ties</strong><br/>Optional this visit. Times clear after pairing. Speed earns no points.</span>
         </label>
+        </div>
         <LanePicker
           selectedSlug={currentLane.slug}
           lastPlayedLaneSlug={lastPlayedLaneSlug}

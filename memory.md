@@ -2,6 +2,12 @@
 
 Project: Oddly v1 | Last updated: 2026-12-16 | Owner: Founder + AI agent
 
+## 2026-12-16 Test Playground and reveal
+
+- Mission Control /qa creates a private 24-hour Redis run for up to 20 invited Google accounts. The admin proxy and API require the configured admin connection. Player links use /qa/[id]. Admin can monitor, add testers, simulate a block, lock submitted players, advance the private day or reset. The daily Drop, real blocks and notifications remain independent.
+- QA reuses QuestionScreen, ReviewScreen, lane scoring, the worker assignment function, trial scoring and chat confirmation logic. Keep and chat state are sandboxed, so this does not exercise every public persistence route. Local signed test accounts passed the new integration test including block, chat and capsule. A live two-account trial still requires two separate signed-in Google accounts.
+- Reveal places next actions alongside the card on wide screens, with a jump button on small screens. Per-question matches now use stored question positions. The result no longer guesses which picks matched from the total.
+
 ## 2026-12-16 type-check cleanup
 
 - The original 31 API and worker errors are resolved. Presence and numbers were already clean on main. Fixed the remaining 22 admin API errors and one worker error. Full tsc --noEmit passed in services/api, services/worker, packages/shared and apps/web.

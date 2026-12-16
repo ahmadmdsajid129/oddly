@@ -25,7 +25,7 @@ import {
   calculateSyncScore,
 } from "@oddly/shared";
 
-async function getUnlockThresholds() {
+export async function getUnlockThresholds() {
   const keys = [
     "unlock.door1_pass_mark",
     "unlock.door1_floor",

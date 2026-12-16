@@ -1,0 +1,583 @@
+import { createHash, randomUUID } from "node:crypto";
+import { z } from "zod";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import type { FastifyRequest } from "fastify";
+import {
+  AnswerPayloadSchema,
+  DEFAULT_TRIAL_PROMPTS,
+  getRedisClient,
+  laneScoring,
+  scoreDuoTrial,
+  transitionChatConfirm,
+  todayDropDate,
+  type StoredAnswer,
+  type Prisma,
+} from "@oddly/shared";
+import { prisma } from "../db/client.js";
+import { getAuthAccount } from "../auth/tokens.js";
+import { getUnlockThresholds } from "./orbits.js";
+import { APPROVED_STICKER_KEYS } from "./nx.js";
+import { correctedSync, puzzles, sixth } from "./discovery.js";
+
+const ttl = 86400;
+const digest = (s: string) => createHash("sha256").update(s.trim().toLowerCase()).digest("hex");
+const email = z.string().trim().email().transform(digest);
+const id = z.string().uuid();
+const create = z.object({
+  lane: z.string().min(1),
+  emails: z.array(email).min(1).max(20),
+  questions: z.array(id).length(5),
+});
+const admin = z.object({
+  action: z.enum(["lock", "advance", "reset", "invite", "block", "unblock"]),
+  days: z.number().int().min(1).max(30).optional(),
+  email: email.optional(),
+  pair: z.tuple([z.number().int(), z.number().int()]).optional(),
+});
+const play = z.object({
+  action: z.enum([
+    "join",
+    "submit",
+    "keep",
+    "trial",
+    "confirm",
+    "chat",
+    "sixth",
+    "capsule",
+    "garden",
+    "guess",
+  ]),
+  day: z.number().int(),
+  answers: z.array(AnswerPayloadSchema).length(5).optional(),
+  choices: z.array(z.number().int().min(0).max(1)).length(8).optional(),
+  sticker: z.string().optional(),
+  choice: z.number().int().min(0).max(5).optional(),
+});
+type Person = { hash: string; player?: string; account?: string; did?: string; region?: string };
+type Round = {
+  day: number;
+  locked: boolean;
+  answers: Record<string, StoredAnswer[]>;
+  pairs: Pair[];
+  sixth: Record<string, number>;
+};
+type Pair = { a: number; b: number; score: number; mutual: boolean; reason: string };
+type Bond = {
+  unlocked?: boolean;
+  keeps: number[];
+  trial: Record<string, number[]>;
+  passed?: boolean;
+  attempts: number;
+  state: string;
+  consent: string | null;
+  chat: { from: number; key: string }[];
+  garden: Record<string, number>;
+  capsules: Record<string, number>;
+  guesses: Record<string, number>;
+};
+type Room = {
+  id: string;
+  lane: string;
+  expires: number;
+  members: Person[];
+  questions: { id: string; type: string; format: string; payload: Prisma.JsonValue }[];
+  rounds: Round[];
+  bonds: Record<string, Bond>;
+  blocks: string[];
+};
+const newRound = (day: number): Round => ({
+  day,
+  locked: false,
+  answers: {},
+  pairs: [],
+  sixth: {},
+});
+const current = (r: Room) => r.rounds[r.rounds.length - 1]!;
+const key = (a: number, b: number) => [a, b].sort((x, y) => x - y).join("-");
+const latest = (r: Room, i: number) =>
+  current(r).pairs.find((p) => p.a === i || (p.mutual && p.b === i));
+const slot = (i: number) => "Player " + (i + 1);
+const storage = (s: string) => "oddly:private-qa:v1:" + s;
+function owner(req: FastifyRequest) {
+  return (
+    !!process.env.ADMIN_OPS_SECRET &&
+    req.headers["x-admin-secret"] === process.env.ADMIN_OPS_SECRET &&
+    ["owner", "admin"].includes(String(req.headers["x-admin-role"])) &&
+    !!req.headers["x-admin-id"]
+  );
+}
+function monitor(r: Room) {
+  const round = current(r);
+  return {
+    id: r.id,
+    day: round.day,
+    lane: r.lane,
+    expires: r.expires,
+    locked: round.locked,
+    blocks: r.blocks,
+    members: r.members.map((m, i) => ({
+      label: slot(i),
+      joined: !!m.player,
+      submitted: !!round.answers[i],
+    })),
+    pairs: round.pairs.map((p) => ({
+      ...p,
+      keeps: r.bonds[key(p.a, p.b)]?.keeps.length ?? 0,
+      chat: r.bonds[key(p.a, p.b)]?.state ?? "closed",
+    })),
+  };
+}
+async function exclusions(r: Room) {
+  const ids = r.members.flatMap((m) => (m.player ? [m.player] : []));
+  const blocks = await prisma.block.findMany({
+    where: { blocker_id: { in: ids }, blocked_id: { in: ids } },
+    select: { blocker_id: true, blocked_id: true },
+  });
+  const index = (s: string) => r.members.findIndex((m) => m.player === s);
+  return new Set([
+    ...r.blocks,
+    ...blocks.map((b) => key(index(b.blocker_id), index(b.blocked_id))),
+  ]);
+}
+async function match(r: Room, blocked: Set<string>) {
+  const round = current(r);
+  const rows = r.members.flatMap((m, i) =>
+    m.player && round.answers[i]
+      ? [
+          {
+            id: String(i),
+            player_id: String(i),
+            answers: round.answers[i]!,
+            rhythm: null,
+            player: { account_id: m.account!, did: m.did!, region: m.region! },
+          },
+        ]
+      : []
+  );
+  const formats = new Map(r.questions.map((q) => [q.id, q.format]));
+  const scoring = laneScoring(rows, formats);
+  const history = new Map<string, Map<string, Map<string, string>>>();
+  const recent = new Set<string>(),
+    excluded = new Set<string>();
+  const pairKey = (a: number, b: number) => JSON.stringify([String(a), String(b)].sort());
+  for (const prev of r.rounds.slice(0, -1).filter((d) => round.day - d.day <= 28)) {
+    for (const [i, answers] of Object.entries(prev.answers)) {
+      if (!history.has(i)) history.set(i, new Map());
+      history
+        .get(i)!
+        .set(
+          String(prev.day),
+          new Map(answers.map((a) => [a.question_id, JSON.stringify(a.value)]))
+        );
+    }
+    for (const p of prev.pairs) if (p.mutual) recent.add(pairKey(p.a, p.b));
+  }
+  for (const entry of blocked) {
+    const [a, b] = entry.split("-").map(Number);
+    excluded.add(pairKey(a!, b!));
+  }
+  const path = "@oddly/worker/src/final-pairs.ts";
+  const worker = await import(/* @vite-ignore */ path);
+  // tsx on Render wraps this CommonJS workspace in a default export.
+  const assignPairs = worker.assignPairs ?? worker.default.assignPairs;
+  const records: Prisma.MatchCreateManyInput[] = assignPairs(
+    { id: r.id + "-" + round.day, lane_id: r.lane, drop_date: new Date(round.day * 86400000) },
+    rows,
+    formats,
+    new Map(rows.map((s) => [s.id, scoring.weights(s.answers)])),
+    history,
+    recent,
+    excluded
+  );
+  round.pairs = records.map((p) => ({
+    a: Number(p.player_a_id),
+    b: Number(p.player_b_id),
+    mutual: !!p.is_mutual,
+    score: Number(p.similarity_score),
+    reason: p.tie_break_reason ?? "similarity",
+  }));
+}
+async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<typeof play>) {
+  const d = current(r),
+    day = d.day;
+  if (cmd && cmd.day !== day) return null;
+  if (cmd?.action === "submit") {
+    if (d.locked || d.answers[i] || !cmd.answers) return null;
+    const list = cmd.answers;
+    if (
+      !r.questions.every((q) =>
+        list.some(
+          (a) =>
+            a.question_id === q.id &&
+            !a.type.startsWith("say") &&
+            (a.type === q.type || a.type === q.format)
+        )
+      )
+    )
+      return null;
+    d.answers[i] = list.map(({ question_id, value }) => ({ question_id, value }));
+    await match(r, blocked);
+  }
+  const p = latest(r, i),
+    other = p ? (p.a === i ? p.b : p.a) : -1;
+  const k = key(i, other),
+    visible = p && !blocked.has(k),
+    mutual = !!(visible && p.mutual && d.locked);
+  const result = visible
+    ? { partner: slot(other), score: p.score, mutual, reason: p.reason }
+    : null;
+  if (cmd?.action === "sixth" && d.answers[i] && cmd.choice !== undefined && cmd.choice < 2)
+    d.sixth[i] ??= cmd.choice;
+  const meetings = r.rounds.filter(
+    (x) => x.locked && x.pairs.some((m) => m.mutual && (m.a === i || m.b === i))
+  );
+  const repeats = mutual
+    ? meetings.filter((x) => x.day !== day && x.pairs.some((m) => m.mutual && key(m.a, m.b) === k))
+        .length
+    : 0;
+  const stamps = [
+    meetings.length ? "First pair" : "",
+    meetings.some((x) => x.pairs.some((m) => m.mutual && (m.a === i || m.b === i) && m.score === 1))
+      ? "Perfect match"
+      : "",
+    repeats ? "Reunion" : "",
+  ].filter(Boolean);
+  const base = {
+    id: r.id,
+    lane: r.lane,
+    day,
+    me: slot(i),
+    submitted: !!d.answers[i],
+    locked: d.locked,
+    result,
+    questions: r.questions,
+    stamps,
+    repeats,
+    sixth: sixth[day % sixth.length],
+    sixthChoice: d.sixth[i],
+    same:
+      mutual && d.sixth[i] != null && d.sixth[other] != null ? d.sixth[i] === d.sixth[other] : null,
+    wrapped: [7, 30].map((days) => ({
+      days,
+      plays: r.rounds.filter((x) => day - x.day < days && x.answers[i]).length,
+      pairs: r.rounds.filter(
+        (x) =>
+          day - x.day < days &&
+          x.locked &&
+          x.pairs.some((m) => m.mutual && (m.a === i || m.b === i))
+      ).length,
+    })),
+  };
+  if (!mutual) return cmd && !["join", "submit", "sixth"].includes(cmd.action) ? null : base;
+  const b: Bond = (r.bonds[k] ??= {
+    keeps: [],
+    trial: {},
+    attempts: 0,
+    state: "closed",
+    consent: null,
+    chat: [],
+    garden: {},
+    capsules: {},
+    guesses: {},
+  });
+  if (cmd?.action === "keep" && !b.keeps.includes(i)) b.keeps.push(i);
+  const kept = { ...base, kept: b.keeps.includes(i), orbit: b.keeps.length === 2 };
+  if (!kept.orbit) return cmd && !["join", "keep", "sixth"].includes(cmd.action) ? null : kept;
+  const limits = await getUnlockThresholds();
+  const mark = Math.max(limits.door1Floor, limits.door1PassMark - b.attempts);
+  if (cmd?.action === "trial") {
+    if (b.passed || b.trial[i] || !cmd.choices) return null;
+    b.trial[i] = cmd.choices;
+    if (b.trial[other]) {
+      const picks = (n: number) =>
+        DEFAULT_TRIAL_PROMPTS.map((q, j) => ({
+          prompt_id: q.id,
+          choice: b.trial[n]![j] ? q.option_b : q.option_a,
+        }));
+      b.passed = scoreDuoTrial(picks(i), picks(other), mark).passed;
+      if (!b.passed) {
+        b.attempts++;
+        b.trial = {};
+      }
+    }
+  }
+  let streak = 0;
+  for (const prev of [...r.rounds].reverse()) {
+    if (prev.day !== day - streak || !prev.pairs.some((x) => x.mutual && key(x.a, x.b) === k))
+      break;
+    streak++;
+  }
+  const puzzle = puzzles[day % puzzles.length]!;
+  const tag = day + ":" + i;
+  if (cmd?.action === "garden" && cmd.choice != null && cmd.choice < puzzle.length - 3)
+    b.garden[tag] ??= cmd.choice;
+  if (cmd?.action === "capsule" && cmd.choice != null && cmd.choice < 2)
+    b.capsules[tag] ??= cmd.choice;
+  if (cmd?.action === "guess" && cmd.choice != null && cmd.choice < 2)
+    b.guesses[tag] ??= cmd.choice;
+  const hits = r.rounds.filter((x) => b.guesses[x.day + ":" + i] != null && x.sixth[other] != null);
+  const correct = hits.filter((x) => b.guesses[x.day + ":" + i] === x.sixth[other]).length;
+  const percent = correctedSync(correct, hits.length / 2, hits.length);
+  const sync = percent === null ? null : percent / 100;
+  if (
+    b.passed ||
+    streak >= limits.door2Days ||
+    (hits.length >= limits.door3Rounds && sync !== null && sync >= limits.door3SyncMin)
+  )
+    b.unlocked = true;
+  if (cmd?.action === "confirm") {
+    const next = transitionChatConfirm({
+      currentChatState: b.state,
+      callerPlayerId: String(i),
+      consentPlayerId: b.consent,
+      unlockState: b.unlocked ? "unlocked" : "locked",
+    });
+    if (!next.ok) return null;
+    b.state = next.nextChatState;
+    b.consent = next.consentPlayerId;
+  }
+  if (cmd?.action === "chat") {
+    if (b.state !== "chat_ready" || !cmd.sticker || !APPROVED_STICKER_KEYS.has(cmd.sticker))
+      return null;
+    b.chat.push({ from: i, key: cmd.sticker });
+    b.chat = b.chat.slice(-100);
+  }
+  return {
+    ...kept,
+    streak,
+    sync,
+    rounds: hits.length,
+    unlocked: !!b.unlocked,
+    trial: DEFAULT_TRIAL_PROMPTS,
+    answered: !!b.trial[i],
+    attempts: b.attempts,
+    mark,
+    confirmed: b.consent === String(i),
+    ready: b.state === "chat_ready",
+    messages: b.chat.map((m) => ({ from: slot(m.from), key: m.key })),
+    puzzle,
+    played: b.garden[tag] != null,
+    guessed: b.guesses[tag] != null,
+    flowers: r.rounds.filter(
+      (x) => b.garden[x.day + ":" + i] != null && b.garden[x.day + ":" + other] != null
+    ).length,
+    sealed: b.capsules[tag] != null,
+    capsules: Object.entries(b.capsules)
+      .filter(([t]) => Number(t.split(":")[0]) + 7 <= day)
+      .map(([t, v]) => ({ from: slot(Number(t.split(":")[1])), choice: v })),
+  };
+}
+// Redis contains exclusively private state. An optimistic compare and swap keeps
+// simultaneous submissions, confirmations and resets from overwriting each other.
+async function change<T>(roomId: string, mutate: (room: Room) => Promise<T | null>, write = true) {
+  const redis = getRedisClient("cache"),
+    name = storage(roomId);
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const raw = await redis.get(name);
+    if (!raw) return null;
+    const room: Room = JSON.parse(raw);
+    if (room.expires <= Date.now()) return null;
+    const result = await mutate(room);
+    const updated = JSON.stringify(room);
+    if (!result || !write || raw === updated) return result;
+    if (
+      await redis.eval(
+        "if redis.call('get',KEYS[1])==ARGV[1] then redis.call('set',KEYS[1],ARGV[2],'KEEPTTL');return 1 end return 0",
+        1,
+        name,
+        raw,
+        updated
+      )
+    )
+      return result;
+  }
+  throw new Error("Private run busy. Retry.");
+}
+
+export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.addHook("onRequest", async (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    if (req.routeOptions.url !== "/v1/qa/:id" && !owner(req))
+      return reply
+        .code(403)
+        .send({ message: "Owner or admin access required. Check the private admin connection." });
+    if (req.method === "POST" && !req.headers["content-type"]?.startsWith("application/json"))
+      return reply.code(415).send();
+  });
+  app.get("/v1/admin/qa", async () => {
+    const drops = await prisma.drop.findMany({
+      where: {
+        drop_date: { lte: new Date(todayDropDate()) },
+        status: { in: ["live", "closed"] },
+        lane: { status: "open" },
+      },
+      orderBy: { drop_date: "desc" },
+      take: 30,
+      select: {
+        lane: { select: { slug: true } },
+        questions: {
+          orderBy: { position: "asc" },
+          select: { id: true, payload: true, format: true },
+        },
+      },
+    });
+    return {
+      questions: drops.flatMap((d) =>
+        d.questions
+          .filter((q) => !q.format.startsWith("say"))
+          .map((q) => ({
+            id: q.id,
+            lane: d.lane!.slug,
+            prompt: (q.payload as { prompt?: string })?.prompt ?? q.format,
+          }))
+      ),
+    };
+  });
+  app.post<{ Body: z.infer<typeof create> }>(
+    "/v1/admin/qa",
+    { schema: { body: create } },
+    async (req, reply) => {
+      const { lane, emails, questions } = req.body;
+      const selected = await prisma.question.findMany({
+        where: {
+          id: { in: questions },
+          drop: {
+            lane: { slug: lane, status: "open" },
+            drop_date: { lte: new Date(todayDropDate()) },
+            status: { in: ["live", "closed"] },
+          },
+        },
+        select: { id: true, type: true, format: true, payload: true, render_variant: true },
+      });
+      if (
+        selected.length !== 5 ||
+        selected.some((q) => q.format.startsWith("say")) ||
+        new Set(emails).size !== emails.length
+      )
+        return reply
+          .code(400)
+          .send({ message: "Select five published questions in one lane and unique addresses." });
+      const r: Room = {
+        id: randomUUID(),
+        expires: Date.now() + ttl * 1000,
+        lane,
+        members: emails.map((hash) => ({ hash })),
+        questions: questions.map((q) => selected.find((s) => s.id === q)!),
+        rounds: [newRound(1)],
+        bonds: {},
+        blocks: [],
+      };
+      await getRedisClient("cache").set(storage(r.id), JSON.stringify(r), "EX", ttl);
+      return monitor(r);
+    }
+  );
+  const params = z.object({ id });
+  app.get<{ Params: z.infer<typeof params> }>(
+    "/v1/admin/qa/:id",
+    { schema: { params } },
+    async (req, reply) => {
+      const result = await change(req.params.id, async (r) => monitor(r), false);
+      return result ?? reply.code(404).send({ message: "Run expired or reset." });
+    }
+  );
+  app.post<{ Params: z.infer<typeof params>; Body: z.infer<typeof admin> }>(
+    "/v1/admin/qa/:id",
+    { schema: { params, body: admin } },
+    async (req, reply) => {
+      const cmd = req.body;
+      if (cmd.action === "reset") {
+        await getRedisClient("cache").del(storage(req.params.id));
+        return { reset: true };
+      }
+      const result = await change(req.params.id, async (r) => {
+        const d = current(r);
+        if (cmd.action === "lock") {
+          if (!d.locked) {
+            if (Object.keys(d.answers).length < 2) return null;
+            await match(r, await exclusions(r));
+            d.locked = true;
+          }
+        } else if (cmd.action === "advance") {
+          if (!d.locked || r.rounds.length >= 60) return null;
+          r.rounds.push(newRound(d.day + (cmd.days ?? 1)));
+        } else if (cmd.action === "invite") {
+          const hash = cmd.email;
+          if (!hash || r.members.length >= 20 || r.members.some((m) => m.hash === hash))
+            return null;
+          r.members.push({ hash });
+        } else {
+          const [a, b] = cmd.pair ?? [-1, -1];
+          if (a === b || !r.members[a] || !r.members[b]) return null;
+          r.blocks = r.blocks.filter((s) => s !== key(a, b));
+          if (cmd.action === "block") r.blocks.push(key(a, b));
+          if (!d.locked) await match(r, await exclusions(r));
+        }
+        return monitor(r);
+      });
+      return (
+        result ??
+        reply
+          .code(409)
+          .send({
+            message:
+              "Check the run, invitations and current day. Two submissions are needed before locking.",
+          })
+      );
+    }
+  );
+  app.post<{ Params: z.infer<typeof params>; Body: z.infer<typeof play> }>(
+    "/v1/qa/:id",
+    { schema: { params, body: play } },
+    async (req, reply) => {
+      if (process.env.NODE_ENV === "production" && !process.env.JWT_ACCESS_SECRET)
+        return reply.code(503).send({ message: "QA requires configured account sign-in." });
+      const auth = await getAuthAccount(req);
+      if (!auth)
+        return reply.code(401).send({ message: "Sign in to your invited Google account." });
+      const player = await prisma.player.findFirst({
+        where: {
+          account_id: auth.accountId,
+          age_confirmed_at: { not: null },
+          account: { email_hash: auth.emailHash, deleted_at: null },
+        },
+        select: { id: true, did: true, region: true },
+        orderBy: { created_at: "asc" },
+      });
+      if (!player)
+        return reply
+          .code(403)
+          .send({
+            message: "Complete the age check on Today and sign in with the invited account.",
+          });
+      const result = await change(req.params.id, async (r) => {
+        const i = r.members.findIndex((m) => m.hash === auth.emailHash);
+        const m = r.members[i];
+        if (!m || (m.account && m.account !== auth.accountId)) return null;
+        if (!m.player) {
+          if (
+            req.body.action !== "join" ||
+            r.members.some((x) => x.account === auth.accountId || x.did === player.did)
+          )
+            return null;
+          Object.assign(m, {
+            player: player.id,
+            account: auth.accountId,
+            did: player.did,
+            region: player.region,
+          });
+        }
+        if (m.player !== player.id) return null;
+        return move(r, i, await exclusions(r), req.body.action === "join" ? undefined : req.body);
+      });
+      return (
+        result ??
+        reply
+          .code(409)
+          .send({
+            message:
+              "Check your invitation and refresh. The run may have changed, expired or already recorded this action.",
+          })
+      );
+    }
+  );
+};

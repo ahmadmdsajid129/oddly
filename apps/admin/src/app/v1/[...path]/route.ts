@@ -14,6 +14,17 @@ async function proxyToApi(
 
   const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
   const session = verifyAdminSession(token);
+  if (segments[0] === "admin" && segments[1] === "qa") {
+    if (!session || !["admin","owner"].includes(session.role)) {
+      return NextResponse.json({message:"Owner or admin sign-in required."},{status:403});
+    }
+    if (!process.env.ADMIN_OPS_SECRET || !process.env.API_URL) {
+      return NextResponse.json({message:"Configure the private admin API connection."},{status:503});
+    }
+    if (req.method !== "GET" && req.headers.get("origin") !== req.nextUrl.origin) {
+      return NextResponse.json({message:"Open QA from Mission Control."},{status:403});
+    }
+  }
 
   if (segments[0] === "admin" && !session) {
     return NextResponse.json(

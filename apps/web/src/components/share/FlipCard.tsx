@@ -108,15 +108,7 @@ export function FlipCard({
 
   const isBackSide = currentSide === "sealed" || currentSide === "details";
 
-  const defaultPicks = [
-    { question_number: 1, label: "Pick 1", matched: matchedPicks >= 1 },
-    { question_number: 2, label: "Pick 2", matched: matchedPicks >= 2 },
-    { question_number: 3, label: "Pick 3", matched: matchedPicks >= 3 },
-    { question_number: 4, label: "Pick 4", matched: matchedPicks >= 4 },
-    { question_number: 5, label: "Pick 5", matched: matchedPicks >= 5 },
-  ];
-
-  const displayPicks = pickMatches && pickMatches.length === 5 ? pickMatches : defaultPicks;
+  const displayPicks = pickMatches ?? [];
 
   return (
     <div className={cn("card-scene flex items-center justify-center p-2 select-none", className)}>
@@ -268,6 +260,7 @@ export function FlipCard({
 
               {/* 5 Questions Breakdown */}
               <div className="space-y-2 py-3 my-auto">
+                {!displayPicks.length && <p>{matchedPicks} of {totalPicks} picks matched.</p>}
                 {displayPicks.map((pick) => (
                   <div
                     key={pick.question_number}

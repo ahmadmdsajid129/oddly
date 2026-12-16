@@ -116,6 +116,34 @@ export async function lockPairs(
   }
   const recent = new Set(met.map((m) => key(m.player_a_id, m.player_b_id)));
   const excluded = new Set(blocks.map((b) => key(b.blocker_id, b.blocked_id)));
+  const records = assignPairs(drop, rows, formats, weights, histories, recent, excluded);
+  const now = new Date();
+  await prisma.$transaction(
+    async (tx) => {
+      const claimed = await tx.drop.updateMany({
+        where: { id: drop.id, pairing_locked_at: null },
+        data: { pairing_locked_at: now },
+      });
+      if (!claimed.count) return;
+      await tx.$executeRaw`UPDATE submissions SET rhythm=NULL WHERE drop_id=${drop.id} AND rhythm IS NOT NULL`;
+      await tx.match.deleteMany({ where: { drop_id: drop.id, is_provisional: true } });
+      for (let i = 0; i < records.length; i += 500)
+        await tx.match.createMany({ data: records.slice(i, i + 500) });
+    },
+    { timeout: 120000 }
+  );
+}
+
+// Pure assignment shared by the daily batch and isolated QA runs.
+export function assignPairs(
+  drop: { id: string; drop_date: Date; lane_id: string | null },
+  rows: Entry[],
+  formats: Map<string,string>,
+  weights: Map<string,Map<string,number>>,
+  histories: Map<string,History>,
+  recent: Set<string>,
+  excluded: Set<string>
+) {
   const profiles = rhythmProfiles(rows);
   const records: Prisma.MatchCreateManyInput[] = [];
   const now = new Date();
@@ -239,18 +267,5 @@ export async function lockPairs(
     const ids = order.slice(start, start + 200).map((x) => x.i);
     solve([...remaining.splice(0), ...ids], start + 200 >= order.length);
   }
-  await prisma.$transaction(
-    async (tx) => {
-      const claimed = await tx.drop.updateMany({
-        where: { id: drop.id, pairing_locked_at: null },
-        data: { pairing_locked_at: now },
-      });
-      if (!claimed.count) return;
-      await tx.$executeRaw`UPDATE submissions SET rhythm=NULL WHERE drop_id=${drop.id} AND rhythm IS NOT NULL`;
-      await tx.match.deleteMany({ where: { drop_id: drop.id, is_provisional: true } });
-      for (let i = 0; i < records.length; i += 500)
-        await tx.match.createMany({ data: records.slice(i, i + 500) });
-    },
-    { timeout: 120000 }
-  );
+  return records;
 }

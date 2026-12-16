@@ -17,7 +17,7 @@ import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
 
 const K_ANON_FLOOR = 20;
 
-const APPROVED_STICKER_KEYS = new Set([
+export const APPROVED_STICKER_KEYS = new Set([
   "wave",
   "sparkles",
   "purple_heart",

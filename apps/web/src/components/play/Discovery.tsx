@@ -151,9 +151,7 @@ export function Discovery({ id, orbit = false, onRefresh }: { id: string; orbit?
             {board.reunion
               ? "Together again! Previous meetings in 90 days: " + board.reunion
               : board.locked
-                ? board.small
-                  ? "Closest so far"
-                  : "Final pair"
+                ? "Final pair"
                 : "Daily pairing at 7 AM IST"}
           </span>
           {board.locked && <KeepButton dropId={id} className="min-h-[44px]" />}

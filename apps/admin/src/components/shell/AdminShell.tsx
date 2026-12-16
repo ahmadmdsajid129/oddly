@@ -42,6 +42,7 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   "/": LayoutDashboard,
   "/drops": Calendar,
   "/runbook": CheckSquare,
+  "/qa": CheckSquare,
   "/incidents": ShieldAlert,
   "/questions": FileCode,
   "/import": Upload,

@@ -25,6 +25,7 @@ export const ADMIN_NAV_ITEMS: NavRouteItem[] = [
 
   { href: "/drops", label: "Drop Calendar & Runway", group: "Operate", shortcut: "g d", roles: ALL_ROLES },
   { href: "/runbook", label: "Daily Runbook", group: "Operate", roles: ALL_ROLES },
+  { href: "/qa", label: "Test Playground", group: "Operate", roles: ["owner","admin"] },
   { href: "/incidents", label: "Incidents & Degradation", group: "Operate", roles: ["owner", "admin", "developer"] },
 
   { href: "/questions", label: "Question Library & Editor", group: "Content", shortcut: "g q", roles: ["owner", "admin", "editor", "question_writer", "approver", "analyst"] },

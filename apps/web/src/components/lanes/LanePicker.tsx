@@ -143,11 +143,11 @@ export function LanePicker({
                 <span>Welcome Back</span>
               </span>
               <h1 className="font-display text-[clamp(1.75rem,3.5vw,2.5rem)] font-extrabold text-ink leading-tight">
-                Continue in {getLaneDisplayName(lastPlayedLane)}
+                {playedLanesToday.includes(lastPlayedLane.slug) ? "Your result in " : "Continue in "}{getLaneDisplayName(lastPlayedLane)}
               </h1>
               <p className="text-sm text-muted">
                 {playedLanesToday.includes(lastPlayedLane.slug)
-                  ? "You've completed today's 5 picks in this lane."
+                  ? "Reopen your card, answer the sixth question or try a prediction."
                   : "Today's fresh 5 questions are waiting for you."}
               </p>
             </div>
@@ -263,13 +263,13 @@ export function LanePicker({
               key={lane.id}
               data-testid={`lane-card-${lane.slug}`}
               className={cn(
-                "w-full text-left bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] rounded-[28px] p-5 flex flex-col justify-between gap-3 relative transition-all min-h-[140px]",
+                "w-full text-left bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-5 flex flex-col justify-between gap-3 relative transition-transform min-h-[140px]",
                 "border-l-[5px]",
                 borderAccent,
                 isSelected && "ring-2 ring-violet ring-offset-2 ring-offset-cream",
                 isResting
                   ? "opacity-60 cursor-not-allowed bg-cream/70"
-                  : "cursor-pointer hover:-translate-y-0.5"
+                  : "motion-safe:hover:-translate-y-0.5"
               )}
             >
               <div>
@@ -311,7 +311,7 @@ export function LanePicker({
                 </p>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-ink/10 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-dashed border-ink text-[11px]">
                 {isResting ? (
                   <span className="font-mono text-muted">Resumes next cycle</span>
                 ) : (
@@ -325,7 +325,7 @@ export function LanePicker({
                       type="button"
                       onClick={() => onSelectLane(lane, isPlayedToday ? "view_twin" : "play")}
                       className={cn(
-                        "px-3 py-1 rounded-pill border-[1.5px] border-ink font-display text-xs font-bold transition-all shadow-sticker sticker-press",
+                        "min-h-[44px] px-4 py-1 rounded-pill border-[2.5px] border-ink font-display text-sm font-bold transition-transform shadow-sticker sticker-press",
                         isPlayedToday
                           ? "bg-lavender text-ink hover:bg-lilac"
                           : "bg-sun text-ink hover:bg-sun/90"

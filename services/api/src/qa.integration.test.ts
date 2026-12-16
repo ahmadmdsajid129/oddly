@@ -1,0 +1,151 @@
+import { expect, it, vi } from "vitest";
+import { randomUUID, createHash } from "node:crypto";
+import { buildServer } from "./server.js";
+import { prisma as db } from "./db/client.js";
+import { signAccessToken } from "./auth/tokens.js";
+import { todayDropDate } from "@oddly/shared";
+
+it("runs a private Drop through reciprocal lock, Keep, trial and chat without public writes", async () => {
+  const app = await buildServer({ logger: false, underPressure: false });
+  const secret = randomUUID(),
+    lane = randomUUID(),
+    drop = randomUUID(),
+    players = [randomUUID(), randomUUID(), randomUUID()],
+    accounts = players.map(() => randomUUID());
+  const emails = players.map((p) => p + "@example.test");
+  const questions = Array.from({ length: 5 }, () => randomUUID());
+  const headers = { "x-admin-id": "qa", "x-admin-role": "owner", "x-admin-secret": secret };
+  vi.stubEnv("ADMIN_OPS_SECRET", secret);
+  let url = "";
+  try {
+    const cookies = await Promise.all(
+      players.map(async (id, i) => {
+        const emailHash = createHash("sha256").update(emails[i]!).digest("hex");
+        await db.account.create({
+          data: { id: accounts[i], google_sub: id, email_hash: emailHash, display_name: "QA" },
+        });
+        await db.player.create({
+          data: {
+            id,
+            did: id,
+            account_id: accounts[i],
+            age_confirmed_at: new Date(),
+            region: "NP",
+            age_band: "18-24",
+          },
+        });
+        return {
+          oddly_at: await signAccessToken({
+            accountId: accounts[i]!,
+            displayName: "QA",
+            emailHash,
+          }),
+        };
+      })
+    );
+    await db.lane.create({
+      data: {
+        id: lane,
+        slug: lane,
+        name_key: "qa",
+        description_key: "qa",
+        status: "open",
+        accent_token: "mint",
+        icon_key: "test",
+      },
+    });
+    await db.drop.create({
+      data: {
+        id: drop,
+        lane_id: lane,
+        drop_date: new Date(todayDropDate()),
+        opens_at: new Date(),
+        closes_at: new Date(),
+        status: "live",
+      },
+    });
+    await db.question.createMany({
+      data: questions.map((id, i) => ({
+        id,
+        position: i + 1,
+        lane_id: lane,
+        drop_id: drop,
+        type: "text" as const,
+        payload: {
+          prompt: "Pick one",
+          options: [
+            { value: "A", label: "A" },
+            { value: "B", label: "B" },
+          ],
+        },
+      })),
+    });
+    const payload = { lane, emails: emails.slice(0, 2), questions };
+    expect((await app.inject({ method: "POST", url: "/v1/admin/qa", payload })).statusCode).toBe(
+      403
+    );
+    const start = await app.inject({ method: "POST", url: "/v1/admin/qa", headers, payload });
+    expect(start.statusCode, start.body).toBe(200);
+    url = "/v1/qa/" + start.json().id;
+    const admin = async (action: string, more = {}) =>
+      app.inject({
+        method: "POST",
+        url: url.replace("/qa/", "/admin/qa/"),
+        headers,
+        payload: { action, ...more },
+      });
+    const act = async (i: number, action: string, more = {}, code = 200) => {
+      const res = await app.inject({
+        method: "POST",
+        url,
+        cookies: cookies[i],
+        payload: { action, day: 1, ...more },
+      });
+      expect(res.statusCode, res.body).toBe(code);
+      return res.json();
+    };
+    await act(2, "join", {}, 409);
+    await act(0, "join");
+    await act(1, "join");
+    const answers = questions.map((question_id) => ({ question_id, type: "text", value: "A" }));
+    await Promise.all([act(0, "submit", { answers }), act(1, "submit", { answers })]);
+    await act(0, "keep", {}, 409);
+    await admin("block", { pair: [0, 1] });
+    expect((await act(0, "join")).result).toBeNull();
+    await admin("unblock", { pair: [0, 1] });
+    const lock = await admin("lock");
+    expect(lock.json().pairs).toMatchObject([{ mutual: true, score: 1 }]);
+    expect((await act(0, "join")).result.partner).toBe("Player 2");
+    expect((await act(1, "join")).result.partner).toBe("Player 1");
+    expect((await act(0, "keep")).orbit).toBe(false);
+    expect((await act(1, "keep")).orbit).toBe(true);
+    await act(0, "confirm", {}, 409);
+    const choices = Array(8).fill(0);
+    await act(0, "trial", { choices });
+    await act(1, "trial", { choices });
+    await act(0, "confirm");
+    await act(0, "chat", { sticker: "wave" }, 409);
+    expect((await act(1, "confirm")).ready).toBe(true);
+    await act(0, "chat", { sticker: "wave" });
+    expect((await act(1, "join")).messages[0].key).toBe("wave");
+    await act(0, "capsule", { choice: 1 });
+    await admin("advance", { days: 7 });
+    await act(0, "submit", { answers, day: 8 });
+    await act(1, "submit", { answers, day: 8 });
+    await admin("lock");
+    expect((await act(1, "join")).capsules).toHaveLength(1);
+    expect(await db.submission.count({ where: { drop_id: drop } })).toBe(0);
+    expect(await db.match.count({ where: { drop_id: drop } })).toBe(0);
+    expect(await db.orbit.count({ where: { player_a_id: { in: players } } })).toBe(0);
+    await admin("reset");
+    await act(0, "join", {}, 409);
+  } finally {
+    vi.unstubAllEnvs();
+    await db.question.deleteMany({ where: { drop_id: drop } });
+    await db.drop.deleteMany({ where: { id: drop } });
+    await db.lane.deleteMany({ where: { id: lane } });
+    await db.player.deleteMany({ where: { id: { in: players } } });
+    await db.account.deleteMany({ where: { id: { in: accounts } } });
+    await app.close();
+  }
+}, 60000);

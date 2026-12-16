@@ -6,7 +6,7 @@ import { requireSignedSessionPlayerId } from "./results.js";
 import type { StoredAnswer } from "@oddly/shared";
 
 const dayMs = 86400000;
-const sixth = [
+export const sixth = [
   ["An hour to spare. Where next?", "A tiny bookshop", "A hidden cafe"],
   ["Pick a sound for the journey", "Rain on glass", "Wheels on rails"],
   ["Choose the last scene", "A surprise ending", "A familiar face"],
@@ -15,7 +15,7 @@ const sixth = [
   ["What would you bring to a picnic?", "A playlist", "A game"],
   ["The lights go out. What now?", "Tell stories", "Watch the stars"],
 ] as const;
-const puzzles = [
+export const puzzles = [
   [
     "duo",
     "Mind merge",
