@@ -9,7 +9,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : 2,
   reporter: "html",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: process.env.ODDLY_E2E_URL || "http://localhost:3000",
     trace: "on-first-retry",
   },
   projects: [
@@ -29,10 +29,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm start",
-    url: "http://localhost:3000",
+    command: process.env.ODDLY_E2E_URL ? "node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3137" : "pnpm start",
+    url: process.env.ODDLY_E2E_URL || "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 120 * 1000,
   },
 });
-

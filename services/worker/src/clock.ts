@@ -10,7 +10,7 @@
 export interface ScheduleTimelineConfig {
   stageCron: string;    // 06:30 IST -> 01:00 UTC
   openCron: string;     // 07:00 IST -> 01:30 UTC
-  archiveCron: string;  // 06:59 IST -> 01:29 UTC
+  archiveCron: string;  // 07:00 IST -> 01:30 UTC, previous Drop
   matchFinalCron: string; // 07:00 IST -> 01:30 UTC (P10V.11)
   recapCron: string;    // 07:05 IST -> 01:35 UTC (P10V.12)
   pairingCron: string;  // Every 5 minutes

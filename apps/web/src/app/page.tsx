@@ -274,7 +274,7 @@ function HomePageInner() {
     document.addEventListener("visibilitychange",discard);
     return ()=>{cancelAnimationFrame(frame);discard();document.removeEventListener("visibilitychange",discard)};
   },[qid,step,useRhythm,exitDialogOpen]);
-  const saveResult=(result:StoredPlayResult)=>saveCompletedResult(activeDropId,{...result,lane:currentLane.slug,closes:dropData?.closes_at});
+  const saveResult=React.useCallback((result:StoredPlayResult)=>saveCompletedResult(activeDropId,{...result,lane:currentLane.slug,closes:dropData?.closes_at}),[activeDropId,currentLane.slug,dropData?.closes_at]);
   // Restore saved draft, completed state, or replay pending submission on load (R1.5)
   useEffect(() => {
     if (activeDropId) {
@@ -316,7 +316,7 @@ function HomePageInner() {
         setAnswers(draft);
       }
     }
-  }, [activeDropId, isOnline]);
+  }, [activeDropId, isOnline,saveResult]);
 
   // Background polling for provisional match upgrades & Mode B status (P5.10, Architecture Sec 6.3)
   const { isPolling: isMatchPolling, pollNow: pollMatchNow } = useResultPolling({

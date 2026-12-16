@@ -12,6 +12,12 @@ import { api } from "@/lib/api";
 import type { GlobeResponse } from "@oddly/api-client";
 
 export default function TwinGlobePage() {
+  const [weekend,setWeekend]=useState<{date:string;prompt:string;left:string;right:string;percent:number}|null>(null);
+  useEffect(()=>{
+    const controller=new AbortController();
+    fetch("/v1/discovery/weekend",{signal:controller.signal}).then(r=>r.ok?r.json():null).then(r=>setWeekend(r?.event??null)).catch(()=>{});
+    return ()=>controller.abort();
+  },[]);
   const [data, setData] = useState<GlobeResponse | null>(null);
   const [selectedLane, setSelectedLane] = useState<string>("everyday");
   const [openLanes, setOpenLanes] = useState<Array<{ slug: string; label: string }>>([
@@ -298,6 +304,12 @@ export default function TwinGlobePage() {
           )}
         </div>
 
+        {weekend&&<section className="p-5 rounded-l bg-paper space-y-3">
+          <p className="text-sm font-bold text-muted">Weekend forecast &middot; {weekend.date} &middot; All lanes</p>
+          <h2 className="font-display text-xl font-bold">{weekend.prompt}</h2>
+          <div className="rounded-pill bg-mint h-3 overflow-hidden" aria-hidden><div className="h-full bg-violet" style={{width:weekend.percent+"%"}}/></div>
+          <div className="flex justify-between gap-4 font-bold"><span>{weekend.left} {weekend.percent}%</span><span>{weekend.right} {100-weekend.percent}%</span></div>
+        </section>}
         {/* Legend */}
         <div className="p-4 rounded-l bg-cream border-[1.5px] border-ink grid grid-cols-2 gap-3 text-xs font-display font-bold">
           <div className="flex items-center gap-2">

@@ -103,7 +103,7 @@ export class HistoryRepository {
         // 3. Map into HistoryItem (preferring locked final matches over provisional)
         const items: HistoryItem[] = [];
         for (const sub of submissions) {
-          const match = await db.match.findFirst({
+          let match = await db.match.findFirst({
             where: {
               drop_id: sub.drop_id,
               OR: [{ player_a_id: sub.player_id }, { player_b_id: sub.player_id,is_provisional:false,is_mutual:true }],
@@ -119,6 +119,10 @@ export class HistoryRepository {
             },
           });
 
+          if(match){
+            const other=match.player_a_id===sub.player_id?match.player_b_id:match.player_a_id;
+            if(await db.block.findFirst({where:{OR:[{blocker_id:sub.player_id,blocked_id:other},{blocker_id:other,blocked_id:sub.player_id}]}}))match=null;
+          }
           const twinPlayer = match
             ? match.player_a_id === sub.player_id
               ? match.player_b

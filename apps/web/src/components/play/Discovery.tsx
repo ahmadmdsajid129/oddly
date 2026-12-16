@@ -12,6 +12,7 @@ type Round = {
   options: string[];
   choice?: number;
   result?: string;
+  preview?: string;
 };
 type Board = {
   games: Round[];
@@ -83,7 +84,14 @@ export function Discovery({ id, orbit = false }: { id: string; orbit?: boolean }
       });
     return () => controller.abort();
   }, [url, refresh]);
-  const game = board?.games[index];
+  const game = board?.games[index] ?? board?.games[0];
+  const [remember, setRemember] = useState(false);
+  useEffect(() => {
+    setRemember(false);
+    if (!game?.preview) return;
+    const timer = window.setTimeout(() => setRemember(true), 3500);
+    return () => window.clearTimeout(timer);
+  }, [game?.preview]);
   const play = async (choice: number) => {
     if (!game || busy) return;
     setBusy(true);
@@ -111,7 +119,7 @@ export function Discovery({ id, orbit = false }: { id: string; orbit?: boolean }
   if (!board || !game)
     return (
       <p role="status" className="text-sm text-muted">
-        Checking for activities?
+        Checking for activities...
       </p>
     );
   const next = board.games.findIndex((g) => g.choice === undefined);
@@ -178,7 +186,11 @@ export function Discovery({ id, orbit = false }: { id: string; orbit?: boolean }
         </svg>
         <p className="font-display font-bold text-xs tracking-wide uppercase">{game.title}</p>
         <h3 className="font-display text-xl font-bold leading-tight">{game.prompt}</h3>
-        {game.choice === undefined ? (
+        {game.preview && !remember ? (
+          <p className="text-lg font-bold" role="status">
+            {game.preview}
+          </p>
+        ) : game.choice === undefined ? (
           <div
             className={
               "grid gap-3 " +
@@ -193,6 +205,14 @@ export function Discovery({ id, orbit = false }: { id: string; orbit?: boolean }
                 onClick={() => play(i)}
                 className="whitespace-normal h-auto min-h-[44px]"
               >
+                {game.kind === "colour" && (
+                  <span
+                    className={
+                      "inline-block size-5 rounded-pill " +
+                      ["bg-violet", "bg-coral", "bg-sun", "bg-mint"][i]
+                    }
+                  />
+                )}
                 {option}
               </Button>
             ))}
@@ -211,7 +231,7 @@ export function Discovery({ id, orbit = false }: { id: string; orbit?: boolean }
       </div>
       {board.capsules?.map((c) => (
         <div key={c.opens} className="flex justify-between gap-3 text-sm">
-          <span>Capsule ? {new Date(c.opens).toLocaleDateString()}</span>
+          <span>Capsule &middot; {new Date(c.opens).toLocaleDateString()}</span>
           <strong>{c.message}</strong>
         </div>
       ))}
@@ -228,7 +248,7 @@ export function Discovery({ id, orbit = false }: { id: string; orbit?: boolean }
           ) : (
             <p className="text-sm">Compare a subject after five shared questions.</p>
           )}
-          {board.sync != null && <p>Telepathy score adjusted for chance ? {board.sync}%</p>}
+          {board.sync != null && <p>Telepathy score adjusted for chance &middot; {board.sync}%</p>}
         </div>
       )}
       {board.wrapped && (
@@ -249,11 +269,38 @@ export function Discovery({ id, orbit = false }: { id: string; orbit?: boolean }
           </div>
           <p className="text-xs py-2">Private stamps from the last 90 days through this Drop</p>
           {board.wrapped.map((w) => (
-            <div key={w.days} className="border-t border-ink/20 py-3">
-              <strong>{w.days} days</strong>
-              <p>
-                {w.questions} questions ? {w.pairs} mutual pairs ? {w.perfect} perfect matches
-              </p>
+            <div key={w.days}>
+              <div key={w.days} className="border-t border-ink/20 py-3">
+                <strong>{w.days} days</strong>
+                <p>
+                  {w.questions} questions &middot; {w.pairs} mutual pairs &middot; {w.perfect}{" "}
+                  perfect matches
+                </p>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={async () => {
+                  const text =
+                    "My last " +
+                    w.days +
+                    " days on Oddly: " +
+                    w.questions +
+                    " questions, " +
+                    w.pairs +
+                    " mutual matches and " +
+                    w.perfect +
+                    " perfect matches.";
+                  try {
+                    if (navigator.share) await navigator.share({ text });
+                    else await navigator.clipboard.writeText(text);
+                  } catch {
+                    /* Cancelled */
+                  }
+                }}
+              >
+                Share my {w.days} days
+              </Button>
             </div>
           ))}
         </details>

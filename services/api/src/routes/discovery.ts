@@ -16,15 +16,57 @@ const sixth = [
   ["The lights go out. What now?", "Tell stories", "Watch the stars"],
 ] as const;
 const puzzles = [
-  ["Two voices, one landscape", "Dunes", "Forest", "Cliffs", "Lagoon"],
-  ["Pick a colour for the evening", "Plum", "Mint", "Amber", "Coral"],
-  ["Choose one word for a perfect day", "Wander", "Create", "Rest", "Gather"],
-  ["Order the stops", "Cafe, gallery, park", "Gallery, park, cafe", "Park, cafe, gallery"],
-  ["Pick a secret signal", "Two taps", "A whistle", "A wave", "A wink"],
-  ["Pick a path through the garden", "Bridge", "Arch", "Stepping stones"],
-  ["Choose a roof for our treehouse", "Leaves", "Glass", "Tiles"],
-  ["Which title fits this tiny story? Moon + train", "Night ride", "Last stop", "Dream ticket"],
+  [
+    "duo",
+    "Mind merge",
+    "Meet somewhere without planning it.",
+    "Dunes",
+    "Forest",
+    "Cliffs",
+    "Lagoon",
+  ],
+  ["colour", "Same colour", "Pick a colour for the evening.", "Violet", "Coral", "Sun", "Mint"],
+  ["word", "One word", "A perfect day in one word?", "Wander", "Create", "Rest", "Gather"],
+  [
+    "order",
+    "Rank together",
+    "Plan a route through town.",
+    "Cafe, gallery, park",
+    "Gallery, park, cafe",
+    "Park, cafe, gallery",
+    "Cafe, park, gallery",
+    "Park, gallery, cafe",
+    "Gallery, cafe, park",
+  ],
+  [
+    "blind",
+    "Blind choice",
+    "Which meeting place will your partner pick?",
+    "Dunes",
+    "Forest",
+    "Cliffs",
+    "Lagoon",
+  ],
+  [
+    "memory",
+    "Memory duo",
+    "Remember the three symbols in order.",
+    "Moon, Star, Leaf",
+    "Star, Leaf, Moon",
+    "Leaf, Moon, Star",
+    "Star, Moon, Leaf",
+  ],
+  ["build", "Build together", "Pick one part of a treehouse.", "Leaves", "Glass", "Tiles"],
+  [
+    "emoji",
+    "Emoji puzzle",
+    "Which title fits this tiny story? \u{1F319} + \u{1F686}",
+    "Night ride",
+    "Last stop",
+    "Dream ticket",
+  ],
 ] as const;
+const memoryIndex = (day: number) => (Math.imul(day, 31) >>> 0) % 4;
 type Game = {
   kind: string;
   title: string;
@@ -32,6 +74,7 @@ type Game = {
   options: string[];
   choice?: number;
   result?: string;
+  preview?: string;
 };
 type Play = { kind: string; scope: string; choice: number; player_id: string; created_at: Date };
 export function correctedSync(hits: number, expected: number, n: number) {
@@ -63,7 +106,55 @@ const params = z.object({ id: z.string().uuid(), mode: z.enum(["drop", "orbit"])
 const body = z
   .object({ kind: z.string().max(32), choice: z.number().int().nonnegative() })
   .optional();
+async function worldwide(date: Date, k: number) {
+  const drops = await db.drop.findMany({
+    where: { drop_date: date, pairing_locked_at: { not: null } },
+    select: { id: true, closes_at: true },
+  });
+  if (!drops.length) return null;
+  const votes = await db.discoveryPlay.findMany({
+    where: {
+      kind: "sixth",
+      scope: { in: drops.map((d) => "drop:" + d.id) },
+      created_at: { lte: new Date(Math.min(...drops.map((d) => +d.closes_at))) },
+    },
+    distinct: ["player_id"],
+    orderBy: [{ created_at: "asc" }, { scope: "asc" }],
+    select: { player_id: true, choice: true },
+  });
+  if (votes.length < k) return null;
+  const [prompt, left, right] = sixth[Math.floor(+date / dayMs) % sixth.length]!;
+  return {
+    date: date.toISOString().slice(0, 10),
+    prompt,
+    left,
+    right,
+    percent: Math.round((100 * votes.filter((v) => v.choice === 0).length) / votes.length),
+  };
+}
+
 export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get("/v1/discovery/weekend", async (_req, reply) => {
+    reply.header("Cache-Control", "public, max-age=300");
+    const dates = await db.drop.findMany({
+      where: {
+        pairing_locked_at: { not: null },
+        drop_date: { gte: new Date(Date.now() - 9 * dayMs) },
+      },
+      orderBy: { drop_date: "desc" },
+      distinct: ["drop_date"],
+      select: { drop_date: true },
+    });
+    const weekend = dates.find((d) => [0, 6].includes(d.drop_date.getUTCDay()));
+    const setting = await db.appConfig.findUnique({
+      where: { key: "privacy.k_anonymity_min_size" },
+    });
+    return {
+      event: weekend
+        ? await worldwide(weekend.drop_date, Math.max(20, Number(setting?.value) || 20))
+        : null,
+    };
+  });
   app.route({
     method: ["GET", "POST"],
     url: "/v1/discovery/:mode/:id",
@@ -111,8 +202,20 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
         const other = orbit.player_a_id === me ? orbit.player_b_id : orbit.player_a_id;
         if (await blocked(other)) return reply.code(404).send();
         const scope = "orbit:" + id + ":" + today;
-        const [prompt, ...options] = puzzles[today % puzzles.length]!;
-        add("duo", "Mind merge", prompt, options);
+        const first = me === orbit.player_a_id;
+        for (const [kind, title, prompt, ...options] of puzzles) {
+          if (kind === "build")
+            add(
+              kind,
+              title,
+              first ? "Choose a treehouse roof." : "Choose a way inside.",
+              first ? options : ["Rope", "Ladder", "Stairs"]
+            );
+          else if (kind === "memory") {
+            add(kind, title, prompt, options);
+            games[games.length - 1]!.preview = options[memoryIndex(today)];
+          } else add(kind, title, prompt, options);
+        }
         add("capsule", "Seven-day capsule", "Which outing would you choose next week?", [
           "A night market",
           "A mountain trail",
@@ -140,6 +243,49 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
           me,
           scope
         );
+        const paired = games.filter((g) => g.kind !== "capsule" && g.choice !== undefined);
+        const partnerPick = (kind: string) =>
+          plays.find((p) => p.scope === scope && p.kind === kind && p.player_id === other)?.choice;
+        for (const game of paired) {
+          const mine = game.choice!;
+          const theirs = partnerPick(game.kind);
+          if (game.kind === "blind") {
+            const picked = partnerPick("duo");
+            game.result =
+              picked === undefined
+                ? "Waiting for their meeting place."
+                : picked === mine
+                  ? "You read their mind."
+                  : "They went to " + game.options[picked] + ".";
+          }
+          if (game.kind === "memory") {
+            delete game.preview;
+            if (theirs !== undefined)
+              game.result =
+                [mine, theirs].filter((i) => i === memoryIndex(today)).length +
+                " of you remembered the sequence.";
+          }
+          if (theirs === undefined) continue;
+          if (game.kind === "colour") {
+            const distance = Math.abs(theirs - mine);
+            game.result =
+              distance === 0
+                ? "Perfect colour match."
+                : Math.min(distance, 4 - distance) + " steps apart on the colour wheel.";
+          }
+          if (game.kind === "order") {
+            const order = game.options[mine]!.split(", ");
+            const otherOrder = game.options[theirs]!.split(", ");
+            game.result =
+              order.filter((v, i) => otherOrder[i] === v).length + " stops in the same position.";
+          }
+          if (game.kind === "build") {
+            const roof = ["leaves", "glass", "tiles"][first ? mine : theirs];
+            const access = ["rope", "ladder", "stairs"][first ? theirs : mine];
+            game.result =
+              "Your treehouse has a roof of " + roof + " and a secret entrance by " + access + ".";
+          }
+        }
         const capsules = plays
           .filter((p) => p.player_id === me && p.kind === "capsule")
           .slice(0, 10)
@@ -147,7 +293,7 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
             const theirs = plays.find(
               (x) => x.kind === p.kind && x.scope === p.scope && x.player_id === other
             );
-            const opens = +p.created_at + 7 * dayMs;
+            const opens = Math.max(+p.created_at, theirs ? +theirs.created_at : 0) + 7 * dayMs;
             return {
               opens: new Date(opens).toISOString(),
               message:
@@ -156,19 +302,25 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
                   : !theirs
                     ? "Waiting for both picks"
                     : theirs.choice === p.choice
-                      ? "You both chose " + games[1]!.options[p.choice]
+                      ? "You both chose " +
+                        games.find((g) => g.kind === "capsule")!.options[p.choice]
                       : "You chose " +
-                        games[1]!.options[p.choice] +
+                        games.find((g) => g.kind === "capsule")!.options[p.choice] +
                         ". They chose " +
-                        games[1]!.options[theirs.choice],
+                        games.find((g) => g.kind === "capsule")!.options[theirs.choice],
             };
           });
         const shared = new Set(
-          plays.filter((p) => p.player_id === other && p.kind === "duo").map((p) => p.scope)
+          plays
+            .filter((p) => p.player_id === other && p.kind !== "capsule")
+            .map((p) => p.scope + ":" + p.kind)
         );
         const flowers = plays.filter(
-          (p) => p.player_id === me && shared.has(p.scope) && p.kind === "duo"
+          (p) => p.player_id === me && shared.has(p.scope + ":" + p.kind)
         ).length;
+        if (!paired.some((g) => g.kind === "blind") && paired.some((g) => g.kind === "duo")) {
+          games[0]!.result = "Try Blind choice to reveal your partner's pick.";
+        }
         return {
           games,
           flowers,
@@ -278,6 +430,16 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
             );
         }
       }
+      const whyRows = await db.discoveryPlay.findMany({
+        where: { scope, kind: "why", player_id: { in: other ? [me, other] : [me] } },
+      });
+      if (other && whyRows.length === 2)
+        add("reaction", "Your reaction", "How did their explanation land?", [
+          "Makes sense",
+          "Still disagree",
+          "You changed my mind",
+          "Fair enough",
+        ]);
       if (!(await record(scope))) return reply.code(400).send();
       const plays = await db.discoveryPlay.findMany({
         where: { scope, player_id: { in: other ? [me, other] : [me] } },
@@ -320,26 +482,8 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
         }
         const world = games.find((g) => g.kind === "world");
         if (world?.choice !== undefined) {
-          const drops = await db.drop.findMany({
-            where: { drop_date: sub.drop_date },
-            select: { id: true },
-          });
-          const votes = await db.discoveryPlay.findMany({
-            where: {
-              kind: "sixth",
-              scope: { in: drops.map((d) => "drop:" + d.id) },
-              created_at: { lte: sub.drop.closes_at },
-            },
-            distinct: ["player_id"],
-            orderBy: { created_at: "asc" },
-            select: { player_id: true, choice: true },
-          });
-          if (votes.length >= k)
-            world.result =
-              Math.round((100 * votes.filter((v) => v.choice === 0).length) / votes.length) +
-              "% picked " +
-              options[0] +
-              " across lanes.";
+          const event = await worldwide(sub.drop_date, k);
+          if (event) world.result = event.percent + "% picked " + event.left + " across lanes.";
         }
         const anti = games.find((g) => g.kind === "opposite");
         if (anti?.choice !== undefined) {
@@ -358,7 +502,22 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
         ? history.filter((h) => h.player_a_id === other || h.player_b_id === other)
         : [];
       const reunion = encounters.filter((h) => +h.drop_date < date).length;
+      const milestones = await db.orbit.findMany({
+        where: { status: "active", OR: [{ player_a_id: me }, { player_b_id: me }] },
+        select: { co_streak_best: true, id: true },
+      });
+      const playedTogether = milestones.length
+        ? await db.discoveryPlay.count({
+            where: {
+              player_id: me,
+              kind: "duo",
+              OR: milestones.map((o) => ({ scope: { startsWith: "orbit:" + o.id + ":" } })),
+            },
+          })
+        : 0;
       const stamps = [
+        playedTogether > 0 && "First Orbit pick",
+        milestones.some((o) => o.co_streak_best >= 7) && "Shared week",
         history.length && "First pair",
         history.some((h) => h.similarity_score === 1) && "Perfect match",
         reunion && "Reunion",

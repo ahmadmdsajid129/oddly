@@ -76,7 +76,7 @@ export class DailyScheduler {
       {
         name: "close-drop",
         cron: this.timelineConfig.archiveCron,
-        description: "06:59 IST: Archive drop, freeze distributions p(a), and update streaks",
+        description: "07:00 IST: Archive previous drop, freeze distributions p(a), and update streaks",
       },
       {
         name: "match-final",

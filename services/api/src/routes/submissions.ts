@@ -225,6 +225,10 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         return;
       }
 
+      const requestedIds=new Set(answers.map(a=>a.question_id));
+      if(requestedIds.size!==5||!drop.questions.every(q=>requestedIds.has(q.id))||drop.questions.length!==5){
+        return reply.code(400).send({error:"DROP_QUESTIONS",message:"Choose each of the five questions in this Drop exactly once."});
+      }
       const dropDateStr = drop.drop_date.toISOString().slice(0, 10);
       const isWithinDropWindow = drop.status==="live" && !drop.pairing_locked_at && new Date()>=drop.opens_at && new Date()<=drop.closes_at;
       if (!isWithinDropWindow && process.env.NODE_ENV !== "test") {

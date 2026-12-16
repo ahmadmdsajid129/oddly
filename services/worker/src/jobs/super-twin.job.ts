@@ -27,7 +27,7 @@ export class SuperTwinJob {
       prisma.match.findMany({
         where: {
           drop_date: dropDate,
-          is_provisional: false,
+          is_provisional: false,is_mutual:true,
           lane_id: { not: null },
         },
         select: {
