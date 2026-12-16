@@ -67,3 +67,4 @@ export function verifyAuditChain(
   }
   return { ok: true, checked: entries.length };
 }
+

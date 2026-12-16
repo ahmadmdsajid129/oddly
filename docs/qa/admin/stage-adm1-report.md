@@ -24,3 +24,4 @@ Branch: `admin/mission-control` (local commits only; not pushed or merged)
 
 ## 3. Shared Code Touched
 - None. All changes are confined to `apps/admin`, `services/api/src/{lib,routes,jobs}`, `services/api/src/db/migrations` (admin-only), `tools/admin-perf-*.mjs`, and `docs/{admin,qa/admin}/`.
+
