@@ -3,20 +3,63 @@
 @tailwind utilities;
 
 :root {
-  --color-cream: #fff8f0;
-  --color-paper: #ffffff;
-  --color-ink: #14123a;
-  --color-muted: #5b5780;
-  --color-violet: #6c4cf1;
+  --bg: #0f0d2e;
+  --s1: #17154a;
+  --s2: #201d5c;
+  --s3: #2a2670;
+  --line: rgba(205, 191, 255, 0.14);
+  --line-strong: rgba(205, 191, 255, 0.28);
+  --tx: #f4f1ff;
+  --tx2: #a9a3d6;
+  --tx3: #7c76b0;
+
+  --violet: #8b6cff;
+  --mint: #3ddbb0;
+  --coral: #ff6b5e;
+  --danger-tx: #ff5d7a;
+  --sun: #ffd23f;
+  --lilac: #cdbfff;
+
+  --row-h: 40px;
+
+  /* Legacy aliases mapped to Control Room until all routes migrate */
+  --color-cream: #17154a;
+  --color-paper: #201d5c;
+  --color-ink: #f4f1ff;
+  --color-muted: #a9a3d6;
+  --color-violet: #8b6cff;
   --color-mint: #3ddbb0;
   --color-coral: #ff6b5e;
   --color-sun: #ffd23f;
-  --color-lavender: #eeeafe;
+  --color-lavender: #2a2670;
+}
+
+[data-density="compact"] {
+  --row-h: 32px;
 }
 
 html,
 body {
-  background-color: var(--color-ink);
-  color: var(--color-cream);
+  background-color: var(--bg);
+  color: var(--tx);
+  font-family: var(--font-sans), system-ui, sans-serif;
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
