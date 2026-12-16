@@ -1,199 +1,204 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, Upload, CheckCircle2, AlertTriangle } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Upload, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Button, Card, Dialog, StatusChip, useAdminToast } from "@/components/kit";
+import { validateImportJsonText } from "@/lib/importer-validator";
 
-const SAMPLE_JSON = JSON.stringify(
-  {
-    drops: [
-      {
-        lane: "everyday",
-        drop_date: "2027-01-15",
-        questions: [
-          {
-            position: 1,
-            format: "pick1",
-            prompt: "Morning chai or filter coffee?",
-            options: [
-              { value: "chai", label: "Masala Chai" },
-              { value: "coffee", label: "Filter Coffee" },
-            ],
-            tags: ["food-style"],
-          },
-          {
-            position: 2,
-            format: "slider7",
-            prompt: "How early do you wake up on Sunday?",
-            options: [],
-            tags: ["sleep-and-time"],
-          },
-          {
-            position: 3,
-            format: "pick2of6",
-            prompt: "Pick two desk essentials:",
-            options: [
-              { value: "a", label: "Mug" },
-              { value: "b", label: "Lamp" },
-              { value: "c", label: "Pen" },
-              { value: "d", label: "Notebook" },
-              { value: "e", label: "Plant" },
-              { value: "f", label: "Clock" },
-            ],
-            tags: ["daily-habits"],
-          },
-          {
-            position: 4,
-            format: "rank3",
-            prompt: "Rank these tea-time snacks:",
-            options: [
-              { value: "x", label: "Samosa" },
-              { value: "y", label: "Popcorn" },
-              { value: "z", label: "Roasted peanuts" },
-            ],
-            tags: ["food-style"],
-          },
-          {
-            position: 5,
-            format: "pick1",
-            prompt: "Window seat or aisle seat?",
-            options: [
-              { value: "window", label: "Window" },
-              { value: "aisle", label: "Aisle" },
-            ],
-            tags: ["quirks"],
-          },
-        ],
-      },
-    ],
-  },
-  null,
-  2
-);
-
-export default function BulkImportPage() {
-  const [jsonText, setJsonText] = useState(SAMPLE_JSON);
-  const [result, setResult] = useState<{
-    ok: boolean;
-    dryRun?: boolean;
-    importedDrops?: number;
-    importedQuestions?: number;
-    audit_id?: string | null;
-    errors?: string[];
-  } | null>(null);
+export default function BulkImporterPage() {
+  const { pushToast } = useAdminToast();
+  const [rawText, setRawText] = useState("");
+  const [dryRunResult, setDryRunResult] = useState<string | null>(null);
+  const [stepUpOpen, setStepUpOpen] = useState(false);
+  const [confirmCount, setConfirmCount] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const runImport = async (dryRun: boolean) => {
+  const validation = useMemo(() => {
+    if (!rawText.trim()) return null;
+    return validateImportJsonText(rawText);
+  }, [rawText]);
+
+  const handleFile = async (file: File | undefined) => {
+    if (!file) return;
+    const text = await file.text();
+    setRawText(text);
+    setDryRunResult(null);
+  };
+
+  const handleDryRun = async () => {
+    if (!validation?.ok) return;
     setBusy(true);
-    setResult(null);
     try {
-      const parsed = JSON.parse(jsonText);
-      const drops = Array.isArray(parsed) ? parsed : parsed.drops;
       const res = await fetch("/v1/admin/ops/drops/import", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-admin-role": "owner",
-          "x-admin-id": "admin_importer_ui",
+          "x-idempotency-key": `dry_${validation.contentHash}`,
         },
-        body: JSON.stringify({ drops, dry_run: dryRun, reason: "Mission Control JSON batch import" }),
+        body: JSON.stringify({ dryRun: true, payload: JSON.parse(rawText) }),
       });
-      const data = await res.json();
-      setResult(data);
+      const json = await res.json().catch(() => ({}));
+      setDryRunResult(
+        res.ok
+          ? `Dry run OK (${validation.dropsCount} drops, hash ${validation.contentHash})`
+          : json?.message || `HTTP ${res.status}`
+      );
     } catch (err) {
-      setResult({ ok: false, errors: [err instanceof Error ? err.message : "Invalid JSON"] });
+      setDryRunResult(err instanceof Error ? err.message : "Dry run failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleCommit = async () => {
+    if (!validation?.ok) return;
+    if (Number(confirmCount.trim()) !== validation.dropsCount) {
+      pushToast(`Type ${validation.dropsCount} to confirm commit.`, "danger");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/v1/admin/ops/drops/import", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-idempotency-key": `commit_${validation.contentHash}`,
+        },
+        body: JSON.stringify({ dryRun: false, payload: JSON.parse(rawText) }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        pushToast(`Imported ${validation.dropsCount} drops (hash ${validation.contentHash})`, "ok");
+        setStepUpOpen(false);
+      } else {
+        pushToast(json?.message || `Import failed (HTTP ${res.status})`, "danger");
+      }
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-ink text-cream p-6">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <header className="flex items-center justify-between border-b border-cream/20 pb-4">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="min-h-[44px] px-3 py-2 rounded-lg border border-cream/30 text-xs font-bold flex items-center gap-1.5"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Mission Control</span>
-            </Link>
-            <h1 className="text-xl font-extrabold">Bulk JSON Batch Importer &amp; Validator</h1>
-          </div>
-          <Link
-            href="/questions"
-            className="min-h-[44px] px-4 py-2 rounded-lg border border-cream/30 text-xs font-bold flex items-center"
-          >
-            Question Editor
-          </Link>
-        </header>
+    <div className="space-y-5">
+      <header>
+        <h1 className="font-display text-2xl font-bold text-tx">Bulk Importer</h1>
+        <p className="text-xs text-tx2">
+          Max 2 MB JSON · Idempotent content hash · Step-up confirmation required on commit
+        </p>
+      </header>
 
-        <section className="bg-cream/5 border border-cream/20 rounded-xl p-5 space-y-4">
-          <p className="text-xs text-cream/70">
-            Validates 5-question Drops, format option counts, Memes lane isolation, and Section 9.1 forbidden topics.
-          </p>
-          <textarea
-            rows={16}
-            value={jsonText}
-            onChange={(e) => setJsonText(e.target.value)}
-            className="w-full p-3 rounded-lg bg-ink border border-cream/30 font-mono text-xs text-cream"
+      <Card className="space-y-4">
+        <label className="flex flex-col items-center justify-center p-6 rounded-control border border-dashed border-line-strong bg-bg/60 cursor-pointer hover:bg-s2/40 transition-colors">
+          <Upload className="w-6 h-6 text-violet mb-2" />
+          <span className="text-xs font-medium text-tx">Drop or choose a .json Drop schedule file</span>
+          <input
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => void handleFile(e.target.files?.[0])}
+            className="sr-only"
           />
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => runImport(true)}
-              className="min-h-[44px] px-4 py-2 rounded-lg bg-sun text-ink font-bold text-xs"
-            >
-              Dry Run / Validate Only
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => runImport(false)}
-              className="min-h-[44px] px-4 py-2 rounded-lg bg-violet text-cream font-bold text-xs flex items-center gap-1.5"
-            >
-              <Upload className="w-4 h-4" />
-              <span>Commit Import</span>
-            </button>
-          </div>
-        </section>
+        </label>
 
-        {result && (
-          <div
-            className={`rounded-xl border p-4 text-xs space-y-2 ${
-              result.ok ? "border-mint bg-mint/10" : "border-coral bg-coral/10"
-            }`}
-          >
-            <div className="font-bold flex items-center gap-2">
-              {result.ok ? (
-                <>
-                  <CheckCircle2 className="w-4 h-4 text-mint" />
-                  <span>
-                    {result.dryRun ? "Validation Passed (Dry Run)" : "Import Committed"} —{" "}
-                    {result.importedDrops} Drops / {result.importedQuestions} Questions
-                    {result.audit_id ? ` (Audit ${result.audit_id})` : ""}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <AlertTriangle className="w-4 h-4 text-coral" />
-                  <span>Validation Failed</span>
-                </>
+        <textarea
+          value={rawText}
+          onChange={(e) => {
+            setRawText(e.target.value);
+            setDryRunResult(null);
+          }}
+          rows={10}
+          placeholder='{"drops":[{"drop_date":"2026-12-25","lane":"everyday","questions":[...]}]}'
+          className="w-full p-3 rounded-control bg-bg border border-line font-mono text-xs text-tx outline-none focus:border-violet"
+        />
+
+        {validation && (
+          <div className="p-4 rounded-control bg-s2 border border-line space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <StatusChip
+                  status={validation.ok ? "ok" : "danger"}
+                  label={validation.ok ? "Valid Batch" : `${validation.issues.length} Issue(s)`}
+                />
+                <span className="font-mono text-tx2">
+                  {validation.dropsCount} drops · {validation.questionsCount} questions · hash {validation.contentHash}
+                </span>
+              </div>
+              {validation.dates.length > 0 && (
+                <span className="font-mono text-tx3">
+                  Dates: {validation.dates.slice(0, 5).join(", ")}
+                  {validation.dates.length > 5 ? "…" : ""}
+                </span>
               )}
             </div>
-            {result.errors && result.errors.length > 0 && (
-              <ul className="list-disc pl-5 space-y-1 text-coral">
-                {result.errors.map((err, i) => (
-                  <li key={i}>{err}</li>
+
+            {validation.issues.length > 0 && (
+              <ul className="space-y-1 text-danger-tx">
+                {validation.issues.map((iss, idx) => (
+                  <li key={idx} className="flex items-center gap-2">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-mono">[{iss.rule}]</span>
+                    <span>{iss.message}</span>
+                  </li>
                 ))}
               </ul>
             )}
           </div>
         )}
-      </div>
+
+        {dryRunResult && (
+          <div className="p-3 rounded-control bg-mint/10 border border-mint/30 text-xs text-mint flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{dryRunResult}</span>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!validation?.ok || busy}
+            onClick={() => void handleDryRun()}
+          >
+            Dry Run
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={!validation?.ok || busy}
+            onClick={() => {
+              setConfirmCount("");
+              setStepUpOpen(true);
+            }}
+          >
+            Commit Import
+          </Button>
+        </div>
+      </Card>
+
+      <Dialog
+        open={stepUpOpen}
+        onClose={() => setStepUpOpen(false)}
+        title="Confirm Import Commit"
+      >
+        <div className="space-y-3 text-xs">
+          <p className="text-tx2">
+            Type the exact number of drops to import (<strong>{validation?.dropsCount ?? 0}</strong>):
+          </p>
+          <input
+            type="text"
+            value={confirmCount}
+            onChange={(e) => setConfirmCount(e.target.value)}
+            className="w-full min-h-[38px] px-3 rounded-control bg-bg border border-line font-mono text-tx"
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setStepUpOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" isLoading={busy} onClick={() => void handleCommit()}>
+              Confirm Commit
+            </Button>
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 }
-

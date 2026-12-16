@@ -2768,5 +2768,191 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
     }
   );
+
+  // -------------------------------------------------------------------------
+  // Stage A4: Month-bounded Drops Calendar, Runbook, Keyset Questions, Bulk & Import
+  // -------------------------------------------------------------------------
+  app.get(
+    "/v1/admin/drops",
+    { schema: { description: "Month-bounded Drop calendar & runway" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const q = (req.query as { from?: string; to?: string; lane?: string }) || {};
+      const now = new Date();
+      const defaultFrom = `${now.toISOString().slice(0, 7)}-01`;
+      const fromDate = new Date(`${q.from || defaultFrom}T00:00:00.000Z`);
+      const toDate = q.to
+        ? new Date(`${q.to}T23:59:59.999Z`)
+        : new Date(fromDate.getTime() + 35 * 86_400_000);
+
+      const lanes = await prisma.lane.findMany({
+        where: q.lane ? { slug: q.lane } : { status: { in: ["open", "preview"] } },
+        orderBy: { sort_order: "asc" },
+        select: { id: true, slug: true, status: true },
+      });
+
+      const drops = await prisma.drop.findMany({
+        where: {
+          drop_date: { gte: fromDate, lte: toDate },
+          ...(q.lane && lanes[0] ? { lane_id: lanes[0].id } : {}),
+        },
+        orderBy: { drop_date: "asc" },
+        include: {
+          lane: { select: { slug: true } },
+          questions: {
+            orderBy: { order_index: "asc" },
+            select: { id: true, order_index: true, prompt: true, type: true, status: true },
+          },
+        },
+      });
+
+      return {
+        data: {
+          lanes,
+          drops: drops.map((d) => ({
+            id: d.id,
+            drop_date: d.drop_date.toISOString().slice(0, 10),
+            lane: d.lane?.slug ?? "everyday",
+            status: d.status,
+            questions_count: d.questions.length,
+            questions: d.questions,
+          })),
+        },
+        page: { next_cursor: null, has_more: false },
+        meta: { request_id: req.id, generated_at: new Date().toISOString() },
+      };
+    }
+  );
+
+  app.get(
+    "/v1/admin/runbook",
+    { schema: { description: "Auto-evaluated 07:00 IST daily readiness runbook" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const todayStr = getTwinDay(new Date());
+      const tomorrowDate = new Date(new Date(`${todayStr}T00:00:00.000Z`).getTime() + 86_400_000);
+      const openLanes = await prisma.lane.findMany({
+        where: { status: "open" },
+        select: { id: true, slug: true },
+      });
+      const tomorrowDrops = await prisma.drop.findMany({
+        where: { drop_date: tomorrowDate },
+        include: { _count: { select: { questions: true } } },
+      });
+
+      const checks = openLanes.map((l) => {
+        const drop = tomorrowDrops.find((d) => d.lane_id === l.id);
+        const qCount = drop?._count.questions ?? 0;
+        return {
+          id: `tomorrow-${l.slug}`,
+          label: `Tomorrow's Drop (${tomorrowDate.toISOString().slice(0, 10)}) ready for ${l.slug}`,
+          status: drop && qCount === 5 ? "ok" : "danger",
+          evidence: drop ? `${qCount}/5 questions` : "No Drop scheduled",
+          href: "/drops",
+        };
+      });
+
+      const redisClient = getRedisClient();
+      checks.push({
+        id: "redis-conn",
+        label: "Redis cache & rate-limit store reachable",
+        status: redisClient ? "ok" : "warn",
+        evidence: redisClient ? "Connected" : "Degraded fallback active",
+        href: "/health",
+      });
+
+      return {
+        data: { checks, evaluated_at: new Date().toISOString() },
+        page: { next_cursor: null, has_more: false },
+        meta: { request_id: req.id, generated_at: new Date().toISOString() },
+      };
+    }
+  );
+
+  app.get(
+    "/v1/admin/questions",
+    { schema: { description: "Keyset-paginated Question Library (max 50/page, zero OFFSET)" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const q = (req.query as {
+        lane?: string;
+        status?: string;
+        type?: string;
+        search?: string;
+        cursor?: string;
+        limit?: string;
+      }) || {};
+      const limit = Math.min(50, Math.max(1, Number(q.limit) || 50));
+
+      let cursorObj: { updated_at: string; id: string } | null = null;
+      if (q.cursor) {
+        try {
+          cursorObj = JSON.parse(Buffer.from(q.cursor, "base64url").toString("utf8"));
+        } catch {}
+      }
+
+      const rows = await prisma.question.findMany({
+        where: {
+          ...(q.lane ? { lane: { slug: q.lane } } : {}),
+          ...(q.status ? { status: q.status } : {}),
+          ...(q.type ? { type: q.type } : {}),
+          ...(q.search && q.search.length >= 2
+            ? { prompt: { contains: q.search, mode: "insensitive" } }
+            : {}),
+          ...(cursorObj
+            ? {
+                OR: [
+                  { updated_at: { lt: new Date(cursorObj.updated_at) } },
+                  { updated_at: new Date(cursorObj.updated_at), id: { lt: cursorObj.id } },
+                ],
+              }
+            : {}),
+        },
+        orderBy: [{ updated_at: "desc" }, { id: "desc" }],
+        take: limit + 1,
+        select: {
+          id: true,
+          type: true,
+          prompt: true,
+          status: true,
+          tags: true,
+          updated_at: true,
+          lane: { select: { slug: true } },
+          _count: { select: { answerOptions: true } },
+        },
+      });
+
+      const hasMore = rows.length > limit;
+      const items = rows.slice(0, limit);
+      const last = items[items.length - 1];
+      const nextCursor =
+        hasMore && last
+          ? Buffer.from(
+              JSON.stringify({ updated_at: last.updated_at.toISOString(), id: last.id })
+            ).toString("base64url")
+          : null;
+
+      return {
+        data: items.map((r) => ({
+          id: r.id,
+          lane: r.lane?.slug ?? "everyday",
+          format: r.type,
+          prompt: r.prompt,
+          options_count: r._count.answerOptions,
+          tags: r.tags,
+          status: r.status,
+          updated_at: r.updated_at.toISOString(),
+        })),
+        page: { next_cursor: nextCursor, has_more: hasMore },
+        meta: { request_id: req.id, generated_at: new Date().toISOString() },
+      };
+    }
+  );
 };
 
