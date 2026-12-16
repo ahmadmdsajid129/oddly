@@ -16,21 +16,21 @@
 | Metric                          | Current Value                                                                    |
 | ------------------------------- | -------------------------------------------------------------------------------- |
 | **Overall Project Progress**    | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 94%`                                                       |
-| **Current Active Stage**        | **Phase EF 14/14 DONE; Phase RT 8/9 DONE (`RT-05` awaiting prod server)**       |
+| **Current Active Stage**        | **Phase U0 18/19 DONE (only U0.16 legal blocker open); Phase EF 14/14 DONE**    |
 | **Total Tasks Tracked**         | 558 tasks across 50 phases (550 active + 0 proposed + 8 roadmap `[-]`)          |
-| **Completed Tasks (`DONE`)**    | 515 tasks                                                                        |
+| **Completed Tasks (`DONE`)**    | 517 tasks                                                                        |
 | **Implemented, Not Proven (`[~]`)** | 7 tasks                                                                      |
-| **Open (`TODO`)**               | 28 tasks                                                                         |
+| **Open (`TODO`)**               | 26 tasks                                                                         |
 | **Proposed (`PROPOSED`)**       | 0 tasks (excluded from %)                                                        |
 | **Roadmap (`[-]`)**             | 8 tasks (excluded from %)                                                        |
 | **Tasks by Gate (tagged)**      | `G0`: 15 · `G1`: 16 · `Later`: 9                                                 |
 
-<!-- Dashboard checkbox counts verified 2026-12-15:
+<!-- Dashboard checkbox counts verified 2026-12-16:
 Command:
 $done = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[x\]').Count; $inprog = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[~\]').Count; $proposed = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \].*PROPOSED').Count; $open = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[ \]').Count - $proposed; $roadmap = (Select-String -Path 'e:\Oddly\task.md' -Pattern '^\| `\[-\]').Count; $g0 = (Select-String -Path 'e:\Oddly\task.md' -Pattern 'Gate: `G0`|Gate G0').Count; $g1 = (Select-String -Path 'e:\Oddly\task.md' -Pattern 'Gate: `G1`|Gate G1').Count; $later = (Select-String -Path 'e:\Oddly\task.md' -Pattern 'Gate: `Later`').Count; "done=$done inprog=$inprog open=$open proposed=$proposed roadmap=$roadmap | gates: G0=$g0 G1=$g1 Later=$later"
 Output:
-done=515 inprog=7 open=28 proposed=0 roadmap=8 | gates: G0=15 G1=16 Later=9
-Active total = 515 + 7 + 28 = 550 (515/550 = 93.6%). Proposed (0) and Roadmap (Phase R = 8) excluded from completion %.
+done=517 inprog=7 open=26 proposed=0 roadmap=8 | gates: G0=15 G1=16 Later=9
+Active total = 517 + 7 + 26 = 550 (517/550 = 94.0%). Proposed (0) and Roadmap (Phase R = 8) excluded from completion %.
 -->
 
 > [!WARNING]
@@ -105,7 +105,7 @@ Active total = 515 + 7 + 28 = 550 (515/550 = 93.6%). Proposed (0) and Roadmap (P
 | **Phase 14** | Cloud Deployment & Infrastructure           | Critical | 🟡 PARTIAL  | `🟩🟩⬜⬜⬜⬜⬜⬜⬜⬜ 18%` | 2 / 11             | Stage 14              |
 | **Phase 15** | Beta Launch & Go/No-Go Decision Gates       | High     | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 6              | Stage 15              |
 | **Phase 16** | Scale Readiness Gate (T1, T2, T3)           | Critical | ⚪ TODO      | `⬜⬜⬜⬜⬜⬜⬜⬜⬜⬜ 0%` | 0 / 5              | Stage 16 (Scale Gate) |
-| **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩⬜⬜ 84%` | 16 / 19            | Stage DOC2 & DOC3     |
+| **Phase U0** | UI Audit Security, Honesty & Bug Fixes      | Critical | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 95%` | 18 / 19            | Stage DOC2 & DOC3     |
 | **Phase GL** | Approved Globe Upgrades (GL-01 to GL-14)    | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 19 / 19            | Stage G3D-2 / DOC2    |
 | **Phase NX** | Approved UI Additions (NX-01 to NX-21)     | Medium   | 🟡 PARTIAL  | `🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 96%` | 22 / 23            | Founder-approved 2026-12-14 |
 | **Phase DS** | Overlap Visual Redesign (Stage DS1)         | High     | ✅ COMPLETE | `🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 100%` | 6 / 6              | Branch `design/overlap`     |
@@ -1036,8 +1036,8 @@ _Status: PARTIAL (16/17 done; only Founder `[LAW]` sign-off U0.16 open) | Target
 | `[x] U0.15` | Turn Globe `Replay` static `<div>` (`apps/web/src/app/globe/page.tsx:67-79`) into a real `<button>` wired to `replayToken`. **Done when:** clicking Replay triggers the tour (`GL-08`). | 🟡 Medium | ✅ DONE | — | Agent | 2026-12-14 | Clickable `Replay` button wired to `replayToken` in `globe/page.tsx`; `globe-g3d2-tour.png` verified |
 | `[ ] U0.16` | `[LAW]` Track `"Draft policy ... lawyer review required"` notice on `/privacy` and `/terms` as launch blocker under `NX-21` and `D4`/`D5` exit criteria (do not remove until reviewed). **Done when:** blocker is linked in `NX-21` and `D4.02`/`D5.02`. | 🔴 Critical | ⚪ TODO | — | Founder | — | `[LAW]` See `NX-21` |
 | `[x] U0.17` | `UIA-0` Complete full authenticated UI audit (`report-only`): seed 1 Drop per open lane via repo seed, walk lane picker, 18+ gate, all formats, review, submit, searching, reveal, oddness, Keep, Orbit, doors, deliver all 5 matrices, and document root cause of the four 500s. **Done when:** updated audit report exists with pasted screenshots & matrices. | 🟠 High | ✅ DONE | U0.03 | Agent | 2026-12-14 | Seeded `everyday` + `memes` Drops; Chrome walkthrough (`http500s: []`), 10 `uia0-*.png` screenshots, 5 matrices & 500 root causes appended to `docs/audit/ui-inventory.md` |
-| `[ ] U0.18` | Fix bottom-of-page content covered by the fixed `"Next Drop"` strip and bottom nav. **Done when:** scrolled to the bottom on Home, Globe, History, Me, and Orbit at 390 and 1280, the last element is fully visible (full fix lands in `DS.02` / `DS-2`). | 🟠 High | ⚪ TODO | — | Agent | — | Gate: `G0` · See `DS.02` |
-| `[ ] U0.19` | Fix Home `"Yesterday's twin"` card showing `"0% Odd (Common) / Somewhere nearby"` for a guest (empty result shown as a real value). **Done when:** the card appears only when a real result exists, proven by a test. | 🟠 High | ⚪ TODO | — | Agent | — | Gate: `G0` · See `NX-02` |
+| `[x] U0.18` | Fix bottom-of-page content covered by the fixed `"Next Drop"` strip and bottom nav. **Done when:** scrolled to the bottom on Home, Globe, History, Me, and Orbit at 390 and 1280, the last element is fully visible (full fix lands in `DS.02` / `DS-2`). | 🟠 High | ✅ DONE | — | Agent | 2026-12-16 | Fixed in `DS.02` (`AppShell` + floating `AppNav`; `20/20` scroll checks `horizontalOverflow: false`) · Gate: `G0` |
+| `[x] U0.19` | Fix Home `"Yesterday's twin"` card showing `"0% Odd (Common) / Somewhere nearby"` for a guest (empty result shown as a real value). **Done when:** the card appears only when a real result exists, proven by a test. | 🟠 High | ✅ DONE | — | Agent | 2026-12-16 | `yesterday-twin.ts` (`yesterday-twin.test.ts` 3/3) wired in `HomeNxCards.tsx` · Gate: `G0` |
 
 ---
 

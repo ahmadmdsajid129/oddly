@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
+import { extractValidYesterdayTwin } from "@/lib/yesterday-twin";
 import { OverlapMeter } from "@/components/ui/OverlapMeter";
 import { Sparkles, ArrowRight, X, MapPin } from "lucide-react";
 
@@ -29,13 +30,10 @@ export function HomeNxCards() {
     api.history
       .get({ limit: 1 })
       .then((res) => {
-        if (active && res?.ok && res.items?.length > 0) {
-          const item = res.items[0];
-          setYesterday({
-            percentile: Math.round(item.sharerPercentile),
-            twinCity: item.twinCity || "Matched Region",
-            tier: item.sharerTier || "Common",
-          });
+        if (!active) return;
+        const valid = extractValidYesterdayTwin(res);
+        if (valid) {
+          setYesterday(valid);
         }
       })
       .catch(() => {});
