@@ -20,6 +20,7 @@ import {
   mintStepUpToken,
   validateTypedConfigValue,
 } from "../lib/admin-step-up.js";
+import { buildAuditChain, verifyAuditChain } from "../lib/admin-audit-chain.js";
 import {
   evaluateDropEntropy,
   findForbiddenTopicInText,
@@ -3278,6 +3279,112 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
           ],
         },
         page: { next_cursor: null, has_more: false },
+        meta: { request_id: req.id, generated_at: new Date().toISOString() },
+      };
+    }
+  );
+
+  app.get(
+    "/v1/admin/audit",
+    { schema: { description: "Keyset-paginated tamper-evident admin audit log" } },
+    async (req, reply) => {
+      const actor = await requireAdmin(req, reply);
+      if (!actor) return;
+
+      const query = req.query as {
+        cursor?: string;
+        limit?: string;
+        action?: string;
+        actor?: string;
+        q?: string;
+      };
+      const limit = Math.min(Math.max(Number(query.limit ?? 30) || 30, 1), 50);
+
+      let cursorFilter: { created_at: Date; id: string } | null = null;
+      if (query.cursor) {
+        try {
+          const decoded = JSON.parse(Buffer.from(query.cursor, "base64url").toString("utf8")) as {
+            c?: string;
+            i?: string;
+          };
+          if (decoded.c && decoded.i) {
+            cursorFilter = { created_at: new Date(decoded.c), id: decoded.i };
+          }
+        } catch {
+          cursorFilter = null;
+        }
+      }
+
+      const where: Prisma.AuditLogWhereInput = {};
+      if (query.action) where.action = { contains: query.action.trim(), mode: "insensitive" };
+      if (query.actor) where.actor = { contains: query.actor.trim(), mode: "insensitive" };
+      if (query.q) {
+        const term = query.q.trim();
+        where.OR = [
+          { action: { contains: term, mode: "insensitive" } },
+          { target_id: { contains: term, mode: "insensitive" } },
+          { actor: { contains: term, mode: "insensitive" } },
+        ];
+      }
+      if (cursorFilter) {
+        where.AND = [
+          {
+            OR: [
+              { created_at: { lt: cursorFilter.created_at } },
+              { created_at: cursorFilter.created_at, id: { lt: cursorFilter.id } },
+            ],
+          },
+        ];
+      }
+
+      const rows = await prisma.auditLog.findMany({
+        where,
+        orderBy: [{ created_at: "desc" }, { id: "desc" }],
+        take: limit + 1,
+      });
+
+      const hasMore = rows.length > limit;
+      const slice = hasMore ? rows.slice(0, limit) : rows;
+      const last = slice[slice.length - 1];
+      const nextCursor =
+        hasMore && last
+          ? Buffer.from(JSON.stringify({ c: last.created_at.toISOString(), i: last.id }), "utf8").toString("base64url")
+          : null;
+
+      // Build deterministic SHA-256 chain from oldest -> newest in this page
+      const chronological = [...slice].reverse().map((l) => ({
+        id: l.id,
+        actor: l.actor,
+        action: l.action,
+        targetType: l.target_type ?? null,
+        targetId: l.target_id ?? null,
+        createdAtIso: l.created_at.toISOString(),
+        payloadJson: JSON.stringify({ before: l.before_data ?? null, after: l.after_data ?? null }),
+      }));
+      const chainEntries = buildAuditChain(chronological);
+      const chainById = new Map(chainEntries.map((c) => [c.id, c]));
+      const chainCheck = verifyAuditChain(chainEntries);
+
+      return {
+        data: {
+          items: slice.map((l) => {
+            const chain = chainById.get(l.id);
+            return {
+              id: l.id,
+              action: l.action,
+              target_type: l.target_type,
+              target_id: l.target_id,
+              actor: l.actor,
+              before_data: l.before_data,
+              after_data: l.after_data,
+              created_at: l.created_at.toISOString(),
+              prev_hash: chain?.prevHash ?? "GENESIS",
+              chain_hash: chain?.chainHash ?? "",
+            };
+          }),
+          chain_verification: chainCheck,
+        },
+        page: { next_cursor: nextCursor, has_more: hasMore },
         meta: { request_id: req.id, generated_at: new Date().toISOString() },
       };
     }

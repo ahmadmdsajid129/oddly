@@ -18,14 +18,28 @@ export default function CommandPalette({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
+  const [recent, setRecent] = useState<Array<{ id: string; label: string; hint: string; href: string }>>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
       setQuery("");
+      try {
+        const raw = window.localStorage.getItem("oddly_admin_cmd_recent");
+        if (raw) setRecent(JSON.parse(raw));
+      } catch {}
       setTimeout(() => inputRef.current?.focus(), 20);
     }
   }, [open]);
+
+  const navigateTo = (item: { id: string; label: string; hint: string; href: string }) => {
+    try {
+      const next = [item, ...recent.filter((r) => r.href !== item.href)].slice(0, 4);
+      window.localStorage.setItem("oddly_admin_cmd_recent", JSON.stringify(next));
+    } catch {}
+    router.push(item.href);
+    onClose();
+  };
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -37,6 +51,13 @@ export default function CommandPalette({
         href: it.href,
       })
     );
+
+    const actions = [
+      { id: "act-create-q", label: "Create question", hint: "Action · Content", href: "/questions?new=1" },
+      { id: "act-degradation", label: "Enable degradation mode", hint: "Action · Step-up", href: "/incidents" },
+      { id: "act-audit", label: "Inspect audit log", hint: "Action · System", href: "/audit" },
+      { id: "act-health", label: "Check system health", hint: "Action · System", href: "/health" },
+    ];
 
     const dynamic: Array<{ id: string; label: string; hint: string; href: string }> = [];
     if (/^\d{4}-\d{2}-\d{2}$/.test(q)) {
@@ -59,19 +80,26 @@ export default function CommandPalette({
         hint: "Questions",
         href: `/questions?q=${encodeURIComponent(q)}`,
       });
+      dynamic.push({
+        id: `report-${q}`,
+        label: `Lookup Report "${q}"`,
+        hint: "Reports",
+        href: `/reports?q=${encodeURIComponent(q)}`,
+      });
     }
 
+    const combined = [...actions, ...base];
     const filtered = q
-      ? base.filter(
+      ? combined.filter(
           (b) =>
             b.label.toLowerCase().includes(q) ||
             b.hint.toLowerCase().includes(q) ||
             b.href.toLowerCase().includes(q)
         )
-      : base.slice(0, 8);
+      : [...recent.map((r) => ({ ...r, hint: `Recent · ${r.hint}` })), ...base].slice(0, 8);
 
     return [...dynamic, ...filtered].slice(0, 10);
-  }, [query, role]);
+  }, [query, role, recent]);
 
   if (!open) return null;
 
@@ -92,8 +120,7 @@ export default function CommandPalette({
             onKeyDown={(e) => {
               if (e.key === "Escape") onClose();
               if (e.key === "Enter" && items[0]) {
-                router.push(items[0].href);
-                onClose();
+                navigateTo(items[0]);
               }
             }}
             placeholder="Jump to route, date (2026-12-20), or ID prefix..."
@@ -119,10 +146,7 @@ export default function CommandPalette({
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => {
-                    router.push(item.href);
-                    onClose();
-                  }}
+                  onClick={() => navigateTo(item)}
                   className="w-full px-4 py-2.5 flex items-center justify-between text-left hover:bg-s2 transition-colors text-xs"
                 >
                   <div>
