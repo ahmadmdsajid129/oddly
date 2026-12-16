@@ -1,11 +1,33 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2026-11-25 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2026-12-16 | Owner: Founder + AI agent
 Purpose of this file: Persistent institutional memory across coding sessions: system snapshot, real-time status, architectural decisions, defect logs, learnings, environment parameters, and next actions.
 
 ---
 
-## 1. Project Snapshot
+## Latest handoff — 2026-12-16 · Matching and post-Drop discovery
+
+**Branch** `codex/oddly-discovery` was pushed through `862246a`. The five implementation commits were `52ebc8d`, `68ee750`, `c80456b`, `e09b529` and `862246a`. This work awaits merge and production rollout. Use [product §0](product.md) and [pairing and discovery](docs/pairing-and-discovery.md) for the current behavior. The November snapshot below is historical.
+
+### What changed
+
+- **Daily pairing.** The scheduled finalizer in [pipeline.worker.ts](services/worker/src/workers/pipeline.worker.ts) now calls [final-pairs.ts](services/worker/src/final-pairs.ts). Weighted Blossom maximizes mutual pair count and then match quality. It considers the whole eligible Drop up to 200 players. Larger pools use groups of 200 with unmatched carry-over, so global optimality is unverified at scale. A one-way fallback cannot unlock Keep.
+- **Tie-breaking.** Provisional and final scoring share format-aware rarity weights. Close ties use smoothed agreement over 28 days with at least five shared days, optional response rhythm, preference for new encounters, different country and a deterministic hash. Timing is off by default, never changes displayed similarity and is cleared from submissions at final lock.
+- **Lane isolation.** Players can play multiple lanes on the same day and meet a new or returning Twin tomorrow. Submission, match, Keep, Telepathy and Anti-Twin lookups were updated. Drop rollover is 07:00 IST. Final Oddness ranks use the entire lane rather than individual worker batches.
+- **After the five.** [Discovery](apps/web/src/components/play/Discovery.tsx) and its [API](services/api/src/routes/discovery.ts) support a sixth question, crowd predictions, daily mystery, disagreement prompts and reactions, Anti-Twin predictions, reunions, passport stamps, weekly and monthly Wrapped, and weekend forecasts on the Globe. Players awaiting a match can use solo activities. Shared picks require both answers and a locked mutual pair or active Orbit.
+- **Orbit.** Eight short cooperative activities grow a shared garden. Seven-day capsules open from the later pick. Parallel Lives shows subject agreement and chance-adjusted Telepathy. Discovery data is included in export and deletion.
+
+### Verification and next steps
+
+1. **132 targeted tests passed** across shared code (62), worker (13), API (2), web (53) and Playwright (2). The [worker fixture](services/worker/src/final-pairs.test.ts) used 200 unique players. Twenty entered lane one, the other 180 entered lane two, and two also entered lane two. Ten identical submissions in lane one formed five distinct mutual pairs despite one blocked edge. Retries preserved match IDs. This exercised the finalizer directly with stubbed progress notifications. It was not a concurrent load test.
+2. The production web build passed. Desktop and mobile Chrome tested recap activities with API fixtures. Separate PostgreSQL integration tests covered real endpoints. The development bundle failed to hydrate under the existing script policy. Verify the complete browser-to-worker flow and benchmark larger pools before launch.
+3. Full type checks still reported 31 errors in untouched files — API `admin-ops.ts` (22), `numbers.ts` (4), `presence.ts` (4) and worker `admin-rollups.job.ts` (1).
+4. **Deployment pending.** Migrations [024](packages/shared/prisma/migrations/024_drop_pairing.sql) and [025](packages/shared/prisma/migrations/025_opposite_drop.sql) ran only in isolated local QA. Follow the deployment notes, regenerate Prisma and check older scheduled Drops for midnight closing times.
+5. [AGENTS.md](AGENTS.md) records the founder's standing request to commit coherent changes during implementation and push the task branch after verification.
+
+---
+
+## 1. Project Snapshot (historical, 2026-11-25)
 
 **Oddly** (working title _Twin_) is a daily five-pick game web application designed to deliver a genuine moment of unexpected human connection in under 30 seconds. Every day at 07:00 IST, Oddly drops five instinct-driven questions (text, number, colour, image, word). Players answer with zero sign-up barrier. Immediately upon submission, Oddly matches the player with their **Twin** (the closest matching stranger in the world today) and calculates their **Oddness** (an information-theoretic rarity score based on real observed probability $p(a)$). The app prohibits profiles, leaderboards and fake data; the result itself is the product. Chat may only unlock inside a mutual Orbit (unlock flow only; see `product.md §0`). **Current product definition: `product.md §0` (2026-11-25).**
 
