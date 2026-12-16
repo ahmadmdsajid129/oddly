@@ -255,13 +255,13 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.status(403).send({
           ok: false,
           error: "CHAT_NOT_READY",
-          message: "Complete all three doors and confirm to unlock sticker chat.",
+          message: "Pass any one door, then both confirm to unlock sticker chat.",
         });
       }
 
-      const expressions = await prisma.orbitExpression.findMany({
+      const expressions = await prisma.orbitSticker.findMany({
         where: { orbit_id: orbit.id },
-        orderBy: { created_at: "asc" },
+        orderBy: [{ created_at: "desc" }, { id: "desc" }],
         take: 100,
         select: {
           id: true,
@@ -274,6 +274,7 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
       return reply.send({
         ok: true,
         messages: expressions
+          .reverse()
           .filter((e) => APPROVED_STICKER_KEYS.has(e.expression_key))
           .map((e) => ({
             id: e.id,
@@ -350,7 +351,7 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.status(403).send({
           ok: false,
           error: "CHAT_NOT_READY",
-          message: "Complete all three doors and confirm to unlock sticker chat.",
+          message: "Pass any one door, then both confirm to unlock sticker chat.",
         });
       }
 
@@ -371,13 +372,11 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
         // Fail open if counter Redis is temporarily unavailable
       }
 
-      const todayDropDate = new Date(`${getTwinDay(new Date())}T00:00:00.000Z`);
-      const created = await prisma.orbitExpression.create({
+      const created = await prisma.orbitSticker.create({
         data: {
           orbit_id: orbit.id,
           from_player_id: player.id,
           expression_key: key,
-          drop_date: todayDropDate,
         },
       });
 

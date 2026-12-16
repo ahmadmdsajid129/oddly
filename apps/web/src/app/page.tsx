@@ -323,23 +323,16 @@ function HomePageInner() {
     dropId: activeDropId,
     requestId: pendingRequestId || undefined,
     enabled: Boolean(
-      (submissionResult?.submission_id || step === "pending_mode_b") && dropStatus === "live"
+      dropData?.id && ((step === "reveal" && submissionResult?.submission_id) || step === "pending_mode_b")
     ),
     isModeBPending: step === "pending_mode_b",
     degradationLevel,
     onResult: (updated) => {
-      if (updated && (updated as any).match) {
-        setSubmissionResult((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev, waiting:false,
-            match: {
-              ...prev.match,
-              ...((updated as any).match),dice_coefficient:(updated as any).match.similarity_score??prev.match.dice_coefficient,
-            },
-          };
-        });
-      }
+      if (!submissionResult || !("match" in updated)) return;
+      const next = buildStoredPlayResult(submissionResult.submission_id, updated.match,
+        updated.oddness, true);
+      saveResult(next);
+      setSubmissionResult(next);
     },
     onModeBPersisted: (status) => {
       if (status.status === "persisted") {
@@ -356,6 +349,10 @@ function HomePageInner() {
       }
     },
   });
+
+  useEffect(() => {
+    if (step === "reveal" && dropData?.id && submissionResult?.submission_id) void pollMatchNow();
+  }, [step, dropData?.id, submissionResult?.submission_id, pollMatchNow]);
 
   // Handle Play CTA
   const handleStartPlay = () => {
@@ -652,7 +649,7 @@ function HomePageInner() {
     return <main className="max-w-xl mx-auto p-5 space-y-6">
       <h1 className="font-display font-bold text-3xl">Your five are in.</h1>
       <p>No eligible match yet. Try a prediction while you wait.</p>
-      {dropData?.id&&<Discovery key={dropData.id} id={dropData.id}/>}
+      {dropData?.id&&<Discovery key={dropData.id} id={dropData.id} onRefresh={pollMatchNow}/>}
       <Button onClick={()=>setStep("lane_picker")}>Explore another lane</Button>
     </main>;
   }
@@ -666,7 +663,7 @@ function HomePageInner() {
           </div>
         )}
         <TwinRevealScreen
-          activities={dropData?.id?<Discovery key={dropData.id} id={dropData.id}/>:undefined}
+          activities={dropData?.id?<Discovery key={dropData.id} id={dropData.id} onRefresh={pollMatchNow}/>:undefined}
           match={submissionResult.match}
           oddnessTier={submissionResult.oddness.tier}
           lane={{

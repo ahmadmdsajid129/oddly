@@ -1035,6 +1035,7 @@ export class OddlyApiClient {
   async startOrbitTrial(id: string): Promise<StartTrialResponse> {
     return this.request<StartTrialResponse>(`/v1/orbits/${id}/doors/trial/start`, {
       method: "POST",
+      body: "{}",
     });
   }
 
@@ -1054,6 +1055,7 @@ export class OddlyApiClient {
   async confirmChat(id: string): Promise<ConfirmChatResponse> {
     return this.request<ConfirmChatResponse>(`/v1/orbits/${id}/doors/confirm`, {
       method: "POST",
+      body: "{}",
     });
   }
 

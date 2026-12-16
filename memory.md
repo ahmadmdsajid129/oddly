@@ -2,6 +2,11 @@
 
 Project: Oddly v1 | Last updated: 2026-12-16 | Owner: Founder + AI agent
 
+## 2026-12-16 two-session check
+
+- Replayed the first guest's Everyday picks in Chrome. Both guests showed provisional 5/5 and 100% after the sweep. Final mutual IDs and authenticated Keep were unavailable before cutoff. Fixed stale return visits and connected Refresh to result polling.
+- Migration 026 restores unique active Orbits and separates chat stickers from daily Waves. Local Orbit tests cover Keep, Duo Trial, distinct confirmations and two-way stickers. Earlier Wave records stay in orbit_expressions. The chat feed uses orbit_stickers.
+
 ## 2026-12-16 production repair
 
 - Render deployed 541c119 from main. The guarded 024/025 migration ran on oddly_db. Vercel returned schemaReady and both lane Drops. One guest completed both sets of five, reloaded, and recovered the Everyday sixth answer. Prediction and mystery saved. No eligible Twin was available to test Keep or chat.

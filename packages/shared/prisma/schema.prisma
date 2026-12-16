@@ -107,6 +107,7 @@ model Player {
   orbitsAsA        Orbit[]    @relation("OrbitPlayerA")
   orbitsAsB        Orbit[]    @relation("OrbitPlayerB")
   orbitExpressions OrbitExpression[]
+  orbitStickers OrbitSticker[]
   telepathyGuesses TelepathyGuess[]
   antiTwinResults  AntiTwinResult[]
   consents         Consent[]
@@ -625,6 +626,7 @@ model Orbit {
   consent_at        DateTime?
 
   expressions       OrbitExpression[]
+  stickers          OrbitSticker[]
   telepathyGuesses  TelepathyGuess[]
   subjectSyncs      OrbitSubjectSync[]
   trials            OrbitTrial[]
@@ -639,6 +641,18 @@ model Orbit {
 // 25. orbit_expressions — lightweight daily one-tap non-verbal sticker interactions (The Wave)
 // Range-partitioned by drop_date
 // ---------------------------------------------------------------------------
+model OrbitSticker {
+  id             String   @id @default(uuid())
+  orbit_id       String
+  orbit          Orbit    @relation(fields: [orbit_id], references: [id], onDelete: Cascade)
+  from_player_id String
+  from_player    Player   @relation(fields: [from_player_id], references: [id], onDelete: Cascade)
+  expression_key String   @db.VarChar(50)
+  created_at     DateTime @default(now())
+  @@index([orbit_id, created_at])
+  @@map("orbit_stickers")
+}
+
 model OrbitExpression {
   id             String   @default(uuid())
   orbit_id       String

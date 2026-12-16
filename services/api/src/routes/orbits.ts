@@ -745,14 +745,14 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
           streak: {
             passed: streakPassed,
             current: orbit.co_streak_current,
-            required: 3,
+            required: thresholds.door2Days,
           },
           sync: {
             passed: syncPassed,
             current: syncScorePct,
             rounds: syncSummary.total_rounds,
-            required_score: 60,
-            required_rounds: 5,
+            required_score: Math.round(thresholds.door3SyncMin * 100),
+            required_rounds: thresholds.door3Rounds,
           },
         },
         is_unlocked: isUnlocked,
@@ -986,7 +986,11 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      // Upsert caller's answers
+      const prompts = new Map(req.body.answers.map(a => [a.prompt_id, a.choice]));
+      if (trial.status !== "pending" || req.body.answers.length !== DEFAULT_TRIAL_PROMPTS.length ||
+        !DEFAULT_TRIAL_PROMPTS.every(p => [p.option_a, p.option_b].includes(prompts.get(p.id) ?? ""))) {
+        return reply.status(400).send({ok:false,error:"INVALID_TRIAL",message:"Choose one option for each active prompt."});
+      }
       for (const ans of req.body.answers) {
         await prisma.orbitTrialAnswer.upsert({
           where: {
@@ -996,7 +1000,7 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
               prompt_id: ans.prompt_id,
             },
           },
-          update: { choice: ans.choice },
+          update: {},
           create: {
             trial_id: trial.id,
             player_id: player.id,
@@ -1115,7 +1119,8 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       let unlockState = orbit.unlock_state;
       if (unlockState !== "unlocked") {
-        if (orbit.co_streak_current >= 3) {
+        const thresholds = await getUnlockThresholds();
+        if (orbit.co_streak_current >= thresholds.door2Days) {
           unlockState = "unlocked";
           await prisma.orbit.update({
             where: { id: orbit.id },
@@ -1128,9 +1133,9 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
           });
           const syncSummary = calculateSyncScore(
             allGuesses.map((g) => ({ hit: g.hit, baseline_p: g.baseline_p })),
-            5
+            thresholds.door3Rounds
           );
-          if (syncSummary.total_rounds >= 5 && (syncSummary.sync_score ?? 0) >= 0.60) {
+          if (syncSummary.total_rounds >= thresholds.door3Rounds && (syncSummary.sync_score ?? 0) >= thresholds.door3SyncMin) {
             unlockState = "unlocked";
             await prisma.orbit.update({
               where: { id: orbit.id },

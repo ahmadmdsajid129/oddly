@@ -43,10 +43,18 @@ export function useResultPolling({
     isModeBPending ? 3000 : initialIntervalMs
   );
   const [isPolling, setIsPolling] = useState(false);
-  const [etag, setEtag] = useState<string | null>(null);
-
   const etagRef = useRef<string | null>(null);
-  etagRef.current = etag;
+  const handlers = useRef({ onResult, onModeBPersisted });
+  useEffect(() => {
+    handlers.current = { onResult, onModeBPersisted };
+  });
+  const generation = useRef(0);
+  useEffect(() => {
+    etagRef.current = null;
+    setCurrentIntervalMs(isModeBPending ? 3000 : initialIntervalMs);
+    setIsPolling(false);
+    return () => { generation.current++; };
+  }, [dropId, enabled, requestId, isModeBPending, initialIntervalMs]);
 
   const currentIntervalRef = useRef(currentIntervalMs);
   currentIntervalRef.current = currentIntervalMs;
@@ -79,14 +87,16 @@ export function useResultPolling({
       return;
     }
 
+    const version = ++generation.current;
     setIsPolling(true);
 
     try {
       if (isModeBPending && requestId) {
         // Mode B pending status check
         const statusRes = await api.submissions.getStatus(requestId);
+        if (version !== generation.current) return;
         if (statusRes.ok && statusRes.status === "persisted") {
-          onModeBPersisted?.(statusRes);
+          handlers.current.onModeBPersisted?.(statusRes);
           return;
         }
         // Still pending: back off gradually (3s -> 6s -> 12s up to 30s)
@@ -94,6 +104,7 @@ export function useResultPolling({
       } else {
         // Standard provisional match / outcome upgrade polling with ETag
         const res = await api.results.getWithEtag(dropId, etagRef.current || undefined);
+        if (version !== generation.current) return;
 
         if (res.notModified) {
           // HTTP 304 Not Modified: back off interval exponentially up to 5 minutes (Sec 6.3)
@@ -101,18 +112,19 @@ export function useResultPolling({
         } else if (res.data) {
           // Fresh results received (HTTP 200)
           if (res.etag) {
-            setEtag(res.etag);
+            etagRef.current = res.etag;
           }
           // Reset interval back to baseline
           setCurrentIntervalMs(initialIntervalMs);
-          onResult?.(res.data);
+          handlers.current.onResult?.(res.data);
         }
       }
     } catch {
+      if (version !== generation.current) return;
       // On network dropout, back off interval
       setCurrentIntervalMs((prev) => Math.min(prev * 2, maxIntervalMs));
     } finally {
-      setIsPolling(false);
+      if (version === generation.current) setIsPolling(false);
     }
   }, [
     enabled,
@@ -121,8 +133,6 @@ export function useResultPolling({
     isModeBPending,
     initialIntervalMs,
     maxIntervalMs,
-    onResult,
-    onModeBPersisted,
   ]);
 
   // Main polling scheduler effect
@@ -132,7 +142,9 @@ export function useResultPolling({
       return;
     }
 
+    let cancelled = false;
     const scheduleNext = () => {
+      if (cancelled) return;
       if (timeoutIdRef.current) clearTimeout(timeoutIdRef.current);
 
       const multiplier = getDegradationMultiplier();
@@ -149,6 +161,7 @@ export function useResultPolling({
     scheduleNext();
 
     return () => {
+      cancelled = true;
       if (timeoutIdRef.current) clearTimeout(timeoutIdRef.current);
     };
   }, [enabled, currentIntervalMs, getDegradationMultiplier, maxIntervalMs, poll]);
@@ -176,7 +189,7 @@ export function useResultPolling({
   return {
     isPolling,
     currentIntervalMs,
-    etag,
+    etag: etagRef.current,
     pollNow: poll,
   };
 }

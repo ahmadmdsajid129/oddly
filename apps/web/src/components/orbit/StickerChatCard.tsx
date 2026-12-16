@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { APPROVED_EXPRESSIONS } from "./ExpressionTray";
+import { CHAT_STICKERS } from "./ExpressionTray";
 import { Sparkles, ShieldCheck } from "lucide-react";
 
 interface ChatMessage {
@@ -32,6 +32,8 @@ export function StickerChatCard({ orbitId }: { orbitId: string }) {
 
   useEffect(() => {
     void loadChat();
+    const timer = setInterval(() => { if (!document.hidden) void loadChat(); }, 10000);
+    return () => clearInterval(timer);
   }, [loadChat]);
 
   const sendSticker = async (expressionKey: string) => {
@@ -48,7 +50,7 @@ export function StickerChatCard({ orbitId }: { orbitId: string }) {
       if (!res.ok || !data?.ok) {
         setErrorMsg(data?.message || "Could not send sticker.");
       } else if (data.message) {
-        setMessages((prev) => [...prev, data.message]);
+        setMessages((prev) => prev.some(m => m.id === data.message.id) ? prev : [...prev, data.message]);
       }
     } catch {
       setErrorMsg("Network error sending sticker.");
@@ -79,7 +81,7 @@ export function StickerChatCard({ orbitId }: { orbitId: string }) {
           </p>
         ) : (
           messages.map((m) => {
-            const sticker = APPROVED_EXPRESSIONS.find((e) => e.key === m.expression_key);
+            const sticker = CHAT_STICKERS.find((e) => e.key === m.expression_key);
             return (
               <div
                 key={m.id}
@@ -106,7 +108,7 @@ export function StickerChatCard({ orbitId }: { orbitId: string }) {
       )}
 
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-        {APPROVED_EXPRESSIONS.map((exp) => (
+        {CHAT_STICKERS.map((exp) => (
           <button
             key={exp.key}
             type="button"

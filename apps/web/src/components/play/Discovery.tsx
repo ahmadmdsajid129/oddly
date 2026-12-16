@@ -59,7 +59,7 @@ function Garden({ flowers }: { flowers: number }) {
     </svg>
   );
 }
-export function Discovery({ id, orbit = false }: { id: string; orbit?: boolean }) {
+export function Discovery({ id, orbit = false, onRefresh }: { id: string; orbit?: boolean; onRefresh?: () => void }) {
   const url = "/v1/discovery/" + (orbit ? "orbit/" : "drop/") + encodeURIComponent(id);
   const [board, setBoard] = useState<Board>();
   const [index, setIndex] = useState(0);
@@ -133,7 +133,7 @@ export function Discovery({ id, orbit = false }: { id: string; orbit?: boolean }
         <h2 className="font-display text-2xl font-extrabold">
           {orbit ? "Our garden" : "After the five"}
         </h2>
-        <Button variant="ghost" size="sm" onClick={() => reload((x) => x + 1)} disabled={busy}>
+        <Button variant="ghost" size="sm" onClick={() => { onRefresh?.(); reload((x) => x + 1); }} disabled={busy}>
           Refresh
         </Button>
       </header>

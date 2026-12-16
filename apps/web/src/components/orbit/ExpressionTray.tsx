@@ -11,6 +11,15 @@ function cn(...inputs: (string | undefined | null | false)[]) {
 }
 
 export const APPROVED_EXPRESSIONS = [
+  { key: "wave_hand", emoji: "👋", label: "Wave" },
+  { key: "sparkle", emoji: "✨", label: "Sparkle" },
+  { key: "nod", emoji: "🙂", label: "Nod" },
+  { key: "coffee", emoji: "☕", label: "Coffee" },
+  { key: "high_five", emoji: "🙌", label: "High five" },
+  { key: "eyes", emoji: "👀", label: "Eyes" },
+] as const;
+
+export const CHAT_STICKERS = [
   { key: "wave", emoji: "👋", label: "Wave" },
   { key: "sparkles", emoji: "✨", label: "Sparkles" },
   { key: "purple_heart", emoji: "💜", label: "Heart" },
