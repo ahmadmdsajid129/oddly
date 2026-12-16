@@ -15,7 +15,7 @@
 import { prisma } from "./db.js";
 import { getRedisClient } from "@oddly/shared";
 import {
-  BoundedHashBucketMatchingStrategy,
+  BoundedHashBucketMatchingStrategy,laneScoring,
   type SubmissionForMatching,
   type StoredAnswer,
   utcToIst,
@@ -81,7 +81,7 @@ export class ProvisionalRefreshWorker {
     // 2. Fetch all submissions for matching pool
     const dbSubmissions = await prisma.submission.findMany({
       where: { drop_id: dropId,is_bot_flagged:false },
-      include: { submissionAnswers: true },
+      include: { submissionAnswers: true,player:{select:{region:true,account_id:true}} },
       take: 5000,
       orderBy: { submitted_at: "asc" },
     });
@@ -91,7 +91,7 @@ export class ProvisionalRefreshWorker {
     }
 
     const pool: SubmissionForMatching[] = dbSubmissions.map((s) => ({
-      submission_id: s.id,
+      submission_id: s.id,country:s.player.region,
       player_id: s.player_id,
       drop_id: s.drop_id,
       answers:
@@ -106,7 +106,8 @@ export class ProvisionalRefreshWorker {
       submitted_at: s.submitted_at,
     }));
 
-    const matcher = new BoundedHashBucketMatchingStrategy(2000);
+    const matcher = new BoundedHashBucketMatchingStrategy(2000,laneScoring(pool,new Map(drop.questions.map(q=>[q.id,q.format]))));
+    const accounts=new Map(dbSubmissions.map(s=>[s.player_id,s.player.account_id]));
 
     let evaluatedCount = 0;
     let upgradesFound = 0;
@@ -141,7 +142,7 @@ export class ProvisionalRefreshWorker {
       const blockedPartnerIds = new Set(
         blocks.map((b) => (b.blocker_id === target.player_id ? b.blocked_id : b.blocker_id))
       );
-      const eligiblePool = pool.filter((c) => !blockedPartnerIds.has(c.player_id));
+      const eligiblePool = pool.filter((c) => !blockedPartnerIds.has(c.player_id)&&(!accounts.get(target.player_id)||accounts.get(target.player_id)!==accounts.get(c.player_id)));
 
       // Re-evaluate against the current eligible pool with newly arrived players
       const bestCandidateResult = matcher.findBestMatch(target, eligiblePool, optionMap);

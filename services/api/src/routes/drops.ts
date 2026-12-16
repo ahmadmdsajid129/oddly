@@ -14,7 +14,7 @@
 import { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
-  getTwinDay,
+  getTwinDay,todayDropDate,
   isDayOpen,
   secondsUntilNextDrop,
   RedisKeys,
@@ -31,7 +31,7 @@ export const dropsRoutes: FastifyPluginAsyncZod = async (app) => {
     req: any,
     reply: any
   ) => {
-    const todayIst = getTwinDay(new Date());
+    const todayIst = todayDropDate();
     const laneSlug = req.query?.lane || "everyday";
 
     const cacheKey =
@@ -220,7 +220,7 @@ export const dropsRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const todayIst = getTwinDay(new Date());
+      const todayIst = todayDropDate();
       reply.header("Cache-Control", "public, max-age=5, s-maxage=10, stale-while-revalidate=30");
 
       let total = 0;

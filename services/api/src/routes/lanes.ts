@@ -17,7 +17,7 @@ import { prisma } from "../db/client.js";
 import { redis } from "../lib/redis.js";
 import { handleConditionalRequest } from "../cache/etag.js";
 import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
-import { getTwinDay, getLaneDefinition, RedisKeys } from "@oddly/shared";
+import { todayDropDate, getLaneDefinition, RedisKeys } from "@oddly/shared";
 
 const LaneSchema = z.object({
   id: z.string(),
@@ -60,7 +60,7 @@ export const lanesRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       reply.header("Cache-Control", "public, max-age=60");
 
-      const todayStr = getTwinDay(new Date());
+      const todayStr = todayDropDate(new Date());
       const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
 
       const lanes = await prisma.lane.findMany({
@@ -173,7 +173,7 @@ export const lanesRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req, reply) => {
       const { id } = req.params;
-      const todayStr = getTwinDay(new Date());
+      const todayStr = todayDropDate(new Date());
       const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
 
       // 1. Resolve lane by UUID or by slug

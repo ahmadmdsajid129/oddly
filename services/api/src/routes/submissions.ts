@@ -11,10 +11,10 @@ import { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
   AnswerPayloadSchema,
-  BoundedHashBucketMatchingStrategy,
+  BoundedHashBucketMatchingStrategy,laneScoring,
   classifyTier,
   hashTwinId,
-  isDayOpen,
+
   oddnessScore,
   percentile,
   StoredAnswer,
@@ -101,7 +101,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       // Check server 18+ age confirmation (P10V.05 / product §0.1)
       const submittingPlayer = await prisma.player.findUnique({
         where: { id: player_id },
-        select: { id: true, age_confirmed_at: true },
+        select: { id: true, age_confirmed_at: true,account_id:true,region:true },
       });
 
       if (!submittingPlayer || !submittingPlayer.age_confirmed_at) {
@@ -226,9 +226,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const dropDateStr = drop.drop_date.toISOString().slice(0, 10);
-      const isWithinDropWindow =
-        (drop.status === "live" && new Date() >= drop.opens_at && new Date() <= drop.closes_at) ||
-        isDayOpen(dropDateStr);
+      const isWithinDropWindow = drop.status==="live" && !drop.pairing_locked_at && new Date()>=drop.opens_at && new Date()<=drop.closes_at;
       if (!isWithinDropWindow && process.env.NODE_ENV !== "test") {
         reply.status(400).send({
           ok: false,
@@ -458,9 +456,9 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       );
 
       const pool: SubmissionForMatching[] = otherSubmissions
-        .filter((s) => s.player_id !== player_id && !blockedPlayerIds.has(s.player_id))
+        .filter((s) => s.player_id !== player_id && !blockedPlayerIds.has(s.player_id)&&(!submittingPlayer.account_id||s.player.account_id!==submittingPlayer.account_id))
         .map((s) => ({
-          submission_id: s.id,
+          submission_id: s.id,country:s.player.region,
           player_id: s.player_id,
           drop_id: s.drop_id,
           answers: s.answers as unknown as StoredAnswer[],
@@ -475,10 +473,10 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         );
       }
 
-      const matcher = new BoundedHashBucketMatchingStrategy(maxCandidates);
+      const matcher = new BoundedHashBucketMatchingStrategy(maxCandidates,laneScoring([...pool,{answers:storedAnswers}],new Map(drop.questions.map(q=>[q.id,q.format]))));
       const matchResult = isBotFlagged?null:matcher.findBestMatch(
         {
-          submission_id: submission.id,
+          submission_id: submission.id,country:submittingPlayer.region,
           player_id,
           drop_id,
           answers: storedAnswers,

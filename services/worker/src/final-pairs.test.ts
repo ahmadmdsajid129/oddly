@@ -90,7 +90,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
             drop_date: day,
             player_id,
             lane_id,
-            request_id: randomUUID(),
+            request_id: randomUUID(),rhythm:Object.fromEntries(qs.map((q,j)=>[q,800+j*50+i])),
             answers: qs.map((question_id, j) => ({
               question_id,
               value: !n && i < 10 ? "a" : String((i + j) % 7),
@@ -115,6 +115,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
           });
         await run();
         const where = { drop_id: id };
+        expect((await db.submission.findMany({where})).every(s=>s.rhythm===null)).toBe(true);
         const pairs = await db.match.findMany({ where });
         expect(pairs.length).toBe(group.length / 2);
         expect(pairs.every((p) => p.is_mutual && !p.is_provisional && p.lane_id === lane_id)).toBe(

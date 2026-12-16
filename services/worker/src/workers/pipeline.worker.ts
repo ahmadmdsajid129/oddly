@@ -14,10 +14,10 @@ import { Redis } from "ioredis";
 import { Queue } from "bullmq";
 import { createHmac } from "node:crypto";
 import {
-  getTwinDay,
+  getTwinDay,offsetDate,
   oddnessScore,
   classifyTier,
-  computeInformationWeight,
+  laneScoring,
   evaluateBonusRound,
   type BonusParticipantAnswer,
   type AnswerFrequency,
@@ -552,44 +552,14 @@ export class PipelineWorker {
       select:{id:true,player_id:true,answers:true,rhythm:true,player:{select:{region:true,did:true,account_id:true}}},
     })).map(s=>({...s,answers:s.answers as unknown as StoredAnswer[]}));
 
-    // Precompute O(1) per-answer information weights (I(a) = min(3.5, log2(1/p))) for every submission
-    const freqProbMap = new Map<string, number>();
-    if (frequencies.length > 0) {
-      for (const f of frequencies) {
-        freqProbMap.set(`${f.question_id}:::${f.value}`, f.probability);
-      }
-    } else if (candidateSubmissions.length > 0) {
-      const counts = new Map<string, number>();
-      for (const s of candidateSubmissions) {
-        const ansArr = typeof s.answers === "string" ? JSON.parse(s.answers) : (s.answers as unknown as StoredAnswer[]);
-        if (!Array.isArray(ansArr)) continue;
-        for (const a of ansArr) {
-          const valKey = Array.isArray(a.value) ? JSON.stringify(a.value) : String(a.value);
-          const k = `${a.question_id}:::${valKey}`;
-          counts.set(k, (counts.get(k) ?? 0) + 1);
-        }
-      }
-      for (const [k, cnt] of counts.entries()) {
-        freqProbMap.set(k, cnt / candidateSubmissions.length);
-      }
-    }
-
-    const weightsBySubId = new Map<string, Map<string, number>>();
-    for (const s of candidateSubmissions) {
-      const ansArr = typeof s.answers === "string" ? JSON.parse(s.answers) : (s.answers as unknown as StoredAnswer[]);
-      const wMap = new Map<string, number>();
-      if (Array.isArray(ansArr)) {
-        for (const a of ansArr) {
-          const valKey = Array.isArray(a.value) ? JSON.stringify(a.value) : String(a.value);
-          const prob = freqProbMap.get(`${a.question_id}:::${valKey}`) ?? 1 / Math.max(1, totalSubmissions);
-          wMap.set(a.question_id, computeInformationWeight(prob, totalSubmissions));
-        }
-      }
-      weightsBySubId.set(s.id, wMap);
-    }
-
+    const scoring=laneScoring(candidateSubmissions,questionFormats);
+    const weightsBySubId=new Map(candidateSubmissions.map(s=>[s.id,scoring.weights(s.answers)]));
     if(!drop.pairing_locked_at)await lockPairs(drop,candidateSubmissions,questionFormats,weightsBySubId);
 
+    // Percentiles belong to the whole lane, independent of batch boundaries.
+    const rawById=new Map(candidateSubmissions.map(s=>[s.id,oddnessScore(s.answers.map(a=>a.question_id),s.answers.map(a=>a.value),frequencies)]));
+    const sorted=[...rawById.values()].sort((a,b)=>a-b);
+    const percentiles=new Map(sorted.map((score,i)=>[score,Math.min(99.9,Math.max(1,Math.round((i+1)/sorted.length*1000)/10))]));
     // 7. Worker task definition for an individual chunk
     let wasResumed = false;
     let scoresFinalized = 0;
@@ -683,43 +653,19 @@ export class PipelineWorker {
           throw new Error(`[Simulated Crash] Worker crashed at chunk ${chunkIndex}`);
         }
 
-        // 2. Compute finalized oddness scores in memory (fast vectorized O(N))
-        // Calculate true empirical percentile from cohort raw scores (P10V.14)
-        const allRawScores = chunkSubmissions.map((sub) => {
-          const storedAnswers = sub.answers as unknown as StoredAnswer[];
-          const qids = storedAnswers.map((a) => a.question_id);
-          const vals = storedAnswers.map((a) => a.value);
-          return oddnessScore(qids, vals, frequencies);
+        const scoreRecords=chunkSubmissions.flatMap(sub=>{
+          const raw=rawById.get(sub.id);
+          if(raw===undefined)return [];
+          const percentile=percentiles.get(raw)!;
+          return [{submission_id:sub.id,drop_date:drop.drop_date,lane_id:drop.lane_id,raw_score:raw,percentile,tier:classifyTier(percentile)}];
         });
-        const sortedCohortScores = [...allRawScores].sort((a, b) => a - b);
-
-        const scoreRecords = chunkSubmissions.map((sub, idx) => {
-          const rawScore = allRawScores[idx];
-          // Empirical percentile rank: count of cohort scores <= rawScore / N * 100
-          const rank = sortedCohortScores.filter((s) => s <= rawScore).length;
-          const pct = Math.min(
-            99.9,
-            Math.max(1.0, Math.round((rank / sortedCohortScores.length) * 1000) / 10)
-          );
-          const tier = classifyTier(pct);
-
-          return {
-            submission_id: sub.id,
-            drop_date: drop.drop_date,
-            raw_score: rawScore,
-            percentile: pct,
-            tier,
-          };
-        });
-
-        // Bulk insert oddness scores in batches of 1,000
-        if (scoreRecords.length > 0) {
-          for (let s = 0; s < scoreRecords.length; s += 1000) {
-            await prisma.oddnessScore.createMany({
-              data: scoreRecords.slice(s, s + 1000),
-              skipDuplicates: true,
-            });
-          }
+        // Replace provisional scores atomically. A retry never keeps a stale rank.
+        for(let i=0;i<scoreRecords.length;i+=1000){
+          const batch=scoreRecords.slice(i,i+1000);
+          await prisma.$transaction([
+            prisma.oddnessScore.deleteMany({where:{drop_date:drop.drop_date,submission_id:{in:batch.map(r=>r.submission_id)}}}),
+            prisma.oddnessScore.createMany({data:batch}),
+          ]);
         }
 
         // Update batch run chunk as completed
@@ -921,9 +867,7 @@ export class PipelineWorker {
     const today = new Date();
     // Query recently closed drops across all lanes
     const closedDrops = await prisma.drop.findMany({
-      where: { status: "closed" },
-      orderBy: { drop_date: "desc" },
-      take: 5,
+      where: { status: "closed",drop_date:new Date(offsetDate(getTwinDay(today),-1)),pairing_locked_at:{not:null} },
     });
 
     let notificationsEnqueued = 0;
@@ -939,7 +883,7 @@ export class PipelineWorker {
         if (isQuiet) continue;
 
         // Dedup / max 1 recap push per day (P10V.12)
-        const key = `push:recap:sent:${sub.player_id}:${drop.id}`;
+        const key = `push:recap:sent:${sub.player_id}:${getTwinDay(today)}`;
         const alreadySent = await redis.get(key);
         if (alreadySent) continue;
 

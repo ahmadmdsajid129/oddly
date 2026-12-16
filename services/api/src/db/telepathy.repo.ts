@@ -15,7 +15,7 @@
 import { prisma } from "./client.js";
 import { randomUUID } from "node:crypto";
 import {
-  getTwinDay,
+  todayDropDate,
   selectTelepathyQuestion,
   calculateLuckBaseline,
   calculateSyncScore,
@@ -90,7 +90,7 @@ export class TelepathyRepository {
       throw new Error("PARTNER_BLOCKED");
     }
 
-    const dateStr = targetDateStr || getTwinDay(new Date());
+    const dateStr = targetDateStr || todayDropDate(new Date());
     const dropDateObj = new Date(`${dateStr}T00:00:00.000Z`);
 
     // 1. Fetch drop for today (isolated by lane_id if orbit has lane_id)
@@ -315,7 +315,7 @@ export class TelepathyRepository {
       throw new Error("PARTNER_BLOCKED");
     }
 
-    const dateStr = targetDateStr || getTwinDay(new Date());
+    const dateStr = targetDateStr || todayDropDate(new Date());
     const dropDateObj = new Date(`${dateStr}T00:00:00.000Z`);
 
     // 1. Fetch drop and designated question (isolated by lane_id if orbit has lane_id)

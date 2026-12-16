@@ -84,19 +84,10 @@ export function dropOpensAt(dropDate: string): Date {
 }
 
 /**
- * Compute the UTC timestamp when a drop closes (23:59:59 IST on dropDate).
- *
- * @param dropDate - YYYY-MM-DD (IST date)
- * @returns UTC Date for 23:59:59 IST
+ * Last millisecond before the next daily 07:00 IST opening.
  */
 export function dropClosesAt(dropDate: string): Date {
-  const [year, month, day] = dropDate.split("-").map(Number) as [
-    number,
-    number,
-    number
-  ];
-  const istClose = new Date(Date.UTC(year, month - 1, day, 23, 59, 59));
-  return istToUtc(istClose);
+  return new Date(+dropOpensAt(dropDate)+86400000-1);
 }
 
 /**
@@ -116,7 +107,7 @@ export function isDayOpen(dropDate: string, currentUtc: Date = new Date()): bool
  * Returns the YYYY-MM-DD (IST) of the current/today's drop.
  */
 export function todayDropDate(now: Date = new Date()): string {
-  return getTwinDay(now);
+  return getTwinDay(new Date(+now - 7*3600000));
 }
 
 // ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@ import type { Redis } from "ioredis";
 // Mock the shared database client
 vi.mock("./db.js", () => ({
   prisma: {
+    drop:{findUniqueOrThrow:vi.fn().mockResolvedValue({lane_id:"everyday"})},
     submission: {
       findFirst: vi.fn(),
       create: vi.fn(),

@@ -5,6 +5,7 @@
  * Worker & Daily Pipeline Scheduler entry point (R1.1, R1.3).
  */
 
+import {getTwinDay,offsetDate} from "@oddly/shared";
 import { Redis } from "ioredis";
 import { Worker, type Job } from "bullmq";
 import { processRenderCardJob } from "./jobs/render-card.js";
@@ -101,13 +102,13 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
     case "open-drop":
       return PipelineWorker.executeOpenDrop(redis);
     case "close-drop":
-      return PipelineWorker.executeCloseDrop(redis);
+      return PipelineWorker.executeCloseDrop(redis,offsetDate(getTwinDay(new Date()),-1));
     case "match-final": {
       if (job.data?.dropId) {
         return PipelineWorker.executeMatchFinal(redis, job.data.dropId);
       }
       const drops = await prisma.drop.findMany({
-        where: { status: { in: ["closed", "live"] }, closes_at: {lte:new Date()}, pairing_locked_at:null },
+        where: { status: { in: ["closed", "live"] }, closes_at: {lte:new Date()}, OR:[{pairing_locked_at:null},{batchRuns:{some:{status:{not:"completed"}}}}] },
         select: { id: true },
       });
       const results = [];
@@ -154,9 +155,9 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
         job.data?.now ? new Date(job.data.now) : new Date()
       );
     case "super-twin":
-      return SuperTwinJob.detectForDate(job.data?.dropDate);
+      return SuperTwinJob.detectForDate(job.data?.dropDate??offsetDate(getTwinDay(new Date()),-1));
     case "bonus-open":
-      return PipelineWorker.executeBonusOpen(job.data?.dropDate);
+      return PipelineWorker.executeBonusOpen(job.data?.dropDate??offsetDate(getTwinDay(new Date()),-1));
     case "collector-badges":
       return CollectorBadgesJob.evaluateForDate(job.data?.dropDate);
     case "keep-expiry":

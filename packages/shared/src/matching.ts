@@ -13,6 +13,7 @@
  */
 
 import type { MatchResult, SubmissionForMatching } from "./types.js";
+import {computeFormatInformationWeight} from "./formats.js";
 import { submissionSimilarity } from "./scoring.js";
 
 // ---------------------------------------------------------------------------
@@ -362,10 +363,33 @@ export function selectBoundedCandidates(
  * Caps candidate comparisons to maxCandidates (default 2000) while selecting
  * candidates via 5-, 4-of-5, and 3-of-5 answer-hash buckets, with bounded scan fallback.
  */
+/** Build one immutable frequency table for a lane. Keep ranked answers ordered. */
+export function laneScoring(rows:{answers:SubmissionForMatching["answers"]}[],formats:Map<string,string>){
+ const counts=new Map<string,number>();
+ const key=(q:string,v:unknown)=>JSON.stringify([q,formats.get(q)==="pick2of6"&&Array.isArray(v)?[...v].sort():v]);
+ for(const row of rows)for(const a of row.answers){
+  const k=key(a.question_id,a.value);
+  counts.set(k,(counts.get(k)??0)+1);
+ }
+ const cache=new WeakMap<SubmissionForMatching["answers"],Map<string,number>>();
+ function weights(answers:SubmissionForMatching["answers"]){
+  let result=cache.get(answers);
+  if(result)return result;
+  result=new Map();
+  for(const a of answers){
+   const q=a.question_id;
+   result.set(q,computeFormatInformationWeight(formats.get(q)??"pick1",a.value,rows.length,undefined,counts.get(key(q,a.value))??0));
+  }
+  cache.set(answers,result);
+  return result;
+ }
+ return {formats,weights};
+}
+
 export class BoundedHashBucketMatchingStrategy implements MatchingStrategy {
   private maxCandidates: number;
 
-  constructor(maxCandidates = 2000) {
+  constructor(maxCandidates = 2000,private readonly scoring?:ReturnType<typeof laneScoring>) {
     this.maxCandidates = maxCandidates;
   }
 
@@ -391,7 +415,7 @@ export class BoundedHashBucketMatchingStrategy implements MatchingStrategy {
       const score = submissionSimilarity(
         submission.answers,
         candidate.answers,
-        optionMap
+          optionMap,this.scoring?.formats,this.scoring?.weights(submission.answers),this.scoring?.weights(candidate.answers)
       );
 
       if (
@@ -419,7 +443,7 @@ export class BoundedHashBucketMatchingStrategy implements MatchingStrategy {
         const score = submissionSimilarity(
           submission.answers,
           candidate.answers,
-          optionMap
+          optionMap,this.scoring?.formats,this.scoring?.weights(submission.answers),this.scoring?.weights(candidate.answers)
         );
 
         if (

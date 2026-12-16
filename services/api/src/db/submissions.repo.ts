@@ -119,7 +119,7 @@ export class SubmissionsRepository {
         player_id: true,
         drop_id: true,
         answers: true,
-        submitted_at: true,
+        submitted_at: true,player:{select:{region:true,account_id:true}},
       },
     });
   }

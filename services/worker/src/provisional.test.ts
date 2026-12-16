@@ -23,6 +23,7 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
   const testDropDate = new Date("2026-11-20T00:00:00.000Z");
   let laneId = "00000000-0000-0000-0000-000000000001";
 
+  const players=[1,2,3].map(i=>"33333333-0000-0000-0000-00000000000"+i);
   const qids = [
     "20000000-0000-0000-0000-000000000001",
     "20000000-0000-0000-0000-000000000002",
@@ -42,7 +43,8 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
     await prisma.drop.deleteMany({ where: { drop_date: testDropDate } });
 
     // Create live drop with 5 questions
-    const lane = await prisma.lane.findFirst({ where: { slug: "everyday" } });
+    const lane = await prisma.lane.upsert({where:{slug:"everyday"},update:{},create:{slug:"everyday",name_key:"everyday",description_key:"test",accent_token:"mint",icon_key:"test"}});
+    await prisma.player.createMany({data:players.map(id=>({id,did:id,region:"NP",age_band:"18-24"})),skipDuplicates:true});
     laneId = lane?.id || "00000000-0000-0000-0000-000000000001";
 
     await prisma.drop.create({
@@ -71,12 +73,11 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
       },
     });
     // Clear test redis keys before suite (not beforeEach, so 1/day cap persists across tests)
-    const keys = await redis.keys("counter:push:upgrade:*");
-    if (keys.length > 0) await redis.del(...keys);
-    await redis.del("queue:notifications");
+    await redis.del(...players.map(id=>"counter:push:upgrade:"+id+":2026-11-20"));
   });
 
   afterAll(async () => {
+    await redis.del(...players.map(id=>"counter:push:upgrade:"+id+":2026-11-20"));
     await prisma.match.deleteMany({ where: { drop_date: testDropDate } });
     await prisma.submissionAnswer.deleteMany({ where: { drop_date: testDropDate } });
     await prisma.submission.deleteMany({ where: { drop_date: testDropDate } });
@@ -185,6 +186,7 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
     });
 
     // Run provisional refresh sweep at midday (outside quiet hours)
+    const beforeCount=await redis.llen("queue:notifications");
     const activeMidday = new Date("2026-11-20T06:30:00.000Z");
     const result = await ProvisionalRefreshWorker.runSweep({
       dropId: testDropId,
@@ -206,7 +208,7 @@ describe("Stage R2.10: Provisional Refresh Worker (Task P9.04) [Real Postgres & 
 
     // Verify notification was placed on queue
     const queuedCount = await redis.llen("queue:notifications");
-    expect(queuedCount).toBe(1);
+    expect(queuedCount-beforeCount).toBe(1);
   });
 
   it("enforces 1/day push cap: a second improvement on the same day sends NO second notification", async () => {

@@ -47,7 +47,7 @@ export function getTimelineConfig(): ScheduleTimelineConfig {
   return {
     stageCron: "0 1 * * *",      // 06:30 IST (01:00 UTC)
     openCron: "30 1 * * *",      // 07:00 IST (01:30 UTC)
-    archiveCron: "29 1 * * *",   // 06:59 IST (01:29 UTC)
+    archiveCron: "30 1 * * *",   // 07:00 IST (01:30 UTC)
     matchFinalCron: "30 1 * * *", // 07:00 IST (01:30 UTC)
     recapCron: "35 1 * * *",     // 07:05 IST (01:35 UTC)
     pairingCron: "*/5 * * * *",  // Every 5 minutes

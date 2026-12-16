@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateStreak,
   calculateLongestStreak,
-  dropClosesAt,
+  dropClosesAt,todayDropDate,
   dropOpensAt,
   getTwinDay,
   isDayOpen,
@@ -53,16 +53,18 @@ describe("Drop open and close times", () => {
     expect(openUtc.toISOString()).toBe("2026-11-08T01:30:00.000Z");
   });
 
-  it("computes 23:59:59 IST as 18:29:59 UTC for drop close", () => {
+  it("computes the millisecond before the next 07:00 IST for drop close", () => {
     const closeUtc = dropClosesAt(dropDate);
-    expect(closeUtc.toISOString()).toBe("2026-11-08T18:29:59.000Z");
+    expect(closeUtc.toISOString()).toBe("2026-11-09T01:29:59.999Z");
   });
 
   it("correctly checks if drop is open", () => {
     const beforeOpen = new Date("2026-11-08T01:00:00.000Z");
     const duringDay = new Date("2026-11-08T10:00:00.000Z");
-    const afterClose = new Date("2026-11-08T19:00:00.000Z");
+    const afterClose = new Date("2026-11-09T01:30:00.000Z");
 
+    expect(todayDropDate(new Date(+afterClose-1))).toBe(dropDate);
+    expect(todayDropDate(afterClose)).toBe("2026-11-09");
     expect(isDayOpen(dropDate, beforeOpen)).toBe(false);
     expect(isDayOpen(dropDate, duringDay)).toBe(true);
     expect(isDayOpen(dropDate, afterClose)).toBe(false);
