@@ -80,7 +80,7 @@ export class ProvisionalRefreshWorker {
 
     // 2. Fetch all submissions for matching pool
     const dbSubmissions = await prisma.submission.findMany({
-      where: { drop_id: dropId },
+      where: { drop_id: dropId,is_bot_flagged:false },
       include: { submissionAnswers: true },
       take: 5000,
       orderBy: { submitted_at: "asc" },

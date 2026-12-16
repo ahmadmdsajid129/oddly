@@ -17,17 +17,14 @@ import {
   getTwinDay,
   oddnessScore,
   classifyTier,
-  computeAnswerSubHashes,
-  addToBucketWithReservoirCap,
-  submissionSimilarity,
   computeInformationWeight,
-  isCandidatePreferred,
   evaluateBonusRound,
   type BonusParticipantAnswer,
   type AnswerFrequency,
   type StoredAnswer,
-  type Prisma,
+
 } from "@oddly/shared";
+import {lockPairs} from "../final-pairs.js";
 import { prisma } from "../db.js";
 import { getDropLifecyclePhase } from "../clock.js";
 import { isQuietHours } from "../provisional.worker.js";
@@ -550,59 +547,10 @@ export class PipelineWorker {
       }
     }
 
-    // 6. Pre-index full day's submissions into bounded candidate buckets (5-hash and 4-of-5 sub-hashes)
-    // Uses raw SQL stream for zero-overhead JSON deserialization and reservoir sampling capped at 200 members
-    const candidateSubmissions = await prisma.$queryRawUnsafe<
-      { id: string; player_id: string; answers: unknown; submitted_at: Date }[]
-    >(
-      `SELECT id, player_id, answers, submitted_at FROM submissions WHERE drop_id = $1 ORDER BY id ASC`,
-      dropId
-    );
-
-    type CandidateEntry = {
-      id: string;
-      player_id: string;
-      answers: StoredAnswer[];
-      submitted_at: Date;
-    };
-
-    const b5 = new Map<string, CandidateEntry[]>();
-    const b4 = new Map<string, CandidateEntry[]>();
-    const bucketCounts = new Map<string, number>();
-    const BUCKET_CAP = 200;
-
-    for (const s of candidateSubmissions) {
-      const answers = typeof s.answers === "string" ? JSON.parse(s.answers) : (s.answers as unknown as StoredAnswer[]);
-      const entry: CandidateEntry = {
-        id: s.id,
-        player_id: s.player_id,
-        answers,
-        submitted_at: s.submitted_at,
-      };
-      const hashes = computeAnswerSubHashes(answers);
-
-      // index 5-hash
-      let l5 = b5.get(hashes.hash5);
-      if (!l5) {
-        l5 = [];
-        b5.set(hashes.hash5, l5);
-      }
-      const c5 = (bucketCounts.get(hashes.hash5) || 0) + 1;
-      bucketCounts.set(hashes.hash5, c5);
-      addToBucketWithReservoirCap(l5, entry, BUCKET_CAP, c5);
-
-      // index 4-of-5 sub-hashes
-      for (const h4 of hashes.hashes4) {
-        let l4 = b4.get(h4);
-        if (!l4) {
-          l4 = [];
-          b4.set(h4, l4);
-        }
-        const c4 = (bucketCounts.get(h4) || 0) + 1;
-        bucketCounts.set(h4, c4);
-        addToBucketWithReservoirCap(l4, entry, BUCKET_CAP, c4);
-      }
-    }
+    const candidateSubmissions = (await prisma.submission.findMany({
+      where:{drop_id:dropId,is_bot_flagged:false},
+      select:{id:true,player_id:true,answers:true,rhythm:true,player:{select:{region:true,did:true,account_id:true}}},
+    })).map(s=>({...s,answers:s.answers as unknown as StoredAnswer[]}));
 
     // Precompute O(1) per-answer information weights (I(a) = min(3.5, log2(1/p))) for every submission
     const freqProbMap = new Map<string, number>();
@@ -640,22 +588,7 @@ export class PipelineWorker {
       weightsBySubId.set(s.id, wMap);
     }
 
-    // Mutex to serialize bulk match inserts across parallel chunk workers,
-    // eliminating unique index page latch contention and 40P01 deadlocks in PostgreSQL
-    let dbWriteLock: Promise<void> = Promise.resolve();
-    const withDbWriteLock = async <T>(fn: () => Promise<T>): Promise<T> => {
-      const prevLock = dbWriteLock;
-      let release: () => void;
-      dbWriteLock = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      await prevLock;
-      try {
-        return await fn();
-      } finally {
-        release!();
-      }
-    };
+    if(!drop.pairing_locked_at)await lockPairs(drop,candidateSubmissions,questionFormats,weightsBySubId);
 
     // 7. Worker task definition for an individual chunk
     let wasResumed = false;
@@ -748,126 +681,6 @@ export class PipelineWorker {
         // Simulated failure point for testing crash recovery
         if (options.simulateFailureAtChunk === chunkIndex) {
           throw new Error(`[Simulated Crash] Worker crashed at chunk ${chunkIndex}`);
-        }
-
-        // 1. Recompute final twins across the full day using bounded matching strategy
-        const matchRecords: Prisma.MatchCreateManyInput[] = [];
-        for (const sub of chunkSubmissions) {
-          const storedAnswers = sub.answers as unknown as StoredAnswer[];
-          const hashes = computeAnswerSubHashes(storedAnswers);
-
-          const candidates: CandidateEntry[] = [];
-          const seen = new Set<string>();
-
-          // Priority 1: Exact 5-of-5 bucket matches (similarity is guaranteed 1.0)
-          const exactList = b5.get(hashes.hash5) || [];
-          for (const c of exactList) {
-            if (c.player_id !== sub.player_id && !seen.has(c.id)) {
-              seen.add(c.id);
-              candidates.push(c);
-              if (candidates.length >= 200) break;
-            }
-          }
-
-          // Priority 2: 4-of-5 sub-hash matches ONLY if no 5-of-5 candidates exist
-          if (candidates.length === 0) {
-            for (const h4 of hashes.hashes4) {
-              const l4 = b4.get(h4) || [];
-              for (const c of l4) {
-                if (c.player_id !== sub.player_id && !seen.has(c.id)) {
-                  seen.add(c.id);
-                  candidates.push(c);
-                  if (candidates.length >= 200) break;
-                }
-              }
-              if (candidates.length >= 200) break;
-            }
-          }
-
-          // Priority 3: Fallback bounded scan ONLY if no 5 or 4 candidates exist
-          if (candidates.length === 0 && candidateSubmissions.length > 1) {
-            for (const c of candidateSubmissions) {
-              if (c.player_id !== sub.player_id) {
-                const cAnswers = typeof c.answers === "string" ? JSON.parse(c.answers) : (c.answers as unknown as StoredAnswer[]);
-                candidates.push({
-                  id: c.id,
-                  player_id: c.player_id,
-                  answers: cAnswers,
-                  submitted_at: c.submitted_at,
-                });
-                if (candidates.length >= 200) break;
-              }
-            }
-          }
-
-          let bestCandidate: CandidateEntry | null = null;
-          let bestScore = -1;
-
-          const weightsA = weightsBySubId.get(sub.id);
-          for (const cand of candidates) {
-            const score = submissionSimilarity(
-              storedAnswers,
-              cand.answers,
-              optionMap,
-              questionFormats,
-              weightsA,
-              weightsBySubId.get(cand.id)
-            );
-            if (
-              bestCandidate === null ||
-              score > bestScore ||
-              (score === bestScore &&
-                isCandidatePreferred(
-                  { player_id: sub.player_id, drop_id: dropId, submission_id: sub.id, answers: storedAnswers, submitted_at: new Date() },
-                  { player_id: cand.player_id, drop_id: dropId, submission_id: cand.id, answers: cand.answers, submitted_at: cand.submitted_at },
-                  score,
-                  { player_id: bestCandidate.player_id, drop_id: dropId, submission_id: bestCandidate.id, answers: bestCandidate.answers, submitted_at: bestCandidate.submitted_at },
-                  bestScore
-                ))
-            ) {
-              bestCandidate = cand;
-              bestScore = score;
-            }
-          }
-
-          if (bestCandidate) {
-            // Canonicalize pair order to prevent reciprocal duplicate locks
-            const isALess = sub.player_id < bestCandidate.player_id;
-            const pA = isALess ? sub.player_id : bestCandidate.player_id;
-            const pB = isALess ? bestCandidate.player_id : sub.player_id;
-            const sA = isALess ? sub.id : bestCandidate.id;
-            const sB = isALess ? bestCandidate.id : sub.id;
-
-            matchRecords.push({
-              id: `match_${drop.drop_date.toISOString().slice(0, 10)}_${pA}_${pB}`,
-              drop_id: dropId,
-              drop_date: drop.drop_date,
-              lane_id: drop.lane_id,
-              player_a_id: pA,
-              player_b_id: pB,
-              submission_a_id: sA,
-              submission_b_id: sB,
-              similarity_score: bestScore,
-              is_provisional: false,
-              finalized_at: new Date(),
-            });
-          }
-        }
-
-        // Sort match records deterministically to guarantee monotonic index lock acquisition
-        matchRecords.sort((r1, r2) =>
-          String(r1.player_a_id).localeCompare(String(r2.player_a_id)) ||
-          String(r1.player_b_id).localeCompare(String(r2.player_b_id))
-        );
-
-        // Bulk insert finalized matches serialized across chunk workers to prevent index lock contention
-        if (matchRecords.length > 0) {
-          await withDbWriteLock(async () => {
-            await prisma.match.createMany({
-              data: matchRecords,
-              skipDuplicates: true,
-            });
-          });
         }
 
         // 2. Compute finalized oddness scores in memory (fast vectorized O(N))
@@ -992,7 +805,7 @@ export class PipelineWorker {
     dropDate: Date
   ): Promise<{ activeOrbits: number; keptCoStreak: number; resetCoStreak: number }> {
     const activeOrbits = await prisma.orbit.findMany({
-      where: { status: "active" },
+      where: { status: "active", lane_id:(await prisma.drop.findUnique({where:{id:dropId}}))?.lane_id },
     });
 
     if (activeOrbits.length === 0) {
@@ -1009,6 +822,7 @@ export class PipelineWorker {
     let reset = 0;
 
     for (const orbit of activeOrbits) {
+      if(orbit.last_co_date && orbit.last_co_date >= dropDate)continue;
       const bothCompleted =
         submitterIds.has(orbit.player_a_id) && submitterIds.has(orbit.player_b_id);
 

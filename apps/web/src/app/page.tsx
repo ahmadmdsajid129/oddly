@@ -176,9 +176,9 @@ function HomePageInner() {
   const playedLanesToday = React.useMemo(() => {
     const list: string[] = [];
     if (completedResults) {
-      for (const key of Object.keys(completedResults)) {
-        if (key.includes("memes")) list.push("memes");
-        else list.push("everyday");
+      for(const result of Object.values(completedResults)){
+        const info=result as {lane?:string; closes?:string};
+        if(info?.lane&&info.closes&&Date.parse(info.closes)>Date.now())list.push(info.lane);
       }
     }
     return Array.from(new Set(list));
@@ -260,6 +260,18 @@ function HomePageInner() {
       ? (dropData.questions as unknown as QuestionData[])
       : [];
 
+  const [useRhythm,setUseRhythm]=useState(false);
+  const rhythm=React.useRef<Record<string,number>>({});
+  const began=React.useRef<number|null>(null);
+  const qid=questions[currentQuestionIndex]?.id;
+  useEffect(()=>{
+    if(!useRhythm||step!=="question"||!qid||exitDialogOpen)return;
+    const frame=requestAnimationFrame(()=>{if(!document.hidden)began.current=performance.now()});
+    const discard=()=>{began.current=null};
+    document.addEventListener("visibilitychange",discard);
+    return ()=>{cancelAnimationFrame(frame);discard();document.removeEventListener("visibilitychange",discard)};
+  },[qid,step,useRhythm,exitDialogOpen]);
+  const saveResult=(result:StoredPlayResult)=>saveCompletedResult(activeDropId,{...result,lane:currentLane.slug,closes:dropData?.closes_at});
   // Restore saved draft, completed state, or replay pending submission on load (R1.5)
   useEffect(() => {
     if (activeDropId) {
@@ -289,7 +301,7 @@ function HomePageInner() {
               true,
               (res as any).is_early
             );
-            saveCompletedResult(activeDropId, restored);
+            saveResult(restored);
             setSubmissionResult(restored);
           })
           .catch(() => {});
@@ -335,7 +347,7 @@ function HomePageInner() {
           false,
           (status as any).is_early
         );
-        saveCompletedResult(activeDropId, persistedResult);
+        saveResult(persistedResult);
         setSubmissionResult(persistedResult);
         setStep("reveal");
       }
@@ -374,10 +386,9 @@ function HomePageInner() {
       accent_token: lane.accent_token,
     });
     setLastPlayedLaneSlug(lane.slug);
+    setCurrentQuestionIndex(0);setAnswers([]);setSubmissionResult(null);rhythm.current={};
     if (mode === "view_twin") {
-      const stored =
-        getCompletedResult<StoredPlayResult>(lane.slug) ||
-        getCompletedResult<StoredPlayResult>(activeDropId);
+      const stored=Object.values(completedResults).find(r=>(r as {lane?:string})?.lane===lane.slug&&Date.parse((r as {closes:string}).closes)>Date.now()) as StoredPlayResult|undefined;
       if (stored) {
         setSubmissionResult(stored);
         setStep("reveal");
@@ -393,6 +404,11 @@ function HomePageInner() {
   };
 
   const handleAnswer = (ans: AnswerPayload) => {
+    if(useRhythm&&began.current!==null){
+      const ms=Math.round(performance.now()-began.current);
+      if(ms>=250&&ms<=30000)rhythm.current[ans.question_id]=ms;
+      else delete rhythm.current[ans.question_id];
+    }
     setAnswers((prev) => {
       const existingIdx = prev.findIndex((a) => a.question_id === ans.question_id);
       let updated: AnswerPayload[];
@@ -447,7 +463,7 @@ function HomePageInner() {
       const res = await api.submissions.create({
         drop_id: activeDropId,
         answers,
-        duration_ms: durationMs,
+        duration_ms: durationMs, rhythm:useRhythm?rhythm.current:undefined,
         request_id: requestId,
       });
 
@@ -468,7 +484,7 @@ function HomePageInner() {
       );
 
       clearPendingSubmission(activeDropId);
-      saveCompletedResult(activeDropId, processedResult);
+      saveResult(processedResult);
       clearDraft(activeDropId);
       setSubmissionResult(processedResult);
       setStep("searching");
@@ -723,6 +739,10 @@ function HomePageInner() {
         rightRail={<HomeNxCards />}
         className="flex-1"
       >
+        <label className="flex min-h-[44px] items-center gap-3 text-sm text-ink py-3">
+          <input type="checkbox" className="size-5 accent-violet" checked={useRhythm} onChange={e=>setUseRhythm(e.target.checked)}/>
+          <span><strong>Use my answer rhythm for ties</strong><br/>Optional for this visit. Save time per question with my answers until pairing. Speed earns no points.</span>
+        </label>
         <LanePicker
           selectedSlug={currentLane.slug}
           lastPlayedLaneSlug={lastPlayedLaneSlug}

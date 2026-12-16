@@ -107,7 +107,7 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
         return PipelineWorker.executeMatchFinal(redis, job.data.dropId);
       }
       const drops = await prisma.drop.findMany({
-        where: { status: { in: ["closed", "live"] } },
+        where: { status: { in: ["closed", "live"] }, closes_at: {lte:new Date()}, pairing_locked_at:null },
         select: { id: true },
       });
       const results = [];

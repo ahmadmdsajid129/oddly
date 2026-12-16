@@ -19,6 +19,7 @@ export interface ModeBSubmissionPayload {
   request_id: string;
   answers: StoredAnswer[];
   timing_ms?: number;
+  rhythm?:Record<string,number>;
   is_bot_flagged?: boolean;
   submitted_at: string;
 }
@@ -43,13 +44,14 @@ export class SubmitPersistWorker {
     }
 
     // 2. Insert submission and answers
+    const lane=await prisma.drop.findUniqueOrThrow({where:{id:drop_id},select:{lane_id:true}});
     const submission = await prisma.submission.create({
       data: {
         drop_id,
         drop_date: dropDate,
         player_id,
         request_id,
-        answers: answers as any,
+        answers: answers as any, lane_id:lane.lane_id,rhythm:payload.rhythm,
         is_bot_flagged: Boolean(is_bot_flagged),
       },
       include: { drop: { include: { questions: true } } },

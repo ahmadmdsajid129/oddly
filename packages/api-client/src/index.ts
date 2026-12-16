@@ -822,6 +822,7 @@ export class OddlyApiClient {
     player_id: string;
     request_id: string;
     timing_ms?: number;
+    rhythm?:Record<string,number>;
     answers: AnswerPayload[];
   }): Promise<SubmitResponse> {
     return this.request<SubmitResponse>("/v1/submissions", {

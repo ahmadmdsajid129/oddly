@@ -73,6 +73,7 @@ export const api = {
         drop_id: string;
         answers: AnswerPayload[];
         duration_ms?: number;
+        rhythm?:Record<string,number>;
         request_id: string;
         player_id?: string;
       },
@@ -102,7 +103,7 @@ export const api = {
             drop_id: data.drop_id,
             player_id: resolvedPlayerId || "guest",
             request_id: data.request_id,
-            timing_ms: data.duration_ms ?? 30000,
+            timing_ms: data.duration_ms, rhythm:data.rhythm,
             answers: data.answers,
           });
         } catch (err: unknown) {

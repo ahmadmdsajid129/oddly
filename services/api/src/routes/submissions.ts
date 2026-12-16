@@ -36,6 +36,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       player_id: string;
       request_id: string;
       timing_ms?: number;
+      rhythm?:Record<string,number>;
       answers: unknown[];
     };
   }>(
@@ -55,6 +56,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
           drop_id: z.string().uuid(),
           player_id: z.string().uuid(),
           request_id: z.string().min(16).max(64), // Client-generated idempotency key
+          rhythm:z.record(z.string().uuid(),z.number().int().min(250).max(30000)).optional(),
           timing_ms: z.number().int().positive().optional(), // Duration spent answering (for bot detection)
           answers: z
             .array(z.any())
@@ -274,6 +276,11 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         value: a.value,
       }));
 
+      const rhythm=req.body.rhythm ? Object.fromEntries(storedAnswers.flatMap(a=>{
+        const ms=req.body.rhythm?.[a.question_id];
+        return ms===undefined?[]:[[a.question_id,ms]];
+      })) : undefined;
+
       // Mode B (Asynchronous Ingestion - Level L3 or PERSIST_MODE=async)
       if (isModeB) {
         const payload = {
@@ -282,7 +289,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
           player_id,
           request_id,
           answers: storedAnswers,
-          timing_ms,
+          timing_ms,rhythm,
           is_bot_flagged: isBotFlagged,
           submitted_at: new Date().toISOString(),
         };
@@ -317,7 +324,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         drop_id,
         player_id,
         request_id,
-        answers: storedAnswers,
+        answers: storedAnswers,rhythm,is_bot_flagged:isBotFlagged,
       });
 
       // RT-02: Increment per-lane "played today" Redis counter once per committed submission
@@ -336,13 +343,6 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         }
       } catch {
         // Non-blocking: nightly reconcile job fixes any Redis counter drift
-      }
-
-      if (isBotFlagged) {
-        await prisma.submission.update({
-          where: { id_drop_date: { id: submission.id, drop_date: submission.drop_date } },
-          data: { is_bot_flagged: true },
-        });
       }
 
       // 6. Update running answer frequencies in DB (partitioned answer_stats) in parallel
@@ -473,7 +473,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const matcher = new BoundedHashBucketMatchingStrategy(maxCandidates);
-      const matchResult = matcher.findBestMatch(
+      const matchResult = isBotFlagged?null:matcher.findBestMatch(
         {
           submission_id: submission.id,
           player_id,
@@ -493,7 +493,8 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       if (matchResult) {
         similarityScore = matchResult.similarity_score;
-        matchedPicks = Math.round(similarityScore * 5);
+        const other=pool.find(p=>p.player_id===matchResult.player_b_id);
+        matchedPicks=storedAnswers.filter(a=>other?.answers.some(b=>b.question_id===a.question_id&&JSON.stringify(a.value)===JSON.stringify(b.value))).length;
         twinToken = hashTwinId(matchResult.player_b_id, drop_id);
 
         const matchedPlayer = await prisma.player.findUnique({
