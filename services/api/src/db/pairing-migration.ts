@@ -1,0 +1,42 @@
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import type { PrismaClient } from "@oddly/shared";
+
+// Only the two reviewed, plain SQL migrations. Do not replay the historical
+// migration directory or use this splitter for procedural SQL.
+export async function migratePairing(db: PrismaClient, expectedDatabase: string) {
+  const files = ["024_drop_pairing.sql", "025_opposite_drop.sql"];
+  const statements: string[] = [];
+  for (const file of files) {
+    const sql = await readFile(resolve(__dirname, "../../../../packages/shared/prisma/migrations", file), "utf8");
+    const parts = sql.replace(/^--.*$/gm, "").split(";").map(s => s.trim()).filter(Boolean);
+    if (parts.shift() !== "BEGIN" || parts.pop() !== "COMMIT") throw Error("Unexpected SQL wrapper");
+    statements.push(...parts);
+  }
+  return db.$transaction(async tx => {
+    const [target] = await tx.$queryRaw<{name:string}[]>`SELECT current_database() AS name`;
+    if (target?.name !== expectedDatabase) throw Error("Unexpected database");
+    await tx.$executeRawUnsafe("SET LOCAL lock_timeout = '5s'");
+    await tx.$executeRawUnsafe("SET LOCAL statement_timeout = '25s'");
+    await tx.$executeRawUnsafe("SELECT pg_advisory_xact_lock(240025)");
+    await tx.$executeRawUnsafe("CREATE TABLE IF NOT EXISTS oddly_schema_updates (revision text PRIMARY KEY, applied_at timestamptz DEFAULT now(), previous_indexes jsonb)");
+    const claimed = await tx.$executeRawUnsafe(`INSERT INTO oddly_schema_updates(revision,previous_indexes)
+      SELECT '024-025', jsonb_agg(indexdef) FROM pg_indexes
+      WHERE schemaname=current_schema() AND tablename IN ('submissions','matches','twin_keeps','anti_twin_results')
+      ON CONFLICT DO NOTHING`);
+    if (claimed) {
+      for (const statement of statements) await tx.$executeRawUnsafe(statement);
+    }
+    await tx.$queryRawUnsafe(`SELECT d.pairing_locked_at, s.rhythm, a.drop_id, p.choice
+      FROM drops d, submissions s, anti_twin_results a, discovery_plays p LIMIT 0`);
+    const [check] = await tx.$queryRaw<{valid:boolean}[]>`SELECT
+      to_regclass('matches_drop_date_drop_id_player_a_id_key') IS NOT NULL AND
+      to_regclass('matches_drop_player_b_final_uniq') IS NOT NULL AND
+      to_regclass('submissions_drop_date_drop_id_player_id_key') IS NOT NULL AND
+      to_regclass('twin_keeps_drop_date_lane_id_from_player_id_key') IS NOT NULL AND
+      EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='anti_twin_results'::regclass
+        AND contype='p' AND pg_get_constraintdef(oid)='PRIMARY KEY (drop_date, drop_id, player_id)') AS valid`;
+    if (!check?.valid) throw Error("Incomplete pairing migration");
+    return claimed ? "applied" : "verified";
+  }, { timeout: 60000 });
+}

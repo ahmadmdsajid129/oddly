@@ -56,6 +56,10 @@ process.on("SIGTERM", () => shutdownApi("SIGTERM"));
 process.on("SIGINT", () => shutdownApi("SIGINT"));
 
 const start = async () => {
+  if (process.env.RENDER_SERVICE_ID === "srv-dcfokd0473hc73dauo7g") {
+    const { migratePairing } = await import("./db/pairing-migration.js");
+    console.log("[Oddly] Pairing migrations 024-025", await migratePairing(prisma, "oddly_db"));
+  }
   const server = await buildServer({
     isShuttingDown: () => isShuttingDown,
   });

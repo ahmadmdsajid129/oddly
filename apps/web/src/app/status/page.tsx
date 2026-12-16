@@ -15,9 +15,9 @@ export default function StatusPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/v1/health")
+    fetch("/v1/game-health", {cache:"no-store"})
       .then(async (res) => {
-        if (res.ok) {
+        if (res.ok || res.status===503) {
           return (await res.json()) as HealthPayload;
         }
         return { ok: false };
@@ -63,12 +63,6 @@ export default function StatusPage() {
         </div>
 
         <div className="text-sm text-muted space-y-1">
-          <p>
-            Degradation Level:{" "}
-            <strong className="text-ink">
-              L{health?.degradation_level ?? 0}
-            </strong>
-          </p>
           <p>
             Last Checked:{" "}
             <strong className="text-ink">

@@ -7,11 +7,29 @@
 
 import { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { ODDLY_VERSION } from "@oddly/shared";
+import { ODDLY_VERSION, todayDropDate } from "@oddly/shared";
 import { prisma } from "../db/client.js";
 import { redis } from "../lib/redis.js";
 
 export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
+  // Render liveness must stay independent of the player-facing readiness check.
+  app.get("/v1/game-health", async (_req, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const timestamp = new Date().toISOString();
+    try {
+      await prisma.$queryRaw`SELECT d.pairing_locked_at, s.rhythm, a.drop_id, p.choice
+        FROM drops d, submissions s, anti_twin_results a, discovery_plays p LIMIT 0`;
+      const drops = await prisma.drop.findMany({
+        where: { drop_date: new Date(todayDropDate()), status: "live", lane: {status:"open"},
+          pairing_locked_at:null, opens_at:{lte:new Date()}, closes_at:{gt:new Date()} },
+        select: { _count: { select: {questions:true} } },
+      });
+      const ok = drops.some(d => d._count.questions === 5);
+      return reply.code(ok ? 200 : 503).send({ ok, timestamp, schemaReady:true });
+    } catch {
+      return reply.code(503).send({ ok:false, timestamp });
+    }
+  });
   // Liveness Probe (GET /health)
   app.get(
     "/health",

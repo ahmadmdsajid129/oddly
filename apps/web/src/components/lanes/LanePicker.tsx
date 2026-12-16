@@ -72,7 +72,7 @@ export function LanePicker({
   const presence = usePresence(selectedSlug || "everyday");
 
   // Fetch all lanes
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["lanes-catalogue"],
     queryFn: async () => {
       const res = await api.lanes.list();
@@ -95,6 +95,12 @@ export function LanePicker({
     },
   });
 
+  if (isError && !data) {
+    return <div role="alert" className="space-y-3 p-4 text-ink">
+      <p>We couldn&apos;t load today&apos;s lanes. Please try again.</p>
+      <Button onClick={() => void refetch()}>Retry loading lanes</Button>
+    </div>;
+  }
   if (isLoading || !data) {
     return (
       <div className={cn("w-full max-w-xl mx-auto space-y-4 px-4 py-2", className)}>

@@ -8,7 +8,7 @@ export function StatusDotLink({ className = "" }: { className?: string }) {
 
   useEffect(() => {
     let active = true;
-    fetch("/v1/health", { cache: "no-store" })
+    fetch("/v1/game-health", { cache: "no-store" })
       .then((res) => {
         if (active) setOk(res.ok);
       })
@@ -23,7 +23,7 @@ export function StatusDotLink({ className = "" }: { className?: string }) {
   const dotClass =
     ok === null ? "bg-muted/50" : ok ? "bg-mint" : "bg-coral animate-pulse";
   const label =
-    ok === null ? "Status" : ok ? "All systems operational" : "System degraded";
+    ok === null ? "Status" : ok ? "Daily Drop available" : "Daily Drop unavailable";
 
   return (
     <Link

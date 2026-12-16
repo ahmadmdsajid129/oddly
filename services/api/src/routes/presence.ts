@@ -8,7 +8,8 @@
  */
 
 import crypto from "node:crypto";
-import type { FastifyPluginAsyncZod, FastifyReply, FastifyRequest } from "fastify-type-provider-zod";
+import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { RedisKeys } from "@oddly/shared";
 import { redis } from "../lib/redis.js";
@@ -24,10 +25,10 @@ function hashSessionToken(raw: string): string {
   return crypto.createHash("sha256").update(raw).digest("hex").slice(0, 24);
 }
 
-function resolvePresenceSessionId(req: FastifyRequest, reply: FastifyReply): string {
-  const authed = resolveAuthenticatedPlayer(req);
+async function resolvePresenceSessionId(req: FastifyRequest, reply: FastifyReply): Promise<string> {
+  const authed = await resolveAuthenticatedPlayer(req);
   if (authed) {
-    return hashSessionToken(`player:${authed.playerId}`);
+    return hashSessionToken(`player:${authed.id}`);
   }
 
   const rawCookie = (req.cookies as Record<string, string | undefined> | undefined)?.oddly_sid;
@@ -145,8 +146,8 @@ export const presenceRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const lane = (req.body?.lane || "everyday").toLowerCase();
-      const sessionId = resolvePresenceSessionId(req, reply);
+      const lane = ((req.body as {lane?:string}|undefined)?.lane || "everyday").toLowerCase();
+      const sessionId = await resolvePresenceSessionId(req, reply);
       try {
         await recordPresencePing(redis, lane, sessionId);
       } catch {

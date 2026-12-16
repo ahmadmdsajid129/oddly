@@ -61,7 +61,7 @@ export const numbersRoutes: FastifyPluginAsyncZod = async (app) => {
           .groupBy({
             by: ["region"],
             _count: { id: true },
-            where: { region: { not: null } },
+            where: { region: { not: "" } },
           })
           .catch(() => []),
         getUniquePlayersWindowCount(redis, dayKeys).catch(() => 0),
@@ -70,7 +70,7 @@ export const numbersRoutes: FastifyPluginAsyncZod = async (app) => {
 
       const regions = filterKAnonymousRegions(
         groupedRegions
-          .filter((r): r is { region: string; _count: { id: number } } => Boolean(r.region))
+          .filter((r) => Boolean(r.region))
           .map((r) => ({ region: r.region, count: r._count.id }))
       ).sort((a, b) => b.count - a.count);
 
