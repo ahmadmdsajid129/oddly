@@ -8,6 +8,7 @@
  */
 
 "use client";
+import {Discovery} from "@/components/play/Discovery";
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -15,10 +16,8 @@ import { Button } from "@/components/ui/Button";
 import { TierBadge, OverlapHero } from "@/components/ui/Card";
 import { OverlapMeter } from "@/components/ui/OverlapMeter";
 import { Page, TopBar } from "@/components/ui/AppShell";
-import { MatchIntegrityReceipt } from "@/components/ui/MatchIntegrityReceipt";
 import { BrandMark } from "@/components/icons";
 import { ShareSheet } from "@/components/share/ShareSheet";
-import { KeepButton } from "@/components/orbit/KeepButton";
 import { api } from "@/lib/api";
 import type { HistoryResponse } from "@oddly/api-client";
 import {
@@ -142,33 +141,8 @@ export default function MorningRecapPage() {
             </OverlapHero>
 
             <div className="p-6 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-5">
-              {/* NX-07: Provisional vs Final Locked Twin comparison */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-[18px] bg-cream border border-ink/10 text-left">
-                  <span className="text-[10px] font-display font-bold uppercase text-muted block">
-                    Provisional Twin
-                  </span>
-                  <span className="font-display text-xs font-extrabold text-ink">
-                    Instant Match (Before 07:00 IST)
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-[18px] bg-mint/25 border border-ink/10 text-left">
-                  <span className="text-[10px] font-display font-bold uppercase text-ink block">
-                    Final Locked Twin
-                  </span>
-                  <span className="font-display text-xs font-extrabold text-ink">
-                    {item.twinCity || "Sealed"} • {Math.round(item.sharerPercentile)}% Odd
-                  </span>
-                </div>
-              </div>
-
-              <MatchIntegrityReceipt
-                shortHash={item.dropId.replace(/-/g, "").slice(0, 8)}
-                dropDate={item.dropId}
-              />
-
+              <Discovery id={item.dropId}/>
               <div className="flex flex-col sm:flex-row gap-3">
-                <KeepButton dropId={item.dropId} className="flex-1 min-h-[44px]" />
                 <Button
                   variant="secondary"
                   size="md"

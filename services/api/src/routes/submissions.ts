@@ -67,6 +67,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
             ok: z.literal(true),
             status: z.enum(["accepted", "duplicate"]),
             submission_id: z.string(),
+            is_early:z.boolean().optional(),
             oddness: z.object({
               raw_score: z.number(),
               percentile: z.number(),
@@ -76,6 +77,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
               .object({
                 twin_token: z.string(),
                 similarity_score: z.number(),
+                matched_picks:z.number().optional(),total_picks:z.number().optional(),total_players_today:z.number().optional(),twin_region:z.string().optional(),twin_age_band:z.string().optional(),
                 is_provisional: z.boolean(),
               })
               .nullable(),
@@ -165,6 +167,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       // Check if request_id already exists in DB
       const existingRequest = await SubmissionsRepository.findByRequestId(request_id);
       if (existingRequest) {
+        if(existingRequest.player_id!==player_id||existingRequest.drop_id!==drop_id)return reply.code(409).send({error:"REQUEST_CONFLICT"});
         const existingScore = await prisma.oddnessScore.findFirst({
           where: { submission_id: existingRequest.id },
         });
@@ -414,7 +417,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       // Persist oddness score
       await prisma.oddnessScore.create({
         data: {
-          submission_id: submission.id,
+          submission_id: submission.id,lane_id:submission.lane_id,
           drop_date: submission.drop_date,
           raw_score: rawScore,
           percentile: pct,
@@ -527,7 +530,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         return {
           ok: true,
           status: "accepted",
-          submission_id: submission.id,
+          submission_id: submission.id,is_early:totalSubs<30,
           oddness: {
             raw_score: rawScore,
             percentile: pct,

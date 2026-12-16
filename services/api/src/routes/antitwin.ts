@@ -10,7 +10,7 @@
  * 2. Low-pool graceful hide: Pool < 200 players returns honest notice and hides opposite card.
  * 3. Zero-pick privacy invariant: NEVER exposes or returns opposite player's pick choices or vectors.
  * 4. Degradation protection: Hidden at L2+.
- * 5. Redis caching: 24h TTL on computed anti-twin results.
+ * 5. Recompute after eligibility changes.
  */
 
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -18,7 +18,6 @@ import { z } from "zod";
 import { AntiTwinRepository } from "../db/antitwin.repo.js";
 import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
 import { DegradationManager } from "../resilience/degradation.js";
-import { redis } from "../lib/redis.js";
 import { prisma } from "../db/client.js";
 
 const AntiTwinQuestionDetailSchema = z.object({
@@ -98,21 +97,8 @@ export const antiTwinRoutes: FastifyPluginAsyncZod = async (fastify) => {
       const minPool = Number.isFinite(parsedMinPool) && parsedMinPool > 0 ? parsedMinPool : 200;
       const sampleSize = Number.isFinite(parsedSampleSize) && parsedSampleSize > 0 ? parsedSampleSize : 2000;
 
-      // 3. Check Redis cache first (TTL 24h = 86400s)
-      const cacheKey = `cache:antitwin:${dropId}:${player.id}`;
-      try {
-        if (redis.status === "ready") {
-          const cached = await redis.get(cacheKey);
-          if (cached) {
-            const parsed = JSON.parse(cached);
-            return reply.send(parsed);
-          }
-        }
-      } catch (cacheErr) {
-        request.log.warn({ err: cacheErr }, "[AntiTwin] Redis cache read failed");
-      }
-
-      // 4. Compute or retrieve Anti-Twin
+      // Always recheck blocks before returning an opposite.
+      // Compute or retrieve Anti-Twin
       try {
         const result = await AntiTwinRepository.getOrComputeAntiTwin(
           dropId,
@@ -120,17 +106,6 @@ export const antiTwinRoutes: FastifyPluginAsyncZod = async (fastify) => {
           sampleSize,
           minPool
         );
-
-        // 5. Cache successful result in Redis if pool was sufficient and result computed
-        if (result.ok && !result.pool_insufficient && result.opposite) {
-          try {
-            if (redis.status === "ready") {
-              await redis.set(cacheKey, JSON.stringify(result), "EX", 86400);
-            }
-          } catch (cacheWriteErr) {
-            request.log.warn({ err: cacheWriteErr }, "[AntiTwin] Redis cache write failed");
-          }
-        }
 
         return reply.send(result);
       } catch (err) {

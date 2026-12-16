@@ -65,7 +65,7 @@ export class MatchesRepository {
    */
   static async getMatchForPlayer(dropId: string, playerId: string) {
     try {
-      return await prisma.match.findFirst({
+      const result= await prisma.match.findFirst({
         where: {
           drop_id: dropId,
           OR: [{ player_a_id: playerId }, { player_b_id: playerId, is_mutual:true, is_provisional:false }],
@@ -80,6 +80,10 @@ export class MatchesRepository {
           player_b: true,
         },
       });
+      if(!result)return null;
+      const other=result.player_a_id===playerId?result.player_b_id:result.player_a_id;
+      const block=await prisma.block.findFirst({where:{OR:[{blocker_id:playerId,blocked_id:other},{blocker_id:other,blocked_id:playerId}]}});
+      return block?null:result;
     } catch {
       return null;
     }

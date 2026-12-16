@@ -33,3 +33,7 @@ After any change to task.md counts, run `node scripts/docs-visuals/build.mjs` an
 
 
 
+
+## Commit and push workflow
+
+Commit each coherent set of created or edited files during implementation. Push the task branch at the end after verification. Keep unrelated user changes out of the commits.

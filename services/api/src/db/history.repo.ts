@@ -106,7 +106,7 @@ export class HistoryRepository {
           const match = await db.match.findFirst({
             where: {
               drop_id: sub.drop_id,
-              OR: [{ player_a_id: sub.player_id }, { player_b_id: sub.player_id }],
+              OR: [{ player_a_id: sub.player_id }, { player_b_id: sub.player_id,is_provisional:false,is_mutual:true }],
             },
             orderBy: [
               { is_provisional: "asc" },
@@ -139,7 +139,7 @@ export class HistoryRepository {
             sharerScore: match ? Math.round(match.similarity_score * 5) : 0,
             sharerTier: sub.oddnessScore?.tier ?? "Common",
             sharerPercentile: sub.oddnessScore?.percentile ?? 0,
-            twinCity: twinPlayer?.region ? `Region ${twinPlayer.region}` : "Somewhere nearby",
+            twinCity: twinPlayer?.region ? `Region ${twinPlayer.region}` : "Hidden",
             shareCardUrl: sub.shareCards?.[0]?.storage_key
               ? `http://localhost:3000/cards/${sub.shareCards[0].storage_key}`
               : null,

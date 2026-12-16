@@ -92,16 +92,6 @@ export class AntiTwinRepository {
       ? (targetSubmission.answers as Array<{ question_id: string; value: string }>)
       : [];
 
-    // 3. Check if Anti-Twin was already computed and stored in DB
-    const existing = await prisma.antiTwinResult.findUnique({
-      where: {
-        drop_date_player_id: {
-          drop_date: dropDate,
-          player_id: playerId,
-        },
-      },
-    });
-
     // Option map & question map for lookup
     const optionMap = new Map<string, string[]>();
     const questionMap = new Map<string, { position: number; prompt: string; options: Map<string, string> }>();
@@ -119,60 +109,6 @@ export class AntiTwinRepository {
         prompt: payloadObj.prompt || payloadObj.text || `Question ${q.position}`,
         options: labelMap,
       });
-    }
-
-    if (existing) {
-      // Reconstruct user's differed question breakdown from target's own answers
-      // We look up the opposite submission to verify which of caller's own questions differed
-      const oppositeSub = await prisma.submission.findFirst({
-        where: {
-          id: existing.opposite_submission_ref,
-        },
-        include: {
-          player: {
-            select: {
-              region: true,
-              age_band: true,
-            },
-          },
-        },
-      });
-
-      const oppAnswers = Array.isArray(oppositeSub?.answers)
-        ? (oppositeSub.answers as Array<{ question_id: string; value: string }>)
-        : [];
-      const oppMap = new Map<string, string>();
-      for (const a of oppAnswers) {
-        oppMap.set(a.question_id, a.value);
-      }
-
-      const ownDiffered: OwnDifferedQuestionDetail[] = [];
-      for (const a of targetAnswers) {
-        const oppVal = oppMap.get(a.question_id);
-        if (!oppVal || oppVal !== a.value) {
-          const qMeta = questionMap.get(a.question_id);
-          ownDiffered.push({
-            question_id: a.question_id,
-            position: qMeta?.position ?? 0,
-            prompt: qMeta?.prompt ?? "Question",
-            your_answer: qMeta?.options.get(a.value) || a.value,
-          });
-        }
-      }
-
-      return {
-        ok: true,
-        drop_id: dropId,
-        drop_date: dropDateStr,
-        differed_count: existing.differed_count,
-        sample_size: existing.sample_size,
-        opposite: {
-          region: oppositeSub?.player?.region || "Global",
-          age_band: oppositeSub?.player?.age_band || "18+",
-        },
-        own_differed_questions: ownDiffered,
-        note: `Differed on ${existing.differed_count} of ${targetAnswers.length || 5}. Opposite instincts make the world interesting!`,
-      };
     }
 
     // 4. Query blocked players in either direction (P10V.04 / Rule 38)
@@ -215,7 +151,7 @@ export class AntiTwinRepository {
         player_id: { notIn: excludedPlayerIds },
         is_bot_flagged: false,
       },
-      take: sampleSizeLimit,
+      orderBy:{id:"asc"},take: sampleSizeLimit,
       select: {
         id: true,
         player_id: true,
@@ -278,7 +214,7 @@ export class AntiTwinRepository {
     // 7. Persist to anti_twin_results (7-day retention)
     await prisma.antiTwinResult.upsert({
       where: {
-        drop_date_player_id: {
+        drop_date_drop_id_player_id: {drop_id:dropId,
           drop_date: dropDate,
           player_id: playerId,
         },
@@ -291,7 +227,7 @@ export class AntiTwinRepository {
         computed_at: new Date(),
       },
       create: {
-        drop_date: dropDate,
+        drop_id:dropId,drop_date: dropDate,
         player_id: playerId,
         lane_id: drop.lane_id ?? null,
         opposite_submission_ref: result.opposite_submission_ref,

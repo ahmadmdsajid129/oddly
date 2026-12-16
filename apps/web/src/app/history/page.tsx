@@ -1,4 +1,5 @@
 "use client";
+import {Discovery} from "@/components/play/Discovery";
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -232,6 +233,7 @@ export default function HistoryPage() {
                 </div>
                 {isExpanded && (
                   <div className="mt-3 pt-2.5 border-t border-ink/20 text-xs font-body text-muted flex flex-wrap gap-3">
+                    <Discovery id={item.dropId}/>
                     <span>Answers: <strong className="text-ink">{item.answersCount}</strong></span>
                     <span>Region: <strong className="text-ink">{item.twinCity}</strong></span>
                     <span>Tier: <strong className="text-ink">{item.sharerTier}</strong></span>

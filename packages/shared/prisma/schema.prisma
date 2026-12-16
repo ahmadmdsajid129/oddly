@@ -689,6 +689,7 @@ model TelepathyGuess {
 // 7-day rolling retention, zero opposite pick exposure
 // ---------------------------------------------------------------------------
 model AntiTwinResult {
+  drop_id String
   drop_date               DateTime @db.Date
   player_id               String
   player                  Player   @relation(fields: [player_id], references: [id], onDelete: Cascade)
@@ -699,7 +700,7 @@ model AntiTwinResult {
   sample_size             Int
   computed_at             DateTime @default(now())
 
-  @@id([drop_date, player_id])
+  @@id([drop_date, drop_id, player_id])
   @@index([drop_date])
   @@index([player_id])
   @@index([lane_id])

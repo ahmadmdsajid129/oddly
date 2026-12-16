@@ -30,6 +30,7 @@ import { pagesRoutes } from "./routes/pages.js";
 import { configRoutes } from "./routes/config.js";
 import { identityRoutes } from "./routes/identity.js";
 import { submissionsRoutes } from "./routes/submissions.js";
+import {discoveryRoutes} from "./routes/discovery.js";
 import { resultsRoutes } from "./routes/results.js";
 import { worldRoutes } from "./routes/world.js";
 import { cardsRoutes } from "./routes/cards.js";
@@ -374,6 +375,7 @@ export async function buildServer(
   await app.register(identityRoutes);
   await app.register(submissionsRoutes);
   await app.register(resultsRoutes);
+  await app.register(discoveryRoutes);
   await app.register(worldRoutes);
   await app.register(cardsRoutes);
   await app.register(sharesRoutes);

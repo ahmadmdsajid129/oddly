@@ -1,4 +1,5 @@
 "use client";
+import {Discovery} from "@/components/play/Discovery";
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -203,6 +204,7 @@ export default function OrbitDetailPage() {
 
           {/* Right Column: Telepathy, Subject Sync, Expression Tray */}
           <div className="lg:col-span-7 space-y-6">
+            {!isEnded&&<Discovery key={orbitId} id={orbitId} orbit/>}
             {/* Daily Telepathy (Instinct Sync) */}
             {!isEnded && (
               <TelepathyGameCard

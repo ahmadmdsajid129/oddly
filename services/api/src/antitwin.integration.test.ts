@@ -258,7 +258,7 @@ describe("Stage F4 (Phase 10D): Anti-Twin Integration Tests", () => {
     // Verify row was written to anti_twin_results table
     const stored = await prisma.antiTwinResult.findUnique({
       where: {
-        drop_date_player_id: {
+        drop_date_drop_id_player_id: {drop_id:dropId,
           drop_date: new Date("2026-11-20T00:00:00.000Z"),
           player_id: targetPlayerId,
         },

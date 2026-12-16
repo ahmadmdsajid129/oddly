@@ -1,4 +1,5 @@
 "use client";
+import {Discovery} from "@/components/play/Discovery";
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -114,6 +115,7 @@ type FlowStep =
 
 interface StoredPlayResult {
   submission_id: string;
+  waiting?:boolean;
   match: TwinMatchData;
   oddness: OddnessData;
 }
@@ -132,9 +134,10 @@ function buildStoredPlayResult(
       ? isEarlyFlag
       : oddnessObj?.status === "early" || percentile === null;
   return {
-    submission_id: submissionId,
+    submission_id: submissionId,waiting:!matchObj,
     match: {
-      matched_picks: matchObj ? Math.round(sim * 5) : 0,
+      ...matchObj,
+      matched_picks: matchObj?.matched_picks??0,
       total_picks: 5,
       dice_coefficient: sim,
       twin_location: matchObj?.twin_location || matchObj?.twin_region || "",
@@ -329,10 +332,10 @@ function HomePageInner() {
         setSubmissionResult((prev) => {
           if (!prev) return null;
           return {
-            ...prev,
+            ...prev, waiting:false,
             match: {
               ...prev.match,
-              ...((updated as any).match),
+              ...((updated as any).match),dice_coefficient:(updated as any).match.similarity_score??prev.match.dice_coefficient,
             },
           };
         });
@@ -468,7 +471,7 @@ function HomePageInner() {
       });
 
       // Mode B async acceptance handling (Architecture Sec 6.1 & P5.10)
-      if ((res as any).mode === "async" || ((res as any).status === "accepted" && !res.match)) {
+      if ((res as any).mode === "async") {
         setPendingRequestId(requestId);
         clearDraft(activeDropId);
         setStep("pending_mode_b");
@@ -645,6 +648,14 @@ function HomePageInner() {
   }
 
   // 5. Twin Reveal Screen (S6)
+  if(step==="reveal"&&submissionResult?.waiting){
+    return <main className="max-w-xl mx-auto p-5 space-y-6">
+      <h1 className="font-display font-bold text-3xl">Your five are in.</h1>
+      <p>No eligible match yet. Try a prediction while you wait.</p>
+      {dropData?.id&&<Discovery key={dropData.id} id={dropData.id}/>}
+      <Button onClick={()=>setStep("lane_picker")}>Explore another lane</Button>
+    </main>;
+  }
   if (step === "reveal" && submissionResult) {
     return (
       <WidgetErrorBoundary>
@@ -655,6 +666,7 @@ function HomePageInner() {
           </div>
         )}
         <TwinRevealScreen
+          activities={dropData?.id?<Discovery key={dropData.id} id={dropData.id}/>:undefined}
           match={submissionResult.match}
           oddnessTier={submissionResult.oddness.tier}
           lane={{

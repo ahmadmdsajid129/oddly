@@ -273,7 +273,7 @@ export const cardsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       const antiTwin = await prisma.antiTwinResult.findUnique({
         where: {
-          drop_date_player_id: {
+          drop_date_drop_id_player_id: {drop_id:dropId,
             drop_date: drop.drop_date,
             player_id: player.id,
           },

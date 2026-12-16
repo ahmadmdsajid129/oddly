@@ -39,6 +39,7 @@ export interface TwinMatchData {
 }
 
 interface TwinRevealScreenProps {
+  activities?: React.ReactNode;
   match: TwinMatchData;
   oddnessTier?: string;
   lane?: LaneInfo;
@@ -48,6 +49,7 @@ interface TwinRevealScreenProps {
 }
 
 export function TwinRevealScreen({
+  activities,
   match,
   oddnessTier,
   lane,
@@ -57,6 +59,7 @@ export function TwinRevealScreen({
 }: TwinRevealScreenProps) {
   const shouldReduceMotion = useReducedMotion();
   const [isWhyOpen, setIsWhyOpen] = useState(false);
+  const closest=(match.total_players_today??0)<200||match.is_provisional||match.is_mutual===false;
   const matchedPicks = match.matched_picks ?? 0;
   const totalPicks = match.total_picks ?? 5;
   const targetSimilarityPct = Math.round((match.dice_coefficient ?? 0) * 100);
@@ -101,7 +104,7 @@ export function TwinRevealScreen({
   const rarityText =
     match.rarity_text ||
     (matchedPicks === 5
-      ? "You matched all 5 picks! A true statistical twin."
+      ? "You matched all five picks."
       : "A unique connection found in today's drop.");
 
   return (
@@ -113,7 +116,7 @@ export function TwinRevealScreen({
 
       {/* Screen Reader Announcement */}
       <div aria-live="polite" className="sr-only">
-        Stranger Twin Found. You matched {matchedPicks} of {totalPicks} picks{match.twin_location ? ` with someone in ${match.twin_location}` : ""}.
+        {closest?"Closest so far.":"Twin found."} You matched {matchedPicks} of {totalPicks} picks{match.twin_location ? ` with someone in ${match.twin_location}` : ""}.
       </div>
 
       {/* Header Bar */}
@@ -145,10 +148,10 @@ export function TwinRevealScreen({
       <main className="relative z-20 w-full max-w-md mx-auto my-auto flex flex-col items-center text-center space-y-4 py-2">
         <div className="space-y-1">
           <span className="font-display text-xs font-bold uppercase tracking-wider text-violet px-3 py-1 bg-lavender rounded-pill border-[1.5px] border-ink">
-            Stranger Twin Revealed
+            {match.is_provisional?"Daily Drop":"Pairing complete"}
           </span>
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-ink pt-1">
-            You have a twin today!
+            {closest?"Closest so far":"You have a twin today!"}
           </h1>
           {/* Stage DS1: Signature OverlapMeter + Animated Similarity */}
           <div className="flex flex-col items-center gap-1.5 pt-1">
@@ -187,7 +190,7 @@ export function TwinRevealScreen({
           totalPicks={totalPicks}
           tier={tier}
           lane={lane}
-          location={match.twin_location ? `Stranger in ${match.twin_location}` : "Stranger nearby"}
+          location={match.twin_location ? `Stranger in ${match.twin_location}` : "Region hidden"}
           rarityText={rarityText}
           pickMatches={match.pick_matches}
           autoFlip={true}
@@ -204,7 +207,7 @@ export function TwinRevealScreen({
             </span>
           )}
 
-          {match.is_mutual && (
+          {match.is_mutual && !closest && (
             <span
               data-testid="badge-mutual-twin"
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-mint text-ink font-display text-xs font-bold border-[1.5px] border-ink shadow-sticker-flat"
@@ -279,6 +282,7 @@ export function TwinRevealScreen({
         )}
       </main>
 
+      {activities&&<div className="relative z-20 w-full max-w-xl mx-auto py-6">{activities}</div>}
       {/* Bottom CTAs: See Oddness (Primary) & Share (Secondary) */}
       <footer className="relative z-20 w-full max-w-md mx-auto pb-4 space-y-3">
         <Button

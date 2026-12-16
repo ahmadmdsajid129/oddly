@@ -13,7 +13,7 @@ import { prisma } from "../db/client.js";
 import { SubmissionsRepository } from "../db/submissions.repo.js";
 import { MatchesRepository } from "../db/matches.repo.js";
 
-function requireSignedSessionPlayerId(
+export function requireSignedSessionPlayerId(
   req: FastifyRequest,
   reply: FastifyReply
 ): string | null {
@@ -108,13 +108,23 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
           : match.player_a_id
         : null;
 
+      let matchedPicks=0;
       let whyYouTwo: Array<{ question_id: string; value: unknown; rarity_percent: number }> = [];
       if (match && twinId) {
         const twinSubId = match.player_a_id === playerId ? match.submission_b_id : match.submission_a_id;
         if (twinSubId) {
           const twinSub = await SubmissionsRepository.getById(twinSubId);
           if (twinSub && Array.isArray(submission.answers) && Array.isArray(twinSub.answers)) {
-            whyYouTwo = extractWhyYouTwo(submission.answers as any, twinSub.answers as any);
+            const stats=await prisma.answerStat.findMany({where:{drop_id:submission.drop_id}});
+            const frequencies=new Map<string,Map<string,number>>();
+            for(const stat of stats){
+              if(!frequencies.has(stat.question_id))frequencies.set(stat.question_id,new Map());
+              const total=stats.filter(s=>s.question_id===stat.question_id).reduce((n,s)=>n+s.count,0);
+              if(total>=20)frequencies.get(stat.question_id)!.set(stat.value,stat.count/total);
+            }
+            const shared=extractWhyYouTwo(submission.answers as any,twinSub.answers as any,frequencies);
+            matchedPicks=shared.length;
+            whyYouTwo=shared.filter(a=>frequencies.get(a.question_id)?.has(Array.isArray(a.value)?a.value.join(","):String(a.value)));
           }
         }
       }
@@ -131,7 +141,7 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
         : null;
       const twinRegion = twinPlayer?.region ? `Region ${twinPlayer.region}` : "Global";
       const twinAgeBand = twinPlayer?.age_band || null;
-      const matchedPicks = match ? Math.round(match.similarity_score * 5) : 0;
+
 
       return {
         ok: true,
@@ -216,13 +226,23 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
           : match.player_a_id
         : null;
 
+      let matchedPicks=0;
       let whyYouTwo: Array<{ question_id: string; value: unknown; rarity_percent: number }> = [];
       if (match && twinId) {
         const twinSubId = match.player_a_id === submission.player_id ? match.submission_b_id : match.submission_a_id;
         if (twinSubId) {
           const twinSub = await SubmissionsRepository.getById(twinSubId);
           if (twinSub && Array.isArray(submission.answers) && Array.isArray(twinSub.answers)) {
-            whyYouTwo = extractWhyYouTwo(submission.answers as any, twinSub.answers as any);
+            const stats=await prisma.answerStat.findMany({where:{drop_id:submission.drop_id}});
+            const frequencies=new Map<string,Map<string,number>>();
+            for(const stat of stats){
+              if(!frequencies.has(stat.question_id))frequencies.set(stat.question_id,new Map());
+              const total=stats.filter(s=>s.question_id===stat.question_id).reduce((n,s)=>n+s.count,0);
+              if(total>=20)frequencies.get(stat.question_id)!.set(stat.value,stat.count/total);
+            }
+            const shared=extractWhyYouTwo(submission.answers as any,twinSub.answers as any,frequencies);
+            matchedPicks=shared.length;
+            whyYouTwo=shared.filter(a=>frequencies.get(a.question_id)?.has(Array.isArray(a.value)?a.value.join(","):String(a.value)));
           }
         }
       }
@@ -239,7 +259,7 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
         : null;
       const twinRegion = twinPlayer?.region ? `Region ${twinPlayer.region}` : "Global";
       const twinAgeBand = twinPlayer?.age_band || null;
-      const matchedPicks = match ? Math.round(match.similarity_score * 5) : 0;
+
 
       return {
         ok: true,
