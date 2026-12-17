@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-17 | Owner: Founder + AI agent
 
+## 2026-12-17 - Visual Playground Studio
+
+Mission Control /studio embeds the actual unranked PuzzleBoard on /playground-preview. Only the production Mission Control origin may frame that route. Timeline, phone and desktop widths, inspector, 16-mechanic library with day swaps, 50-edit undo, redo and per-day solver results. Week changes warn on unsaved work. Approval and publication require matching saved state. Existing seven-day engine and scoring unchanged. Both Next builds, 178 web tests and 11 API integration tests passed.
+
 ## 2026-12-17 - Production Web Push and private QA
 
 Render API validates explicit VAPID keys or provisions a P-256 identity in ot_push_identity under a database lock. AES-GCM wrapping derives from VAPID_WRAP_SECRET or JWT_ACCESS_SECRET. Rewrap before rotating the source secret. GET /v1/push/key returns only the public key. In separate profiles, join a private run as two distinct invited Google users, enable QA alerts and test on each, verify browser display, solve and opt in, lock, Keep, exchange both halves and unlock chat. QA alerts expire with the room. PostgreSQL integration exercised two fixture users with mocked delivery. Live two-account and device confirmation pending.
