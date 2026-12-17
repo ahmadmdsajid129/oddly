@@ -1,12 +1,70 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { BrandMark } from "@/components/icons";
+import { colors, profile, recognition } from "@oddly/ui-tokens";
 import styles from "./Launch.module.css";
 
-// Example choices, independent of the questions and results in today's Drop.
-const choices = ["Rain", "Coffee", "Sunrise", "Music", "Cats"];
-const travel = [-16, 13, -6, 20, -11];
+// The coloured profile is the paper left behind when the outer ticket is lifted.
+const ticket = "M-10 -7H50V107H-10Q-18 107 -18 99V56A6 6 0 0 0 -18 44V1Q-18 -7 -10 -7Z";
+const punches = [10, 30, 50, 70, 90];
+
+function PaperTwin() {
+  return (
+    <svg width="140" height="140" viewBox="0 0 100 100" className={styles.art}>
+      {[colors.violet, colors.coral].map((fill, i) => (
+        <g key={fill} transform={i ? "translate(100 0) scale(-1 1)" : undefined}>
+          <g className={i ? styles.right : styles.left} fill={fill}>
+            <g className={styles.scrap}>
+              <path d={ticket + " " + profile} fillRule="evenodd" />
+              <path
+                d="M-9 5V36 M-9 64V95"
+                stroke={colors.cream}
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeDasharray="2 4"
+              />
+              <path d={ticket} fill="none" stroke={colors.ink} strokeWidth="1.6" />
+            </g>
+            <path d={profile} />
+            <path
+              className={styles.cut}
+              d={profile}
+              stroke={colors.cream}
+              strokeWidth="1.2"
+              fill="none"
+              strokeDasharray="2 2"
+            />
+            <g className={styles.scrap}>
+              {punches.map((y, n) => (
+                <g
+                  key={y}
+                  transform={"translate(50 " + y + ")"}
+                  style={{ "--hit": 235 + n * 112 + i * 38 + "ms" } as React.CSSProperties}
+                >
+                  <path
+                    className={styles.hole}
+                    d="M0 -4.5A4.5 4.5 0 0 0 0 4.5Z"
+                    fill={colors.cream}
+                  />
+                  <path
+                    className={styles.chip}
+                    d="M0 -4.5A4.5 4.5 0 0 0 0 4.5Z"
+                    stroke={colors.ink}
+                    strokeWidth=".7"
+                  />
+                </g>
+              ))}
+            </g>
+            <g transform="translate(27 42)">
+              <circle className={styles.eye} r="3.8" fill={colors.ink} />
+            </g>
+          </g>
+        </g>
+      ))}
+      <path className={styles.spark} d={recognition} fill={colors.mint} />
+    </svg>
+  );
+}
 
 export function Launch() {
   const root = useRef<HTMLButtonElement>(null);
@@ -80,27 +138,8 @@ export function Launch() {
       aria-label="Skip OmeTwin introduction"
     >
       <span aria-hidden="true" className={styles.stage}>
-        {choices.map((word, i) =>
-          [-1, 1].map((d) => (
-            <span
-              key={word + d}
-              className={styles.pick + " " + (d < 0 ? "text-violet" : "text-coral")}
-              style={
-                {
-                  "--delay": i * 65 + "ms",
-                  "--start": d * (31 + travel[i] / 3) + "vw",
-                  "--end": d * (i === 0 || i === 4 ? 27 : 36) + "px",
-                  "--tilt": d * travel[i] + "deg",
-                  top: 12 + i * 24 + "px",
-                } as React.CSSProperties
-              }
-            >
-              {word}
-            </span>
-          ))
-        )}
         <span className="block" ref={mark}>
-          <BrandMark size={140} className={styles.logo} />
+          <PaperTwin />
         </span>
         <span className={styles.name + " text-xl font-bold"}>OmeTwin</span>
       </span>

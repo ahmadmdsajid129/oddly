@@ -19,20 +19,37 @@
   width: 140px;
   height: 140px;
 }
-.pick {
-  position: absolute;
-  left: 50%;
-  font-weight: 800;
-  font-size: clamp(16px, 2vw, 23px);
-  line-height: 1;
-  animation: gather 1100ms var(--delay) both;
+.art {
+  display: block;
+  overflow: visible;
 }
-.logo {
-  animation: meet 560ms 930ms both;
+.left,
+.right {
+  transform-origin: 16px 50px;
+  animation: align 1010ms both;
 }
-.logo > path {
-  transform-origin: 50% 27%;
-  animation: spark 430ms 1310ms both;
+.right {
+  animation-name: alignRight;
+}
+.scrap {
+  transform-origin: 50px 50px;
+  animation: tear 420ms 997ms both;
+}
+.hole {
+  animation: punch 135ms var(--hit) both;
+}
+.chip {
+  animation: scatter 235ms var(--hit) both;
+}
+.cut {
+  animation: trace 310ms 830ms both;
+}
+.eye {
+  animation: blink 450ms 1130ms both;
+}
+.spark {
+  transform-origin: 50px 27px;
+  animation: spark 390ms 1330ms both;
 }
 .name {
   position: absolute;
@@ -40,56 +57,105 @@
   right: 0;
   top: 100%;
   text-align: center;
-  animation: sign 840ms 1260ms both;
+  animation: sign 710ms 1350ms both;
 }
-:global(html[data-launch="back"]) .launch {
-  animation-duration: 720ms;
-}
-:global(html[data-launch="back"]) .pick {
-  display: none;
-}
-:global(html[data-launch="back"]) .logo {
-  animation: meet 280ms both;
-}
-:global(html[data-launch="back"]) .logo > path {
-  animation: spark 250ms 140ms both;
-}
-:global(html[data-launch="back"]) .name {
-  animation: sign 450ms 100ms both;
-}
-@keyframes gather {
+@keyframes align {
   0% {
     opacity: 0;
-    transform: translate(calc(-50% + var(--start)), calc(-50% + var(--start) / 7))
-      rotate(var(--tilt));
+    transform: translate(-25px, 27px) rotate(-18deg);
   }
-  25% {
+  23%,
+  70% {
+    opacity: 1;
+    transform: translate(-21px, 6px) rotate(-7deg);
+  }
+  92% {
+    transform: translate(1px, 0) rotate(1deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes alignRight {
+  0% {
+    opacity: 0;
+    transform: translate(-25px, -27px) rotate(-18deg);
+  }
+  23%,
+  70% {
+    opacity: 1;
+    transform: translate(-21px, -6px) rotate(-7deg);
+  }
+  92% {
+    transform: translate(1px, 0) rotate(1deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes punch {
+  from {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.24);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes scatter {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  18% {
     opacity: 1;
   }
-  55% {
+  65% {
     opacity: 1;
-    transform: translate(calc(-50% + var(--start) * 0.68), -50%) scale(0.85);
-  }
-  85% {
-    opacity: 1;
-    transform: translate(calc(-50% + var(--end)), -50%) scale(0.5);
+    transform: translate(12px, -8px) rotate(95deg);
   }
   100% {
     opacity: 0;
-    transform: translate(calc(-50% + var(--end)), -50%) scale(0.24);
+    transform: translate(17px, 6px) rotate(185deg);
   }
 }
-@keyframes meet {
-  from {
+@keyframes trace {
+  0%,
+  100% {
     opacity: 0;
-    transform: scale(0.72);
   }
-  75% {
+  50% {
     opacity: 1;
-    transform: scale(1.06);
   }
-  to {
+}
+@keyframes tear {
+  0% {
     opacity: 1;
+    transform: none;
+  }
+  40% {
+    opacity: 1;
+    transform: translate(-13px, 5px) rotate(-12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-68px, 71px) rotate(-43deg);
+  }
+}
+@keyframes blink {
+  0% {
+    transform: scale(0);
+  }
+  32% {
+    transform: scale(1);
+  }
+  62% {
+    transform: scaleY(0.12);
+  }
+  90%,
+  100% {
     transform: scale(1);
   }
 }
@@ -125,6 +191,26 @@
     opacity: 0;
     visibility: hidden;
   }
+}
+:global(html[data-launch="back"]) .launch {
+  animation-duration: 720ms;
+}
+:global(html[data-launch="back"]) .scrap,
+:global(html[data-launch="back"]) .cut {
+  display: none;
+}
+:global(html[data-launch="back"]) .left,
+:global(html[data-launch="back"]) .right {
+  animation: none;
+}
+:global(html[data-launch="back"]) .eye {
+  animation: blink 280ms both;
+}
+:global(html[data-launch="back"]) .spark {
+  animation: spark 250ms 140ms both;
+}
+:global(html[data-launch="back"]) .name {
+  animation: sign 450ms 100ms both;
 }
 @media (prefers-reduced-motion: reduce) {
   :global(html[data-launch]) .launch {
