@@ -13,28 +13,28 @@ export async function generateMetadata({
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://oddly.app";
 
   return {
-    title: `Oddly — Can you beat my stranger twin match?`,
+    title: `OmeTwin — Can you beat my stranger twin match?`,
     description:
-      "I found my stranger twin on Oddly today. Answer the 5 daily questions to see how you compare!",
+      "I found my stranger twin on OmeTwin today. Answer the 5 daily questions to see how you compare!",
     openGraph: {
-      title: "Oddly — Can you beat my match?",
+      title: "OmeTwin — Can you beat my match?",
       description:
         "Daily 5-pick game matching you with your stranger twin across the globe.",
       url: `${baseUrl}/c/${shortId}`,
-      siteName: "Oddly",
+      siteName: "OmeTwin",
       images: [
         {
           url: `${baseUrl}/v1/cards/${shortId}/link.png`,
           width: 1200,
           height: 630,
-          alt: "Oddly Share Card",
+          alt: "OmeTwin Share Card",
         },
       ],
       type: "website",
     },
     twitter: {
       card: "summary_large_image",
-      title: "Oddly — Beat my stranger twin match!",
+      title: "OmeTwin — Beat my stranger twin match!",
       description: "Answer today's 5 questions and see our pick comparison.",
       images: [`${baseUrl}/v1/cards/${shortId}/link.png`],
     },

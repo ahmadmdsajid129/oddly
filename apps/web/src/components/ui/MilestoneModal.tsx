@@ -45,7 +45,7 @@ export const MILESTONE_CONFIG: Record<
     title: "100-Day Gold Century",
     subtitle: "Century Club Legend",
     description:
-      "100 consecutive days of unearthing human coincidences. An extraordinary milestone in Oddly history.",
+      "100 consecutive days of unearthing human coincidences. An extraordinary milestone in OmeTwin history.",
     color: "from-yellow-400 to-amber-600",
     icon: Trophy,
   },

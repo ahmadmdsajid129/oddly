@@ -42,13 +42,10 @@ export function TopBar({
     <header className="sticky top-0 z-30 h-16 bg-cream border-b border-ink/10 flex items-center justify-between gap-1 px-2 sm:px-6">
       <Link
         href="/"
-        className="min-h-[44px] inline-flex items-center gap-2 shrink-0"
-        aria-label="Oddly home"
+        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center shrink-0"
+        aria-label="OmeTwin home" data-brand-home
       >
-        <BrandMark size={28} />
-        <span className="hidden min-[360px]:inline font-display text-lg font-extrabold tracking-tight text-ink">
-          oddly
-        </span>
+        <BrandMark size={32} />
       </Link>
 
       {/* Countdown moved into Top Bar (replaces old Next Drop strip) */}

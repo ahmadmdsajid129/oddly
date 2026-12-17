@@ -104,8 +104,8 @@ export function Pick2Of6Card({
             className={cn(
               "px-2.5 py-0.5 rounded-pill font-mono font-bold text-xs border-[2px] border-ink transition-colors",
               isComplete
-                ? "bg-sun text-ink shadow-[2px_2px_0px_#14123A]"
-                : "bg-paper text-ink shadow-[2px_2px_0px_#14123A]"
+                ? "bg-sun text-ink shadow-[2px_2px_0px_var(--color-ink)]"
+                : "bg-paper text-ink shadow-[2px_2px_0px_var(--color-ink)]"
             )}
           >
             {`${selected.length} / 2 chosen`}

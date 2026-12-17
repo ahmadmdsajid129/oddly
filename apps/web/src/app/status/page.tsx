@@ -34,7 +34,7 @@ export default function StatusPage() {
       <div className="flex items-center justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-muted">
-            Oddly Service Status
+            OmeTwin Service Status
           </p>
           <h1 className="text-2xl font-extrabold">System Status</h1>
         </div>
@@ -42,7 +42,7 @@ export default function StatusPage() {
           href="/"
           className="min-h-[44px] px-4 py-2 rounded-lg border-2 border-ink bg-lavender text-ink text-xs font-bold flex items-center"
         >
-          Back to Oddly
+          Back to OmeTwin
         </Link>
       </div>
 

@@ -1,3 +1,4 @@
+import { profile, smallProfile, recognition } from "../src/brand.js";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -12,92 +13,68 @@ if (!fs.existsSync(OUT_DIR)) {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 }
 
-function getFaviconSvg(): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
-  <rect width="64" height="64" rx="16" fill="${colors.cream}"/>
-  <rect x="2" y="2" width="60" height="60" rx="14" stroke="${colors.ink}" stroke-width="3"/>
-  <circle cx="26" cy="32" r="16" fill="${colors.violet}" stroke="${colors.ink}" stroke-width="3"/>
-  <circle cx="38" cy="32" r="16" fill="${colors.coral}" fill-opacity="0.9" stroke="${colors.ink}" stroke-width="3"/>
-  <path d="M32 19.6C28.7 22.8 26.6 27.2 26.6 32C26.6 36.8 28.7 41.2 32 44.4C35.3 41.2 37.4 36.8 37.4 32C37.4 27.2 35.3 22.8 32 19.6Z" fill="${colors.mint}" stroke="${colors.ink}" stroke-width="3"/>
-</svg>`;
+function symbol(small = false) {
+  return (
+    [colors.violet, colors.coral]
+      .map(
+        (fill, i) =>
+          '<g transform="' +
+          (i ? "translate(100 0) scale(-1 1)" : "translate(0 0)") +
+          '"><path d="' +
+          (small ? smallProfile : profile) +
+          '" fill="' +
+          fill +
+          '"/><circle cx="27" cy="42" r="' +
+          (small ? 5 : 3.8) +
+          '" fill="' +
+          colors.ink +
+          '"/></g>'
+      )
+      .join("") +
+    '<path d="' +
+    recognition +
+    '" fill="' +
+    colors.mint +
+    '"/>'
+  );
 }
 
-function getAppIconSvg(size: number, isMaskable: boolean): string {
-  if (isMaskable) {
-    // 512x512 maskable: Violet background, motif in 80% safe zone
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" fill="none">
-  <rect width="${size}" height="${size}" fill="${colors.violet}"/>
-  <g transform="translate(${size * 0.1}, ${size * 0.1}) scale(0.8)">
-    <rect x="32" y="32" width="${size - 64}" height="${size - 64}" rx="64" fill="${colors.cream}" stroke="${colors.ink}" stroke-width="16"/>
-    <g transform="translate(${size * 0.15}, ${size * 0.2}) scale(0.7)">
-      <circle cx="200" cy="256" r="140" fill="${colors.violet}" stroke="${colors.ink}" stroke-width="24"/>
-      <circle cx="312" cy="256" r="140" fill="${colors.coral}" stroke="${colors.ink}" stroke-width="24"/>
-      <path d="M256 148C227 176 209 214 209 256C209 298 227 336 256 364C285 336 303 298 303 256C303 214 285 176 256 148Z" fill="${colors.mint}" stroke="${colors.ink}" stroke-width="24"/>
-    </g>
-  </g>
-</svg>`;
-  }
+function getFaviconSvg() {
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + symbol(true) + "</svg>";
+}
 
-  // Standard icon on cream desk
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" fill="none">
-  <rect width="${size}" height="${size}" fill="${colors.cream}"/>
-  <rect x="${size * 0.05}" y="${size * 0.05}" width="${size * 0.9}" height="${size * 0.9}" rx="${size * 0.2}" fill="${colors.paper}" stroke="${colors.ink}" stroke-width="${Math.max(4, size * 0.04)}"/>
-  <!-- Sticker Hard Shadow effect -->
-  <g transform="translate(${size * 0.12}, ${size * 0.22}) scale(${size / 512 * 0.75})">
-    <circle cx="190" cy="190" r="120" fill="${colors.violet}" stroke="${colors.ink}" stroke-width="20"/>
-    <circle cx="290" cy="190" r="120" fill="${colors.coral}" stroke="${colors.ink}" stroke-width="20"/>
-    <path d="M240 97C215 121 199 154 199 190C199 226 215 259 240 283C265 259 281 226 281 190C281 154 265 121 240 97Z" fill="${colors.mint}" stroke="${colors.ink}" stroke-width="20"/>
-  </g>
-</svg>`;
+function getAppIconSvg(size: number, maskable: boolean) {
+  const pad = maskable ? 11 : 5;
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="' +
+    size +
+    '" height="' +
+    size +
+    '" viewBox="0 0 100 100"><rect width="100" height="100" fill="' +
+    colors.cream +
+    '"/><g transform="translate(' +
+    pad +
+    " " +
+    pad +
+    ") scale(" +
+    (1 - pad / 50) +
+    ')">' +
+    symbol() +
+    "</g></svg>"
+  );
 }
 
 function getOgImageSvg(): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none">
-  <rect width="1200" height="630" fill="${colors.cream}"/>
-  
-  <!-- Left Side: Sticker Card -->
-  <g transform="translate(80, 65)">
-    <!-- Hard shadow -->
-    <rect x="16" y="16" width="440" height="500" rx="32" fill="${colors.ink}"/>
-    <!-- Card Body -->
-    <rect x="0" y="0" width="440" height="500" rx="32" fill="${colors.paper}" stroke="${colors.ink}" stroke-width="8"/>
-    
-    <!-- Tier badge -->
-    <rect x="36" y="36" width="180" height="44" rx="22" fill="${colors.sun}" stroke="${colors.ink}" stroke-width="4"/>
-    <text x="126" y="65" font-family="sans-serif" font-size="20" font-weight="bold" fill="${colors.ink}" text-anchor="middle">★ RARE TIER</text>
-    
-    <!-- Big score -->
-    <text x="220" y="220" font-family="sans-serif" font-size="96" font-weight="900" fill="${colors.ink}" text-anchor="middle">4 of 5</text>
-    <text x="220" y="270" font-family="sans-serif" font-size="22" font-weight="bold" fill="${colors.muted}" text-anchor="middle">SHARED ANSWERS</text>
-    
-    <!-- Divider -->
-    <line x1="36" y1="320" x2="404" y2="320" stroke="${colors.ink}" stroke-width="4"/>
-    
-    <!-- Location & Rarity -->
-    <text x="36" y="375" font-family="sans-serif" font-size="26" font-weight="bold" fill="${colors.ink}">Stranger in Berlin, Germany</text>
-    <text x="36" y="420" font-family="sans-serif" font-size="18" fill="${colors.muted}">Only 0.4% of players matched you today</text>
-    <text x="404" y="465" font-family="sans-serif" font-size="20" font-weight="bold" fill="${colors.violet}" text-anchor="end">oddly.fun</text>
-  </g>
-  
-  <!-- Right Side: Brand & Message -->
-  <g transform="translate(580, 110)">
-    <!-- Brandmark -->
-    <circle cx="30" cy="30" r="24" fill="${colors.violet}" stroke="${colors.ink}" stroke-width="4"/>
-    <circle cx="58" cy="30" r="24" fill="${colors.coral}" stroke="${colors.ink}" stroke-width="4"/>
-    <path d="M44 11.5C39.4 16.1 36.5 22.4 36.5 29.5C36.5 36.6 39.4 42.9 44 47.5C48.6 42.9 51.5 36.6 51.5 29.5C51.5 22.4 48.6 16.1 44 11.5Z" fill="${colors.mint}" stroke="${colors.ink}" stroke-width="4"/>
-    <text x="100" y="42" font-family="sans-serif" font-size="44" font-weight="900" fill="${colors.ink}">oddly</text>
-    
-    <text x="0" y="160" font-family="sans-serif" font-size="52" font-weight="900" fill="${colors.ink}">Someone out there</text>
-    <text x="0" y="225" font-family="sans-serif" font-size="52" font-weight="900" fill="${colors.ink}">is oddly like you.</text>
-    
-    <text x="0" y="295" font-family="sans-serif" font-size="24" font-weight="500" fill="${colors.muted}">Five daily picks. One stranger twin.</text>
-    
-    <!-- Button sticker -->
-    <rect x="6" y="346" width="280" height="64" rx="20" fill="${colors.ink}"/>
-    <rect x="0" y="340" width="280" height="64" rx="20" fill="${colors.violet}" stroke="${colors.ink}" stroke-width="5"/>
-    <text x="140" y="380" font-family="sans-serif" font-size="22" font-weight="bold" fill="${colors.paper}" text-anchor="middle">Play Today's Drop →</text>
-  </g>
-</svg>`;
+  const dots = [colors.violet, colors.violet, colors.mint, colors.coral, colors.coral];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+ <rect width="1200" height="630" fill="${colors.cream}"/>
+ <g transform="translate(480 64) scale(2.4)">${symbol()}</g>
+ <g text-anchor="middle" fill="${colors.ink}" font-family="Arial, sans-serif">
+ <text x="600" y="365" font-size="48" font-weight="bold">OmeTwin</text>
+ <text x="600" y="459" font-size="40">Somewhere, someone thinks like you.</text>
+ </g>
+ ${dots.map((fill, i) => '<circle cx="' + (536 + i * 32) + '" cy="532" r="9" fill="' + fill + '"/>').join("")}
+ </svg>`;
 }
 
 function renderPng(svg: string, width: number): Buffer {

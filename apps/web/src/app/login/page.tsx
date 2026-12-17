@@ -48,7 +48,7 @@ export default function LoginPage() {
         </div>
 
         <h1 className="font-display text-display-m font-extrabold text-ink mb-2">
-          Someone out there is oddly like you
+          Somewhere, someone thinks like you.
         </h1>
         <p className="font-body text-body-s text-muted max-w-sm mb-6 leading-relaxed">
           Sign in to preserve your daily oddness scores, protect your streak, and revisit your sealed stranger twins.

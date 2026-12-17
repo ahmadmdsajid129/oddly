@@ -43,7 +43,7 @@ function getFallbackCardSvg(format: ShareFormat, laneName = "Everyday", laneAcce
     <line x1="${w / 2 - 300}" y1="${h / 2 + 50}" x2="${w / 2 + 300}" y2="${h / 2 + 50}" stroke="${border}" stroke-width="4"/>
     <text x="${w / 2}" y="${h / 2 + 130}" font-family="sans-serif" font-size="34" font-weight="bold" fill="${text}" text-anchor="middle">Your Twin</text>
     <text x="${w / 2}" y="${h / 2 + 190}" font-family="sans-serif" font-size="24" fill="${muted}" text-anchor="middle">Matched on today's drop</text>
-    <text x="${w / 2}" y="${h - 80}" font-family="sans-serif" font-size="28" font-weight="bold" fill="${violet}" text-anchor="middle">oddly.app</text>
+    <text x="${w / 2}" y="${h - 80}" font-family="sans-serif" font-size="28" font-weight="bold" fill="${violet}" text-anchor="middle">OmeTwin</text>
   </svg>`;
 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
@@ -131,22 +131,22 @@ export function ShareSheet({
         try {
           const res = await fetch(cardUrl);
           const blob = await res.blob();
-          const file = new File([blob], `oddly-match-${format}.png`, {
+          const file = new File([blob], `ometwin-match-${format}.png`, {
             type: "image/png",
           });
 
           if (navigator.canShare && navigator.canShare({ files: [file] })) {
             await navigator.share({
-              title: "Oddly — Beat my stranger twin match!",
-              text: "I found my stranger twin on Oddly today. Can you beat my match?",
+              title: "OmeTwin — Beat my stranger twin match!",
+              text: "I found my stranger twin on OmeTwin today. Can you beat my match?",
               url: challengeUrl,
               files: [file],
             });
             sharedWithFile = true;
           } else {
             await navigator.share({
-              title: "Oddly — Beat my stranger twin match!",
-              text: "I found my stranger twin on Oddly today. Can you beat my match?",
+              title: "OmeTwin — Beat my stranger twin match!",
+              text: "I found my stranger twin on OmeTwin today. Can you beat my match?",
               url: challengeUrl,
             });
             sharedWithFile = true;
@@ -164,7 +164,7 @@ export function ShareSheet({
       if (!sharedWithFile) {
         const link = document.createElement("a");
         link.href = cardUrl;
-        link.download = `oddly-match-${format}.png`;
+        link.download = `ometwin-match-${format}.png`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -268,7 +268,7 @@ export function ShareSheet({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={cardUrl}
-                alt="Oddly match share card preview"
+                alt="OmeTwin match share card preview"
                 className="w-full h-full object-contain drop-shadow-md animate-in fade-in duration-200"
               />
             ) : (

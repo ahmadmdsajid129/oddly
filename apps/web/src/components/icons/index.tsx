@@ -1,35 +1,16 @@
 "use client";
 
 import React from "react";
-import { colors } from "@oddly/ui-tokens";
+import { colors, profile, smallProfile, recognition } from "@oddly/ui-tokens";
 
-/**
- * BrandMark: "Two circles, one overlap"
- * Violet circle left, Coral circle right, luminous Mint overlap center.
- * Tactile Sticker Pop: Ink outlines, pure token fills.
- */
-export function BrandMark({ size = 32, className = "" }: { size?: number; className?: string }) {
-  const height = Math.round((size * 24) / 36);
-  return (
-    <svg
-      width={size}
-      height={height}
-      viewBox="0 0 36 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-label="Oddly brand mark"
-    >
-      <circle cx="12" cy="12" r="10" fill={colors.violet} stroke={colors.ink} strokeWidth="1.5" />
-      <circle cx="24" cy="12" r="10" fill={colors.coral} fillOpacity="0.9" stroke={colors.ink} strokeWidth="1.5" />
-      <path
-        d="M18 4.2C15.9 6.2 14.6 8.9 14.6 12C14.6 15.1 15.9 17.8 18 19.8C20.1 17.8 21.4 15.1 21.4 12C21.4 8.9 20.1 6.2 18 4.2Z"
-        fill={colors.mint}
-        stroke={colors.ink}
-        strokeWidth="1.5"
-      />
-    </svg>
-  );
+export function BrandMark({ size=32, className="" }:{size?:number;className?:string}){
+ return <svg width={size} height={size} viewBox="0 0 100 100" className={className} role="img" aria-label="OmeTwin">
+ {[colors.violet,colors.coral].map((fill,i)=><g key={fill} transform={i?"translate(100 0) scale(-1 1)":undefined}>
+ <path d={size<24?smallProfile:profile} fill={fill}/>
+ <circle cx="27" cy="42" r={size<24?5:3.8} fill={colors.ink}/>
+ </g>)}
+ <path d={recognition} fill={colors.mint}/>
+ </svg>;
 }
 
 /**

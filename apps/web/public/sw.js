@@ -8,7 +8,7 @@
  * Explicitly bypasses caching for any personalized API responses.
  */
 
-const BUILD_VERSION = "oddly-v1.0.0-20261111";
+const BUILD_VERSION = "oddly-v1.0.1-20261217";
 const CACHE_NAME = `oddly-static-${BUILD_VERSION}`;
 const PRECACHE_ASSETS = ["/", "/offline", "/manifest.webmanifest"];
 
@@ -101,7 +101,7 @@ self.addEventListener("fetch", (event) => {
 // ---------------------------------------------------------------------------
 self.addEventListener("push", (event) => {
   let data = {
-    title: "Oddly",
+    title: "OmeTwin",
     body: "Today's five are waiting. Find your stranger twin.",
     url: "/",
     tag: "oddly-daily",

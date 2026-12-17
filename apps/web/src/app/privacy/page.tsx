@@ -42,7 +42,7 @@ export default function PrivacyPage() {
               <span>Digital Personal Data Protection (DPDP) Act 2023 Compliant</span>
             </div>
             <h2 className="font-display text-2xl font-extrabold text-ink">
-              Oddly Privacy Notice &amp; Data Principles
+              OmeTwin Privacy Notice &amp; Data Principles
             </h2>
             <p className="text-caption font-display font-bold text-muted">Last updated: December 2026</p>
           </div>
@@ -52,7 +52,7 @@ export default function PrivacyPage() {
               1. Zero Plaintext Email Storage
             </h3>
             <p className="font-body text-sm text-muted leading-relaxed">
-              When you sign in using Google OAuth, Oddly generates a one-way cryptographic SHA-256 hash of your email. Your actual email address is discarded immediately from memory and is <strong>never stored</strong> in our databases. We have no way to spam, email, sell, or disclose your contact information.
+              When you sign in using Google OAuth, OmeTwin generates a one-way cryptographic SHA-256 hash of your email. Your actual email address is discarded immediately from memory and is <strong>never stored</strong> in our databases. We have no way to spam, email, sell, or disclose your contact information.
             </p>
           </section>
 
@@ -101,7 +101,7 @@ export default function PrivacyPage() {
               In accordance with the Digital Personal Data Protection (DPDP) Act, 2023 and Information Technology Rules, you may contact our Grievance Officer for any data privacy, consent withdrawal, or erasure requests:
             </p>
             <div className="p-3.5 rounded-m bg-cream border-[1.5px] border-ink text-xs font-body text-ink space-y-1">
-              <div><strong>Designation:</strong> Data Protection &amp; Grievance Officer, Oddly</div>
+              <div><strong>Designation:</strong> Data Protection &amp; Grievance Officer, OmeTwin</div>
               <div><strong>Email:</strong> grievance@oddly.app (CC: privacy@oddly.app)</div>
               <div><strong>Response SLA:</strong> Acknowledgement within 24 hours; resolution within 7 working days</div>
               <div><strong>Location:</strong> Bengaluru, Karnataka, India</div>

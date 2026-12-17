@@ -110,12 +110,9 @@ export function AppNav() {
             <Link
               href="/"
               className="min-h-[44px] flex items-center justify-center xl:justify-start gap-2.5 rounded-[14px] px-2"
-              aria-label="Oddly home"
+              aria-label="OmeTwin home" data-brand-home
             >
-              <BrandMark size={30} />
-              <span className="hidden xl:inline font-display text-xl font-extrabold tracking-tight text-ink">
-                oddly
-              </span>
+              <BrandMark size={40} />
             </Link>
             {countdown && (
               <div className="flex justify-center items-center gap-1.5 xl:px-3 py-1.5 rounded-pill bg-lavender/70 text-ink text-xs font-display font-bold tabular-nums">

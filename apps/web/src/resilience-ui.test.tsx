@@ -109,7 +109,7 @@ describe("Phase 1: Resilience & Degradation UI Kit", () => {
       const html = renderToString(
         <ServiceOverloadScreen retryAfterSeconds={30} onRetry={() => {}} />
       );
-      expect(html).toContain("Everyone&#x27;s playing Oddly right now");
+      expect(html).toContain("Everyone&#x27;s playing OmeTwin right now");
       expect(html).toContain("HTTP 503 • High Rush Hour");
       expect(html).toContain("Reconnecting in 30s");
       expect(html).toContain("Retry now anyway");

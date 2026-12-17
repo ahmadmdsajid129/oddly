@@ -161,7 +161,7 @@ export function FlipCard({
             </div>
             <div className="flex items-center gap-1.5 font-display text-sm font-extrabold text-ink">
               <BrandMark size={20} />
-              <span>oddly</span>
+              <span>OmeTwin</span>
             </div>
           </div>
 
@@ -229,7 +229,7 @@ export function FlipCard({
                 <BrandMark size={32} />
               </div>
               <h2 className="font-display text-2xl font-extrabold text-paper">
-                oddly
+                OmeTwin
               </h2>
               <p className="font-display text-sm font-bold text-lavender uppercase tracking-wider">
                 Your twin card
@@ -254,7 +254,7 @@ export function FlipCard({
                   )}
                 </div>
                 <span className="font-display text-xs font-bold text-muted">
-                  oddly.fun
+                  OmeTwin
                 </span>
               </div>
 
@@ -292,7 +292,7 @@ export function FlipCard({
               {/* Tap to flip back hint */}
               <div className="pt-2 border-t-[1.5px] border-ink/20 flex items-center justify-between text-caption font-display font-bold text-muted">
                 <span>Tap to flip front ↺</span>
-                <span className="text-violet">oddly.fun</span>
+                <span className="text-violet">OmeTwin</span>
               </div>
             </div>
           )}

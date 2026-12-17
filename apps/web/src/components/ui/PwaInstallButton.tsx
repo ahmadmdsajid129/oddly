@@ -44,7 +44,7 @@ export function PwaInstallButton({ className = "" }: { className?: string }) {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
       if (choice.outcome === "accepted") {
-        toast("Oddly installed! Launch from your home screen.", "success");
+        toast("OmeTwin installed! Launch from your home screen.", "success");
         setIsInstallable(false);
       }
     } catch (err) {
@@ -61,7 +61,7 @@ export function PwaInstallButton({ className = "" }: { className?: string }) {
       type="button"
       onClick={handleInstallClick}
       className={`px-3 py-1.5 rounded-full border border-mint/40 bg-mint/10 text-mint text-xs font-semibold inline-flex flex-row items-center gap-1.5 hover:bg-mint/20 transition-all cursor-pointer shadow-xs whitespace-nowrap w-auto ${className}`}
-      title="Install Oddly Web App"
+      title="Install OmeTwin Web App"
     >
       <Download className="w-3.5 h-3.5 shrink-0" />
       <span>Install App</span>

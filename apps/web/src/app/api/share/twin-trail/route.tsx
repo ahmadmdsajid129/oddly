@@ -9,7 +9,7 @@ export const runtime = "edge";
  */
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
-  const alias = (searchParams.get("alias") || "Oddly Player").slice(0, 32);
+  const alias = (searchParams.get("alias") || "OmeTwin Player").slice(0, 32);
   const days = Math.max(0, Number(searchParams.get("days") || "0") || 0);
   const regions = Math.max(0, Number(searchParams.get("regions") || "0") || 0);
 
@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
             ODDLY TWIN TRAIL
           </div>
           <div style={{ fontSize: "24px", fontWeight: 700, color: "#6C4CF1" }}>
-            oddly.app
+            OmeTwin
           </div>
         </div>
 

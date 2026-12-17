@@ -125,7 +125,6 @@ export function TwinRevealScreen({
       <header className="relative z-20 flex items-center justify-between w-full max-w-5xl mx-auto pb-2">
         <div className="flex items-center gap-2">
           <BrandMark size={32} />
-          <span className="font-display text-xl font-extrabold text-ink">oddly</span>
           {lane && (
             <LaneChip
               name={lane.name}

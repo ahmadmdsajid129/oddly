@@ -24,10 +24,10 @@ export function Under18Screen({ onBack }: Under18ScreenProps) {
 
         <div className="space-y-2">
           <h1 className="text-2xl font-bold font-heading text-text">
-            Thanks for visiting Oddly
+            Thanks for visiting OmeTwin
           </h1>
           <p className="text-sm text-text-secondary leading-relaxed">
-            Because of privacy regulations (including India&apos;s Digital Personal Data Protection Act) and our commitment to user safety, Oddly is strictly restricted to adults aged 18 and older.
+            Because of privacy regulations (including India&apos;s Digital Personal Data Protection Act) and our commitment to user safety, OmeTwin is strictly restricted to adults aged 18 and older.
           </p>
         </div>
 

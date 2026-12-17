@@ -867,7 +867,7 @@ export default function HomePage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-cream flex items-center justify-center font-display font-bold text-ink">
-          Loading Oddly...
+          <BrandMark size={52}/><span className="sr-only">Loading OmeTwin...</span>
         </div>
       }
     >

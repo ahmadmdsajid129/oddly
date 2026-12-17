@@ -256,7 +256,7 @@ export default function HistoryPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={selectedCardUrl}
-              alt="Past Oddly Card"
+              alt="Past OmeTwin Card"
               className="w-full h-auto object-contain rounded-[18px]"
             />
           </div>

@@ -1,15 +1,16 @@
+import { colors } from "@oddly/ui-tokens";
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "oddly — Someone out there is oddly like you",
-    short_name: "oddly",
+    name: "OmeTwin",
+    short_name: "OmeTwin",
     description: "Five picks. About 30 seconds. One stranger twin anywhere in the world.",
     start_url: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#FFF8F0",
-    theme_color: "#6C4CF1",
+    background_color: colors.cream,
+    theme_color: colors.violet,
     icons: [
       {
         src: "/icon-192.png",

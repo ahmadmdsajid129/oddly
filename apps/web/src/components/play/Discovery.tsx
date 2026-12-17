@@ -255,7 +255,7 @@ export function Discovery({ id, orbit = false, onRefresh, passportOnly=false }: 
       {board.wrapped && (
         <details open={passportOnly||undefined} className="rounded-l border-[2.5px] border-ink bg-paper p-4">
           <summary className="cursor-pointer min-h-[44px] font-display font-bold">
-            Your passport &amp; Oddly Wrapped
+            Your passport &amp; OmeTwin Wrapped
           </summary>
           <div className="flex gap-2 flex-wrap">
             {board.stamps?.map((stamp) => (
@@ -285,7 +285,7 @@ export function Discovery({ id, orbit = false, onRefresh, passportOnly=false }: 
                   const text =
                     "My last " +
                     w.days +
-                    " days on Oddly: " +
+                    " days on OmeTwin: " +
                     w.questions +
                     " questions, " +
                     w.pairs +

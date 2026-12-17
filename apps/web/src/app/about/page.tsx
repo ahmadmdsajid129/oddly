@@ -23,7 +23,7 @@ export default function AboutPage() {
         </Button>
 
         <h1 className="font-display text-display-m font-extrabold text-ink">
-          About Oddly
+          About OmeTwin
         </h1>
 
         <div className="w-12" />
@@ -38,11 +38,12 @@ export default function AboutPage() {
 
           <div className="space-y-1">
             <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-ink">
-              Someone out there is oddly like you
+              Somewhere, someone thinks like you.
             </h2>
             <p className="font-display text-base text-violet font-bold">
               Five picks. About 30 seconds. One stranger twin anywhere in the world.
             </p>
+            <a href="/?intro=1" className="motion-reduce:hidden inline-flex min-h-[44px] items-center rounded-pill border-[2.5px] border-ink bg-cream text-ink shadow-sticker sticker-press px-4 font-display text-sm font-bold">Replay opening animation</a>
           </div>
         </div>
 
@@ -53,7 +54,7 @@ export default function AboutPage() {
               <span>The Ritual</span>
             </div>
             <p className="font-body text-sm text-muted leading-relaxed">
-              Every day at <strong>07:00 IST</strong>, Oddly drops five fresh intuition questions across the globe. Each question takes a few seconds to answer. When you lock in your choices, our real-time matching engine scans for your closest candidate twin.
+              Every day at <strong>07:00 IST</strong>, OmeTwin drops five fresh intuition questions across the globe. Each question takes a few seconds to answer. When you lock in your choices, our real-time matching engine scans for your closest candidate twin.
             </p>
           </section>
 
@@ -63,7 +64,7 @@ export default function AboutPage() {
               <span>Global Stranger Twins</span>
             </div>
             <p className="font-body text-sm text-muted leading-relaxed">
-              Oddly matches you with a real stranger across countries and cultures based purely on how your intuition aligns. You see which answers you shared, where in the world they are, and your final rarity tier.
+              OmeTwin matches you with a real stranger across countries and cultures based purely on how your intuition aligns. You see which answers you shared, where in the world they are, and your final rarity tier.
             </p>
           </section>
 

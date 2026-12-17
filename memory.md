@@ -2,6 +2,8 @@
 
 Project: Oddly v1 | Last updated: 2026-12-17 | Owner: Founder + AI agent
 
+2026-12-17 — Public brand is OmeTwin. The shared two-profile vector lives in packages/ui-tokens/src/brand.ts. Run make-icons in packages/ui-tokens for web icons and OG art. Home uses a 40px desktop mark and 32px mobile mark without adjacent lettering. Direct home launch uses five illustrative word pairs, a mint spark and the name below the mark. First visit 2.3s, subsequent fresh sessions 720ms, reduced motion skips it, About links to /?intro=1 for replay. Keep internal package names, previous storage keys, service URLs and contact addresses intact until domain migration is confirmed.
+
 2026-12-17 — Redesigned the Daily Drop home with responsive navigation, lane illustrations, draft resume, rhythm preferences, live streaks, Keep and Orbit shortcuts, Passport and reduced-motion Twin artwork. Yesterday's Twin requires yesterday's IST Drop, a final mutual result and five verified pick comparisons. Never use Oddness percentile as similarity. Web type check and 173 tests passed.
 
 2026-12-17 — Local QA, Orbit and discovery integration suites passed 18 tests including immediate reciprocal lock, mutual Keep, trial, dual confirmation and sticker delivery. Fixed random provisional owner assignment in the Orbit fixture and covered non-owner privacy. Live Google sign-in remains a separate check.

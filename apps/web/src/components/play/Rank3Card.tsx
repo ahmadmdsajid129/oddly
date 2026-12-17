@@ -142,7 +142,7 @@ export function Rank3Card({
               className={cn(
                 "relative min-h-[64px] p-3.5 rounded-l border-[2.5px] border-ink bg-paper text-ink shadow-sticker flex items-center justify-between gap-3 transition-transform cursor-grab active:cursor-grabbing",
                 draggedIdx === idx && "opacity-50 scale-95",
-                idx === 0 && "bg-[#FFF9EA]" // Subtle gold tint for 1st place
+                idx === 0 && "bg-sun/10" // Subtle gold tint for 1st place
               )}
             >
               {/* Left Rank Badge + Content */}
@@ -151,8 +151,8 @@ export function Rank3Card({
                   className={cn(
                     "w-8 h-8 rounded-pill border-[2px] border-ink flex items-center justify-center font-mono font-black text-sm shrink-0",
                     rankNumber === 1
-                      ? "bg-sun text-ink shadow-[2px_2px_0px_#14123A]"
-                      : "bg-paper text-ink shadow-[2px_2px_0px_#14123A]"
+                      ? "bg-sun text-ink shadow-[2px_2px_0px_var(--color-ink)]"
+                      : "bg-paper text-ink shadow-[2px_2px_0px_var(--color-ink)]"
                   )}
                 >
                   {rankNumber}

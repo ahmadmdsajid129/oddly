@@ -45,7 +45,7 @@ export default function PublicNumbersPage() {
             </Link>
             <div>
               <h1 className="font-display text-display-m font-extrabold text-ink">
-                Oddly by the Numbers
+                OmeTwin by the Numbers
               </h1>
               <p className="font-body text-xs text-muted">
                 Real aggregated counts only (D10 · regions with k ≥ 20)

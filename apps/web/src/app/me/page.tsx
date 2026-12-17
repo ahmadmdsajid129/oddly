@@ -431,7 +431,7 @@ export default function MePage() {
               className="flex items-center justify-start gap-2 text-xs"
             >
               <Info className="w-4 h-4 text-muted stroke-[2]" />
-              <span>About Oddly</span>
+              <span>About OmeTwin</span>
             </Button>
 
             <Button

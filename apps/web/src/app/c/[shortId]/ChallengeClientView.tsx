@@ -179,7 +179,7 @@ export default function ChallengeClientView({
         <header className="w-full max-w-md flex items-center justify-between pt-4 pb-6">
           <div className="flex items-center gap-2">
             <BrandMark size={28} />
-            <span className="font-display font-extrabold text-lg text-ink">oddly challenge</span>
+            <span className="font-display font-extrabold text-lg text-ink">OmeTwin challenge</span>
           </div>
           <Link href="/" className="font-display text-xs font-bold text-violet hover:underline">
             Play Daily Drop
@@ -285,7 +285,7 @@ export default function ChallengeClientView({
       <header className="w-full max-w-md flex items-center justify-between pt-4 pb-4">
         <div className="flex items-center gap-2">
           <BrandMark size={28} />
-          <span className="font-display font-extrabold text-lg text-ink">oddly</span>
+          <span className="font-display font-extrabold text-lg text-ink">OmeTwin</span>
         </div>
         <Link href="/" className="font-display text-xs font-bold text-violet hover:underline">
           Daily Drop

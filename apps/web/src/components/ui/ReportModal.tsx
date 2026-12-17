@@ -59,7 +59,7 @@ export function ReportModal({
           <div className="text-center py-6 space-y-3">
             <CheckCircle2 className="w-12 h-12 text-mint mx-auto" />
             <h3 className="font-heading text-lg font-bold text-text">
-              Thank you for keeping Oddly safe
+              Thank you for keeping OmeTwin safe
             </h3>
             <p className="text-xs text-text-muted max-w-xs mx-auto">
               Our moderation team reviews every report.

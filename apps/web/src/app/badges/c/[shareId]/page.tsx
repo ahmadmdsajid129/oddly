@@ -55,7 +55,7 @@ export default function PublicSharedBadgePage() {
               This badge link is private or no longer shared.
             </p>
             <Button variant="primary" size="md" onClick={() => router.push("/")}>
-              Play Oddly Today
+              Play OmeTwin Today
             </Button>
           </>
         ) : (

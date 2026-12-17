@@ -42,7 +42,7 @@ export default function TermsPage() {
               <span>Platform Terms &amp; Conditions</span>
             </div>
             <h2 className="font-display text-2xl font-extrabold text-ink">
-              Oddly Terms of Service
+              OmeTwin Terms of Service
             </h2>
             <p className="text-caption font-display font-bold text-muted">Last updated: December 2026</p>
           </div>
@@ -52,7 +52,7 @@ export default function TermsPage() {
               1. Eligibility &amp; 18+ Only
             </h3>
             <p className="font-body text-sm text-muted leading-relaxed">
-              Oddly is strictly intended for individuals 18 years of age or older. By accessing or playing Oddly, you represent and warrant that you are at least 18 years old. Users found to be under 18 will have their access terminated immediately.
+              OmeTwin is strictly intended for individuals 18 years of age or older. By accessing or playing OmeTwin, you represent and warrant that you are at least 18 years old. Users found to be under 18 will have their access terminated immediately.
             </p>
           </section>
 
@@ -61,7 +61,7 @@ export default function TermsPage() {
               2. Acceptable Use &amp; Anti-Spam
             </h3>
             <p className="font-body text-sm text-muted leading-relaxed">
-              You agree to use Oddly solely for personal entertainment. You agree not to:
+              You agree to use OmeTwin solely for personal entertainment. You agree not to:
             </p>
             <ul className="list-disc pl-5 font-body text-sm text-muted space-y-1">
               <li>Deploy automated scripts, bots, scrapers, or multiple duplicate submissions per drop.</li>
@@ -75,7 +75,7 @@ export default function TermsPage() {
               3. Limitation of Liability
             </h3>
             <p className="font-body text-sm text-muted leading-relaxed">
-              Oddly is provided &ldquo;as is&rdquo; without warranties of any kind. Match pairings and rarity metrics are calculated algorithmically for social discovery and entertainment only. We make no guarantees regarding uninterrupted availability.
+              OmeTwin is provided &ldquo;as is&rdquo; without warranties of any kind. Match pairings and rarity metrics are calculated algorithmically for social discovery and entertainment only. We make no guarantees regarding uninterrupted availability.
             </p>
           </section>
 
@@ -84,7 +84,7 @@ export default function TermsPage() {
               4. Governing Law, Jurisdiction &amp; Grievance Redressal
             </h3>
             <p className="font-body text-sm text-muted leading-relaxed">
-              These terms are governed by the laws of India. Any disputes arising in connection with Oddly shall be subject to the exclusive jurisdiction of the competent courts located in Bengaluru, India. For safety or DPDP grievances, contact our Grievance Officer at <strong>grievance@oddly.app</strong> (resolution SLA: 7 working days).
+              These terms are governed by the laws of India. Any disputes arising in connection with OmeTwin shall be subject to the exclusive jurisdiction of the competent courts located in Bengaluru, India. For safety or DPDP grievances, contact our Grievance Officer at <strong>grievance@oddly.app</strong> (resolution SLA: 7 working days).
             </p>
           </section>
         </div>

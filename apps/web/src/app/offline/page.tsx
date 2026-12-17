@@ -32,7 +32,7 @@ export default function OfflinePage() {
       <header className="flex items-center justify-between w-full max-w-xl mx-auto pt-2">
         <div className="flex items-center gap-2">
           <BrandMark size={32} />
-          <span className="font-display text-xl font-extrabold tracking-tight text-ink">oddly</span>
+          <span className="font-display text-xl font-extrabold tracking-tight text-ink">OmeTwin</span>
         </div>
       </header>
 
@@ -47,7 +47,7 @@ export default function OfflinePage() {
             You&apos;re currently offline
           </h1>
           <p className="font-body text-body-s text-muted leading-relaxed max-w-xs mx-auto">
-            Any picks you made today are safe on your device. Oddly will automatically sync with your stranger twin once you reconnect.
+            Any picks you made today are safe on your device. OmeTwin will automatically sync with your stranger twin once you reconnect.
           </p>
         </div>
 

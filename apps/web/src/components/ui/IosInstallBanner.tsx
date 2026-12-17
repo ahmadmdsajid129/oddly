@@ -50,7 +50,7 @@ export function IosInstallBanner() {
       </div>
 
       <div className="flex-1 space-y-1 text-left">
-        <div className="text-xs font-bold text-text">Install Oddly on iOS</div>
+        <div className="text-xs font-bold text-text">Install OmeTwin on iOS</div>
         <p className="text-[11px] text-text-muted leading-relaxed">
           Tap the <strong className="text-text">Share</strong> button below and select{" "}
           <strong className="text-text inline-flex items-center gap-1">

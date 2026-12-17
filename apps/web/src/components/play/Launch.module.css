@@ -1,0 +1,133 @@
+.launch {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  text-align: center;
+}
+:global(html[data-launch]) .launch {
+  display: flex;
+  animation: leave 2300ms linear forwards;
+}
+.stage {
+  position: relative;
+  width: 140px;
+  height: 140px;
+}
+.pick {
+  position: absolute;
+  left: 50%;
+  font-weight: 800;
+  font-size: clamp(16px, 2vw, 23px);
+  line-height: 1;
+  animation: gather 1100ms var(--delay) both;
+}
+.logo {
+  animation: meet 560ms 930ms both;
+}
+.logo > path {
+  transform-origin: 50% 27%;
+  animation: spark 430ms 1310ms both;
+}
+.name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  text-align: center;
+  animation: sign 840ms 1260ms both;
+}
+:global(html[data-launch="back"]) .launch {
+  animation-duration: 720ms;
+}
+:global(html[data-launch="back"]) .pick {
+  display: none;
+}
+:global(html[data-launch="back"]) .logo {
+  animation: meet 280ms both;
+}
+:global(html[data-launch="back"]) .logo > path {
+  animation: spark 250ms 140ms both;
+}
+:global(html[data-launch="back"]) .name {
+  animation: sign 450ms 100ms both;
+}
+@keyframes gather {
+  0% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--start)), calc(-50% + var(--start) / 7))
+      rotate(var(--tilt));
+  }
+  25% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--start) * 0.68), -50%) scale(0.85);
+  }
+  85% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--end)), -50%) scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--end)), -50%) scale(0.24);
+  }
+}
+@keyframes meet {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  75% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes spark {
+  from {
+    transform: scale(0) rotate(-45deg);
+  }
+  70% {
+    transform: scale(1.23);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes sign {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  24%,
+  73% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes leave {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :global(html[data-launch]) .launch {
+    display: none;
+  }
+}

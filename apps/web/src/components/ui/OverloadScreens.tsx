@@ -216,7 +216,7 @@ export function ServiceOverloadScreen({
           </div>
 
           <h2 className="font-display text-display-m font-extrabold text-ink">
-            Everyone&apos;s playing Oddly right now
+            Everyone&apos;s playing OmeTwin right now
           </h2>
 
           <p className="font-body text-body-s text-muted max-w-xs mx-auto leading-relaxed">

@@ -96,7 +96,7 @@ export function Slider7Card({
       {/* Interactive Slider Track Container */}
       <div className="relative w-full py-4 px-2 flex flex-col items-center">
         {/* Background Track Line */}
-        <div className="relative w-full h-3 bg-paper rounded-pill border-[2.5px] border-ink shadow-[2px_2px_0px_#14123A] flex items-center">
+        <div className="relative w-full h-3 bg-paper rounded-pill border-[2.5px] border-ink shadow-[2px_2px_0px_var(--color-ink)] flex items-center">
           {/* Active Fill Track */}
           <div
             className="h-full bg-sun rounded-pill transition-all duration-120 border-r-[2px] border-ink"
@@ -122,7 +122,7 @@ export function Slider7Card({
                   className={cn(
                     "w-3 h-3 rounded-pill border-[2px] border-ink transition-transform",
                     isActive
-                      ? "bg-ink scale-125 shadow-[1px_1px_0px_#14123A]"
+                      ? "bg-ink scale-125 shadow-[1px_1px_0px_var(--color-ink)]"
                       : "bg-paper group-hover:scale-110"
                   )}
                 />
@@ -168,7 +168,7 @@ export function Slider7Card({
 
       {/* Descriptive Status Pill (Words Only, No Numeric Scores) */}
       <div className="flex justify-center">
-        <div className="px-4 py-1.5 rounded-pill bg-paper border-[2px] border-ink font-display font-bold text-xs text-ink shadow-[2px_2px_0px_#14123A] text-center">
+        <div className="px-4 py-1.5 rounded-pill bg-paper border-[2px] border-ink font-display font-bold text-xs text-ink shadow-[2px_2px_0px_var(--color-ink)] text-center">
           {getAriaValueText(currentVal)}
         </div>
       </div>
