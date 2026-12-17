@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-17 | Owner: Founder + AI agent
 
+## 2026-12-17 - Homepage player count
+
+The lane catalogue carries players_yesterday for the previous 7 AM IST Drop. Count one submitted account or guest player ID across all lanes, excluding flagged submissions, synthetic entries and deleted accounts. A daily in-process promise coalesces reads, backed by a date-keyed Redis total. No extra browser request or polling. Zero or unavailable totals fall back to the existing lane hint. Separate guest identities can represent the same person.
+
 ## 2026-12-17 - Hidden Twin sketchbook
 
 - Monday through Sunday now rotate Torn in four, Odd couples, Carbon copy, Secret connection, Mirror mirror, Under the canopy and Sunday cipher. Each has five discovery routes. Open a ticket or the spark, then All 8 games for unranked practice. Mind flip is an eight-card local shape/word switching exercise. Its result measures this exercise only.

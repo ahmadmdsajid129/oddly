@@ -59,10 +59,7 @@ export function LanePicker({
   // Fetch all lanes
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["lanes-catalogue"],
-    queryFn: async () => {
-      const res = await api.lanes.list();
-      return res.lanes;
-    },
+    queryFn: () => api.lanes.list(),
     staleTime: 60 * 1000,
   });
 
@@ -111,7 +108,7 @@ export function LanePicker({
     if (lane.status === "resting") return 3;
     return lane.slug === selectedSlug ? 0 : 1;
   };
-  const sortedLanes = [...data].sort((a, b) => rank(a) - rank(b) || a.sort_order - b.sort_order);
+  const sortedLanes = [...data.lanes].sort((a, b) => rank(a) - rank(b) || a.sort_order - b.sort_order);
 
   return (
     <section aria-label="Subject Lanes" className={cn("w-full space-y-4 sm:space-y-6", className)}>
@@ -132,7 +129,17 @@ export function LanePicker({
             <path d="M2 10C41 -4 27 23 19 13S43 3 49 20L40 16M49 20L51 10" />
           </svg>
         </div>
-        {sortedLanes.some((l) => l.status === "open") &&
+        {data.players_yesterday != null && data.players_yesterday > 0 ? (
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <span className="relative inline-block font-display text-lg tabular-nums">
+              {data.players_yesterday.toLocaleString("en-US")}
+              <svg aria-hidden="true" viewBox="0 0 60 8" preserveAspectRatio="none" className="absolute left-0 top-full -mt-1 w-full h-2 text-coral">
+                <path d="M1 6Q28 -1 59 3L55 5Q33 3 2 8Z" fill="currentColor"/>
+              </svg>
+            </span>
+            {data.players_yesterday === 1 ? "person" : "people"} played yesterday
+          </p>
+        ) : sortedLanes.some((l) => l.status === "open") &&
           sortedLanes
             .filter((l) => l.status === "open" || l.status === "preview")
             .every(

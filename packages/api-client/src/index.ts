@@ -739,8 +739,8 @@ export class OddlyApiClient {
   }
 
   /** Stage L1: Subject Lanes Methods (P10L.04, P10L.05, P10L.08) */
-  async getLanes(): Promise<{ lanes: LaneSummary[] }> {
-    return this.request<{ lanes: LaneSummary[] }>("/v1/lanes");
+  async getLanes(): Promise<{ lanes: LaneSummary[]; players_yesterday?: number | null }> {
+    return this.request<{ lanes: LaneSummary[]; players_yesterday?: number | null }>("/v1/lanes");
   }
 
   async getLane(idOrSlug: string): Promise<{ lane: LaneDetail; is_resting: boolean; current_drop: DropResponse | null; message?: string }> {

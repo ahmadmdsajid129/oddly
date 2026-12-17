@@ -99,7 +99,7 @@ function createTestQueryClient() {
       },
     },
   });
-  client.setQueryData(["lanes-catalogue"], mockLanes);
+  client.setQueryData(["lanes-catalogue"], {lanes:mockLanes,players_yesterday:1234});
   return client;
 }
 
@@ -172,6 +172,8 @@ describe("Stage L1: Responsive LanePicker UI (P10L.06 & Rule L10)", () => {
         </ToastProvider>
       </QueryClientProvider>
     );
+    expect(html).toContain("1,234");
+    expect(html).toContain("played yesterday");
     expect(html.match(/Resume/g)).toHaveLength(1);
     expect(html.match(/View result/g)).toHaveLength(1);
     expect(html).toContain("2 of 5 saved");
@@ -180,16 +182,17 @@ describe("Stage L1: Responsive LanePicker UI (P10L.06 & Rule L10)", () => {
 
   it("avoids duplicate play prompts and keeps resting lanes legible", () => {
     const client = createTestQueryClient();
-    client.setQueryData(["lanes-catalogue"], [
+    client.setQueryData(["lanes-catalogue"], {players_yesterday:0, lanes:[
       {...mockLanes[0], players_today:0},
       {...mockLanes[1], status:"resting"},
-    ]);
+    ]});
     const html = renderToString(
       <QueryClientProvider client={client}>
         <ToastProvider><LanePicker selectedSlug="memes" onSelectLane={() => {}} /></ToastProvider>
       </QueryClientProvider>
     );
     expect(html.match(/Answer today/g)).toHaveLength(1);
+    expect(html).not.toContain("played yesterday");
     expect(html.match(/Be among the first today/g)).toHaveLength(1);
     expect(html).toContain("Between Drops");
     expect(html.indexOf("Answer today")).toBeLessThan(html.indexOf("Between Drops"));

@@ -17,7 +17,8 @@ import { prisma } from "../db/client.js";
 import { redis } from "../lib/redis.js";
 import { handleConditionalRequest } from "../cache/etag.js";
 import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
-import { todayDropDate, getLaneDefinition, RedisKeys } from "@oddly/shared";
+import { previousPlayers,countPlayers } from "./previous-players.js";
+import { dropClosesAt,todayDropDate, getLaneDefinition, RedisKeys } from "@oddly/shared";
 
 const LaneSchema = z.object({
   id: z.string(),
@@ -40,6 +41,14 @@ const LaneSchema = z.object({
 });
 
 export const lanesRoutes: FastifyPluginAsyncZod = async (app) => {
+  const yesterday = previousPlayers(async day => {
+    const key = "lanes:unique-players:v1:" + day;
+    const cached = await redis.get(key).catch(() => null);
+    if (cached != null && /^\d+$/.test(cached)) return Number(cached);
+    const total = await countPlayers(prisma, day);
+    void redis.set(key, String(total), "EX", 86400).catch(() => {});
+    return total;
+  });
   /**
    * GET /v1/lanes
    * Public lane catalogue with ETag and 60-second caching (P10L.04).
@@ -53,16 +62,18 @@ export const lanesRoutes: FastifyPluginAsyncZod = async (app) => {
         response: {
           200: z.object({
             lanes: z.array(LaneSchema),
+            players_yesterday: z.number().int().nullable(),
           }),
         },
       },
     },
     async (req, reply) => {
-      reply.header("Cache-Control", "public, max-age=60");
-
       const todayStr = todayDropDate(new Date());
+      const ttl = Math.max(0, Math.min(60, Math.floor((+dropClosesAt(todayStr) - Date.now()) / 1000)));
+      reply.header("Cache-Control", "public, max-age=" + ttl);
       const todayDate = new Date(`${todayStr}T00:00:00.000Z`);
 
+      const total = yesterday(todayDate);
       const lanes = await prisma.lane.findMany({
         orderBy: { sort_order: "asc" },
       });
@@ -121,7 +132,7 @@ export const lanesRoutes: FastifyPluginAsyncZod = async (app) => {
         })
       );
 
-      const responsePayload = { lanes: enrichedLanes };
+      const responsePayload = { lanes: enrichedLanes, players_yesterday: await total };
 
       if (handleConditionalRequest(req, reply, responsePayload)) {
         return;
