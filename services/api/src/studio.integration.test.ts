@@ -1,3 +1,4 @@
+import { FLOW, graphError, flowProof, solve, puzzle, type Graph } from "@oddly/shared";
 import fastify from "fastify";
 import { it, expect } from "vitest";
 import {
@@ -37,6 +38,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       "x-admin-role": "owner",
     };
     const games = week(start);
+    games[0] = { ...games[0]!, kind: FLOW, graph: example };
     const url = "/v1/admin/studio";
     const read = async () => (await app.inject({ url: url + "?week=" + start, headers })).json();
     const post = async (action: string, base: string, rows = games, day = start) =>
@@ -74,3 +76,54 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
     }
   }
 );
+
+const example: Graph = {
+  version: 1,
+  nodes: [
+    { id: 0, x: 0, y: 0, op: "start", n: 1, next: 1 },
+    { id: 1, x: 0, y: 0, op: "fork", n: 2, next: 2, alt: 4 },
+    { id: 2, x: 0, y: 0, op: "shift", n: 3, next: 3 },
+    { id: 3, x: 0, y: 0, op: "lights", n: 2, next: 6 },
+    { id: 4, x: 0, y: 0, op: "echo", n: 3, next: 5 },
+    { id: 5, x: 0, y: 0, op: "mirror", n: 1, next: 6 },
+    { id: 6, x: 0, y: 0, op: "pick", n: 1, next: 7 },
+    { id: 7, x: 0, y: 0, op: "end", n: 1 },
+  ],
+};
+it("checks every branch and rejects partial, incorrect and extra inputs", () => {
+  expect(graphError(example)).toBe("");
+  const game = { ...recipe(0), kind: FLOW, graph: example };
+  expect(simulate([game], 20000)).toEqual([100]);
+  const p = { ...puzzle(20000, [1, 2, 3]), right: [0, 1, 2, 3, 4], game };
+  expect(flowProof(p, 0)).toEqual([0, 3, 4, 3]);
+  expect(flowProof(p, 1)).toEqual([1, 0, 4, 4]);
+  for (let i = 0; i < 5; i++) {
+    const v = flowProof(p, i);
+    expect(solve(p, v)).toBe(i);
+    for (const bad of [v.slice(0, -1), [...v, 0], [...v.slice(0, -1), 5], [-1], []])
+      expect(solve(p, bad)).toBeNull();
+  }
+});
+it("rejects unsafe, disconnected, incomplete and circular games", () => {
+  for (const patch of [
+    { id: 0, next: 7 },
+    { id: 0, next: 20 },
+    { id: 1, alt: 2 },
+    { id: 5, next: 4 },
+    { id: 1, n: 0 },
+    { id: 2, op: "script" },
+    { id: 3, next: 3 },
+    { id: 1, next: 6 },
+    { id: 4, x: 3000 },
+    { id: 3, op: "echo" },
+  ]) {
+    const graph = {
+      ...example,
+      nodes: example.nodes.map((b) => (b.id === patch.id ? { ...b, ...patch } : b)),
+    };
+    const games = week(20000);
+    expect(pack.safeParse([{ ...games[0], kind: FLOW, graph }, ...games.slice(1)]).success).toBe(
+      false
+    );
+  }
+});

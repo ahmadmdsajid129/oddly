@@ -1,3 +1,5 @@
+import {FLOW,solveFlow,type Graph} from "./flow";
+export * from "./flow";
 export const marks = ["Sun", "Moon", "Heart", "Club", "Star"];
 export const themes = [
   "Torn in four",
@@ -78,6 +80,7 @@ export const mirror = (p: Puzzle, row: number, col: number) => {
 };
 export const shifts = (p: Puzzle) => [1 + (p.salt[3]! % 4), 1 + (p.salt[9]! % 4)];
 export function solve(p: Puzzle, v: number[]): number | null {
+  if(p.game?.kind===FLOW)return solveFlow(p,v);
   if (p.game && p.game.kind >= 8) return solveLab(p, v);
   if (!v.length || v.some((n) => !Number.isInteger(n) || n < 0 || n > 5)) return null;
   const [a, b, c] = v as [number, number, number];
@@ -185,6 +188,7 @@ export function streak(days: number[], today: number) {
 }
 
 export type Game = {
+  graph?:Graph;
   kind: number;
   title: string;
   level: number;
@@ -211,6 +215,7 @@ export const skills = [
   "Space",
   "Prediction",
   "Perception",
+  "Logic",
 ];
 export function recipe(kind: number, seed = 0, level = 2): Game {
   return { kind, title: themes[kind]!, level, hint: "", seed, goal: 25, art: seed % 5 };

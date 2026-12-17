@@ -8,7 +8,9 @@ import {
   type Game,
   solve,
   puzzle,
-  themes,
+  FLOW,
+  graphSchema,
+  graphError,
 } from "@oddly/shared";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
@@ -24,8 +26,9 @@ const game = z
       .number()
       .int()
       .min(0)
-      .max(themes.length - 1)
+      .max(FLOW)
       .refine((k) => k !== 7),
+    graph: graphSchema.optional(),
     title: z.string().trim().min(2).max(45),
     hint: z.string().trim().max(120),
     goal: z.number().int().min(15).max(45),
@@ -33,11 +36,15 @@ const game = z
     art: z.number().int().min(0).max(4),
     level: z.number().int().min(1).max(3),
   })
-  .strict();
+  .strict()
+  .refine((g) => (g.kind === FLOW ? !!g.graph && !graphError(g.graph) : !g.graph));
 export const pack = z
   .array(game)
   .length(7)
-  .refine((rows) => new Set(rows.map((g) => g.kind)).size === 7);
+  .refine(
+    (rows) =>
+      new Set(rows.map((g) => (g.kind === FLOW ? g.title.toLowerCase() : g.kind))).size === 7
+  );
 const input = z.object({
   monday: z.number().int(),
   action: z.enum(["draft", "approve", "publish", "simulate", "rollback"]),

@@ -1,5 +1,6 @@
-import { type Puzzle, lab, gameOf, mirror, ink, shifts, tilt } from "@oddly/shared";
+import { FLOW,flowProof,type Puzzle, lab, gameOf, mirror, ink, shifts, tilt } from "@oddly/shared";
 export function ticketProof(p: Puzzle, item: number) {
+  if(p.game?.kind===FLOW)return flowProof(p,item);
   const a = p.left.indexOf(item),
     b = p.right.indexOf(item);
   if (p.game && p.game.kind >= 8) {
