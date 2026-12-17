@@ -30,10 +30,10 @@
 .stub {
   width: clamp(52px, 6vw, 94px);
   aspect-ratio: 0.74;
-  opacity: 0.32;
+  opacity: 0.25;
 }
 .desk:has([data-moving]),
-.desk:focus-within {
+.desk:has(:focus-visible) {
   z-index: 6;
 }
 .stub:is(:hover, :focus-visible, [data-moving]) {
@@ -87,6 +87,8 @@
   }
   .stub[data-moving] svg {
     animation: none;
+    rotate: 0deg;
+    transition: rotate var(--dur-press) ease-out;
   }
   @keyframes peek {
     0%,

@@ -68,6 +68,10 @@ export function save(key: string, points: Point[]) {
     localStorage.setItem(key, JSON.stringify(points));
   } catch {}
 }
+export function resumeBoard(storage: string, board: Puzzle) {
+  const saved = restore(storage, board.start);
+  return nearest(board, saved[0]!, saved[1]!).d <= 3 ? board.start : saved;
+}
 export function PuzzleBoard({
   board,
   storage,
@@ -79,7 +83,7 @@ export function PuzzleBoard({
   busy: boolean;
   onPlay: (p: Point[]) => void;
 }) {
-  const [points, set] = useState(() => restore(storage, board.start));
+  const [points, set] = useState(() => resumeBoard(storage, board));
   const [guide, show] = useState(false),
     [pick, select] = useState<number>();
   const field = useRef<HTMLDivElement>(null);
@@ -169,49 +173,53 @@ export function PuzzleBoard({
           </Drag>
         ))}
       </div>
-      {guide ? (
-        <div className="space-y-2">
-          <p className="text-sm" aria-live="polite">
-            {pick === undefined
-              ? "Tap a violet symbol to move it into place."
-              : "Now find " + marks[pick] + " on coral."}
-          </p>
-          <div className="flex flex-wrap justify-center gap-1">
-            {(pick === undefined ? board.left : board.right).map((mark) => (
-              <button
-                key={mark}
-                disabled={busy}
-                className={
-                  button + " !px-1" + (pick === undefined ? " !bg-violet text-paper" : " !bg-coral")
-                }
-                aria-label={marks[mark]}
-                onClick={() => {
-                  if (pick === undefined) select(mark);
-                  else if (pick === mark) snap(targets(board).find((t) => t.mark === mark)!);
-                  else select(undefined);
-                }}
-              >
-                {glyphs[mark]}
-              </button>
-            ))}
+      <div className="flex flex-wrap justify-center gap-3">
+        {guide ? (
+          <div className="space-y-2">
+            <p className="text-sm" aria-live="polite">
+              {pick === undefined
+                ? "Tap a violet symbol to move it into place."
+                : "Now find " + marks[pick] + " on coral."}
+            </p>
+            <div className="flex justify-center gap-1.5 -mx-2">
+              {(pick === undefined ? board.left : board.right).map((mark) => (
+                <button
+                  key={mark}
+                  disabled={busy}
+                  className={
+                    button +
+                    " !px-1" +
+                    (pick === undefined ? " !bg-violet text-paper" : " !bg-coral")
+                  }
+                  aria-label={marks[mark]}
+                  onClick={() => {
+                    if (pick === undefined) select(mark);
+                    else if (pick === mark) snap(targets(board).find((t) => t.mark === mark)!);
+                    else select(undefined);
+                  }}
+                >
+                  {glyphs[mark]}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-      ) : (
-        <button className={button} onClick={() => show(true)}>
-          Hint · tap instead
+        ) : (
+          <button className={button} onClick={() => show(true)}>
+            Hint · tap instead
+          </button>
+        )}
+        <button
+          className={button}
+          onClick={() => {
+            set(board.start);
+            save(storage, board.start);
+            select(undefined);
+            show(false);
+          }}
+        >
+          Reposition
         </button>
-      )}
-      <button
-        className={button}
-        onClick={() => {
-          set(board.start);
-          save(storage, board.start);
-          select(undefined);
-          show(false);
-        }}
-      >
-        Reposition
-      </button>
+      </div>
     </>
   );
 }

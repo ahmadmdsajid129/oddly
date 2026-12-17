@@ -53,7 +53,7 @@ export function TicketDesk() {
         aria-label="Explore the paper tickets"
         title="Move the tickets"
         onClick={() => open(true)}
-        className="relative z-[3] text-violet font-bold min-h-[44px] min-w-[44px] text-base"
+        className="relative z-[3] ml-2 text-violet font-bold min-h-[44px] min-w-[44px] text-base"
       >
         {hint ? "Pair ✧" : "✧"}
       </button>
@@ -164,7 +164,7 @@ function Game({ owner, close, reset }: { owner: string; close: () => void; reset
       onCancel={close}
       className={
         s.modal +
-        " text-center rounded-l bg-cream border-[2.5px] border-ink shadow-sticker px-4 pb-5"
+        " text-center rounded-l bg-cream border-[2.5px] border-ink shadow-sticker px-3 sm:px-5 pb-5"
       }
     >
       <div className="flex items-center justify-between sticky top-0 bg-cream z-10 py-2">
@@ -186,8 +186,20 @@ function Game({ owner, close, reset }: { owner: string; close: () => void; reset
         )}
         {!board && busy && <p role="status">Unfolding your tickets…</p>}
         {done ? (
-          <div className={s.win + " space-y-3"}>
+          <div className={s.win + " space-y-3"} role="status">
             <Seal />
+            <div className="flex justify-center gap-3" aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((i) => (
+                <i
+                  key={i}
+                  className={
+                    "size-3 rounded-pill border-2 border-ink " +
+                    (i === 2 ? "bg-mint" : i < 2 ? "bg-violet" : "bg-coral")
+                  }
+                  style={{ animationDelay: i * 110 + "ms" }}
+                />
+              ))}
+            </div>
             {stats && (
               <p>
                 {stats.found} discovered / {stats.solved} solved by signed-in players today
@@ -204,7 +216,13 @@ function Game({ owner, close, reset }: { owner: string; close: () => void; reset
             >
               Sign in
             </button>
-            <button className={button} onClick={() => finish(false)}>
+            <button
+              className={button + " ml-3"}
+              onClick={() => {
+                update(undefined);
+                finish(false);
+              }}
+            >
               Play again
             </button>
           </div>
