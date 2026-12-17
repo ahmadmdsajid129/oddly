@@ -3,18 +3,26 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { usePlayStore } from "@/lib/play-store";
 import { useToast } from "@/components/ui/Toast";
 import { getLaneIcon } from "./LaneChip";
-import { OverlapHero } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { LiveStatsBadge } from "@/components/ui/LiveStatsBadge";
 import { usePresence } from "@/lib/use-presence";
-import { Bell, Check, Clock, Users, Sparkles, ArrowRight, CheckCircle2 } from "lucide-react";
+import {
+  Bell,
+  Check,
+  Coffee,
+  Smile,
+  MessagesSquare,
+  Headphones,
+  Sparkles,
+  ArrowRight,
+  CheckCircle2,
+} from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { LaneSummary } from "@oddly/shared";
-import { LANE_DEFINITIONS } from "@oddly/shared";
+import { formatLiveStatsLabel, LANE_DEFINITIONS } from "@oddly/shared";
 
 function getLaneDisplayName(lane?: LaneSummary): string {
   if (!lane) return "";
@@ -39,7 +47,7 @@ function cn(...inputs: (string | undefined | null | false)[]) {
 
 export interface LanePickerProps {
   selectedSlug?: string;
-  lastPlayedLaneSlug?: string;
+  draftCount?: number;
   playedLanesToday?: string[];
   onSelectLane: (lane: LaneSummary, mode?: "play" | "view_twin") => void;
   className?: string;
@@ -60,14 +68,13 @@ const ACCENT_BORDER_COLORS: Record<string, string> = {
  */
 export function LanePicker({
   selectedSlug,
-  lastPlayedLaneSlug,
+  draftCount = 0,
   playedLanesToday = [],
   onSelectLane,
   className,
 }: LanePickerProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const completedResults = usePlayStore((state) => state.completedResults);
   const [interestedLanes, setInterestedLanes] = useState<Record<string, boolean>>({});
   const presence = usePresence(selectedSlug || "everyday");
 
@@ -96,10 +103,12 @@ export function LanePicker({
   });
 
   if (isError && !data) {
-    return <div role="alert" className="space-y-3 p-4 text-ink">
-      <p>We couldn&apos;t load today&apos;s lanes. Please try again.</p>
-      <Button onClick={() => void refetch()}>Retry loading lanes</Button>
-    </div>;
+    return (
+      <div role="alert" className="space-y-3 p-4 text-ink">
+        <p>We couldn&apos;t load today&apos;s lanes. Please try again.</p>
+        <Button onClick={() => void refetch()}>Retry loading lanes</Button>
+      </div>
+    );
   }
   if (isLoading || !data) {
     return (
@@ -117,11 +126,6 @@ export function LanePicker({
     );
   }
 
-  // Find last played lane if available
-  const lastPlayedLane = lastPlayedLaneSlug
-    ? data.find((l) => l.slug === lastPlayedLaneSlug)
-    : undefined;
-
   // Sort lanes: open/preview first, then planned; prioritize selected or last played
   const sortedLanes = [...data].sort((a, b) => {
     if (a.slug === selectedSlug) return -1;
@@ -133,41 +137,6 @@ export function LanePicker({
 
   return (
     <section aria-label="Subject Lanes" className={cn("w-full space-y-6", className)}>
-      {/* Overlap Hero: Continue in Last Lane (D1 / Stage DS1) */}
-      {lastPlayedLane && (lastPlayedLane.status === "open" || lastPlayedLane.status === "preview") && (
-        <OverlapHero>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-violet flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-violet stroke-[2.5]" />
-                <span>Welcome Back</span>
-              </span>
-              <h1 className="font-display text-[clamp(1.75rem,3.5vw,2.5rem)] font-extrabold text-ink leading-tight">
-                {playedLanesToday.includes(lastPlayedLane.slug) ? "Your result in " : "Continue in "}{getLaneDisplayName(lastPlayedLane)}
-              </h1>
-              <p className="text-sm text-muted">
-                {playedLanesToday.includes(lastPlayedLane.slug)
-                  ? "Reopen your card, answer the sixth question or try a prediction."
-                  : "Today's fresh 5 questions are waiting for you."}
-              </p>
-            </div>
-            <Button
-              variant="primary"
-              size="lg"
-              onClick={() =>
-                onSelectLane(
-                  lastPlayedLane,
-                  playedLanesToday.includes(lastPlayedLane.slug) ? "view_twin" : "play"
-                )
-              }
-              rightIcon={<ArrowRight className="w-4 h-4 stroke-[2.5]" />}
-            >
-              {playedLanesToday.includes(lastPlayedLane.slug) ? "View Twin" : "Play Now"}
-            </Button>
-          </div>
-        </OverlapHero>
-      )}
-
       {/* Header bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
@@ -176,15 +145,14 @@ export function LanePicker({
             Choose Your Lane
           </h2>
         </div>
-        <div className="flex items-center gap-3">
-          <LiveStatsBadge
-            playedToday={sortedLanes
-              .filter((l) => l.status === "open" || l.status === "preview")
-              .reduce((sum, l) => sum + (l.players_today ?? 0), 0)}
-            hereNow={presence.total_here_now}
-          />
-          <span className="hidden sm:inline text-xs font-mono text-muted">07:00 IST – 06:59 IST Cycle</span>
-        </div>
+        {sortedLanes.some((l) => l.status === "open") &&
+          sortedLanes
+            .filter((l) => l.status === "open" || l.status === "preview")
+            .every(
+              (l) =>
+                l.players_today != null &&
+                formatLiveStatsLabel({ playedToday: l.players_today }).isEarly
+            ) && <LiveStatsBadge />}
       </div>
 
       <div className="grid gap-4 grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
@@ -192,13 +160,18 @@ export function LanePicker({
           const Icon = getLaneIcon(lane.icon_key, lane.slug);
           const isSelected = lane.slug === selectedSlug;
           const isPlanned = lane.status === "planned";
-          const isResting = lane.status === "resting";
+          const isResting = lane.status === "resting" && !playedLanesToday.includes(lane.slug);
           const isOpen = lane.status === "open";
           const isPreview = lane.status === "preview";
-          const isEarlyLane = isOpen && (lane.players_today ?? 0) < 500;
+          const isNew =
+            isOpen &&
+            !!lane.opened_at &&
+            Date.parse(lane.opened_at) <= Date.now() &&
+            Date.now() - Date.parse(lane.opened_at) < 7 * 86400000;
           const isPlayedToday = playedLanesToday.includes(lane.slug);
           const isInterested = interestedLanes[lane.id];
-          const borderAccent = ACCENT_BORDER_COLORS[lane.accent_token.toLowerCase()] || "border-l-lavender";
+          const borderAccent =
+            ACCENT_BORDER_COLORS[lane.accent_token.toLowerCase()] || "border-l-lavender";
 
           // Coming Soon card for planned lanes
           if (isPlanned) {
@@ -207,7 +180,7 @@ export function LanePicker({
                 key={lane.id}
                 data-testid={`lane-card-${lane.slug}`}
                 className={cn(
-                  "bg-paper/70 border-[1.5px] border-dashed border-ink/20 rounded-[28px] p-5 flex flex-col justify-between gap-3 opacity-90 transition-all",
+                  "bg-paper border-[2.5px] border-dashed border-ink rounded-l p-5 flex flex-col justify-between gap-3 opacity-90 transition-all",
                   "hover:opacity-100"
                 )}
               >
@@ -223,7 +196,7 @@ export function LanePicker({
                       Coming Soon
                     </span>
                   </div>
-                  <p className="font-sans text-xs text-muted line-clamp-2">
+                  <p className="font-body text-sm text-ink pt-3">
                     {getLaneDisplayDescription(lane)}
                   </p>
                 </div>
@@ -263,20 +236,38 @@ export function LanePicker({
               key={lane.id}
               data-testid={`lane-card-${lane.slug}`}
               className={cn(
-                "w-full text-left bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-5 flex flex-col justify-between gap-3 relative transition-transform min-h-[140px]",
+                "w-full text-left bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-5 flex flex-col justify-between gap-3 relative transition-transform min-h-[200px]",
                 "border-l-[5px]",
                 borderAccent,
                 isSelected && "ring-2 ring-violet ring-offset-2 ring-offset-cream",
-                isResting
-                  ? "opacity-60 cursor-not-allowed bg-cream/70"
-                  : "motion-safe:hover:-translate-y-0.5"
+                isResting ? "bg-lavender" : "motion-safe:hover:-translate-y-0.5"
               )}
             >
               <div>
-                <div className="flex items-center justify-between gap-2 mb-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                   <div className="flex items-center gap-2">
-                    <Icon className="w-5 h-5 text-ink stroke-[2.5]" />
-                    <span className="font-display text-lg font-extrabold text-ink capitalize">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "relative grid place-items-center size-14 border-[2.5px] border-ink rounded-l shadow-sticker -rotate-6",
+                        lane.slug === "memes" ? "bg-sun" : "bg-mint"
+                      )}
+                    >
+                      {lane.slug === "memes" ? (
+                        <>
+                          <Smile size={32} />
+                          <MessagesSquare className="absolute -right-2 -top-2 fill-coral" />
+                        </>
+                      ) : lane.slug === "everyday" ? (
+                        <>
+                          <Coffee size={30} />
+                          <Headphones className="absolute -right-2 -top-2 fill-paper" />
+                        </>
+                      ) : (
+                        <Icon className="size-7" />
+                      )}
+                    </span>
+                    <span className="font-display text-xl font-extrabold text-ink capitalize">
                       {getLaneDisplayName(lane)}
                     </span>
                   </div>
@@ -284,16 +275,16 @@ export function LanePicker({
                   {/* Status chip */}
                   {isResting ? (
                     <span className="bg-cream text-muted border-[1.5px] border-muted rounded-pill px-2 py-0.5 text-[11px] font-bold">
-                      Resting
+                      Between Drops
                     </span>
                   ) : isPlayedToday ? (
                     <span className="bg-mint text-ink border-[1.5px] border-ink rounded-pill px-2 py-0.5 text-[11px] font-extrabold shadow-sticker-flat flex items-center gap-1">
                       <CheckCircle2 className="w-3 h-3 stroke-[2.5]" />
                       <span>Played today</span>
                     </span>
-                  ) : isEarlyLane ? (
+                  ) : isNew ? (
                     <span className="bg-sun text-ink border-[1.5px] border-ink rounded-pill px-2 py-0.5 text-[11px] font-extrabold shadow-sticker-flat">
-                      Early Lane
+                      New
                     </span>
                   ) : isPreview ? (
                     <span className="bg-lavender text-ink border-[1.5px] border-ink rounded-pill px-2 py-0.5 text-[11px] font-bold">
@@ -306,21 +297,32 @@ export function LanePicker({
                   )}
                 </div>
 
-                <p className="font-sans text-xs text-muted line-clamp-2">
-                  {getLaneDisplayDescription(lane)}
-                </p>
+                <p className="font-body text-sm text-ink pt-3">{getLaneDisplayDescription(lane)}</p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-dashed border-ink text-[11px]">
                 {isResting ? (
-                  <span className="font-mono text-muted">Resumes next cycle</span>
+                  <span className="text-sm text-ink font-bold">
+                    Check back at the next Drop &middot; 7 AM IST
+                  </span>
                 ) : (
                   <>
-                    <LiveStatsBadge
-                      playedToday={lane.players_today ?? 0}
-                      hereNow={presence.lanes[lane.slug] ?? 0}
-                      className="text-[11px]"
-                    />
+                    {!isPlayedToday &&
+                    !(isSelected && draftCount) &&
+                    !formatLiveStatsLabel({ playedToday: lane.players_today }).isEarly ? (
+                      <LiveStatsBadge
+                        playedToday={lane.players_today}
+                        hereNow={presence.lanes[lane.slug]}
+                      />
+                    ) : (
+                      <span className="font-bold text-sm">
+                        {isPlayedToday
+                          ? "Explore your result"
+                          : isSelected && draftCount
+                            ? draftCount + " of 5 saved"
+                            : "5 questions"}
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => onSelectLane(lane, isPlayedToday ? "view_twin" : "play")}
@@ -331,7 +333,12 @@ export function LanePicker({
                           : "bg-sun text-ink hover:bg-sun/90"
                       )}
                     >
-                      {isPlayedToday ? "View Twin" : "Play now"}
+                      {isPlayedToday
+                        ? "View result"
+                        : isSelected && draftCount
+                          ? "Resume"
+                          : "Answer today's five"}{" "}
+                      <ArrowRight size={16} className="inline" />
                     </button>
                   </>
                 )}

@@ -193,6 +193,7 @@ export default function OrbitDetailPage() {
             />
 
             {/* Three Doors Chat Unlock Engine (Stage B0 Slice A12 / P10V.15) */}
+            <div id="chat" className="scroll-mt-20"/>
             {!isEnded && (
               <ChatUnlockDoorsCard key={orbitId}
                 orbitId={orbitId}

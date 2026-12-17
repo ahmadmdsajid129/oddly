@@ -1,122 +1,129 @@
 "use client";
-
-import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useQuery,useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { useHomeHistory } from "@/lib/use-home-history";
 import { extractValidYesterdayTwin } from "@/lib/yesterday-twin";
-import { OverlapMeter } from "@/components/ui/OverlapMeter";
-import { Sparkles, ArrowRight, X, MapPin } from "lucide-react";
+import { KeepButton } from "@/components/orbit/KeepButton";
+import { Discovery } from "./Discovery";
+import { TwinMark } from "./TwinMark";
+import { useState } from "react";
 
-const EXPLAINER_KEY = "oddly_explainer_dismissed";
-
-export function HomeNxCards() {
-  const [showExplainer, setShowExplainer] = useState(false);
-  const [yesterday, setYesterday] = useState<{
-    percentile: number;
-    twinCity: string;
-    tier: string;
-  } | null>(null);
-
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(EXPLAINER_KEY) !== "true") {
-        setShowExplainer(true);
-      }
-    } catch {
-      // ignore
-    }
-
-    let active = true;
-    api.history
-      .get({ limit: 1 })
-      .then((res) => {
-        if (!active) return;
-        const valid = extractValidYesterdayTwin(res);
-        if (valid) {
-          setYesterday(valid);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const dismissExplainer = () => {
-    setShowExplainer(false);
-    try {
-      localStorage.setItem(EXPLAINER_KEY, "true");
-    } catch {
-      // ignore
-    }
-  };
-
+const action =
+  "inline-flex items-center justify-center min-h-[44px] font-display font-bold text-sm px-4 rounded-pill border-[2.5px] border-ink bg-paper shadow-sticker sticker-press";
+function Yesterday({
+  id,
+  date,
+  day,
+  lane,
+  owner,
+}: {
+  id: string;
+  date: string;
+  day: string;
+  lane?: string;
+  owner: string;
+}) {
+  const { data, isError } = useQuery({
+    queryKey: ["home-twin", owner, id],
+    queryFn: () => api.results.get(id),
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 60000,
+  });
+  const cache=useQueryClient();
+  const twin = extractValidYesterdayTwin(date, day, data?.match);
+  if (!twin || isError) return null;
   return (
-    <div className="w-full space-y-4">
-      {/* NX-02: Home Yesterday's Twin Teaser Card with OverlapMeter */}
-      {yesterday && (
-        <Link
-          href="/recap"
-          className="block p-5 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] hover:-translate-y-0.5 transition-transform text-left"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0 space-y-1">
-              <span className="text-[11px] font-display font-bold uppercase tracking-wider text-violet block">
-                Yesterday&apos;s Twin
-              </span>
-              <OverlapMeter similarity={yesterday.percentile / 100} size="sm" />
-              <p className="font-body text-xs text-muted flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-coral stroke-[2.5]" />
-                <span>{yesterday.twinCity}</span>
-              </p>
-            </div>
-            <span className="min-h-[44px] inline-flex items-center gap-1 px-3.5 py-1.5 rounded-pill bg-lavender text-ink font-display text-xs font-bold shrink-0">
-              <span>Recap</span>
-              <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-            </span>
-          </div>
-        </Link>
-      )}
-
-      {/* NX-03: First-Run 3-Step Explainer */}
-      {showExplainer && (
-        <section
-          aria-label="How Oddly works"
-          className="p-5 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] text-left space-y-3 relative"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-violet stroke-[2.5]" />
-              <h2 className="font-display text-xs font-extrabold uppercase tracking-wider text-ink">
-                How Today&apos;s Drop Works
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={dismissExplainer}
-              aria-label="Dismiss how it works"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-pill hover:bg-lavender text-ink cursor-pointer"
-            >
-              <X className="w-4 h-4 stroke-[2.5]" />
-            </button>
-          </div>
-          <ol className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-2 text-xs font-body text-ink">
-            <li className="p-3 rounded-[16px] bg-cream border border-ink/10">
-              <strong className="font-display block text-violet">1. Pick 5</strong>
-              Answer 5 quick everyday instincts.
-            </li>
-            <li className="p-3 rounded-[16px] bg-cream border border-ink/10">
-              <strong className="font-display block text-coral">2. Match</strong>
-              See your provisional stranger twin.
-            </li>
-            <li className="p-3 rounded-[16px] bg-cream border border-ink/10">
-              <strong className="font-display block text-ink">3. 07:00 IST</strong>
-              Final twin locks &amp; unlocks Keep.
-            </li>
-          </ol>
-        </section>
-      )}
-    </div>
+    <article className="bg-paper rounded-l border-[2.5px] border-ink p-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex items-center gap-3">
+        <TwinMark stage="paired" className="w-20" />
+        <div>
+          <h3 className="text-xs font-display font-bold uppercase tracking-wider">
+            Yesterday&apos;s Twin
+          </h3>
+          <strong className="font-display text-xl">{twin.count}/5 shared picks</strong>
+          <p className="text-sm capitalize">{[lane, twin.region].filter(Boolean).join(" · ")}</p>
+        </div>
+      </div>
+      <KeepButton dropId={id} onKeepSuccess={()=>{void cache.invalidateQueries({queryKey:["home-orbits",owner]});void cache.invalidateQueries({queryKey:["home-incoming",owner]})}} />
+    </article>
   );
 }
 
+export function HomeNxCards() {
+  const { history, owner, day } = useHomeHistory();
+  const [expanded, setExpanded] = useState(false);
+  const settings = { enabled: owner !== "guest", retry: false, gcTime: 0, refetchInterval: 60000 };
+  const { data: incoming } = useQuery({
+    ...settings,
+    queryKey: ["home-incoming", owner],
+    queryFn: () => api.keeps.getIncoming(),
+  });
+  const { data: list } = useQuery({
+    ...settings,
+    queryKey: ["home-orbits", owner],
+    queryFn: () => api.orbits.list(),
+  });
+  const orbit = list?.orbits.find((o) => o.status === "active");
+  const { data: doors } = useQuery({
+    ...settings,
+    enabled: !!orbit,
+    queryKey: ["home-doors", owner, orbit?.orbit_id],
+    queryFn: () => api.orbits.getDoors(orbit!.orbit_id),
+  });
+  const latest = history?.items[0];
+  const requests = incoming?.incoming.length ?? 0;
+  return (
+    <section aria-label="Your activity" className="space-y-4 mt-6">
+      {history?.items
+        .filter((i) => i.dropDate === day && i.dropId)
+        .map((i) => (
+          <Yesterday
+            key={i.dropId}
+            date={i.dropDate}
+            day={day}
+            id={i.dropId}
+            lane={i.laneSlug}
+            owner={owner}
+          />
+        ))}
+      <div className="flex flex-wrap items-center gap-4">
+        {!!requests && (
+          <Link className={action} href="/orbit">
+            Review Keep requests ({requests})
+          </Link>
+        )}
+        {orbit && (
+          <Link
+            className={action + " gap-2 flex-wrap"}
+            href={"/orbit/" + orbit.orbit_id + (doors?.can_chat ? "#chat" : "")}
+          >
+            <TwinMark stage="orbit" className="w-12" />
+            {doors?.can_chat
+              ? "Open sticker chat"
+              : doors?.chat_state === "pending_confirm"
+                ? "Check chat confirmation"
+                : "Continue your Orbit"}{" "}
+            · {orbit.co_streak_current} day streak
+          </Link>
+        )}
+        {latest && (
+          <button
+            className={action}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? "Close" : "Open"} Passport &amp; Wrapped
+          </button>
+        )}
+        {latest && (
+          <Link className={action} href="/history">
+            View history
+          </Link>
+        )}
+      </div>
+      {expanded && latest && <Discovery key={latest.dropId} id={latest.dropId} passportOnly />}
+    </section>
+  );
+}

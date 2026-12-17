@@ -59,7 +59,7 @@ function Garden({ flowers }: { flowers: number }) {
     </svg>
   );
 }
-export function Discovery({ id, orbit = false, onRefresh }: { id: string; orbit?: boolean; onRefresh?: () => void }) {
+export function Discovery({ id, orbit = false, onRefresh, passportOnly=false }: {passportOnly?:boolean; id: string; orbit?: boolean; onRefresh?: () => void }) {
   const url = "/v1/discovery/" + (orbit ? "orbit/" : "drop/") + encodeURIComponent(id);
   const [board, setBoard] = useState<Board>();
   const [index, setIndex] = useState(0);
@@ -129,9 +129,10 @@ export function Discovery({ id, orbit = false, onRefresh }: { id: string; orbit?
       className="space-y-4 text-left text-ink w-full"
       onClick={(e) => e.stopPropagation()}
     >
+      {!passportOnly&&<>
       <header className="flex items-center justify-between gap-3">
         <h2 className="font-display text-2xl font-extrabold">
-          {orbit ? "Our garden" : "After the five"}
+          {orbit ? "Our garden" : "More to discover"}
         </h2>
         <Button variant="ghost" size="sm" onClick={() => { onRefresh?.(); reload((x) => x + 1); }} disabled={busy}>
           Refresh
@@ -249,8 +250,10 @@ export function Discovery({ id, orbit = false, onRefresh }: { id: string; orbit?
           {board.sync != null && <p>Telepathy score adjusted for chance &middot; {board.sync}%</p>}
         </div>
       )}
+      </>}
+      {passportOnly&&!board.wrapped&&<p>Passport unavailable for this Drop.</p>}
       {board.wrapped && (
-        <details className="rounded-l bg-paper p-4">
+        <details open={passportOnly||undefined} className="rounded-l border-[2.5px] border-ink bg-paper p-4">
           <summary className="cursor-pointer min-h-[44px] font-display font-bold">
             Your passport &amp; Oddly Wrapped
           </summary>
@@ -303,7 +306,7 @@ export function Discovery({ id, orbit = false, onRefresh }: { id: string; orbit?
           ))}
         </details>
       )}
-      {!orbit && (
+      {!passportOnly&&!orbit && (
         <nav className="flex gap-5 flex-wrap font-bold text-sm">
           <Link className="min-h-[44px] inline-flex items-center gap-2" href="/globe">
             <Globe2 size={18} />

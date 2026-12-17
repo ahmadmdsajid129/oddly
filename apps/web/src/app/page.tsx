@@ -3,12 +3,13 @@ import {Discovery} from "@/components/play/Discovery";
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BrandMark } from "@/components/icons";
 import { Atmosphere } from "@/components/ui/Atmosphere";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Countdown } from "@/components/ui/Countdown";
+import {TwinMark} from "@/components/play/TwinMark";
+import {useHomeHistory} from "@/lib/use-home-history";
 import { Skeleton } from "@/components/ui/FeedbackPrimitives";
 import { StreakFlame } from "@/components/ui/StreakFlame";
 import { PwaInstallButton } from "@/components/ui/PwaInstallButton";
@@ -100,7 +101,7 @@ const PushPermissionPrompt = dynamic(
 );
 import type { AnswerPayload, ShareFormat } from "@oddly/shared";
 import { Sun, Moon, Sparkles, Trophy, ArrowRight, User, LogOut, Settings, RefreshCw, AlertCircle } from "lucide-react";
-import { useAuth } from "@/components/providers/AuthProvider";
+
 
 type FlowStep =
   | "landing"
@@ -160,7 +161,8 @@ function HomePageInner() {
   const searchParams = useSearchParams();
   const urlLane = searchParams.get("lane");
   const { toast } = useToast();
-  const auth = useAuth();
+  const cache=useQueryClient();
+  const {history:homeHistory,day}=useHomeHistory();
   const isOnline = useNetworkStatus();
 
   // Lane state & Persistence (Stage B0 / Slice A1 / Decision D1)
@@ -185,7 +187,7 @@ function HomePageInner() {
       }
     }
     return Array.from(new Set(list));
-  }, [completedResults]);
+  }, [completedResults,day]);
 
   // Screen state
   const [step, setStep] = useState<FlowStep>("lane_picker");
@@ -256,6 +258,13 @@ function HomePageInner() {
     retry: 1,
   });
 
+  useEffect(()=>{
+    if((step==="lane_picker"||step==="landing") && dropData?.closes_at && Date.parse(dropData.closes_at)<=Date.now()){
+      void refetchDrop();
+      void cache.invalidateQueries({queryKey:["lanes-catalogue"]});
+    }
+  },[day,step,dropData?.closes_at,cache,refetchDrop]);
+  const draftCount=dropData?.id ? getSavedDraft(dropData.id)?.length??0 : 0;
   const activeDropId = dropData?.id ?? `drop-${currentLane.slug}-today`;
   const dropStatus = dropData?.status ?? "live";
   const questions: QuestionData[] =
@@ -275,9 +284,19 @@ function HomePageInner() {
     return ()=>{cancelAnimationFrame(frame);discard();document.removeEventListener("visibilitychange",discard)};
   },[qid,step,useRhythm,exitDialogOpen]);
   const saveResult=React.useCallback((result:StoredPlayResult)=>saveCompletedResult(activeDropId,{...result,lane:currentLane.slug,closes:dropData?.closes_at}),[activeDropId,currentLane.slug,dropData?.closes_at]);
-  // Restore saved draft, completed state, or replay pending submission on load (R1.5)
+  const resume=React.useRef(false);
+  useEffect(()=>{
+    if(!resume.current||step!=="question"||!dropData?.id||!questions.length)return;
+    resume.current=false;
+    const draft=getSavedDraft(dropData.id)?.filter(a=>questions.some(q=>q.id===a.question_id))??[];
+    setAnswers(draft);
+    const next=questions.findIndex(q=>!draft.some(a=>a.question_id===q.id));
+    setCurrentQuestionIndex(next===-1?questions.length-1:next);
+    if(next===-1)setStep("review");
+  },[step,dropData]);
+  // Restore completed state, or replay pending submission on load (R1.5)
   useEffect(() => {
-    if (activeDropId) {
+    if (dropData?.id) {
       const completed = getCompletedResult<StoredPlayResult>(activeDropId);
       if (completed) {
         setSubmissionResult(completed);
@@ -311,10 +330,7 @@ function HomePageInner() {
         return;
       }
 
-      const draft = getSavedDraft(activeDropId);
-      if (draft && draft.length > 0) {
-        setAnswers(draft);
-      }
+
     }
   }, [activeDropId, isOnline,saveResult]);
 
@@ -368,6 +384,7 @@ function HomePageInner() {
     setStartTime(Date.now());
     // Auto-initialize guest profile in background with confirmed age
     api.identity.createGuest().catch(() => {});
+    resume.current=true;
     setStep("question");
   };
 
@@ -395,7 +412,7 @@ function HomePageInner() {
         return;
       }
     }
-    beginQuestionFlow();
+    handleStartPlay();
   };
 
   const handleUnder18 = () => {
@@ -487,6 +504,7 @@ function HomePageInner() {
       saveResult(processedResult);
       clearDraft(activeDropId);
       setSubmissionResult(processedResult);
+      void cache.invalidateQueries({queryKey:["home-history"]});
       setStep("searching");
     } catch {
       // Offline honest state (Rule 36 / P10V.01): do not fabricate mock result!
@@ -737,33 +755,54 @@ function HomePageInner() {
     );
   }
 
-  // 7. S1 Landing Screen (Overlap fluid layout + TopBar + rightRail context column)
+  // 7. Daily Drop home
+  const latestPlay=Object.values(completedResults).find(value=>{
+    const item=value as {lane?:string;closes?:string};
+    return item?.lane===currentLane.slug && item.closes && Date.parse(item.closes)>Date.now();
+  }) as StoredPlayResult|undefined;
+  const paired=latestPlay?.match?.is_mutual && latestPlay.match.is_provisional===false;
+  const headline=draftCount?"Pick up where you left off.":paired?"Meet your Twin.":playedLanesToday.length?"Your five are in.":null;
+  const intro=draftCount?"Resume your saved answers in this lane.":paired?"Open your result to compare picks and choose Keep.":latestPlay?.waiting?"Pairing is still open. Try a prediction while you wait.":playedLanesToday.length?"Check your closest match or play another lane. Final pairing at 7 AM IST.":"Five questions. One possible Twin.";
   return (
     <main className="min-h-screen flex flex-col justify-between select-none overflow-x-hidden">
-      <TopBar streak={auth.isAuthenticated ? 1 : 0} />
+      <div className="sticky top-0 z-30 md:hidden"><TopBar streak={homeHistory?.streak.current} longestStreak={homeHistory?.streak.longest} /></div>
       <OfflineBanner isOnline={isOnline} />
       <DegradationBanner level={degradationLevel} />
 
       <Page
         variant="fluid"
         lane={currentLane.slug}
-        rightRail={<HomeNxCards />}
-        className="flex-1"
+        className="flex-1 max-w-6xl md:py-10"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div><p className="text-violet text-xs font-display font-bold uppercase tracking-wider">Daily Drop · 7 AM IST</p>
-          <h1 className="font-display text-3xl font-extrabold">Five picks. Who thinks like you?</h1></div>
-        <label className="flex max-w-sm min-h-[44px] items-center gap-3 text-sm text-ink p-3 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker-flat">
-          <input type="checkbox" className="size-5 accent-violet" checked={useRhythm} onChange={e=>setUseRhythm(e.target.checked)}/>
-          <span><strong>Use my answer rhythm for ties</strong><br/>Optional this visit. Times clear after pairing. Speed earns no points.</span>
-        </label>
-        </div>
+        <section className="flex gap-2 items-center justify-between mb-6 md:mb-10">
+          <div>
+            <p className="font-display text-xs font-extrabold uppercase tracking-widest mb-3">Daily Drop &middot; 7 AM IST</p>
+            <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl tracking-tight font-extrabold leading-tight">
+            {headline ?? <>Someone out there<br/>thinks like you.</>}</h1>
+            <p className="mt-3 text-sm sm:text-lg">{intro}</p>
+          </div>
+          <TwinMark stage={paired?"paired":draftCount?"play":"drift"} progress={draftCount} className="w-1/4 sm:w-1/3 max-w-xs shrink-0"/>
+        </section>
         <LanePicker
           selectedSlug={currentLane.slug}
-          lastPlayedLaneSlug={lastPlayedLaneSlug}
+          draftCount={draftCount}
           playedLanesToday={playedLanesToday}
           onSelectLane={handleSelectLane}
         />
+        <div className="mt-6 grid sm:grid-cols-2 gap-4">
+          <details>
+            <summary className="cursor-pointer w-fit px-4 py-3 bg-paper rounded-pill border-[2.5px] border-ink shadow-sticker sticker-press font-display font-bold text-sm min-h-[44px]">Matching preferences{useRhythm?" (rhythm on)":""}</summary>
+            <label className="flex items-center gap-3 p-3 min-h-[44px] text-sm">
+              <input type="checkbox" className="size-5 shrink-0 accent-violet" checked={useRhythm} onChange={e=>setUseRhythm(e.target.checked)}/>
+              <span><strong>Use my answer rhythm for close ties</strong><br/>Optional for this visit. Similar timing can break ties. Speed earns no points. Times clear after pairing.</span>
+            </label>
+          </details>
+          <details>
+            <summary className="sm:ml-auto cursor-pointer w-fit px-4 py-3 bg-paper rounded-pill border-[2.5px] border-ink shadow-sticker sticker-press font-display font-bold text-sm min-h-[44px]">How it works</summary>
+            <p className="p-3 text-sm">Pick a lane and answer five questions. Your closest match can change until pairing at 7 AM IST. If you get a mutual Twin, you can both choose Keep to start an Orbit.</p>
+          </details>
+        </div>
+        <HomeNxCards/>
       </Page>
 
       {/* Footer */}

@@ -6,7 +6,7 @@ import { BrandMark, fireConfetti } from "@/components/icons";
 import { Atmosphere } from "@/components/ui/Atmosphere";
 import { Button } from "@/components/ui/Button";
 import { FlipCard, type LaneInfo } from "@/components/share/FlipCard";
-import { OverlapMeter } from "@/components/ui/OverlapMeter";
+import {TwinMark} from "./TwinMark";
 import { LaneChip } from "@/components/lanes/LaneChip";
 import { feedback } from "@/lib/feedback";
 import { formatTieGroupBadge } from "@/lib/tie-group";
@@ -154,12 +154,7 @@ export function TwinRevealScreen({
             </div>
             {/* Stage DS1: Signature OverlapMeter + Animated Similarity */}
             <div className="flex flex-col items-center gap-1.5 pt-1">
-              <OverlapMeter
-                similarity={match.dice_coefficient ?? 0}
-                size="sm"
-                animate
-                showLabel={false}
-              />
+              <TwinMark stage="paired" className="w-28"/>
               <p className="font-display text-lg font-extrabold text-violet tabular-nums">
                 {animatedSimPct}% Match
               </p>

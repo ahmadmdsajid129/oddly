@@ -1,0 +1,45 @@
+@media (prefers-reduced-motion: no-preference) {
+  .drift > g:first-of-type {
+    animation: drift 4s ease-in-out infinite alternate;
+  }
+  .drift > g:last-of-type {
+    animation: drift 4s ease-in-out infinite alternate-reverse;
+  }
+  .orbit,
+  .paired {
+    transform-origin: center;
+  }
+  .orbit {
+    transform-box: view-box;
+  }
+  .orbit {
+    animation: spin 4s ease-in-out infinite alternate;
+  }
+  .paired {
+    animation: settle 420ms ease-out;
+  }
+}
+@keyframes drift {
+  from {
+    transform: translate(-5px, -7px);
+  }
+  to {
+    transform: translate(5px, 7px);
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(12deg);
+  }
+}
+@keyframes settle {
+  from {
+    transform: scale(0.75) rotate(-8deg);
+  }
+  75% {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1);
+  }
+}

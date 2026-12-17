@@ -163,6 +163,38 @@ describe("Stage L1: Responsive LanePicker UI (P10L.06 & Rule L10)", () => {
     expect(html).toContain("Tell me when it opens");
   });
 
+  it("offers one action per playable lane and keeps drafts separate from results", () => {
+    const client = createTestQueryClient();
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <ToastProvider>
+          <LanePicker selectedSlug="everyday" draftCount={2} playedLanesToday={["memes"]} onSelectLane={() => {}} />
+        </ToastProvider>
+      </QueryClientProvider>
+    );
+    expect(html.match(/Resume/g)).toHaveLength(1);
+    expect(html.match(/View result/g)).toHaveLength(1);
+    expect(html).toContain("2 of 5 saved");
+    expect(html).not.toContain("Play Now");
+  });
+
+  it("avoids duplicate play prompts and keeps resting lanes legible", () => {
+    const client = createTestQueryClient();
+    client.setQueryData(["lanes-catalogue"], [
+      {...mockLanes[0], players_today:0},
+      {...mockLanes[1], status:"resting"},
+    ]);
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <ToastProvider><LanePicker selectedSlug="everyday" onSelectLane={() => {}} /></ToastProvider>
+      </QueryClientProvider>
+    );
+    expect(html.match(/Answer today/g)).toHaveLength(1);
+    expect(html.match(/Be among the first today/g)).toHaveLength(1);
+    expect(html).toContain("Between Drops");
+    expect(html).toContain("7 AM IST");
+  });
+
   it("enforces Rule L10 (First-Run Promise): fresh state has 0 completed results", () => {
     const state = usePlayStore.getState();
     const hasPlayedBefore = Object.keys(state.completedResults).length > 0;

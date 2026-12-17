@@ -1,5 +1,6 @@
 "use client";
 
+import {TwinMark} from "./TwinMark";
 import React, { useEffect, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { ArrowLeft, X } from "lucide-react";
@@ -196,7 +197,8 @@ export function QuestionScreen({
         </button>
 
         {/* 5 Progress Dots */}
-        <div className="flex items-center">
+        <div className="flex flex-col sm:flex-row items-center">
+          <TwinMark stage="play" progress={currentIndex} className="w-14 sm:w-20"/>
           <ProgressDots
             total={totalQuestions}
             current={currentIndex}

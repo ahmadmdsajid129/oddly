@@ -19,10 +19,10 @@ function cn(...inputs: (string | undefined | null | false)[]) {
 }
 
 export function TopBar({
-  streak = 0,
+  streak, longestStreak,
   rightSlot,
 }: {
-  streak?: number;
+  streak?: number; longestStreak?:number;
   rightSlot?: React.ReactNode;
 }) {
   const router = useRouter();
@@ -39,14 +39,14 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-cream/85 backdrop-blur-md border-b border-ink/10 flex items-center justify-between gap-2 px-4 sm:px-6">
+    <header className="sticky top-0 z-30 h-16 bg-cream border-b border-ink/10 flex items-center justify-between gap-1 px-2 sm:px-6">
       <Link
         href="/"
         className="min-h-[44px] inline-flex items-center gap-2 shrink-0"
         aria-label="Oddly home"
       >
         <BrandMark size={28} />
-        <span className="font-display text-lg font-extrabold tracking-tight text-ink">
+        <span className="hidden min-[360px]:inline font-display text-lg font-extrabold tracking-tight text-ink">
           oddly
         </span>
       </Link>
@@ -62,16 +62,16 @@ export function TopBar({
       <div className="flex items-center gap-2 shrink-0">
         <ReconnectingChip visible={isReconnecting} />
         {countdown && (
-          <div className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender/80 text-ink font-display text-[11px] font-bold tabular-nums">
+          <div aria-label={"Next Drop in "+countdown} className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender/80 text-ink font-display text-[11px] font-bold tabular-nums">
             <Clock className="w-3 h-3 text-violet shrink-0" />
             <span>{countdown}</span>
           </div>
         )}
-        <StreakFlame
+        {streak!=null&&<StreakFlame
           streak={streak}
-          longestStreak={streak}
+          longestStreak={longestStreak??streak}
           onFlameClick={() => router.push("/history")}
-        />
+        />}
         {rightSlot}
         <button
           type="button"
@@ -79,7 +79,7 @@ export function TopBar({
             auth.isAuthenticated ? router.push("/me") : auth.openLoginModal()
           }
           aria-label={auth.isAuthenticated ? "Settings and profile" : "Sign in"}
-          className="min-w-[44px] min-h-[44px] px-3 rounded-pill bg-paper border border-ink/15 shadow-[0_8px_18px_-12px_rgba(20,18,58,0.2)] inline-flex items-center justify-center gap-1.5 font-display text-xs font-bold text-ink cursor-pointer"
+          className="min-w-[44px] min-h-[44px] px-3 rounded-pill bg-paper border-[2.5px] border-ink shadow-sticker sticker-press inline-flex items-center justify-center gap-1.5 font-display text-xs font-bold text-ink cursor-pointer"
         >
           <User className="w-4 h-4 shrink-0" />
           <span className="hidden sm:inline max-w-[96px] truncate">

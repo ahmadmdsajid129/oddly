@@ -1,55 +1,38 @@
-/**
- * @file yesterday-twin.ts
- * @package @oddly/web
- *
- * U0.19: Validates yesterday's twin result before rendering the Home teaser card
- * so guests or unsealed/empty rows never display "0% Odd (Common) / Somewhere nearby".
- */
+import { offsetDate, todayDropDate } from "@oddly/shared";
 
-export interface YesterdayTwinItem {
-  dropId?: string | null;
-  sharerPercentile?: number | null;
-  twinCity?: string | null;
-  sharerTier?: string | null;
+export function previousDrop(now: Date) {
+  return offsetDate(todayDropDate(now), -1);
 }
 
-export interface ValidYesterdayTwin {
-  percentile: number;
-  twinCity: string;
-  tier: string;
-}
+type Match = {
+  is_mutual?: boolean;
+  is_provisional?: boolean;
+  matched_picks?: number;
+  total_picks?: number;
+  twin_region?: string | null;
+  pick_matches?: { matched: boolean }[];
+};
 
-export function extractValidYesterdayTwin(res: {
-  ok?: boolean;
-  items?: YesterdayTwinItem[];
-} | null | undefined): ValidYesterdayTwin | null {
-  if (!res?.ok || !Array.isArray(res.items) || res.items.length === 0) {
-    return null;
-  }
-
-  const item = res.items[0];
-  if (!item?.dropId) return null;
-
+export function extractValidYesterdayTwin(date: string, expected: string, match?: Match | null) {
+  if (date !== expected || match?.is_mutual !== true || match.is_provisional !== false) return null;
+  const count = match.matched_picks;
   if (
-    typeof item.sharerPercentile !== "number" ||
-    !Number.isFinite(item.sharerPercentile) ||
-    item.sharerPercentile <= 0
-  ) {
+    match.total_picks !== 5 ||
+    count == null ||
+    !Number.isInteger(count) ||
+    count < 0 ||
+    count > 5 ||
+    match.pick_matches?.length !== 5 ||
+    match.pick_matches.filter((p) => p.matched).length !== count
+  )
     return null;
-  }
-
-  const city = typeof item.twinCity === "string" ? item.twinCity.trim() : "";
-  if (!city || city.toLowerCase() === "somewhere nearby") {
-    return null;
-  }
-
-  const tier = typeof item.sharerTier === "string" ? item.sharerTier.trim() : "";
-  if (!tier) return null;
-
-  return {
-    percentile: Math.round(item.sharerPercentile),
-    twinCity: city,
-    tier,
-  };
+  const code = match.twin_region
+    ?.replace(/^Region /i, "")
+    .trim()
+    .toUpperCase();
+  const region =
+    code && /^[A-Z]{2}$/.test(code) && typeof Intl.DisplayNames === "function"
+      ? new Intl.DisplayNames(["en"], { type: "region", fallback: "none" }).of(code)
+      : undefined;
+  return { count, region };
 }
-
