@@ -1,4 +1,5 @@
 "use client";
+import { ArrowRight, Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -122,7 +123,7 @@ export function HomeNxCards() {
             <DeskSketch kind="passport" />
             {expanded ? "Close" : "Open"} Passport &amp; Wrapped
             <span aria-hidden="true" className="ml-auto text-xl">
-              {expanded ? "?" : "+"}
+              {expanded ? <Minus size={18} /> : <Plus size={18} />}
             </span>
           </button>
         )}
@@ -131,7 +132,7 @@ export function HomeNxCards() {
             <DeskSketch kind="history" />
             View history
             <span aria-hidden="true" className="ml-auto text-xl">
-              ?
+              <ArrowRight size={18} />
             </span>
           </Link>
         )}
