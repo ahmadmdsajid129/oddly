@@ -1,0 +1,148 @@
+.desk {
+  position: fixed;
+  inset: 76px 24px 110px;
+  pointer-events: none;
+  z-index: 2;
+}
+@media (min-width: 768px) {
+  .desk {
+    inset: 48px 24px 52px 112px;
+  }
+}
+@media (min-width: 1280px) {
+  .desk {
+    left: 272px;
+  }
+}
+
+.stub,
+.piece {
+  position: absolute;
+  translate: -50% -50%;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 44px;
+}
+.stub {
+  width: clamp(52px, 6vw, 94px);
+  aspect-ratio: 0.74;
+  opacity: 0.32;
+}
+.desk:has([data-moving]),
+.desk:focus-within {
+  z-index: 6;
+}
+.stub:is(:hover, :focus-visible, [data-moving]) {
+  opacity: 0.95;
+}
+.stub svg {
+  rotate: -11deg;
+}
+.stub:last-of-type svg {
+  rotate: 12deg;
+}
+.piece {
+  width: 26.6667%;
+  aspect-ratio: 80/108;
+}
+.piece[data-moving],
+.stub[data-moving] {
+  cursor: grabbing;
+  will-change: transform;
+}
+.piece:disabled {
+  pointer-events: none;
+}
+.board {
+  position: relative;
+  width: min(100%, 42svh, 360px);
+  min-width: min(100%, 224px);
+  aspect-ratio: 1;
+  margin: auto;
+}
+.board[data-hot] .piece svg {
+  outline: 3px dashed var(--color-mint);
+}
+.modal {
+  margin: auto;
+  width: min(94vw, 450px);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+  color: var(--color-ink);
+}
+.modal::backdrop {
+  background: var(--color-ink);
+  opacity: 0.46;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stub svg {
+    animation: peek 18s ease-in-out infinite;
+  }
+  .stub:last-of-type svg {
+    animation-delay: -9s;
+  }
+  .stub[data-moving] svg {
+    animation: none;
+  }
+  @keyframes peek {
+    0%,
+    5%,
+    100% {
+      transform: none;
+    }
+    2% {
+      transform: translateY(-6px) rotate(6deg);
+    }
+  }
+  .win {
+    animation: join var(--dur-flip) ease-out both;
+  }
+  .win svg g:first-child {
+    animation: slide var(--dur-flip) both;
+  }
+  .win svg g:nth-child(2) {
+    animation: slide var(--dur-flip) both;
+    --from: 56px;
+  }
+  @keyframes slide {
+    from {
+      transform: translateX(var(--from, -56px));
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  .win i {
+    animation: punch var(--dur-sheet) ease-out both;
+  }
+  .win strong {
+    animation: stamp var(--dur-sheet) var(--dur-flip) both;
+  }
+  @keyframes join {
+    from {
+      transform: translateY(18px) rotate(-6deg);
+      opacity: 0;
+    }
+    70% {
+      transform: rotate(2deg);
+    }
+  }
+  @keyframes punch {
+    from {
+      transform: scale(0);
+    }
+    70% {
+      transform: scale(1.35);
+    }
+  }
+  @keyframes stamp {
+    from {
+      opacity: 0;
+      transform: rotate(-15deg) scale(1.45);
+    }
+  }
+}

@@ -2,6 +2,12 @@
 
 Project: Oddly v1 | Last updated: 2026-12-17 | Owner: Founder + AI agent
 
+## 2026-12-17 - Hidden Twin tickets
+
+The home screen's two tickets move independently. Drag them together or tap a ticket or small spark to open a short puzzle. Positions stay local. Guests practice without credit. Signed-in players get a seeded arrangement per account per 7 AM IST cycle. PuzzleBoard has five valid symbols, seven daily alignment variations, pointer capture, keyboard and an assisted tap path. First valid solve wins. No speed rewards.
+
+POST /v1/tickets handles open, move, seek and half. GET /v1/tickets/today returns aggregate signed-in opens and solves. Migration 027 is included in the existing Render startup migration runner. The server derives the puzzle with TICKET_SECRET or existing server secret, verifies geometry and stores one row per account/day. Totals close with the day. Rarity uses (same + 5)/(solves + 25), minimum 100 solves, with an Early Explorer fallback. Streaks, stamps, ticket book and Monday-Sunday illustration are derived from account history. An anonymous opt-in pair requires the same symbol and eligible players. Never enables messaging. Final Daily Twin coincidence uses mutual nonprovisional matches. Two-way signals require active Orbits. Recheck blocks on reads. Signed-in integration coverage lives in services/api/src/tickets.integration.test.ts and is gated to the local oddly_pairing_qa database. Run 027 before integration tests.
+
 ## 2026-12-17 - Illustrated home controls
 
 DeskSketch shares hand-drawn artwork across lane tickets, preferences, history, Passport, streak and account controls. Existing lane states and access rules remain intact.

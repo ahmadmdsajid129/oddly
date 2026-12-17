@@ -57,8 +57,8 @@ export function TicketPaper({ hasNav }: { hasNav: boolean }) {
         </defs>
         <rect width="100%" height="100%" fill="url(#ticket-paper)" />
       </svg>
-      <Stub />
-      <Stub right />
+      <div data-ticket-decoration=""><Stub />
+      <Stub right /></div>
     </div>
   );
 }

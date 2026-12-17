@@ -1,4 +1,5 @@
 "use client";
+import {TicketDesk} from "@/components/tickets/TicketDesk";
 import {Discovery} from "@/components/play/Discovery";
 
 import React, { useState, useEffect, Suspense } from "react";
@@ -777,7 +778,7 @@ function HomePageInner() {
       >
         <section className="grid grid-cols-[54%_46%] sm:grid-cols-[62%_38%] items-center mb-6 md:mb-10">
           <div>
-            <p className="font-display text-[10px] sm:text-xs font-extrabold uppercase tracking-widest mb-2">Daily Drop &middot; 7 AM IST</p>
+            <div className="flex items-center -my-2"><p className="font-display text-[10px] sm:text-xs font-extrabold uppercase tracking-widest">Daily Drop &middot; 7 AM IST</p><TicketDesk/></div>
             <h1 className={headline ? "font-display text-2xl sm:text-4xl lg:text-5xl tracking-tight font-extrabold leading-tight" : "font-display text-[clamp(28px,10vw,56px)] sm:text-[clamp(38px,6vw,64px)] tracking-tight font-extrabold leading-none"}>
               {headline ?? <WaitHeadline/>}
             </h1>
@@ -785,6 +786,7 @@ function HomePageInner() {
           <div className="sm:row-span-2 grid"><SharedPick/></div>
           <p className="col-span-2 sm:col-span-1 mt-2 text-sm sm:text-lg">{intro}</p>
         </section>
+        <div className="relative z-[3] pointer-events-none [&_button]:pointer-events-auto [&_a]:pointer-events-auto [&_summary]:pointer-events-auto [&_label]:pointer-events-auto [&_input]:pointer-events-auto">
         <LanePicker
           selectedSlug={currentLane.slug}
           draftCount={draftCount}
@@ -805,6 +807,7 @@ function HomePageInner() {
           </details>
         </div>
         <HomeNxCards/>
+        </div>
         <FirstRunConsentBanner />
       </Page>
 

@@ -214,3 +214,5 @@ h4,
     transform: none !important;
   }
 }
+
+body:has([data-ticket-desk]) [data-ticket-decoration] { display: none; }
