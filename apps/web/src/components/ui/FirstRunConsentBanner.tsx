@@ -30,7 +30,7 @@ export function FirstRunConsentBanner() {
   return (
     <aside
       aria-label="Privacy notice"
-      className="fixed bottom-24 md:bottom-6 left-4 right-4 max-w-lg mx-auto z-30 p-3.5 bg-paper/95 backdrop-blur-md border-[1.5px] border-ink/12 rounded-[20px] shadow-[0_20px_40px_-22px_rgba(20,18,58,0.28)] flex items-center justify-between gap-3 animate-in slide-in-from-bottom-2 duration-200"
+      className="mt-6 p-3 bg-paper border-[2.5px] border-ink rounded-l flex items-center justify-between gap-3"
     >
       <div className="flex items-center gap-2.5 min-w-0">
         <ShieldCheck className="w-5 h-5 text-violet shrink-0 stroke-[2.5]" />
@@ -50,7 +50,7 @@ export function FirstRunConsentBanner() {
       <button
         type="button"
         onClick={handleDismiss}
-        className="p-1 rounded-pill hover:bg-lavender text-ink cursor-pointer shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center"
+        className="p-1 rounded-pill bg-cream border-[2.5px] border-ink shadow-sticker sticker-press hover:bg-lavender text-ink cursor-pointer shrink-0 min-w-[44px] min-h-[44px] flex items-center justify-center"
         aria-label="Dismiss privacy notice"
       >
         <X className="w-4 h-4 stroke-[2.5]" />

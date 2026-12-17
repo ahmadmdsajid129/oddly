@@ -186,12 +186,13 @@ describe("Stage L1: Responsive LanePicker UI (P10L.06 & Rule L10)", () => {
     ]);
     const html = renderToString(
       <QueryClientProvider client={client}>
-        <ToastProvider><LanePicker selectedSlug="everyday" onSelectLane={() => {}} /></ToastProvider>
+        <ToastProvider><LanePicker selectedSlug="memes" onSelectLane={() => {}} /></ToastProvider>
       </QueryClientProvider>
     );
     expect(html.match(/Answer today/g)).toHaveLength(1);
     expect(html.match(/Be among the first today/g)).toHaveLength(1);
     expect(html).toContain("Between Drops");
+    expect(html.indexOf("Answer today")).toBeLessThan(html.indexOf("Between Drops"));
     expect(html).toContain("7 AM IST");
   });
 

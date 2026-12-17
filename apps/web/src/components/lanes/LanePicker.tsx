@@ -126,17 +126,17 @@ export function LanePicker({
     );
   }
 
-  // Sort lanes: open/preview first, then planned; prioritize selected or last played
-  const sortedLanes = [...data].sort((a, b) => {
-    if (a.slug === selectedSlug) return -1;
-    if (b.slug === selectedSlug) return 1;
-    if ((a.status === "open" || a.status === "preview") && b.status === "planned") return -1;
-    if (a.status === "planned" && (b.status === "open" || b.status === "preview")) return 1;
-    return a.sort_order - b.sort_order;
-  });
+  // A previously selected lane can be resting at the next Drop.
+  const rank = (lane: LaneSummary) => {
+    if (lane.status === "planned") return 4;
+    if (playedLanesToday.includes(lane.slug)) return 2;
+    if (lane.status === "resting") return 3;
+    return lane.slug === selectedSlug ? 0 : 1;
+  };
+  const sortedLanes = [...data].sort((a,b) => rank(a)-rank(b) || a.sort_order-b.sort_order);
 
   return (
-    <section aria-label="Subject Lanes" className={cn("w-full space-y-6", className)}>
+    <section aria-label="Subject Lanes" className={cn("w-full space-y-4 sm:space-y-6", className)}>
       {/* Header bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
@@ -236,10 +236,10 @@ export function LanePicker({
               key={lane.id}
               data-testid={`lane-card-${lane.slug}`}
               className={cn(
-                "w-full text-left bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-5 flex flex-col justify-between gap-3 relative transition-transform min-h-[200px]",
+                "w-full text-left bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-4 sm:p-5 flex flex-col justify-between gap-3 relative transition-transform min-h-[200px]",
                 "border-l-[5px]",
                 borderAccent,
-                isSelected && "ring-2 ring-violet ring-offset-2 ring-offset-cream",
+                lane === sortedLanes[0] && !isResting && "ring-2 ring-violet ring-offset-2 ring-offset-cream",
                 isResting ? "bg-lavender" : "motion-safe:hover:-translate-y-0.5"
               )}
             >

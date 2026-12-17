@@ -777,11 +777,11 @@ function HomePageInner() {
         <section className="flex gap-2 items-center justify-between mb-6 md:mb-10">
           <div>
             <p className="font-display text-xs font-extrabold uppercase tracking-widest mb-3">Daily Drop &middot; 7 AM IST</p>
-            <h1 className="font-display text-3xl sm:text-5xl lg:text-6xl tracking-tight font-extrabold leading-tight">
+            <h1 className="font-display text-2xl sm:text-5xl lg:text-6xl tracking-tight font-extrabold leading-tight">
             {headline ?? <>Someone out there<br/>thinks like you.</>}</h1>
             <p className="mt-3 text-sm sm:text-lg">{intro}</p>
           </div>
-          <TwinMark stage={paired?"paired":draftCount?"play":"drift"} progress={draftCount} className="w-1/4 sm:w-1/3 max-w-xs shrink-0"/>
+          <TwinMark stage={paired?"paired":draftCount?"play":"drift"} progress={draftCount} className="w-1/5 sm:w-1/3 max-w-xs shrink-0"/>
         </section>
         <LanePicker
           selectedSlug={currentLane.slug}
@@ -803,6 +803,7 @@ function HomePageInner() {
           </details>
         </div>
         <HomeNxCards/>
+        <FirstRunConsentBanner />
       </Page>
 
       {/* Footer */}
@@ -856,8 +857,7 @@ function HomePageInner() {
         onUnder18={handleUnder18}
       />
 
-      {/* First Run DPDP Privacy Consent Banner */}
-      <FirstRunConsentBanner />
+
     </main>
   );
 }
