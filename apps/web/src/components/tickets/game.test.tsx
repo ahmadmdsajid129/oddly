@@ -61,6 +61,12 @@ describe("Hidden Twin", () => {
     expect(clamp(-400, 40)).toBe(40);
     expect(clamp(450, 54)).toBe(246);
   });
+  it("keeps QA results private and uses the run clock", () => {
+    const output = render(<Book state={state} busy={false} send={() => {}} privateRun />);
+    expect(output).not.toContain("Share ticket");
+    expect(output).toContain("Private QA players");
+    expect(output).toContain("ends on private day advance.");
+  });
   it("shows the streak, counts and opt-in before a mutual match", () => {
     const output = html({ ...state, pages: [page, { ...page, day: page.day - 1 }] });
     for (const name of [

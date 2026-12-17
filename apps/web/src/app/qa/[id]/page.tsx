@@ -1,12 +1,15 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
-import type { AnswerPayload } from "@oddly/shared";
+import { PuzzleBoard } from "@/components/tickets/PuzzleBoard";
+import { Book } from "@/components/tickets/Book";
+import type { TicketState, AnswerPayload } from "@oddly/shared";
 import { QuestionScreen, type QuestionData } from "@/components/play/QuestionScreen";
 import { ReviewScreen } from "@/components/play/ReviewScreen";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { CHAT_STICKERS } from "@/components/orbit/ExpressionTray";
 import { Button } from "@/components/ui/Button";
 type Board = {
+  tickets?: TicketState;
   me: string;
   day: number;
   lane: string;
@@ -113,6 +116,12 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
       clearInterval(timer);
     };
   }, [call, account]);
+  const tickets = b?.tickets;
+  const sendTicket = (payload: Record<string, unknown>) =>
+    void call("ticket", {
+      ticket: payload.action === "open" ? payload : { ...payload, day: tickets?.puzzle.day },
+    });
+  const page = tickets?.pages[0];
   const heading = (
     <header className="flex items-center justify-between gap-2 flex-wrap">
       <a href="/" className="font-display font-extrabold min-h-[44px] inline-flex items-center">
@@ -208,6 +217,34 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
         Private practice · {b.lane} · Test results stay out of public stats and disappear when this
         run ends.
       </p>
+      <section className={paper + " text-center max-w-lg mx-auto"}>
+        <h2 className={title}>Hidden Twin &middot; Private day {b.day}</h2>
+        {!tickets ? (
+          <Button disabled={busy} onClick={() => sendTicket({ action: "open" })}>
+            Open private tickets
+          </Button>
+        ) : (
+          <>
+            {page?.route === null && (
+              <PuzzleBoard
+                key={b.day}
+                board={tickets.puzzle}
+                busy={busy}
+                storage={"ot:qa:" + params.id + ":" + b.me + ":" + b.day}
+                onPlay={(points) => sendTicket({ action: "move", points })}
+              />
+            )}
+            {tickets.cooldown && <p>Pause briefly before another move.</p>}
+            <Book state={tickets} busy={busy} send={sendTicket} privateRun />
+            {page?.route != null && (
+              <p className="text-sm">
+                Private rooms hold up to 20 testers, so every solve gets Early Explorer. Public
+                rarity starts at 100 solves.
+              </p>
+            )}
+          </>
+        )}
+      </section>
       <div className="grid md:grid-cols-2 gap-5 items-start">
         <section className={paper}>
           <h1 className="font-display font-extrabold text-3xl">

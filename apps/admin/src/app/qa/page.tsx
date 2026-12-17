@@ -9,6 +9,7 @@ type Run = {
   expires: number;
   day: number;
   locked: boolean;
+  ticketSolves?: number;
   members: { label: string; joined: boolean; submitted: boolean }[];
   pairs: {
     a: number;
@@ -35,7 +36,10 @@ async function request(path: string, payload?: unknown) {
       : {}),
   });
   const data = await response.json();
-  if (!response.ok) throw Error(data.message ?? "Mission Control could not reach the QA service.");
+  if (!response.ok)
+    throw Object.assign(Error(data.message ?? "Mission Control could not reach the QA service."), {
+      status: response.status,
+    });
   return data;
 }
 export default function Playground() {
@@ -75,7 +79,10 @@ export default function Playground() {
         .then((r) => {
           if (!stopped) setRun(r);
         })
-        .catch(() => localStorage.removeItem(saved));
+        .catch((e) => {
+          if (!stopped && e.status === 404 && localStorage.getItem(saved) === id)
+            localStorage.removeItem(saved);
+        });
     return () => {
       stopped = true;
     };
@@ -152,11 +159,20 @@ export default function Playground() {
         <p className="text-xs text-tx2">OPERATE / PRIVATE QA</p>
         <h1 className="font-display text-2xl font-bold">Test Playground</h1>
         <p className="text-sm text-tx2">
-          Private answers, matches and chat expire after 24 hours. Public Drops and notifications
-          stay untouched.
+          Private answers, Hidden Twin tickets, matches and chat expire after 24 hours. Public Drops
+          and notifications stay untouched.
         </p>
       </header>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          {error.includes("sign-in") && (
+            <a className="inline-flex min-h-[44px] items-center underline" href="/">
+              Sign in to Mission Control
+            </a>
+          )}
+        </p>
+      )}
       {!run ? (
         <div className="grid lg:grid-cols-2 gap-5">
           <Card>
@@ -257,6 +273,10 @@ export default function Playground() {
               <h2>
                 Check-in · {run.members.filter((m) => m.submitted).length}/{run.members.length}
               </h2>
+              <p>
+                Hidden Twin &middot; {run.ticketSolves ?? 0} solved. Two ticket solves let you
+                advance an empty Drop.
+              </p>
               {run.members.map((m) => (
                 <div key={m.label} className="flex justify-between py-3 border-b border-line">
                   <span>{m.label}</span>
@@ -293,7 +313,14 @@ export default function Playground() {
                     ))}
                   </select>
                 </label>
-                <Button disabled={busy || !run.locked} onClick={() => send("advance")}>
+                <Button
+                  disabled={
+                    busy ||
+                    (!run.locked &&
+                      ((run.ticketSolves ?? 0) < 2 || run.members.some((m) => m.submitted)))
+                  }
+                  onClick={() => send("advance")}
+                >
                   Start next Drop
                 </Button>
                 <p className="text-xs text-tx2">

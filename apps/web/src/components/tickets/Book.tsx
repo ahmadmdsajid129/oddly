@@ -93,10 +93,12 @@ function stamp(p: TicketPage) {
   return tier ? tier.tier + " · " + tier.percent.toFixed(1) + "%" : "Early explorer";
 }
 export function Book({
+  privateRun = false,
   state,
   busy,
   send,
 }: {
+  privateRun?: boolean;
   state: TicketState;
   busy: boolean;
   send: (data: Record<string, unknown>) => void;
@@ -182,13 +184,16 @@ export function Book({
               {p.found} discovered · {p.solved} solved
             </p>
             <p>
-              Signed-in players today · {p.moves} credited {p.moves === 1 ? "move" : "moves"}
+              {privateRun ? "Private QA players" : "Signed-in players today"} · {p.moves} credited{" "}
+              {p.moves === 1 ? "move" : "moves"}
             </p>
           </div>
           <div className="flex justify-center gap-3">
-            <button className={button} onClick={share}>
-              Share ticket
-            </button>
+            {!privateRun && (
+              <button className={button} onClick={share}>
+                Share ticket
+              </button>
+            )}
             <button className={button} disabled={busy} onClick={() => send({ action: "open" })}>
               Refresh
             </button>
@@ -203,8 +208,8 @@ export function Book({
           ) : state.canPair ? (
             <div className="space-y-2">
               <p>
-                Find one anonymous player who chose your symbol. No chat or profile sharing. Pairing
-                ends at 7 AM IST.
+                Find one anonymous player who chose your symbol. No chat or profile sharing. Pairing{" "}
+                {privateRun ? "ends on private day advance." : "ends at 7 AM IST."}
               </p>
               <button
                 className={button}
@@ -215,7 +220,7 @@ export function Book({
               </button>
             </div>
           ) : (
-            <p>Hidden Twins require an eligible age-confirmed player on your account.</p>
+            <p>Hidden Twin pairing is unavailable for this ticket.</p>
           )}
           {state.coop.map((o, i) => (
             <section key={o.id} className="p-3 rounded-m bg-lavender space-y-2">

@@ -2,6 +2,11 @@
 
 Project: Oddly v1 | Last updated: 2026-12-17 | Owner: Founder + AI agent
 
+## 2026-12-17 - Private Hidden Twin QA
+
+Mission Control /qa now tracks ticket solves. Invited testers open private tickets at /qa/[id]. The room reuses the public puzzle, ticket action schema, scoring geometry, streak, rarity and book UI. QA actions use the private Redis room, expire with it and never count toward public statistics. The 20-account cap keeps real QA awards at Early Explorer. Advance after locking a Drop or after two ticket solves with no Drop submissions. Matching needs both testers to select the same symbol and opt in. Cooperative halves require mutual private Keep. Sign-in failures preserve saved run links.
+Local signed-account tests covered matching, blocks, reciprocal Keep, both halves, day advance, skipped days, the coincidence stamp and no public reward writes. PostgreSQL fixtures verified rarity at 99, 100 and 310 completions. Two distinct invited Google accounts remain required for the production browser check. Only one distinct address was supplied.
+
 ## 2026-12-17 - Hidden Twin tickets
 
 Deployment check: Vercel and the production ticket totals endpoint were live. Completed guest drag play at 1366 and 390 px and assisted play at 320 px. Verified signed-in rewards, opt-in matches, final Daily Twin coincidence, blocks and co-op locally on PostgreSQL. No two-account production sign-in test. Practice replays reset solved positions and preserve unfinished moves.
