@@ -864,52 +864,9 @@ export class PipelineWorker {
   static async executeRecap(
     redis: Redis
   ): Promise<{ dropsProcessed: number; notificationsEnqueued: number }> {
-    const today = new Date();
-    // Query recently closed drops across all lanes
-    const closedDrops = await prisma.drop.findMany({
-      where: { status: "closed",drop_date:new Date(offsetDate(getTwinDay(today),-1)),pairing_locked_at:{not:null} },
-    });
-
-    let notificationsEnqueued = 0;
-    const isQuiet = isQuietHours(today);
-
-    for (const drop of closedDrops) {
-      const submissions = await prisma.submission.findMany({
-        where: { drop_id: drop.id },
-        select: { player_id: true },
-      });
-
-      for (const sub of submissions) {
-        if (isQuiet) continue;
-
-        // Dedup / max 1 recap push per day (P10V.12)
-        const key = `push:recap:sent:${sub.player_id}:${getTwinDay(today)}`;
-        const alreadySent = await redis.get(key);
-        if (alreadySent) continue;
-
-        try {
-          const pushQueue = new Queue("push-notifications", { connection: redis });
-          await pushQueue.add("send-push", {
-            playerId: sub.player_id,
-            channel: "recap",
-            title: "Yesterday's Recap Ready 📊",
-            body: "Your drop has sealed! Tap to reveal yesterday's locked twin and shared choices.",
-            url: "/recap",
-            tag: "oddly-recap",
-          });
-
-          await redis.set(key, "1", "EX", 86400); // 24h dedup window
-          notificationsEnqueued++;
-        } catch (err) {
-          console.error(`[Recap] Failed to enqueue push for player ${sub.player_id}:`, err);
-        }
-      }
-    }
-
-    return {
-      dropsProcessed: closedDrops.length,
-      notificationsEnqueued,
-    };
+    // The deferred Drop trigger queues only committed results. Never send a second generic Twin claim.
+    const dropsProcessed=await prisma.drop.count({where:{drop_date:new Date(offsetDate(getTwinDay(new Date()),-1)),pairing_locked_at:{not:null}}});
+    return {dropsProcessed,notificationsEnqueued:0};
   }
 
   /**

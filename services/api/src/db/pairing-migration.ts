@@ -16,6 +16,7 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if (parts.shift() !== "BEGIN" || parts.pop() !== "COMMIT") throw Error("Unexpected SQL wrapper");
     (file.startsWith("028") ? clocks : file.startsWith("027") ? tickets : file.startsWith("026") ? chat : statements).push(...parts);
   }
+  const playground = (await readFile(resolve(__dirname, "../../../../packages/shared/prisma/migrations/029_playground.sql"), "utf8")).split(/^-- next\s*$/m);
   return db.$transaction(async tx => {
     const [target] = await tx.$queryRaw<{name:string}[]>`SELECT current_database() AS name`;
     if (target?.name !== expectedDatabase) throw Error("Unexpected database");
@@ -36,6 +37,8 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if (ticketClaim) for (const statement of tickets) await tx.$executeRawUnsafe(statement);
     const clockClaim = await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('028') ON CONFLICT DO NOTHING");
     if(clockClaim) for (const statement of clocks) await tx.$executeRawUnsafe(statement);
+    const newsClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('029') ON CONFLICT DO NOTHING");
+    if(newsClaim) for(const sql of playground) await tx.$executeRawUnsafe(sql);
     await tx.$queryRawUnsafe("SELECT h.elapsed,h.edition,t.sketch_counts,h.route,t.counts,c.answered FROM hidden_tickets h,ticket_totals t,ticket_halves c LIMIT 0");
     await tx.$queryRawUnsafe(`SELECT d.pairing_locked_at, s.rhythm, a.drop_id, p.choice
       FROM drops d, submissions s, anti_twin_results a, discovery_plays p LIMIT 0`);

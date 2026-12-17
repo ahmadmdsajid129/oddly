@@ -1,3 +1,4 @@
+import { flushInbox } from "./routes/inbox.js";
 import { ticketProof } from "./ticket-fixture.js";
 import fastify from "fastify";
 import cookie from "@fastify/cookie";
@@ -168,12 +169,33 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         await go(id, { ...half, answer: c.received });
       }
       expect((await go(a, open)).pages[0]!.together).toBe(true);
+      const news = () =>
+        db.$queryRaw<{ kind: string }[]>`SELECT kind FROM ot_visible WHERE recipient=${a}`;
+      expect((await news()).map((n) => n.kind).sort()).toEqual(["half", "hidden", "orbit"]);
+      await db.$executeRaw`INSERT INTO ot_devices(recipient,endpoint,keys) VALUES(${a},${"https://fcm.googleapis.com/" + a},'{}')`;
+      const noon = new Date("2026-12-17T06:30:00Z");
+      let sends = 0;
+      await flushInbox(async () => {
+        sends++;
+        throw Error();
+      }, noon);
+      await db.$executeRaw`UPDATE ot_news SET due=CASE WHEN attempts>0 THEN now() END WHERE recipient=${a}`;
+      await Promise.all([
+        flushInbox(async () => {
+          sends++;
+        }, noon),
+        flushInbox(async () => {
+          sends++;
+        }, noon),
+      ]);
+      expect(sends).toBe(2);
       await db.block.create({ data: { blocker_id: b, blocked_id: a } });
       for (const id of ids) {
         const r = await go(id, open);
         expect(r.coop).toHaveLength(0);
         expect(r.pages[0]!.paired).toBe(false);
       }
+      expect(await news()).toEqual([]);
       await go(a, half, 403);
     } finally {
       await db.match.deleteMany({ where: { drop_id: drop } });

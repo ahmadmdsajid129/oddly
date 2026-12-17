@@ -137,33 +137,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         lockAcquired = true;
       }
 
-      // Check if Mode B asynchronous persistence is active (PERSIST_MODE=async or L3 degradation)
-      const degradationLevel = await DegradationManager.getLevel();
-      const isModeB = process.env.PERSIST_MODE === "async" || degradationLevel >= 3;
-      const acknowledgedKey = `drop:${drop_id}:acknowledged_requests`;
-
-      // Check if request_id was already acknowledged in Mode B
-      let isAlreadyAcked = false;
-      try {
-        isAlreadyAcked = (await redis.sismember(acknowledgedKey, request_id)) === 1;
-      } catch {
-        // Redis fallback
-      }
-
-      if (isAlreadyAcked) {
-        return {
-          ok: true,
-          status: "duplicate",
-          submission_id: request_id,
-          oddness: {
-            raw_score: 0.5,
-            percentile: 50,
-            tier: "Common",
-          },
-          match: null,
-        };
-      }
-
+      // Only committed rows count as acknowledgements, even under load.
       // Check if request_id already exists in DB
       const existingRequest = await SubmissionsRepository.findByRequestId(request_id);
       if (existingRequest) {
@@ -229,7 +203,6 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       if(requestedIds.size!==5||!drop.questions.every(q=>requestedIds.has(q.id))||drop.questions.length!==5){
         return reply.code(400).send({error:"DROP_QUESTIONS",message:"Choose each of the five questions in this Drop exactly once."});
       }
-      const dropDateStr = drop.drop_date.toISOString().slice(0, 10);
       const isWithinDropWindow = drop.status==="live" && !drop.pairing_locked_at && new Date()>=drop.opens_at && new Date()<=drop.closes_at;
       if (!isWithinDropWindow && process.env.NODE_ENV !== "test") {
         reply.status(400).send({
@@ -241,24 +214,6 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       // 3. Prevent duplicate submission by player for the same drop
-      const playerDropKey = `drop:${drop_id}:player:${player_id}`;
-      let playerAlreadySubmitted = false;
-      try {
-        const val = await redis.get(playerDropKey);
-        playerAlreadySubmitted = val === "1";
-      } catch {
-        // Fallback to database check
-      }
-
-      if (playerAlreadySubmitted) {
-        reply.status(409).send({
-          ok: false,
-          error: "ALREADY_SUBMITTED",
-          message: "You have already participated in this drop today.",
-        });
-        return;
-      }
-
       const existingPlayerSub = await SubmissionsRepository.findByPlayerAndDrop(
         player_id,
         drop_id
@@ -286,45 +241,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         return ms===undefined?[]:[[a.question_id,ms]];
       })) : undefined;
 
-      // Mode B (Asynchronous Ingestion - Level L3 or PERSIST_MODE=async)
-      if (isModeB) {
-        const payload = {
-          drop_id,
-          drop_date: dropDateStr,
-          player_id,
-          request_id,
-          answers: storedAnswers,
-          timing_ms,rhythm,
-          is_bot_flagged: isBotFlagged,
-          submitted_at: new Date().toISOString(),
-        };
-
-        try {
-          await redis.set(`submission:payload:${request_id}`, JSON.stringify(payload), "EX", 86400 * 7);
-          await redis.set(playerDropKey, "1", "EX", 86400);
-          await redis.sadd(acknowledgedKey, request_id);
-          await redis.lpush("oddly:queue:submit-persist", JSON.stringify(payload));
-
-          for (const a of storedAnswers) {
-            const valStr = Array.isArray(a.value) ? a.value.join(",") : String(a.value);
-            await redis.hincrby(`drop:${drop_id}:counts`, `${a.question_id}:${valStr}`, 1);
-          }
-        } catch {
-          // If Redis queuing fails, continue to Mode A synchronous write below
-        }
-
-        reply.status(202).send({
-          ok: true,
-          status: "accepted",
-          mode: "async",
-          request_id,
-          message: "Saved. Finding your twin...",
-          match: null,
-          oddness: null,
-        });
-        return;
-      }
-
+      // Defer computation only. Render has no standalone persistence consumer.
       const submission = await SubmissionsRepository.createSubmission({
         drop_id,
         player_id,
@@ -429,7 +346,7 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       // Degradation Ladder L3 Check: defer synchronous matching to worker under emergency shedding
       const degradationLevel = await DegradationManager.getLevel();
-      if (degradationLevel >= 3) {
+      if (process.env.PERSIST_MODE === "async" || degradationLevel >= 3) {
         return {
           ok: true,
           status: "accepted",

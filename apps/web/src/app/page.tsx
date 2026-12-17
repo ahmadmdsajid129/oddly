@@ -1,4 +1,5 @@
 "use client";
+import {Inbox} from "@/components/tickets/Inbox";
 import {TicketDesk} from "@/components/tickets/TicketDesk";
 import {Discovery} from "@/components/play/Discovery";
 
@@ -793,7 +794,7 @@ function HomePageInner() {
           playedLanesToday={playedLanesToday}
           onSelectLane={handleSelectLane}
         />
-        <div className="mt-6 grid sm:grid-cols-2 gap-4 sm:gap-6">
+        <div className="mt-6 grid sm:grid-cols-2 gap-4 sm:gap-6"><Inbox/>
           <details className="group">
             <summary className={deskAction+" list-none [&::-webkit-details-marker]:hidden"}><DeskSketch kind="settings"/>Matching preferences{useRhythm?" (rhythm on)":""}<span aria-hidden="true" className="ml-auto text-xl group-open:rotate-45">+</span></summary>
             <label className="flex items-center gap-3 p-3 min-h-[44px] text-sm">
