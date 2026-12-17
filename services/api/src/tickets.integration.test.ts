@@ -1,3 +1,4 @@
+import { ticketProof } from "./ticket-fixture.js";
 import fastify from "fastify";
 import cookie from "@fastify/cookie";
 import { randomUUID } from "node:crypto";
@@ -5,25 +6,16 @@ import { it, expect } from "vitest";
 import { signAccessToken } from "./auth/tokens.js";
 import { prisma as db } from "./db/client.js";
 import { ticketRoutes } from "./routes/tickets.js";
-import {
-  targets,
-  ticketDay,
-  puzzle,
-  nearest,
-  rarity,
-  streak,
-  monday,
-  type TicketState,
-} from "@oddly/shared";
+import { solve, ticketDay, puzzle, rarity, streak, monday, type TicketState } from "@oddly/shared";
 it("gives all five solutions equal reach across the week", () => {
   for (let day = 20000; day < 20007; day++)
     for (let seed = 0; seed < 120; seed++) {
       const p = puzzle(day, Array(8).fill(seed));
-      expect(new Set(targets(p).map((t) => t.y)).size).toBe(5);
-      for (const t of targets(p)) {
-        const a = { x: 150 - t.x / 2, y: 150 - t.y / 2 },
-          b = { x: 150 + t.x / 2, y: 150 + t.y / 2 };
-        expect(nearest(p, a, b)).toMatchObject({ d: 0, mark: t.mark });
+      for (let i = 0; i < 5; i++) {
+        const v = ticketProof(p, i);
+        expect(solve(p, v)).toBe(i);
+        expect(solve(p, v.slice(0, -1))).toBeNull();
+        expect(solve(p, [...v, 0])).toBeNull();
       }
     }
 });
@@ -144,24 +136,16 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect((await go(a, open)).pages[0]!.found).toBe(
         two!.pages[0]!.found > one!.pages[0]!.found ? two!.pages[0]!.found : one!.pages[0]!.found
       );
-      await go(a, { action: "move", day: day - 1, points: one!.puzzle.start }, 409);
-      await go(a, { action: "move", day, points: [] }, 400);
-      expect(
-        (await go(a, { action: "move", day, points: one!.puzzle.start })).pages[0]!.route
-      ).toBeNull();
+      await go(a, { action: "move", day: day - 1, proof: [0] }, 409);
+      await go(a, { action: "move", day, proof: [] }, 400);
+      expect((await go(a, { action: "move", day, proof: [0] })).pages[0]!.route).toBeNull();
       for (const id of ids) {
         const board = (await go(id, open)).puzzle;
-        const t = targets(board).find((t) => t.mark === 2)!;
-        const move = {
-          action: "move",
-          day,
-          points: [
-            { x: 150 - t.x / 2, y: 150 - t.y / 2 },
-            { x: 150 + t.x / 2, y: 150 + t.y / 2 },
-          ],
-        };
+        const move = { action: "move", day, proof: ticketProof(board, 2) };
         const [u, v] = await Promise.all([go(id, move), go(id, move)]);
         expect(u.pages[0]!.route).toBe(2);
+        expect(u.pages[0]!.elapsed).toBeGreaterThan(0);
+        expect(v.pages[0]!.elapsed).toBe(u.pages[0]!.elapsed);
         expect(v.pages[0]!.moves).toBe(id === a ? 2 : 1);
       }
       await Promise.all(ids.map((id) => go(id, { action: "seek", day, enabled: true })));

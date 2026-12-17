@@ -1,17 +1,18 @@
 import { createHmac } from "node:crypto";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { nearest, puzzle, type TicketPage, type TicketState } from "@oddly/shared";
+import { solve, puzzle, type TicketPage, type TicketState } from "@oddly/shared";
 import { prisma } from "../db/client.js";
 import { getAuthAccount } from "../auth/tokens.js";
 
-const point = z
-  .object({ x: z.number().finite().min(40).max(260), y: z.number().finite().min(54).max(246) })
-  .strict();
 export const ticketInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("open") }).strict(),
   z
-    .object({ action: z.literal("move"), day: z.number().int(), points: z.tuple([point, point]) })
+    .object({
+      action: z.literal("move"),
+      day: z.number().int(),
+      proof: z.array(z.number().int().min(0).max(4)).min(1).max(6),
+    })
     .strict(),
   z.object({ action: z.literal("seek"), day: z.number().int(), enabled: z.boolean() }).strict(),
   z
@@ -66,28 +67,35 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
           const board = puzzle(day, seed("solo"));
           if (data.action === "open") {
             const fresh =
-              await tx.$executeRaw`INSERT INTO hidden_tickets(account,day) VALUES (${me},${day}) ON CONFLICT DO NOTHING`;
+              await tx.$executeRaw`INSERT INTO hidden_tickets(account,day,edition,started_at) VALUES (${me},${day},2,clock_timestamp()) ON CONFLICT DO NOTHING`;
             if (fresh)
               await tx.$executeRaw`INSERT INTO ticket_totals(day,found) VALUES(${day},1) ON CONFLICT(day) DO UPDATE SET found=ticket_totals.found+1`;
           }
+          if (data.action === "open")
+            await tx.$executeRaw`UPDATE hidden_tickets SET edition=2, started_at=clock_timestamp(), moves=0 WHERE account=${me} AND day=${day} AND edition=1 AND route IS NULL`;
           // Serialize opt-ins before locking either row, including simultaneous first requests.
           if (data.action === "seek")
             await tx.$executeRaw`SELECT pg_advisory_xact_lock(272727,${day}::int)`;
           const [row] = await tx.$queryRaw<
-            { route: number | null; waiting: boolean; partner: string | null; seeking: boolean }[]
-          >`SELECT route,partner,seeking,last_try>clock_timestamp()-interval '450 milliseconds' AS waiting FROM hidden_tickets WHERE day=${day} AND account=${me} FOR UPDATE`;
+            {
+              route: number | null;
+              waiting: boolean;
+              partner: string | null;
+              edition: number;
+              seeking: boolean;
+            }[]
+          >`SELECT route,partner,edition,seeking,last_try>clock_timestamp()-interval '450 milliseconds' AS waiting FROM hidden_tickets WHERE day=${day} AND account=${me} FOR UPDATE`;
           if (!row) return 409;
           let cooldown = false;
           if (data.action === "move" && row.route === null) {
-            const hit = nearest(board, ...data.points);
-            if (row.waiting && hit.d > 3) cooldown = true;
+            const route = solve(board, data.proof);
+            if (row.waiting && route === null) cooldown = true;
             else {
-              const route = hit.d <= 3 ? hit.mark : null;
               const updated =
-                await tx.$executeRaw`UPDATE hidden_tickets SET moves=moves+1,last_try=clock_timestamp(),route=${route}::smallint WHERE account=${me} AND day=${day} AND route IS NULL AND clock_timestamp()<to_timestamp(${(day + 1) * 86400 + 5400})`;
+                await tx.$executeRaw`UPDATE hidden_tickets SET elapsed=CASE WHEN ${route}::int IS NULL THEN NULL ELSE GREATEST(1,round(extract(epoch FROM clock_timestamp()-started_at))::int) END,moves=moves+1,last_try=clock_timestamp(),route=${route}::smallint WHERE account=${me} AND day=${day} AND edition=2 AND route IS NULL AND clock_timestamp()<to_timestamp(${(day + 1) * 86400 + 5400})`;
               if (!updated) return 409;
               if (route !== null)
-                await tx.$executeRaw`UPDATE ticket_totals SET solved=solved+1,counts[${route + 1}::int]=counts[${route + 1}::int]+1 WHERE day=${day}`;
+                await tx.$executeRaw`UPDATE ticket_totals SET solved=solved+1,sketch_solves=sketch_solves+1,sketch_counts[${route + 1}::int]=sketch_counts[${route + 1}::int]+1 WHERE day=${day}`;
             }
           }
           const eligible = { age_confirmed_at: { not: null }, is_synthetic: false };
@@ -123,7 +131,7 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
                 const [other] = await tx.$queryRaw<
                   { account: string }[]
                 >`SELECT h.account FROM hidden_tickets h JOIN accounts a ON a.id=h.account
- WHERE h.day=${day} AND h.route=${row.route} AND h.seeking AND h.partner IS NULL AND a.deleted_at IS NULL
+ WHERE h.day=${day} AND h.route=${row.route} AND h.edition=${row.edition} AND h.seeking AND h.partner IS NULL AND a.deleted_at IS NULL
  AND NOT(h.account=ANY(${excluded}::text[])) AND EXISTS(SELECT 1 FROM players p WHERE p.account_id=h.account AND p.age_confirmed_at IS NOT NULL AND p.is_synthetic=false)
  ORDER BY h.last_try,h.account LIMIT 1 FOR UPDATE OF h`;
                 if (other)
@@ -133,7 +141,7 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
           }
           const pages = await tx.$queryRaw<
             TicketPage[]
-          >`SELECT h.day,h.moves,h.route,t.found,t.solved,t.counts,
+          >`SELECT h.day,h.moves,h.route,h.edition,h.elapsed,t.found,CASE WHEN h.edition=2 THEN t.sketch_solves ELSE t.solved-t.sketch_solves END AS solved,CASE WHEN h.edition=2 THEN t.sketch_counts ELSE t.counts END AS counts,
  EXISTS(SELECT 1 FROM hidden_tickets peer JOIN accounts a ON a.id=peer.account WHERE peer.day=h.day AND peer.account=h.partner AND peer.partner=h.account AND a.deleted_at IS NULL AND NOT(peer.account=ANY(${excluded}::text[])) AND EXISTS(SELECT 1 FROM players p WHERE p.account_id=peer.account AND p.age_confirmed_at IS NOT NULL AND p.is_synthetic=false)) AS paired,
  false AS coincidence,false AS together FROM hidden_tickets h JOIN ticket_totals t USING(day)
  WHERE h.account=${me} AND (h.day=${day} OR h.route IS NOT NULL) ORDER BY h.day DESC`;
@@ -206,15 +214,16 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
             page.counts = page.counts.map((n, i) =>
               page.route === i && page.solved >= 100 ? n : 0
             );
-          let efficiency: number | null = null;
-          if (today.route !== null && today.solved >= 100) {
+          let timeRank: number | null = null;
+          if (today.elapsed != null && today.solved >= 100) {
             const [rank] = await tx.$queryRaw<
               { score: number | null }[]
-            >`SELECT round(100*avg(CASE WHEN moves>${today.moves} THEN 1 WHEN moves=${today.moves} THEN 0.5 ELSE 0 END))::int AS score FROM hidden_tickets WHERE day=${day} AND route IS NOT NULL HAVING count(*)>=100`;
-            efficiency = rank?.score ?? null;
+            >`SELECT round(100*avg(CASE WHEN elapsed<${today.elapsed} THEN 1 WHEN elapsed=${today.elapsed} THEN 0.5 ELSE 0 END),1)::float8 AS score FROM hidden_tickets WHERE day=${day} AND edition=2 AND elapsed IS NOT NULL HAVING count(*)>=100`;
+            timeRank = rank?.score ?? null;
           }
           return {
-            efficiency,
+            efficiency: null,
+            timeRank,
             puzzle: board,
             pages,
             coop,

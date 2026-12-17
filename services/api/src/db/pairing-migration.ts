@@ -5,7 +5,8 @@ import type { PrismaClient } from "@oddly/shared";
 // Only reviewed, plain SQL migrations. Do not replay the historical
 // migration directory or use this splitter for procedural SQL.
 export async function migratePairing(db: PrismaClient, expectedDatabase: string) {
-  const files = ["024_drop_pairing.sql", "025_opposite_drop.sql", "026_orbit_chat.sql", "027_hidden_tickets.sql"];
+  const files = ["024_drop_pairing.sql", "025_opposite_drop.sql", "026_orbit_chat.sql", "027_hidden_tickets.sql", "028_ticket_clock.sql"];
+  const clocks:string[]=[];
   const tickets: string[] = [];
   const chat: string[] = [];
   const statements: string[] = [];
@@ -13,7 +14,7 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     const sql = await readFile(resolve(__dirname, "../../../../packages/shared/prisma/migrations", file), "utf8");
     const parts = sql.replace(/^--.*$/gm, "").split(";").map(s => s.trim()).filter(Boolean);
     if (parts.shift() !== "BEGIN" || parts.pop() !== "COMMIT") throw Error("Unexpected SQL wrapper");
-    (file.startsWith("027") ? tickets : file.startsWith("026") ? chat : statements).push(...parts);
+    (file.startsWith("028") ? clocks : file.startsWith("027") ? tickets : file.startsWith("026") ? chat : statements).push(...parts);
   }
   return db.$transaction(async tx => {
     const [target] = await tx.$queryRaw<{name:string}[]>`SELECT current_database() AS name`;
@@ -33,7 +34,9 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if (chatClaimed) for (const statement of chat) await tx.$executeRawUnsafe(statement);
     const ticketClaim = await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('027') ON CONFLICT DO NOTHING");
     if (ticketClaim) for (const statement of tickets) await tx.$executeRawUnsafe(statement);
-    await tx.$queryRawUnsafe("SELECT h.route,t.counts,c.answered FROM hidden_tickets h,ticket_totals t,ticket_halves c LIMIT 0");
+    const clockClaim = await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('028') ON CONFLICT DO NOTHING");
+    if(clockClaim) for (const statement of clocks) await tx.$executeRawUnsafe(statement);
+    await tx.$queryRawUnsafe("SELECT h.elapsed,h.edition,t.sketch_counts,h.route,t.counts,c.answered FROM hidden_tickets h,ticket_totals t,ticket_halves c LIMIT 0");
     await tx.$queryRawUnsafe(`SELECT d.pairing_locked_at, s.rhythm, a.drop_id, p.choice
       FROM drops d, submissions s, anti_twin_results a, discovery_plays p LIMIT 0`);
     const [check] = await tx.$queryRaw<{valid:boolean}[]>`SELECT

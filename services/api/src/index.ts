@@ -58,7 +58,7 @@ process.on("SIGINT", () => shutdownApi("SIGINT"));
 const start = async () => {
   if (process.env.RENDER_SERVICE_ID === "srv-dcfokd0473hc73dauo7g") {
     const { migratePairing } = await import("./db/pairing-migration.js");
-    console.log("[Oddly] Pairing and Orbit migrations 024-027", await migratePairing(prisma, "oddly_db"));
+    console.log("[Oddly] Pairing and Orbit migrations 024-028", await migratePairing(prisma, "oddly_db"));
     const { openScheduled, runCycle } = await import("./db/render-cycle.js");
     await openScheduled();
     const tick = async () => {

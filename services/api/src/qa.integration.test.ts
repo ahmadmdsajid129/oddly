@@ -1,9 +1,10 @@
+import { ticketProof } from "./ticket-fixture.js";
 import { expect, it, vi } from "vitest";
 import { randomUUID, createHash } from "node:crypto";
 import { buildServer } from "./server.js";
 import { prisma as db } from "./db/client.js";
 import { signAccessToken } from "./auth/tokens.js";
-import { todayDropDate, targets, streak, rarity, type TicketState } from "@oddly/shared";
+import { todayDropDate, streak, rarity, type TicketState } from "@oddly/shared";
 
 it("runs a private Drop through reciprocal lock, Keep, trial and chat without public writes", async () => {
   const app = await buildServer({ logger: false, underPressure: false });
@@ -113,19 +114,7 @@ it("runs a private Drop through reciprocal lock, Keep, trial and chat without pu
     };
     const solve = async (i: number, day = 1) => {
       const { puzzle: p } = await ticket(i, "open", {}, day);
-      const t = targets(p).find((t) => t.mark === 2)!;
-      return ticket(
-        i,
-        "move",
-        {
-          day: p.day,
-          points: [
-            { x: 150 - t.x / 2, y: 150 - t.y / 2 },
-            { x: 150 + t.x / 2, y: 150 + t.y / 2 },
-          ],
-        },
-        day
-      );
+      return ticket(i, "move", { day: p.day, proof: ticketProof(p, 2) }, day);
     };
     const [first] = await Promise.all([solve(0), solve(1)]);
     const td = first.puzzle.day;
