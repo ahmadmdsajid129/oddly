@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { colors, profile, recognition } from "@oddly/ui-tokens";
+import { OmeTwinWordmark } from "../icons/OmeTwinWordmark";
 import styles from "./Launch.module.css";
 
 // The coloured profile is the paper left behind when the outer ticket is lifted.
@@ -39,7 +40,7 @@ function PaperTwin() {
                 <g
                   key={y}
                   transform={"translate(50 " + y + ")"}
-                  style={{ "--hit": 235 + n * 112 + i * 38 + "ms" } as React.CSSProperties}
+                  style={{ "--hit": 365 + n * 300 + i * 40 + "ms" } as React.CSSProperties}
                 >
                   <path
                     className={styles.hole}
@@ -71,10 +72,9 @@ export function Launch() {
   const mark = useRef<HTMLSpanElement>(null);
   const [done, finish] = useState(false);
   useEffect(() => {
-    const mode = document.documentElement.dataset.launch;
     const button = root.current;
     const logo = mark.current;
-    if (!mode || !button || !logo) {
+    if (!button || !logo || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       finish(true);
       return;
     }
@@ -82,9 +82,10 @@ export function Launch() {
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.key === "Tab") stop();
     };
-    const duration = mode === "first" ? 2300 : 720;
-    const started = Number(document.documentElement.dataset.launchStart);
-    const remaining = Math.max(0, duration - (performance.now() - started));
+    // Follow the visible CSS timeline even when hydration starts late.
+    const animation = button.getAnimations?.()[0];
+    const duration = Number(animation?.effect?.getComputedTiming().duration ?? 4100);
+    const remaining = duration - Number(animation?.currentTime ?? 0);
     if (remaining < 80) {
       finish(true);
       return;
@@ -114,13 +115,13 @@ export function Launch() {
             },
           ],
           {
-            duration: mode === "first" ? 400 : 220,
+            duration: Math.min(540, remaining),
             fill: "forwards",
             easing: "cubic-bezier(.5,0,.2,1)",
           }
         );
       },
-      Math.max(0, remaining - (mode === "first" ? 410 : 230))
+      Math.max(0, remaining - 550)
     );
     return () => {
       clearTimeout(end);
@@ -141,7 +142,7 @@ export function Launch() {
         <span className="block" ref={mark}>
           <PaperTwin />
         </span>
-        <span className={styles.name + " text-xl font-bold"}>OmeTwin</span>
+        <OmeTwinWordmark className={styles.name} />
       </span>
     </button>
   );

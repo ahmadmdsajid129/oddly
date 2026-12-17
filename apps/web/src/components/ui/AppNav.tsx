@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useHomeHistory } from "@/lib/use-home-history";
 import { StreakFlame } from "./StreakFlame";
 import { Orbit, Sparkles, Globe, History, User, ChevronUp, Clock } from "lucide-react";
+import { OmeTwinWordmark } from "@/components/icons/OmeTwinWordmark";
 import { BrandMark } from "@/components/icons";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { getSyncedNowMs, syncServerClock } from "@/lib/server-clock";
@@ -109,10 +110,12 @@ export function AppNav() {
           <div className="space-y-3">
             <Link
               href="/"
-              className="min-h-[44px] flex items-center justify-center xl:justify-start gap-2.5 rounded-[14px] px-2"
-              aria-label="OmeTwin home" data-brand-home
+              className="min-h-[44px] flex items-center justify-center flex-col xl:flex-row xl:justify-start gap-1 xl:gap-2.5 xl:px-2"
+              aria-label="OmeTwin home"
+              data-brand-home
             >
-              <BrandMark size={40} />
+              <BrandMark size={40} className="shrink-0" />
+              <OmeTwinWordmark className="w-[60px] xl:w-[128px] text-ink" />
             </Link>
             {countdown && (
               <div className="flex justify-center items-center gap-1.5 xl:px-3 py-1.5 rounded-pill bg-lavender/70 text-ink text-xs font-display font-bold tabular-nums">

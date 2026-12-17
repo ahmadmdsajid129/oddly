@@ -1,5 +1,5 @@
 .launch {
-  display: none;
+  display: flex;
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -9,10 +9,7 @@
   justify-content: center;
   overflow: hidden;
   text-align: center;
-}
-:global(html[data-launch]) .launch {
-  display: flex;
-  animation: leave 2300ms linear forwards;
+  animation: leave 4100ms linear forwards;
 }
 .stage {
   position: relative;
@@ -26,51 +23,51 @@
 .left,
 .right {
   transform-origin: 16px 50px;
-  animation: align 1010ms both;
+  animation: align 2220ms both;
 }
 .right {
   animation-name: alignRight;
 }
 .scrap {
   transform-origin: 50px 50px;
-  animation: tear 420ms 997ms both;
+  animation: tear 760ms 2480ms cubic-bezier(0.42, 0, 0.38, 1) both;
 }
 .hole {
-  animation: punch 135ms var(--hit) both;
+  animation: punch 215ms var(--hit) both;
 }
 .chip {
-  animation: scatter 235ms var(--hit) both;
+  animation: scatter 340ms var(--hit) both;
 }
 .cut {
-  animation: trace 310ms 830ms both;
+  animation: trace 730ms 2060ms both;
 }
 .eye {
-  animation: blink 450ms 1130ms both;
+  animation: blink 540ms 2720ms both;
 }
 .spark {
   transform-origin: 50px 27px;
-  animation: spark 390ms 1330ms both;
+  animation: spark 470ms 2960ms both;
 }
 .name {
   position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
+  left: 15px;
+  width: 110px;
+  top: 104%;
   text-align: center;
-  animation: sign 710ms 1350ms both;
+  animation: sign 790ms 3050ms both;
 }
 @keyframes align {
   0% {
     opacity: 0;
     transform: translate(-25px, 27px) rotate(-18deg);
   }
-  23%,
-  70% {
+  15%,
+  78% {
     opacity: 1;
     transform: translate(-21px, 6px) rotate(-7deg);
   }
-  92% {
-    transform: translate(1px, 0) rotate(1deg);
+  96% {
+    transform: translate(0.3px, 0) rotate(0.25deg);
   }
   100% {
     transform: none;
@@ -81,13 +78,13 @@
     opacity: 0;
     transform: translate(-25px, -27px) rotate(-18deg);
   }
-  23%,
-  70% {
+  15%,
+  78% {
     opacity: 1;
     transform: translate(-21px, -6px) rotate(-7deg);
   }
-  92% {
-    transform: translate(1px, 0) rotate(1deg);
+  96% {
+    transform: translate(0.3px, 0) rotate(0.25deg);
   }
   100% {
     transform: none;
@@ -135,13 +132,13 @@
     opacity: 1;
     transform: none;
   }
-  40% {
-    opacity: 1;
-    transform: translate(-13px, 5px) rotate(-12deg);
+  36% {
+    opacity: 0.94;
+    transform: translate(-12px, 3px) rotate(-7deg);
   }
   100% {
     opacity: 0;
-    transform: translate(-68px, 71px) rotate(-43deg);
+    transform: translate(-60px, 47px) rotate(-30deg);
   }
 }
 @keyframes blink {
@@ -184,7 +181,7 @@
 }
 @keyframes leave {
   0%,
-  85% {
+  88% {
     opacity: 1;
   }
   100% {
@@ -192,28 +189,8 @@
     visibility: hidden;
   }
 }
-:global(html[data-launch="back"]) .launch {
-  animation-duration: 720ms;
-}
-:global(html[data-launch="back"]) .scrap,
-:global(html[data-launch="back"]) .cut {
-  display: none;
-}
-:global(html[data-launch="back"]) .left,
-:global(html[data-launch="back"]) .right {
-  animation: none;
-}
-:global(html[data-launch="back"]) .eye {
-  animation: blink 280ms both;
-}
-:global(html[data-launch="back"]) .spark {
-  animation: spark 250ms 140ms both;
-}
-:global(html[data-launch="back"]) .name {
-  animation: sign 450ms 100ms both;
-}
 @media (prefers-reduced-motion: reduce) {
-  :global(html[data-launch]) .launch {
+  .launch {
     display: none;
   }
 }

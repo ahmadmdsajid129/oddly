@@ -56,25 +56,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={`${bricolage.variable} ${instrument.variable}`}
     >
       <body className="bg-cream text-ink antialiased min-h-screen overflow-x-hidden relative">
-        {/* Set launch mode before paint. Storage errors and reduced motion skip the intro. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try {
-          const replay=location.search==='?intro=1';
-          if(location.pathname==='/' && (!location.search||replay) && !location.hash &&
-             !matchMedia('(prefers-reduced-motion: reduce)').matches &&
-             (replay||!sessionStorage.getItem('ometwin:intro'))){
-            const first=replay||!localStorage.getItem('ometwin:seen');
-            if(!replay){
-              localStorage.setItem('ometwin:seen','1');
-              sessionStorage.setItem('ometwin:intro','1');
-            }
-            document.documentElement.dataset.launchStart=String(performance.now());
-            document.documentElement.dataset.launch=first?'first':'back';
-          }
-        }catch{}`,
-          }}
-        />
+        {/* The root layout survives client navigation and remounts on every document load. */}
         <Launch />
         <OverlapBackground />
         <QueryProvider>
