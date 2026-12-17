@@ -59,7 +59,8 @@ const play = z.object({
 });
 type Person = { hash: string; player?: string; account?: string; did?: string; region?: string };
 type TestTicket = {
-  start?:number;elapsed?:number;
+  start?: number;
+  elapsed?: number;
   route: number | null;
   moves: number;
   seek: boolean;
@@ -226,7 +227,7 @@ function privateTickets(
   if (cmd?.action === "open") rows[i] ??= { moves: 0, route: null, seek: false, halves: {} };
   const mine = rows[i];
   if (!mine || (cmd && cmd.action !== "open" && cmd.day !== day)) return null;
-  mine.start??=Date.now();
+  mine.start ??= Date.now();
   const seed = (scope: string) =>
     createHash("sha256")
       .update(JSON.stringify([r.id, day, i, scope]))
@@ -234,12 +235,15 @@ function privateTickets(
   const board = puzzle(day, seed("solo"));
   let cooldown = false;
   if (cmd?.action === "move" && mine.route === null) {
-    const route=solve(board,cmd.proof);
-    if (route===null && Date.now() - (mine.last ?? 0) < 450) cooldown = true;
+    const route = solve(board, cmd.proof);
+    if (route === null && Date.now() - (mine.last ?? 0) < 450) cooldown = true;
     else {
       mine.last = Date.now();
       mine.moves++;
-      if(route!==null){mine.route=route;mine.elapsed=Math.max(1,Math.round((Date.now()-mine.start!)/1000))}
+      if (route !== null) {
+        mine.route = route;
+        mine.elapsed = Math.max(1, Math.round((Date.now() - mine.start!) / 1000));
+      }
     }
   }
   const visible = (j: number) => i !== j && !blocked.has(key(i, j));
@@ -284,7 +288,9 @@ function privateTickets(
     pages.push({
       day: first + prev.day - 1,
       route: row.route,
-      moves: row.moves,edition:2,elapsed:row.elapsed??null,
+      moves: row.moves,
+      edition: 2,
+      elapsed: row.elapsed ?? null,
       found: entries.length,
       solved: entries.filter((x) => x.route !== null).length,
       counts: [0, 0, 0, 0, 0],

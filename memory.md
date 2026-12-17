@@ -2,6 +2,13 @@
 
 Project: Oddly v1 | Last updated: 2026-12-17 | Owner: Founder + AI agent
 
+## 2026-12-17 - Hidden Twin sketchbook
+
+- Monday through Sunday now rotate Torn in four, Odd couples, Carbon copy, Secret connection, Mirror mirror, Under the canopy and Sunday cipher. Each has five discovery routes. Open a ticket or the spark, then All 8 games for unranked practice. Mind flip is an eight-card local shape/word switching exercise. Its result measures this exercise only.
+- Signed daily play starts on first server open, includes breaks and freezes seconds on the first accepted proof. Match by eligible, opted-in accounts with the same day, edition and discovery, regardless of their shuffled board positions. Keep cooperative stamps separate. Private QA uses the same solver in isolated rooms.
+- Migration 028_ticket_clock.sql runs after 027. It preserves old stamps and separates sketch counts. Discovery rarity uses (count + 5)/(edition solves + 25) after 100 solves. A separate speed rank uses faster times plus half the tied times divided by all timed solves after 100 same-day timed solves. Timing is descriptive, includes network delays and can be influenced by practice. No IQ estimate or speed advantage in matching.
+- Coverage includes 840 shuffled boards and 4,200 valid routes plus invalid proofs, SQL sample thresholds and ties, repeat submissions, blocks, mutual pairing, cooperative halves and private QA. Browser regression lives in apps/web/e2e/tickets.spec.ts.
+
 ## 2026-12-17 - Private Hidden Twin QA
 
 Mission Control /qa now tracks ticket solves. Invited testers open private tickets at /qa/[id]. The room reuses the public puzzle, ticket action schema, scoring geometry, streak, rarity and book UI. QA actions use the private Redis room, expire with it and never count toward public statistics. The 20-account cap keeps real QA awards at Early Explorer. Advance after locking a Drop or after two ticket solves with no Drop submissions. Matching needs both testers to select the same symbol and opt in. Cooperative halves require mutual private Keep. Sign-in failures preserve saved run links.

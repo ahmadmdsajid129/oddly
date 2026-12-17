@@ -216,10 +216,7 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
             );
           let timeRank: number | null = null;
           if (today.elapsed != null && today.solved >= 100) {
-            const [rank] = await tx.$queryRaw<
-              { score: number | null }[]
-            >`SELECT round(100*avg(CASE WHEN elapsed<${today.elapsed} THEN 1 WHEN elapsed=${today.elapsed} THEN 0.5 ELSE 0 END),1)::float8 AS score FROM hidden_tickets WHERE day=${day} AND edition=2 AND elapsed IS NOT NULL HAVING count(*)>=100`;
-            timeRank = rank?.score ?? null;
+            timeRank = await ticketSpeedRank(tx, day, today.elapsed);
           }
           return {
             efficiency: null,
@@ -239,3 +236,14 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
     }
   );
 };
+
+export async function ticketSpeedRank(
+  tx: Pick<typeof prisma, "$queryRaw">,
+  day: number,
+  elapsed: number
+) {
+  const [rank] = await tx.$queryRaw<
+    { score: number | null }[]
+  >`SELECT round(100*avg(CASE WHEN elapsed<${elapsed} THEN 1 WHEN elapsed=${elapsed} THEN 0.5 ELSE 0 END),1)::float8 AS score FROM hidden_tickets WHERE day=${day} AND edition=2 AND elapsed IS NOT NULL HAVING count(*)>=100`;
+  return rank?.score ?? null;
+}

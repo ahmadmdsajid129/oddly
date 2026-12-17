@@ -5,12 +5,15 @@ import { randomUUID } from "node:crypto";
 import { it, expect } from "vitest";
 import { signAccessToken } from "./auth/tokens.js";
 import { prisma as db } from "./db/client.js";
-import { ticketRoutes } from "./routes/tickets.js";
+import { ticketRoutes, ticketSpeedRank } from "./routes/tickets.js";
 import { solve, ticketDay, puzzle, rarity, streak, monday, type TicketState } from "@oddly/shared";
 it("gives all five solutions equal reach across the week", () => {
   for (let day = 20000; day < 20007; day++)
     for (let seed = 0; seed < 120; seed++) {
-      const p = puzzle(day, Array(8).fill(seed));
+      const p = puzzle(
+        day,
+        Array.from({ length: 24 }, (_, i) => (seed * 37 + i * 61 + i * seed) % 256)
+      );
       for (let i = 0; i < 5; i++) {
         const v = ticketProof(p, i);
         expect(solve(p, v)).toBe(i);
@@ -182,4 +185,19 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
     }
   },
   30000
+);
+
+it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
+  "limits speed to the same day and edition, splitting ties after 100 timed finishes",
+  async () => {
+    await db.$transaction(async (tx) => {
+      await tx.$executeRaw`CREATE TEMP TABLE hidden_tickets(day integer, edition integer, elapsed integer) ON COMMIT DROP`;
+      await tx.$executeRaw`INSERT INTO hidden_tickets SELECT 123,2,i FROM generate_series(1,99) i`;
+      await tx.$executeRaw`INSERT INTO hidden_tickets VALUES (122,2,1),(123,1,1),(123,2,NULL)`;
+      expect(await ticketSpeedRank(tx, 123, 10)).toBeNull();
+      await tx.$executeRaw`INSERT INTO hidden_tickets VALUES (123,2,10)`;
+      expect(await ticketSpeedRank(tx, 123, 10)).toBe(10);
+      expect(await ticketSpeedRank(tx, 123, 1)).toBe(0.5);
+    });
+  }
 );

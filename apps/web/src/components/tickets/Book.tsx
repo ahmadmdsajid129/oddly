@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import {
+  discovery,
   marks,
   monday,
   rarity,
@@ -167,7 +168,7 @@ export function Book({
             </div>
             <h2 className="text-2xl font-extrabold">You found it!</h2>
             <p>
-              {glyphs[p.route]} {marks[p.route]} · {run} day ticket streak
+              {discovery(p)} · {run} day ticket streak
             </p>
             <strong className="inline-block -rotate-3 rounded-m border-[2.5px] border-violet text-violet p-2 text-lg font-display">
               {stamp(p)}
@@ -177,16 +178,18 @@ export function Book({
                 ? "Estimated share of solves like yours. Provisional until 7 AM IST."
                 : "Rarity needs 100 solves. Smaller groups keep their Early Explorer stamp."}
             </p>
-            {state.efficiency !== null && (
-              <p>Move efficiency: {state.efficiency}/100 (ties split equally)</p>
+            {p.elapsed != null && (
+              <p>
+                {p.elapsed}s from first open{" "}
+                {state.timeRank != null
+                  ? " / Fastest " + Math.max(0.1, state.timeRank) + "% today (ties split equally)"
+                  : " / Speed rank after 100 timed solves"}
+              </p>
             )}
             <p className="border-t border-dashed border-ink pt-2 font-bold">
               {p.found} discovered · {p.solved} solved
             </p>
-            <p>
-              {privateRun ? "Private QA players" : "Signed-in players today"} · {p.moves} credited{" "}
-              {p.moves === 1 ? "move" : "moves"}
-            </p>
+            <p>{privateRun ? "Private QA players" : "Signed-in players today"}</p>
           </div>
           <div className="flex justify-center gap-3">
             {!privateRun && (
@@ -203,7 +206,7 @@ export function Book({
             <p className="bg-mint rounded-m p-3 font-bold">
               {p.coincidence
                 ? "Impossible Odds! Your Daily Twin is also your Hidden Twin."
-                : "Hidden Twin found! You both chose " + marks[p.route] + "."}
+                : "Hidden Twin found! You both chose " + discovery(p) + "."}
             </p>
           ) : state.canPair ? (
             <div className="space-y-2">
@@ -278,7 +281,7 @@ export function Book({
                 {ticketDate(r.day)} · {stamp(r)}
               </summary>
               <p className="py-3">
-                {marks[r.route!]} · {r.found} found · {r.solved} solved ·{" "}
+                {discovery(r)} · {r.found} found · {r.solved} solved ·{" "}
                 {r.day === day ? "Live" : "Final"}
                 {r.paired ? " · Hidden Twin" : ""}
                 {r.coincidence ? " · Impossible Odds" : ""}

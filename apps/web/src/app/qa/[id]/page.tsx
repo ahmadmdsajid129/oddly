@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
-import { PuzzleBoard } from "@/components/tickets/PuzzleBoard";
+import { PuzzleBoard } from "@/components/tickets/Games";
 import { Book } from "@/components/tickets/Book";
 import type { TicketState, AnswerPayload } from "@oddly/shared";
 import { QuestionScreen, type QuestionData } from "@/components/play/QuestionScreen";
@@ -231,7 +231,7 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
                 board={tickets.puzzle}
                 busy={busy}
                 storage={"ot:qa:" + params.id + ":" + b.me + ":" + b.day}
-                onPlay={(points) => sendTicket({ action: "move", points })}
+                onPlay={(proof) => sendTicket({ action: "move", proof })}
               />
             )}
             {tickets.cooldown && <p>Pause briefly before another move.</p>}

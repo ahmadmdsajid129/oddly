@@ -1,10 +1,10 @@
 import React from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
-import { vi, describe, it, expect } from "vitest";
-import { puzzle, rarity, type TicketState } from "@oddly/shared";
+import { describe, it, expect } from "vitest";
+import { themes, monday, puzzle, rarity, type TicketState } from "@oddly/shared";
 import { Book } from "./Book";
 import { clamp } from "./Drag";
-import { PuzzleBoard, resumeBoard } from "./PuzzleBoard";
+import { PuzzleBoard } from "./Games";
 
 const daily = puzzle(20803, [1, 2, 3, 4, 5, 6, 7, 8]);
 const page = {
@@ -29,35 +29,18 @@ const state: TicketState = {
 };
 const html = (data: TicketState) => render(<Book state={data} busy={false} send={() => {}} />);
 describe("Hidden Twin", () => {
-  it("starts replay apart but restores an incomplete drag", () => {
-    const solved = [
-      { x: 150 - daily.gap / 2, y: 150 },
-      { x: 150 + daily.gap / 2, y: 150 },
-    ];
-    const getItem = vi
-      .fn()
-      .mockReturnValueOnce(JSON.stringify(solved))
-      .mockReturnValueOnce(
-        JSON.stringify([
-          { x: 52, y: 120 },
-          { x: 200, y: 215 },
-        ])
+  it("renders every daily sketch and keeps desk tickets reachable", () => {
+    for (let i = 0; i < 7; i++) {
+      const output = render(
+        <PuzzleBoard
+          board={{ ...daily, day: monday(daily.day) + i }}
+          busy={false}
+          onPlay={() => {}}
+        />
       );
-    vi.stubGlobal("localStorage", { getItem });
-    try {
-      expect(resumeBoard("qa", daily)).toEqual(daily.start);
-      expect(resumeBoard("qa", daily)[1]?.y).toBe(215);
-    } finally {
-      vi.unstubAllGlobals();
+      expect(output).toContain(themes[i]);
+      expect(output).toContain("Need a hint?");
     }
-  });
-  it("leaves both ticket controls reachable and offers tap controls", () => {
-    const board = render(
-      <PuzzleBoard board={daily} busy={false} storage="test" onPlay={() => {}} />
-    );
-    expect(board).toContain("Violet ticket");
-    expect(board).toContain("Coral ticket");
-    expect(board).toContain("tap instead");
     expect(clamp(-400, 40)).toBe(40);
     expect(clamp(450, 54)).toBe(246);
   });
