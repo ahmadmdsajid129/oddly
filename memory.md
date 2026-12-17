@@ -1,6 +1,8 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2026-12-16 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2026-12-17 | Owner: Founder + AI agent
+
+2026-12-17 — Local QA, Orbit and discovery integration suites passed 18 tests including immediate reciprocal lock, mutual Keep, trial, dual confirmation and sticker delivery. Fixed random provisional owner assignment in the Orbit fixture and covered non-owner privacy. Live Google sign-in remains a separate check.
 
 ## 2026-12-16 Test Playground and reveal
 

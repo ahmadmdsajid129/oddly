@@ -161,8 +161,9 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
         drop_id: testProvisionalDropId,
         drop_date: provisionalDate,
         lane_id: everydayLane.id,
-        player_a_id: pMin,
-        player_b_id: pMax,
+        // Only the owner can see a provisional result. UUID order is irrelevant.
+        player_a_id: playerAId,
+        player_b_id: playerBId,
         similarity_score: 0.6,
         is_provisional: true, // Still provisional!
       },
@@ -218,6 +219,17 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
     const body = res.json();
     expect(body.ok).toBe(false);
     expect(body.error).toBe("ACCOUNT_REQUIRED");
+  });
+
+  it("does not expose another player's provisional match through Keep", async () => {
+    const res = await server.inject({
+      method: "POST",
+      url: "/v1/keeps",
+      headers: { "x-player-id": playerBId },
+      payload: { drop_id: testProvisionalDropId },
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error).toBe("MATCH_NOT_FOUND");
   });
 
   it("P10A.04 Guard: rejects Keep on a provisional (unlocked) drop with 400 DROP_NOT_LOCKED", async () => {
