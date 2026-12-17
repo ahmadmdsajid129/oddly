@@ -123,39 +123,6 @@ h4,
   }
 }
 
-/* Watermark animations (transform-only 60s loop) */
-@keyframes overlapDriftA {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(4vw, 3vh, 0) scale(1.04); }
-}
-
-@keyframes overlapDriftB {
-  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-4vw, -3vh, 0) scale(1.04); }
-}
-
-.overlap-watermark-a {
-  background-color: var(--plate-a);
-  animation: overlapDriftA 60s var(--ease-overlap) infinite;
-}
-
-.overlap-watermark-b {
-  background-color: var(--plate-b);
-  animation: overlapDriftB 60s var(--ease-overlap) infinite;
-}
-
-.overlap-paused .overlap-watermark-a,
-.overlap-paused .overlap-watermark-b {
-  animation-play-state: paused;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .overlap-watermark-a,
-  .overlap-watermark-b {
-    animation: none !important;
-  }
-}
-
 /* Accessible Focus Ring: 3px violet with 2px cream gap */
 :focus-visible {
   outline: 3px solid var(--color-violet);

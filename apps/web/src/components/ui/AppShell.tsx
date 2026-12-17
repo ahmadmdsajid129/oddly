@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Clock, User } from "lucide-react";
+import { TicketPaper } from "./TicketPaper";
 import { BrandMark } from "@/components/icons";
 import { StreakFlame } from "@/components/ui/StreakFlame";
 import { AppNav, formatNextDropCountdown, shouldShowAppNav } from "@/components/ui/AppNav";
@@ -131,7 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={cn(
-        "relative min-h-screen flex flex-col",
+        "relative isolate min-h-screen flex flex-col",
         hasNav && "md:pl-[88px] xl:pl-[248px]"
       )}
       style={
@@ -140,6 +141,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           : undefined
       }
     >
+      <TicketPaper hasNav={hasNav} />
       <div className="flex-1 min-w-0">{children}</div>
       <AppNav />
     </div>

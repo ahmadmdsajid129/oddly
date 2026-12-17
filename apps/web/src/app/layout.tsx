@@ -10,7 +10,6 @@ import { MotionProvider } from "@/components/providers/MotionProvider";
 import { WebVitals } from "@/components/analytics/WebVitals";
 import { AppShell } from "@/components/ui/AppShell";
 import { DemoBanner } from "@/components/ui/DemoBanner";
-import { OverlapBackground } from "@/components/ui/OverlapBackground";
 import "../styles/globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -58,7 +57,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-cream text-ink antialiased min-h-screen overflow-x-hidden relative">
         {/* The root layout survives client navigation and remounts on every document load. */}
         <Launch />
-        <OverlapBackground />
         <QueryProvider>
           <ToastProvider>
             <AuthProvider>

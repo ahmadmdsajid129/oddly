@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-17 | Owner: Founder + AI agent
 
+## 2026-12-17 - OmeTwin paper background
+
+AppShell now frames the cream page with static five-punch ticket edges, the logo spark and a faint dot grid. The artwork scales down on phones and clears the desktop rail. Launch animation unchanged.
+
 2026-12-17 — Public brand is OmeTwin. The shared two-profile vector lives in packages/ui-tokens/src/brand.ts. Run make-icons in packages/ui-tokens for web icons and OG art. Sidebar pairs the symbol with a hand-drawn SVG wordmark. Mobile retains its 32px symbol. The root layout plays the full 4.1s opening on every document load or refresh, without storage gating or a replay during internal navigation. Two paper tickets get five punches at 300ms intervals, align, then peel away to reveal the faces and mint spark. Tap, Escape or Tab skips. Reduced motion skips automatically. Keep internal package names, previous storage keys, service URLs and contact addresses intact until domain migration is confirmed.
 
 2026-12-17 — Redesigned the Daily Drop home with responsive navigation, lane illustrations, draft resume, rhythm preferences, live streaks, Keep and Orbit shortcuts, Passport and reduced-motion Twin artwork. Yesterday's Twin requires yesterday's IST Drop, a final mutual result and five verified pick comparisons. Never use Oddness percentile as similarity. Web type check and 173 tests passed.
