@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("finishes the seven guest puzzles and Mind flip without a ranked write", async ({
+test("opens the cutout pair and finishes all 17 guest games without a ranked write", async ({
   page,
   isMobile,
 }) => {
@@ -27,6 +27,9 @@ test("finishes the seven guest puzzles and Mind flip without a ranked write", as
           : (random(arr) as T);
   });
   await open.click({ timeout: 7000 });
+  await expect(page.getByRole("button", { name: /Ticket \d+,/ })).toHaveCount(isMobile ? 5 : 8);
+  await page.getByRole("button", { name: /left profile cutout/ }).click({ timeout: 5000 });
+  await page.getByRole("button", { name: /right profile cutout/ }).click({ timeout: 5000 });
   const dialog = page.getByRole("dialog", { name: "Hidden Twin" });
   const press = async (name: string | RegExp) => {
     const b = dialog.getByRole("button", { name, exact: typeof name === "string" });
@@ -34,8 +37,21 @@ test("finishes the seven guest puzzles and Mind flip without a ranked write", as
     else await b.click({ timeout: 5000 });
   };
   for (const day of ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN", "BONUS"]) {
-    await press("All 8 games");
-    await press(new RegExp(day));
+    await press("All games");
+    await press(
+      (
+        {
+          MON: "Torn in four",
+          TUE: "Odd couples",
+          WED: "Carbon copy",
+          THU: "Secret connection",
+          FRI: "Mirror, mirror",
+          SAT: "Under the canopy",
+          SUN: "Sunday cipher",
+          BONUS: "Mind flip",
+        } as Record<string, string>
+      )[day]!
+    );
     expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1)).toBeTruthy();
     switch (day) {
       case "MON":
@@ -77,6 +93,62 @@ test("finishes the seven guest puzzles and Mind flip without a ranked write", as
         await expect(dialog.getByText(/8\/8 correct/)).toBeVisible();
     }
     if (day !== "BONUS") await expect(dialog.getByText("You found it!")).toBeVisible();
+  }
+  for (const name of [
+    "Invisible agreement",
+    "Memory thief",
+    "Paper balance",
+    "The intruder",
+    "First instinct",
+    "Silent signal",
+    "Paper moon",
+    "Unfinished ink",
+    "Vanishing centre",
+  ]) {
+    await press("All games");
+    await press(name);
+    expect(await dialog.evaluate((d) => d.scrollWidth <= d.clientWidth + 1)).toBeTruthy();
+    const paper = dialog.locator('svg[aria-label="Drawing paper"]');
+    switch (name) {
+      case "Invisible agreement":
+        await paper.click();
+        await press("Seal dot");
+        break;
+      case "Memory thief":
+        await press("Show stamps");
+        await press("Moon");
+        break;
+      case "Paper balance":
+        await dialog.getByRole("slider").press("Home");
+        await press("Balance");
+        break;
+      case "The intruder":
+      case "First instinct":
+        await press("Row 1");
+        break;
+      case "Silent signal":
+        await press("5");
+        break;
+      case "Vanishing centre":
+        await dialog.getByRole("slider").press("Home");
+        for (let i = 0; i < 3; i++) await dialog.getByRole("slider").press("PageUp");
+        await press("Set pencil");
+        break;
+      default: {
+        await paper.scrollIntoViewIfNeeded();
+        const box = (await paper.boundingBox())!;
+        for (let i = 0; i <= 40; i++) {
+          await page.mouse.move(
+            box.x + box.width * (0.5 + 0.35 * Math.cos((i * Math.PI) / 20)),
+            box.y + box.height * (0.5 + 0.35 * Math.sin((i * Math.PI) / 20))
+          );
+          if (!i) await page.mouse.down();
+        }
+        await page.mouse.up();
+        await press(name === "Paper moon" ? "Check moon" : "Fox");
+      }
+    }
+    await expect(dialog.getByText("You found it!")).toBeVisible();
   }
   expect(writes).toEqual([]);
 });

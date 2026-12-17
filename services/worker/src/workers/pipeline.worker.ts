@@ -11,7 +11,7 @@
  */
 
 import { Redis } from "ioredis";
-import { Queue } from "bullmq";
+
 import { createHmac } from "node:crypto";
 import {
   getTwinDay,offsetDate,
@@ -27,7 +27,7 @@ import {
 import {lockPairs} from "../final-pairs.js";
 import { prisma } from "../db.js";
 import { getDropLifecyclePhase } from "../clock.js";
-import { isQuietHours } from "../provisional.worker.js";
+
 
 export interface StageDropResult {
   ok: boolean;
@@ -862,7 +862,7 @@ export class PipelineWorker {
    * Enqueues max 1 recap notification per player per day, respecting quiet hours.
    */
   static async executeRecap(
-    redis: Redis
+    _redis: Redis
   ): Promise<{ dropsProcessed: number; notificationsEnqueued: number }> {
     // The deferred Drop trigger queues only committed results. Never send a second generic Twin claim.
     const dropsProcessed=await prisma.drop.count({where:{drop_date:new Date(offsetDate(getTwinDay(new Date()),-1)),pairing_locked_at:{not:null}}});

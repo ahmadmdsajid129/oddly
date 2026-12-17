@@ -1,3 +1,5 @@
+import { Picture as Stamp } from "./Sketch";
+import { Lab } from "./Lab";
 import React, { useState } from "react";
 import {
   animals,
@@ -54,13 +56,25 @@ export function PuzzleBoard({
   board: Puzzle;
   storage?: string;
   busy: boolean;
-  onPlay: (proof: number[]) => void;
+  onPlay: (proof: number[], tries?: number, hinted?: boolean) => void;
 }) {
-  const g = gameOf(p.day);
+  const g = p.game?.kind ?? gameOf(p.day);
+  const tries = React.useRef(1),
+    used = React.useRef(false);
   const [a, choose] = useState(0),
     [v, set] = useState<number[]>([]),
     [hint, reveal] = useState(false),
     [miss, wrong] = useState(false);
+  if (g >= 8)
+    return (
+      <Lab
+        p={p}
+        busy={busy}
+        submit={(v) => onPlay(v, tries.current, used.current)}
+        help={() => (used.current = true)}
+        miss={() => tries.current++}
+      />
+    );
   const item = p.left[a]!,
     [x, y, r] = ink(p, item) as [number, number, number];
   function change(next: number[]) {
@@ -74,12 +88,13 @@ export function PuzzleBoard({
   }
   function check(proof: number[]) {
     if (solve(p, proof) === null) {
+      tries.current++;
       wrong(true);
       if (g >= 3) set([]);
       return;
     }
     triggerHaptic(14);
-    onPlay(proof);
+    onPlay(proof, tries.current, used.current);
   }
   function pick(i: number) {
     if (g === 4 && v.length && Math.floor(v[0]! / 4) === Math.floor(i / 4) && v[0] !== i) {
@@ -98,8 +113,14 @@ export function PuzzleBoard({
   return (
     <fieldset disabled={busy} className="min-w-0 text-center space-y-3">
       <div>
-        <h2 className="font-display font-bold text-2xl -rotate-2">{themes[g]}</h2>
+        <h2 className="font-display font-bold text-2xl -rotate-2">{p.game?.title ?? themes[g]}</h2>
         <Flourish />
+        {p.game && (
+          <small>
+            <Stamp item={p.game.art} className="inline-block w-8" /> Level {p.game.level} &middot;
+            Aim for {p.game.goal}s
+          </small>
+        )}
       </div>
       <p className="text-sm font-bold">{clues[g]}</p>
       {g <= 2 && (
@@ -363,10 +384,17 @@ export function PuzzleBoard({
           Try another arrangement.
         </p>
       )}
-      <button className={button} aria-expanded={hint} onClick={() => reveal(!hint)}>
+      <button
+        className={button}
+        aria-expanded={hint}
+        onClick={() => {
+          used.current = true;
+          reveal(!hint);
+        }}
+      >
         {hint ? "Hide hint" : "Need a hint?"}
       </button>
-      {hint && <p className="text-sm">{hints[g]}</p>}
+      {hint && <p className="text-sm">{p.game?.hint || hints[g]}</p>}
     </fieldset>
   );
 }

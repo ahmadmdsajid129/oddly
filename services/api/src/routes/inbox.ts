@@ -121,7 +121,7 @@ export async function flushInbox(dispatch = send, now = new Date()) {
  WITH batch AS (
  SELECT n.id,d.endpoint,d.keys FROM ot_news n JOIN ot_devices d ON d.recipient=n.recipient AND d.enabled
  WHERE n.due<=now() AND n.created>now()-interval '24 hours' AND n.seen IS NULL AND n.attempts<5
- AND NOT EXISTS(SELECT 1 FROM ot_news o WHERE o.recipient=n.recipient AND o.id<n.id AND o.due IS NOT NULL AND o.created>now()-interval '24 hours')
+ AND NOT EXISTS(SELECT 1 FROM ot_news o WHERE o.recipient=n.recipient AND o.id<n.id AND o.attempts<5 AND o.due IS NOT NULL AND o.created>now()-interval '24 hours')
  AND (SELECT count(*) FROM ot_news x WHERE x.recipient=n.recipient AND x.delivered>now()-interval '24 hours')<2
  ORDER BY n.id LIMIT 12 FOR UPDATE OF n SKIP LOCKED)
  UPDATE ot_news SET due=now()+interval '2 minutes',attempts=attempts+1 FROM batch WHERE ot_news.id=batch.id

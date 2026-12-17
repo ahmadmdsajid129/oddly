@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import {
   discovery,
+  skills,
+  gameOf,
   marks,
   monday,
   rarity,
@@ -115,6 +117,16 @@ export function Book({
     (best, d, i) => Math.max(best, i >= 6 && days[i - 6] === d + 6 ? 7 : 0),
     0
   );
+  const passport = Array.from(new Set(skills)).map((skill) => {
+    const pages = collected.filter(
+      (t) => t.edition === 2 && skills[t.game?.kind ?? gameOf(t.day)] === skill
+    );
+    return {
+      skill,
+      count: pages.length,
+      times: pages.flatMap((t) => (t.elapsed == null ? [] : [t.elapsed])),
+    };
+  });
   const achievements = [
     "Curious",
     ...(collected.some((r) => r.paired) ? ["Coincidence"] : []),
@@ -147,6 +159,18 @@ export function Book({
   return (
     <div className="space-y-4 text-sm">
       {p.route !== null && (
+        <details className="bg-paper p-2 rounded-m border-2 border-ink">
+          <summary className={button}>Thinking Passport</summary>
+          <p className="text-xs my-2">Finished pages and personal best times by puzzle type</p>
+          {passport.map((t) => (
+            <p key={t.skill}>
+              {t.skill} &middot; {t.count}{" "}
+              {t.times.length > 0 && " / " + Math.min(...t.times) + "s"}
+            </p>
+          ))}
+        </details>
+      )}
+      {p.route !== null && (
         <>
           <div
             className={
@@ -154,6 +178,43 @@ export function Book({
             }
           >
             <Seal />
+            {state.insights && (
+              <div className="space-y-1 text-sm">
+                <p>Eagle Eye &middot; {state.insights.misses + 1} ticket attempts</p>
+                <p>
+                  Quick Mind &middot; {state.insights.tries} puzzle attempts{" "}
+                  {state.insights.hinted ? "with a hint" : "without hints"}
+                </p>
+                {state.insights.score != null && (
+                  <p>
+                    Performance {state.insights.score}/100{" "}
+                    {state.insights.percentile != null && (
+                      <>
+                        {" "}
+                        &middot; Top {Math.max(0.1, state.insights.percentile)}%{" "}
+                        {
+                          [
+                            [0.1, 10000, "One in a Thousand"],
+                            [1, 1000, "Exceptional"],
+                            [5, 200, "Extraordinary"],
+                            [10, 100, "Rare"],
+                            [25, 100, "Sharp"],
+                            [50, 100, "Curious"],
+                          ].find(
+                            ([limit, min]) =>
+                              state.insights!.percentile! <= Number(limit) &&
+                              p.solved >= Number(min)
+                          )?.[2]
+                        }
+                      </>
+                    )}
+                  </p>
+                )}
+                {state.insights.density != null && (
+                  <p>{state.insights.density}% landed within a tenth of the paper width.</p>
+                )}
+              </div>
+            )}
             <div className="flex justify-center gap-3" aria-hidden="true">
               {[0, 1, 2, 3, 4].map((i) => (
                 <i
@@ -206,13 +267,15 @@ export function Book({
             <p className="bg-mint rounded-m p-3 font-bold">
               {p.coincidence
                 ? "Impossible Odds! Your Daily Twin is also your Hidden Twin."
-                : "Hidden Twin found! You both chose " + discovery(p) + "."}
+                : state.insights?.distance != null
+                  ? "Your dots were " + state.insights.distance + "% of a page width apart."
+                  : "Hidden Twin found! You both chose " + discovery(p) + "."}
             </p>
           ) : state.canPair ? (
             <div className="space-y-2">
               <p>
-                Find one anonymous player who chose your symbol. No chat or profile sharing. Pairing{" "}
-                {privateRun ? "ends on private day advance." : "ends at 7 AM IST."}
+                Find one anonymous player with a matching discovery. No chat or profile sharing.
+                Pairing {privateRun ? "ends on private day advance." : "ends at 7 AM IST."}
               </p>
               <button
                 className={button}

@@ -1,3 +1,4 @@
+import {studioRoutes} from "./routes/studio.js";
 import {inboxRoutes} from "./routes/inbox.js";
 /**
  * @file server.ts
@@ -381,6 +382,7 @@ export async function buildServer(
   await app.register(discoveryRoutes);
   await app.register(ticketRoutes);
   await app.register(inboxRoutes);
+  await app.register(studioRoutes);
   await app.register(qaRoutes);
   await app.register(worldRoutes);
   await app.register(cardsRoutes);

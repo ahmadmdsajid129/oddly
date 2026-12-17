@@ -148,3 +148,65 @@
     }
   }
 }
+
+.focus {
+  z-index: 40;
+}
+.focus .stub,
+.stub:has([data-picked="true"]) {
+  opacity: 1;
+}
+.stub:has([data-picked="true"]) {
+  outline: 3px dashed var(--color-violet);
+}
+.tip {
+  position: fixed;
+  z-index: 45;
+  bottom: 12svh;
+  left: 50%;
+  translate: -50% 0;
+  width: min(58vw, 280px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .desk[data-joining="true"] .stub {
+    transition:
+      left var(--dur-sheet),
+      top var(--dur-sheet),
+      opacity var(--dur-press);
+    opacity: 0;
+  }
+  .desk[data-joining="true"] .stub:has([data-half="0"]) {
+    left: 44% !important;
+    top: 42% !important;
+    opacity: 1;
+  }
+  .desk[data-joining="true"] .stub:has([data-half="1"]) {
+    left: 56% !important;
+    top: 42% !important;
+    opacity: 1;
+  }
+}
+
+.medallion {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  translate: -50% -50%;
+  z-index: 4;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .medallion {
+    animation: stamp var(--dur-sheet) 420ms both;
+  }
+  .desk[data-joining="true"] .stub:has([data-half="0"]),
+  .desk[data-joining="true"] .stub:has([data-half="1"]) {
+    animation: fold var(--dur-sheet) 420ms forwards;
+  }
+  @keyframes fold {
+    to {
+      opacity: 0;
+      scale: 0.55;
+    }
+  }
+}

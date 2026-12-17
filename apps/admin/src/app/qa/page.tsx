@@ -50,6 +50,7 @@ export default function Playground() {
     [run, setRun] = useState<Run>(),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [edition,setEdition]=useState("")
   const [days, setDays] = useState(1),
     [pair, setPair] = useState("0-1"),
     [copied, setCopied] = useState(false);
@@ -123,7 +124,7 @@ export default function Playground() {
               pair: pair.split("-").map(Number),
               email: action === "invite" ? allowed[0] : undefined,
             }
-          : { emails: allowed, lane, questions: selected }
+          : { emails: allowed, lane, questions: selected,edition:edition||undefined }
       );
       if (data.reset) {
         localStorage.removeItem(saved);
@@ -190,6 +191,9 @@ export default function Playground() {
                 </select>
               </label>
               {address}
+ <label className="block text-sm">Studio version ID (optional)
+ <input className={field} inputMode="numeric" value={edition} onChange={e=>setEdition(e.target.value)} placeholder="Use today?s published ticket"/>
+ Enter a version number from Playground Studio to start on its Monday page and advance through seven games.</label>
               <p className="text-xs text-tx2">
                 Start with one account and invite more later. Two distinct accounts must submit to
                 lock.

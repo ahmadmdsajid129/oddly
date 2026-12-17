@@ -1,5 +1,16 @@
+import { schedule } from "./studio.js";
 import { ticketInput } from "./tickets.js";
-import { solve, puzzle, ticketDay, type TicketState, type TicketPage } from "@oddly/shared";
+import {
+  type Game,
+  automatic,
+  monday,
+  gameOf,
+  solve,
+  puzzle,
+  ticketDay,
+  type TicketState,
+  type TicketPage,
+} from "@oddly/shared";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -29,6 +40,10 @@ const create = z.object({
   lane: z.string().min(1),
   emails: z.array(email).min(1).max(20),
   questions: z.array(id).length(5),
+  edition: z
+    .string()
+    .regex(/^\d{1,18}$/)
+    .optional(),
 });
 const admin = z.object({
   action: z.enum(["lock", "advance", "reset", "invite", "block", "unblock"]),
@@ -59,6 +74,7 @@ const play = z.object({
 });
 type Person = { hash: string; player?: string; account?: string; did?: string; region?: string };
 type TestTicket = {
+  point?: number[];
   start?: number;
   elapsed?: number;
   route: number | null;
@@ -91,6 +107,7 @@ type Bond = {
   guesses: Record<string, number>;
 };
 type Room = {
+  edition?: Game[];
   id: string;
   lane: string;
   expires: number;
@@ -232,7 +249,14 @@ function privateTickets(
     createHash("sha256")
       .update(JSON.stringify([r.id, day, i, scope]))
       .digest();
-  const board = puzzle(day, seed("solo"));
+  const game = r.edition?.[d.day - 1] ?? automatic(monday(day))[gameOf(day)]!;
+  const board = { ...puzzle(day, seed("solo:" + game.seed)), game };
+  const distance = (n: number) => {
+    const other = rows[n]?.point;
+    return mine.point && other
+      ? Math.hypot(mine.point[0]! - other[0]!, mine.point[1]! - other[1]!)
+      : Infinity;
+  };
   let cooldown = false;
   if (cmd?.action === "move" && mine.route === null) {
     const route = solve(board, cmd.proof);
@@ -241,6 +265,7 @@ function privateTickets(
       mine.last = Date.now();
       mine.moves++;
       if (route !== null) {
+        if (game.kind === 8) mine.point = cmd.proof;
         mine.route = route;
         mine.elapsed = Math.max(1, Math.round((Date.now() - mine.start!) / 1000));
       }
@@ -251,13 +276,17 @@ function privateTickets(
     if (mine.route === null) return null;
     if (mine.peer === undefined) {
       mine.seek = cmd.enabled;
-      const j = r.members.findIndex(
-        (_, n) =>
-          visible(n) &&
-          rows[n]?.seek &&
-          rows[n]?.route === mine.route &&
-          rows[n]?.peer === undefined
-      );
+      const j =
+        r.members
+          .map((_, n) => n)
+          .filter(
+            (n) =>
+              visible(n) &&
+              rows[n]?.seek &&
+              (rows[n]?.route === mine.route || Number.isFinite(distance(n))) &&
+              rows[n]?.peer === undefined
+          )
+          .sort((a, b) => distance(a) - distance(b))[0] ?? -1;
       if (mine.seek && j >= 0) {
         mine.peer = j;
         rows[j]!.peer = i;
@@ -287,6 +316,9 @@ function privateTickets(
       paired = peer !== undefined && visible(peer) && prev.tickets?.[peer]?.peer === i;
     pages.push({
       day: first + prev.day - 1,
+      game:
+        r.edition?.[prev.day - 1] ??
+        automatic(monday(first + prev.day - 1))[gameOf(first + prev.day - 1)]!,
       route: row.route,
       moves: row.moves,
       edition: 2,
@@ -307,6 +339,19 @@ function privateTickets(
   }
   return {
     puzzle: board,
+    insights:
+      mine.point && mine.peer != null && visible(mine.peer)
+        ? {
+            distance: Math.round(10 * distance(mine.peer)) / 10,
+            tries: mine.moves,
+            misses: 0,
+            hinted: false,
+            score: null,
+            rank: null,
+            density: null,
+            percentile: null,
+          }
+        : undefined,
     pages,
     efficiency: null,
     cooldown,
@@ -598,7 +643,17 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply
           .code(400)
           .send({ message: "Select five published questions in one lane and unique addresses." });
+      const today = ticketDay(Date.now());
+      const edition = req.body.edition
+        ? (
+            await prisma.$queryRaw<
+              { games: Game[] }[]
+            >`SELECT games FROM ot_weeks WHERE id=${req.body.edition}::bigint`
+          )[0]?.games
+        : (await schedule(prisma, today)).slice(gameOf(today));
+      if (!edition) return reply.code(400).send({ message: "Choose an existing Studio version." });
       const r: Room = {
+        edition,
         id: randomUUID(),
         expires: Date.now() + ttl * 1000,
         lane,

@@ -1,89 +1,40 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
-import {
-  monday,
-  discovery,
-  solve,
-  themes,
-  puzzle,
-  ticketDay,
-  type Point,
-  type TicketState,
-} from "@oddly/shared";
+import { discovery, solve, themes, puzzle, recipe, gameOf, type TicketState } from "@oddly/shared";
 import { useAuth } from "../providers/AuthProvider";
-import { getSyncedNowMs } from "@/lib/server-clock";
-import { CardArt, button, restore, save } from "./PuzzleBoard";
+
+import { button } from "./PuzzleBoard";
 import { PuzzleBoard } from "./Games";
 import { MindFlip } from "./MindFlip";
 import { Picture, Binding } from "./Sketch";
-import { Drag } from "./Drag";
+import { Desk, type Entry } from "./Desk";
 import { Book, Seal } from "./Book";
 import s from "./game.module.css";
 
-const home = [
-  { x: 0, y: 266 },
-  { x: 300, y: 18 },
-];
 export function TicketDesk() {
   const auth = useAuth();
-  const [points, set] = useState(home);
-  const [active, open] = useState(false);
-  const [hint, nudge] = useState(false);
   const owner = auth.account?.id ?? "practice";
-  const key = "ot:desk:" + owner;
-  useEffect(() => {
-    set(restore(key, home, true));
-  }, [key]);
-  function position(next: Point[]) {
-    save(key, next);
-    set(next);
-  }
+  const [entry, set] = useState<{ owner: string; data: Entry; reset: () => void }>();
   return (
     <>
-      <div className={s.desk} data-ticket-desk="">
-        {points.map((p, i) => (
-          <Drag
-            key={i}
-            point={p}
-            label={(i ? "Coral" : "Violet") + " paper ticket. Drag or tap"}
-            desk
-            onTap={() => open(true)}
-            onDrop={(pos) => {
-              const next = points.slice();
-              next[i] = pos;
-              position(next);
-              nudge(true);
-              if (Math.hypot(next[0]!.x - next[1]!.x, next[0]!.y - next[1]!.y) < 54) open(true);
-            }}
-          >
-            <CardArt index={i} />
-          </Drag>
-        ))}
-      </div>
-      <button
-        type="button"
-        aria-label="Explore the paper tickets"
-        title="Move the tickets"
-        onClick={() => open(true)}
-        className="relative z-[3] ml-2 text-violet font-bold min-h-[44px] min-w-[44px] text-base"
-      >
-        {hint ? "Pair ✧" : "✧"}
-      </button>
-      {active && (
-        <Game
-          key={owner}
-          owner={owner}
-          reset={() => {
-            position(home);
-            nudge(false);
-          }}
-          close={() => open(false)}
-        />
+      <Desk key={owner} owner={owner} launch={(data, reset) => set({ owner, data, reset })} />
+      {entry?.owner === owner && (
+        <Game owner={owner} entry={entry.data} reset={entry.reset} close={() => set(undefined)} />
       )}
     </>
   );
 }
-function Game({ owner, close, reset }: { owner: string; close: () => void; reset: () => void }) {
+function Game({
+  owner,
+  close,
+  reset,
+  entry,
+}: {
+  entry: Entry;
+  owner: string;
+  close: () => void;
+  reset: () => void;
+}) {
   const auth = useAuth();
   const guest = owner === "practice";
   const [extra, select] = useState<number | null>(null);
@@ -94,12 +45,11 @@ function Game({ owner, close, reset }: { owner: string; close: () => void; reset
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
   const lock = useRef(false);
-  const [today] = useState(() => ticketDay(getSyncedNowMs()));
-  const make = (mode: number | null) =>
-    puzzle(
-      mode === null ? today : monday(today) + mode,
-      crypto.getRandomValues(new Uint8Array(24))
-    );
+  const today = entry.day;
+  const make = (mode: number | null) => ({
+    ...puzzle(today, crypto.getRandomValues(new Uint8Array(24))),
+    game: mode === null ? entry.games[gameOf(today)]! : recipe(mode),
+  });
   const [demo, deal] = useState(() => make(null));
   const [done, finish] = useState("");
   const start = useRef(Date.now());
@@ -117,7 +67,7 @@ function Game({ owner, close, reset }: { owner: string; close: () => void; reset
   const [stats, update] = useState<{ found: number; solved: number }>();
   useEffect(() => {
     if (done || page?.route != null) modal.current?.scrollTo(0, 0);
-    if (!done || demo.day !== today) return;
+    if (!done || extra !== null || demo.day !== today) return;
     const controller = new AbortController();
     fetch("/v1/tickets/today", { cache: "no-store", signal: controller.signal })
       .then(async (r) => {
@@ -135,12 +85,26 @@ function Game({ owner, close, reset }: { owner: string; close: () => void; reset
       const response = await fetch("/v1/tickets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload.action === "open" ? payload : { ...payload, day: board?.day }),
+        body: JSON.stringify(
+          payload.action === "open"
+            ? {
+                ...payload,
+                pair: entry.pair,
+                day: entry.day,
+                deck: entry.deck,
+                misses: entry.misses,
+              }
+            : { ...payload, day: board?.day }
+        ),
         signal: AbortSignal.timeout(12000),
       });
       if (response.status === 409) {
         set(undefined);
-        fail("A fresh day has started. Open the new ticket.");
+        fail("A fresh day has started. Refresh to find the new tickets.");
+        return;
+      }
+      if (response.status === 403) {
+        fail("This pair is unavailable. Refresh and check the two cutouts.");
         return;
       }
       if (response.status === 401) {
@@ -184,17 +148,17 @@ function Game({ owner, close, reset }: { owner: string; close: () => void; reset
     }, 15000);
     return () => clearInterval(id);
   }, [state, practice]);
-  function play(proof: number[]) {
+  function play(proof: number[], tries = 1, hinted = false) {
     if (practice) {
       const route = solve(demo, proof);
       if (route !== null)
         finish(
-          discovery({ day: demo.day, route }) +
+          discovery({ day: demo.day, route, game: demo.game }) +
             " in " +
             ((Date.now() - start.current) / 1000).toFixed(1) +
             "s"
         );
-    } else void send({ action: "move", proof });
+    } else void send({ action: "move", proof, tries: Math.min(999, tries), hinted });
   }
   return (
     <dialog
@@ -237,10 +201,11 @@ function Game({ owner, close, reset }: { owner: string; close: () => void; reset
                   (i % 2 ? "rotate-1" : "-rotate-1") +
                   (i === 7 ? " !bg-mint" : "")
                 }
+                aria-label={name}
                 onClick={() => openGame(i)}
               >
                 <Picture item={i % 5} className="w-12" />
-                <small>{["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN", "BONUS"][i]}</small>
+                <small>{i === 7 ? "BONUS" : "No. " + (i + 1)}</small>
                 {name}
               </button>
             ))}
@@ -312,7 +277,7 @@ function Game({ owner, close, reset }: { owner: string; close: () => void; reset
                 modal.current?.scrollTo(0, 0);
               }}
             >
-              All 8 games
+              All games
             </button>
           )}
           {(extra !== null || shelf) && (

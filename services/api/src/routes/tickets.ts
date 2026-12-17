@@ -1,3 +1,5 @@
+import { schedule } from "./studio.js";
+import { ticketDay, gameOf, deckPair, type Game, performancePoints } from "@oddly/shared";
 import { createHmac } from "node:crypto";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -6,12 +8,26 @@ import { prisma } from "../db/client.js";
 import { getAuthAccount } from "../auth/tokens.js";
 
 export const ticketInput = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("open") }).strict(),
+  z
+    .object({
+      action: z.literal("open"),
+      deck: z
+        .number()
+        .int()
+        .refine((v) => [5, 6, 8].includes(v))
+        .optional(),
+      pair: z.array(z.number().int().min(0).max(7)).length(2).optional(),
+      misses: z.number().int().min(0).max(999).optional(),
+      day: z.number().int().optional(),
+    })
+    .strict(),
   z
     .object({
       action: z.literal("move"),
       day: z.number().int(),
-      proof: z.array(z.number().int().min(0).max(4)).min(1).max(6),
+      proof: z.array(z.number().int().min(0).max(100)).min(1).max(257),
+      hinted: z.boolean().optional(),
+      tries: z.number().int().min(1).max(999).optional(),
     })
     .strict(),
   z.object({ action: z.literal("seek"), day: z.number().int(), enabled: z.boolean() }).strict(),
@@ -24,7 +40,36 @@ export const ticketInput = z.discriminatedUnion("action", [
     })
     .strict(),
 ]);
+export function secretPair(me: string, day: number, count: number) {
+  const key =
+    process.env.TICKET_SECRET ||
+    process.env.COOKIE_SECRET ||
+    process.env.JWT_ACCESS_SECRET ||
+    "local-ticket";
+  return deckPair(
+    createHmac("sha256", key)
+      .update(JSON.stringify(["cutout", me, day, count]))
+      .digest(),
+    count
+  );
+}
 export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
+  let cached: { day: number; games: Promise<Game[]> } | undefined;
+  app.get("/v1/tickets/desk", async (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    const me = (await getAuthAccount(req))?.accountId,
+      day = ticketDay(Date.now());
+    if (cached?.day !== day)
+      cached = {
+        day,
+        games: schedule(prisma, day).catch((err) => {
+          cached = undefined;
+          throw err;
+        }),
+      };
+    const games = await cached.games;
+    return { day, games, pairs: me ? [5, 6, 8].map((n) => secretPair(me, day, n)) : null };
+  });
   app.get("/v1/tickets/today", async (_req, reply) => {
     reply.header("Cache-Control", "no-store");
     const [row] = await prisma.$queryRaw<
@@ -59,12 +104,27 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
             { day: number }[]
           >`SELECT floor((extract(epoch FROM clock_timestamp())-5400)/86400)::int AS day`;
           const day = clock!.day;
-          if (data.action !== "open" && data.day !== day) return 409;
+          if (data.day != null && data.day !== day) return 409;
           const seed = (scope: string) =>
             createHmac("sha256", key || "local-ticket")
               .update(JSON.stringify(["ticket-v1", day, me, scope]))
               .digest();
-          const board = puzzle(day, seed("solo"));
+          const [saved] = await tx.$queryRaw<
+            { game: Game }[]
+          >`SELECT game FROM ot_runs WHERE account=${me} AND day=${day}`;
+          const game = saved?.game ?? (await schedule(tx, day))[gameOf(day)]!;
+          const board = { ...puzzle(day, seed("solo:" + game.seed)), game };
+          if (!saved) {
+            if (data.action !== "open") return 409;
+            if (
+              !data.deck ||
+              !data.pair ||
+              data.day !== day ||
+              secretPair(me, day, data.deck).sort().join() != data.pair.slice().sort().join()
+            )
+              return 403;
+            await tx.$executeRaw`INSERT INTO ot_runs(account,day,game,misses,start_at) VALUES(${me},${day},${JSON.stringify(game)}::jsonb,${data.misses ?? 0},clock_timestamp()) ON CONFLICT DO NOTHING`;
+          }
           if (data.action === "open") {
             const fresh =
               await tx.$executeRaw`INSERT INTO hidden_tickets(account,day,edition,started_at) VALUES (${me},${day},2,clock_timestamp()) ON CONFLICT DO NOTHING`;
@@ -94,6 +154,7 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
               const updated =
                 await tx.$executeRaw`UPDATE hidden_tickets SET elapsed=CASE WHEN ${route}::int IS NULL THEN NULL ELSE GREATEST(1,round(extract(epoch FROM clock_timestamp()-started_at))::int) END,moves=moves+1,last_try=clock_timestamp(),route=${route}::smallint WHERE account=${me} AND day=${day} AND edition=2 AND route IS NULL AND clock_timestamp()<to_timestamp(${(day + 1) * 86400 + 5400})`;
               if (!updated) return 409;
+              await tx.$executeRaw`UPDATE ot_runs SET attempts=greatest(attempts+1,${data.tries ?? 1}::int), hinted=hinted OR ${data.hinted ?? false},point=${game.kind === 8 && route !== null ? data.proof : null}::int[] WHERE day=${day} AND account=${me}`;
               if (route !== null)
                 await tx.$executeRaw`UPDATE ticket_totals SET solved=solved+1,sketch_solves=sketch_solves+1,sketch_counts[${route + 1}::int]=sketch_counts[${route + 1}::int]+1 WHERE day=${day}`;
             }
@@ -130,10 +191,10 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
               if (data.enabled) {
                 const [other] = await tx.$queryRaw<
                   { account: string }[]
-                >`SELECT h.account FROM hidden_tickets h JOIN accounts a ON a.id=h.account
- WHERE h.day=${day} AND h.route=${row.route} AND h.edition=${row.edition} AND h.seeking AND h.partner IS NULL AND a.deleted_at IS NULL
+                >`SELECT h.account FROM hidden_tickets h JOIN accounts a ON a.id=h.account LEFT JOIN ot_runs r ON r.account=h.account AND r.day=h.day LEFT JOIN ot_runs mine ON mine.account=${me} AND mine.day=h.day
+ WHERE h.day=${day} AND (h.route=${row.route} OR (mine.point IS NOT NULL AND r.point IS NOT NULL)) AND h.edition=${row.edition} AND h.seeking AND h.partner IS NULL AND a.deleted_at IS NULL
  AND NOT(h.account=ANY(${excluded}::text[])) AND EXISTS(SELECT 1 FROM players p WHERE p.account_id=h.account AND p.age_confirmed_at IS NOT NULL AND p.is_synthetic=false)
- ORDER BY h.last_try,h.account LIMIT 1 FOR UPDATE OF h`;
+ ORDER BY (r.point[1]-mine.point[1])^2+(r.point[2]-mine.point[2])^2,h.last_try,h.account LIMIT 1 FOR UPDATE OF h`;
                 if (other)
                   await tx.$executeRaw`UPDATE hidden_tickets SET partner=CASE WHEN account=${me} THEN ${other.account} ELSE ${me} END,seeking=false WHERE day=${day} AND account IN (${me},${other.account})`;
               }
@@ -141,7 +202,7 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
           }
           const pages = await tx.$queryRaw<
             TicketPage[]
-          >`SELECT h.day,h.moves,h.route,h.edition,h.elapsed,t.found,CASE WHEN h.edition=2 THEN t.sketch_solves ELSE t.solved-t.sketch_solves END AS solved,CASE WHEN h.edition=2 THEN t.sketch_counts ELSE t.counts END AS counts,
+          >`SELECT (SELECT r.game FROM ot_runs r WHERE r.day=h.day AND r.account=h.account) AS game,h.day,h.moves,h.route,h.edition,h.elapsed,t.found,CASE WHEN h.edition=2 THEN t.sketch_solves ELSE t.solved-t.sketch_solves END AS solved,CASE WHEN h.edition=2 THEN t.sketch_counts ELSE t.counts END AS counts,
  EXISTS(SELECT 1 FROM hidden_tickets peer JOIN accounts a ON a.id=peer.account WHERE peer.day=h.day AND peer.account=h.partner AND peer.partner=h.account AND a.deleted_at IS NULL AND NOT(peer.account=ANY(${excluded}::text[])) AND EXISTS(SELECT 1 FROM players p WHERE p.account_id=peer.account AND p.age_confirmed_at IS NOT NULL AND p.is_synthetic=false)) AS paired,
  false AS coincidence,false AS together FROM hidden_tickets h JOIN ticket_totals t USING(day)
  WHERE h.account=${me} AND (h.day=${day} OR h.route IS NOT NULL) ORDER BY h.day DESC`;
@@ -218,7 +279,32 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
           if (today.elapsed != null && today.solved >= 100) {
             timeRank = await ticketSpeedRank(tx, day, today.elapsed);
           }
+          let insights: TicketState["insights"];
+          if (today.route != null && today.edition === 2) {
+            const [result] = await tx.$queryRaw<
+              {
+                tries: number;
+                misses: number;
+                hinted: boolean;
+                distance: number | null;
+                density: number | null;
+              }[]
+            >`SELECT r.attempts AS tries,r.misses,r.hinted,CASE WHEN ${today.paired} THEN round(sqrt((r.point[1]-peer.point[1])^2+(r.point[2]-peer.point[2])^2)::numeric,1)::float8 END AS distance,
+ CASE WHEN r.point IS NOT NULL AND ${today.solved}>=100 THEN (SELECT round(100*avg(CASE WHEN (o.point[1]-r.point[1])^2+(o.point[2]-r.point[2])^2<=100 THEN 1 ELSE 0 END),1)::float8 FROM ot_runs o WHERE o.day=r.day AND o.point IS NOT NULL) END AS density
+ FROM ot_runs r JOIN hidden_tickets h USING(account,day) LEFT JOIN ot_runs peer ON peer.day=r.day AND peer.account=h.partner WHERE r.account=${me} AND r.day=${day}`;
+            if (result) {
+              const score =
+                timeRank == null
+                  ? null
+                  : performancePoints(result.tries, result.misses, result.hinted, timeRank);
+              insights = { ...result, score, rank: timeRank, percentile: null };
+              if (score !== null) {
+                insights.percentile = await performanceRank(tx, day, score);
+              }
+            }
+          }
           return {
+            insights,
             efficiency: null,
             timeRank,
             puzzle: board,
@@ -246,4 +332,16 @@ export async function ticketSpeedRank(
     { score: number | null }[]
   >`SELECT round(100*avg(CASE WHEN elapsed<${elapsed} THEN 1 WHEN elapsed=${elapsed} THEN 0.5 ELSE 0 END),1)::float8 AS score FROM hidden_tickets WHERE day=${day} AND edition=2 AND elapsed IS NOT NULL HAVING count(*)>=100`;
   return rank?.score ?? null;
+}
+
+export async function performanceRank(
+  tx: Pick<typeof prisma, "$queryRaw">,
+  day: number,
+  score: number
+) {
+  const [percent] = await tx.$queryRaw<
+    { pct: number }[]
+  >`WITH sample AS (SELECT r.attempts,r.misses,r.hinted,100*(rank() OVER (ORDER BY elapsed)-1+count(*) OVER(PARTITION BY elapsed)*0.5)/count(*) OVER() speed FROM ot_runs r JOIN hidden_tickets h USING(day,account) WHERE day=${day} AND h.edition=2 AND elapsed IS NOT NULL), scores AS (SELECT round(35.0/greatest(attempts,1)+0.3*(100-round(speed,1))+20.0/(1+misses)+CASE WHEN hinted THEN 0 ELSE 15 END) AS n FROM sample)
+ SELECT round(avg(CASE WHEN n>${score} THEN 100 WHEN n=${score} THEN 50 ELSE 0 END),2)::float8 pct FROM scores HAVING count(*)>=100`;
+  return percent?.pct ?? null;
 }

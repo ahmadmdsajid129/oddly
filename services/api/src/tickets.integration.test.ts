@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { it, expect } from "vitest";
 import { signAccessToken } from "./auth/tokens.js";
 import { prisma as db } from "./db/client.js";
-import { ticketRoutes, ticketSpeedRank } from "./routes/tickets.js";
+import { performanceRank, secretPair, ticketRoutes, ticketSpeedRank } from "./routes/tickets.js";
 import { solve, ticketDay, puzzle, rarity, streak, monday, type TicketState } from "@oddly/shared";
 it("gives all five solutions equal reach across the week", () => {
   for (let day = 20000; day < 20007; day++)
@@ -56,6 +56,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       orbit = randomUUID(),
       drop = randomUUID(),
       ids = [a, b];
+    const open = { action: "open" };
     const go = async (id: string, payload: Record<string, unknown>, code = 200) => {
       const r = await app.inject({
         method: "POST",
@@ -63,7 +64,15 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         cookies: id
           ? { oddly_at: await signAccessToken({ accountId: id, emailHash: id, displayName: "QA" }) }
           : {},
-        payload,
+        payload:
+          payload === open && id
+            ? {
+                action: "open",
+                day: ticketDay(Date.now()),
+                deck: 5,
+                pair: secretPair(id, ticketDay(Date.now()), 5),
+              }
+            : payload,
       });
       expect(r.statusCode, r.body).toBe(code);
       return code === 200 ? r.json<TicketState>() : null!;
@@ -85,8 +94,9 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       await db.orbit.create({
         data: { id: orbit, player_a_id: a, player_b_id: b, started_on: new Date() },
       });
-      const open = { action: "open" };
+
       await go("", open, 401);
+      await go(a, { action: "open" }, 403);
       const [one, two] = await Promise.all(ids.map((id) => go(id, open)));
       const day = one!.puzzle.day;
       // Choose unused historical QA days so current-day totals never need rewriting.
@@ -169,9 +179,27 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         await go(id, { ...half, answer: c.received });
       }
       expect((await go(a, open)).pages[0]!.together).toBe(true);
+      await db.submission.createMany({
+        data: ids.map((id) => ({
+          drop_id: drop,
+          drop_date: date,
+          request_id: randomUUID(),
+          player_id: id,
+          answers: [],
+        })),
+      });
+      await db.drop.update({ where: { id: drop }, data: { pairing_locked_at: new Date() } });
+      expect(
+        await db.$queryRaw`SELECT kind FROM ot_news WHERE recipient=${b} AND ref=${drop}`
+      ).toEqual([{ kind: "recap" }]);
       const news = () =>
         db.$queryRaw<{ kind: string }[]>`SELECT kind FROM ot_visible WHERE recipient=${a}`;
-      expect((await news()).map((n) => n.kind).sort()).toEqual(["half", "hidden", "orbit"]);
+      expect((await news()).map((n) => n.kind).sort()).toEqual([
+        "half",
+        "hidden",
+        "orbit",
+        "perfect",
+      ]);
       await db.$executeRaw`INSERT INTO ot_devices(recipient,endpoint,keys) VALUES(${a},${"https://fcm.googleapis.com/" + a},'{}')`;
       const noon = new Date("2026-12-17T06:30:00Z");
       let sends = 0;
@@ -199,6 +227,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       await go(a, half, 403);
     } finally {
       await db.match.deleteMany({ where: { drop_id: drop } });
+      await db.submission.deleteMany({ where: { drop_id: drop } });
       await db.drop.deleteMany({ where: { id: drop } });
       await db.orbit.deleteMany({ where: { id: orbit } });
       await db.player.deleteMany({ where: { id: { in: ids } } });
@@ -220,6 +249,11 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       await tx.$executeRaw`INSERT INTO hidden_tickets VALUES (123,2,10)`;
       expect(await ticketSpeedRank(tx, 123, 10)).toBe(10);
       expect(await ticketSpeedRank(tx, 123, 1)).toBe(0.5);
+      await tx.$executeRaw`ALTER TABLE hidden_tickets ADD COLUMN account serial`;
+      await tx.$executeRaw`CREATE TEMP TABLE ot_runs ON COMMIT DROP AS SELECT account,day,1 AS attempts,0 AS misses,false AS hinted FROM hidden_tickets`;
+      expect(await performanceRank(tx, 123, 101)).toBe(0);
+      expect(await performanceRank(tx, 123, 0)).toBe(100);
+      expect(await performanceRank(tx, 123, 85)).toBeCloseTo(50, 0);
     });
   }
 );
