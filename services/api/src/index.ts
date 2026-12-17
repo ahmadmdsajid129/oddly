@@ -59,6 +59,13 @@ const start = async () => {
   if (process.env.RENDER_SERVICE_ID === "srv-dcfokd0473hc73dauo7g") {
     const { migratePairing } = await import("./db/pairing-migration.js");
     console.log("[Oddly] Pairing and Orbit migrations 024-029", await migratePairing(prisma, "oddly_db"));
+    try {
+      const { configurePush } = await import("./notifications/vapid.js");
+      await configurePush(prisma);
+    } catch {
+      delete process.env.VAPID_PRIVATE_KEY;
+      console.error("Push identity unavailable. Check key configuration before rotating secrets.");
+    }
     const { openScheduled, runCycle } = await import("./db/render-cycle.js");
     await openScheduled();
     const tick = async () => {

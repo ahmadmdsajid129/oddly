@@ -5,10 +5,6 @@
  * Web Push and Service Worker registration client helpers (P10.01, P10.02).
  */
 
-const VAPID_PUBLIC_KEY =
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
-  "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBKr3qBUYIHBQFLXYp5Nksh8U";
-
 export function isPushSupported(): boolean {
   if (typeof window === "undefined") return false;
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -48,7 +44,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
  * Requests notification permission and subscribes to Web Push.
  */
 export async function subscribeUserToPush(
-  vapidKey = VAPID_PUBLIC_KEY
+  vapidKey?: string
 ): Promise<{ success: boolean; subscription?: PushSubscription; error?: string }> {
   if (!isPushSupported()) {
     return { success: false, error: "Push notifications are not supported by this browser." };
@@ -60,44 +56,18 @@ export async function subscribeUserToPush(
       return { success: false, error: "Notification permission was denied." };
     }
 
-    const registration = await navigator.serviceWorker.ready;
-    let subscription = await registration.pushManager.getSubscription();
-
-    if (!subscription) {
-      const applicationServerKey = urlBase64ToUint8Array(vapidKey) as unknown as BufferSource;
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey,
-      });
-    }
-
-    // Persist status in localStorage
+    const key = vapidKey ?? (await (await fetch("/v1/push/key", { cache: "no-store" })).json()).key;
+    if (!key) throw Error("Push unavailable");
+    const subscription = await browserSubscription(key);
+    const synced = await fetch("/v1/inbox", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...subscription.toJSON(), action: "enable" }),
+    });
+    if (!synced.ok) throw Error("Sign in before enabling alerts.");
     try {
       localStorage.setItem("oddly_push_subscribed", "true");
-    } catch {
-      // ignore
-    }
-
-    // Sync subscription to backend (P10.02, P10.09)
-    try {
-      const subJson = subscription.toJSON();
-      if (subJson.endpoint && subJson.keys?.p256dh && subJson.keys?.auth) {
-        await fetch("/v1/me/push-subscription", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            endpoint: subJson.endpoint,
-            keys: {
-              p256dh: subJson.keys.p256dh,
-              auth: subJson.keys.auth,
-            },
-          }),
-        });
-      }
-    } catch (err) {
-      console.warn("[Push] Failed to sync subscription to backend:", err);
-    }
-
+    } catch {}
     return { success: true, subscription };
   } catch (err: any) {
     console.error("[Push] Subscription error:", err);
@@ -132,4 +102,23 @@ export function recordVisit(): void {
   } catch {
     // ignore
   }
+}
+
+export async function browserSubscription(key: string) {
+  if (!isPushSupported() || (await Notification.requestPermission()) !== "granted")
+    throw Error("Notifications unavailable");
+  if (!(await registerServiceWorker())) throw Error("Worker unavailable");
+  const reg = await navigator.serviceWorker.ready;
+  const bytes = urlBase64ToUint8Array(key);
+  const old = await reg.pushManager.getSubscription();
+  if (
+    old &&
+    String(new Uint8Array(old.options.applicationServerKey ?? new ArrayBuffer(0))) === String(bytes)
+  )
+    return old;
+  if (old) await old.unsubscribe();
+  return reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: bytes as BufferSource,
+  });
 }

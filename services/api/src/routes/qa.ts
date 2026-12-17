@@ -1,3 +1,4 @@
+import { pushHost, ready, send, type Device } from "./inbox.js";
 import { schedule } from "./studio.js";
 import { ticketInput } from "./tickets.js";
 import {
@@ -53,6 +54,8 @@ const admin = z.object({
 });
 const play = z.object({
   action: z.enum([
+    "pushTest",
+    "pushOff",
     "ticket",
     "join",
     "submit",
@@ -66,13 +69,27 @@ const play = z.object({
     "guess",
   ]),
   day: z.number().int(),
+  device: z
+    .object({
+      endpoint: z.string().max(2048).refine(pushHost),
+      keys: z.object({ auth: z.string().min(12).max(80), p256dh: z.string().min(40).max(150) }),
+    })
+    .optional(),
   ticket: ticketInput.optional(),
   answers: z.array(AnswerPayloadSchema).length(5).optional(),
   choices: z.array(z.number().int().min(0).max(1)).length(8).optional(),
   sticker: z.string().optional(),
   choice: z.number().int().min(0).max(5).optional(),
 });
-type Person = { hash: string; player?: string; account?: string; did?: string; region?: string };
+type Person = {
+  device?: Device;
+  lastTest?: number;
+  hash: string;
+  player?: string;
+  account?: string;
+  did?: string;
+  region?: string;
+};
 type TestTicket = {
   point?: number[];
   start?: number;
@@ -427,6 +444,8 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
     repeats ? "Reunion" : "",
   ].filter(Boolean);
   const base = {
+    pushKey: ready() ? process.env.VAPID_PUBLIC_KEY : null,
+    alerts: !!r.members[i]?.device,
     tickets: ticketResult ?? (d.tickets?.[i] ? privateTickets(r, i, blocked) : null),
     id: r.id,
     lane: r.lane,
@@ -553,6 +572,47 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
       .map(([t, v]) => ({ from: slot(Number(t.split(":")[1])), choice: v })),
   };
 }
+
+async function notifyChanges(before: Room, room: Room) {
+  if (!ready() || !room.members.some((m) => m.device)) return;
+  const d = current(room),
+    prev = current(before);
+  if (d.day !== prev.day) return;
+  const blocked = await exclusions(room);
+  await Promise.all(
+    room.members.map(async (m, i) => {
+      if (!m.device || !m.account) return;
+      let body = "";
+      const ticket = d.tickets?.[i],
+        prior = prev.tickets?.[i];
+      for (let j = 0; j < room.members.length; j++) {
+        if (i === j || blocked.has(key(i, j))) continue;
+        if (ticket?.peer === j && prior?.peer !== j) body = "Hidden Twin found";
+        if (
+          !prev.locked &&
+          d.locked &&
+          d.pairs.some((p) => p.mutual && key(p.a, p.b) === key(i, j))
+        )
+          body = "Your mutual Twin is ready";
+        const old = before.bonds[key(i, j)],
+          bond = room.bonds[key(i, j)];
+        if (!bond) continue;
+        if (bond.keeps.includes(j) && !old?.keeps.includes(j)) body = "Keep received";
+        if (bond.keeps.length === 2 && old?.keeps.length !== 2) body = "Mutual Keep confirmed";
+        if (d.tickets?.[j]?.halves[i] && !prev.tickets?.[j]?.halves[i])
+          body = "A cooperative half arrived";
+        if (
+          ticket?.halves[j]?.answered &&
+          d.tickets?.[j]?.halves[i]?.answered &&
+          !(prior?.halves[j]?.answered && prev.tickets?.[j]?.halves[i]?.answered)
+        )
+          body = "Cooperative ticket complete";
+        if (bond.state === "chat_ready" && old?.state !== bond.state) body = "Chat unlocked";
+      }
+      if (body) await send(m.device, randomUUID(), { room: room.id, body: "Private QA - " + body });
+    })
+  );
+}
 // Redis contains exclusively private state. An optimistic compare and swap keeps
 // simultaneous submissions, confirmations and resets from overwriting each other.
 async function change<T>(roomId: string, mutate: (room: Room) => Promise<T | null>, write = true) {
@@ -574,8 +634,13 @@ async function change<T>(roomId: string, mutate: (room: Room) => Promise<T | nul
         raw,
         updated
       )
-    )
+    ) {
+      if (room.members.some((m) => m.device))
+        await notifyChanges(JSON.parse(raw), room).catch(() =>
+          console.warn("Private QA push was unavailable")
+        );
       return result;
+    }
   }
   throw new Error("Private run busy. Retry.");
 }
@@ -762,8 +827,31 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
           });
         }
         if (m.player !== player.id) return null;
+        if (req.body.action === "pushTest" || req.body.action === "pushOff") {
+          if (req.body.action === "pushTest") {
+            if (!req.body.device || !ready() || Date.now() - (m.lastTest ?? 0) < 15000) return null;
+            m.device = req.body.device;
+            m.lastTest = Date.now();
+          } else delete m.device;
+          return move(r, i, await exclusions(r));
+        }
         return move(r, i, await exclusions(r), req.body.action === "join" ? undefined : req.body);
       });
+      if (result && req.body.action === "pushTest" && req.body.device) {
+        try {
+          await send(req.body.device, randomUUID(), {
+            room: req.params.id,
+            body: "Private QA - test notification",
+          });
+        } catch {
+          return reply
+            .code(502)
+            .send({
+              message:
+                "Push service rejected the test. Check browser permissions and retry in 15 seconds.",
+            });
+        }
+      }
       return (
         result ??
         reply.code(409).send({

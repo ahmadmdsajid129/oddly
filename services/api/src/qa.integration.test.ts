@@ -1,3 +1,4 @@
+import * as push from "./routes/inbox.js";
 import { ticketProof } from "./ticket-fixture.js";
 import { expect, it, vi } from "vitest";
 import { randomUUID, createHash } from "node:crypto";
@@ -108,6 +109,16 @@ it("runs a private Drop through reciprocal lock, Keep, trial and chat without pu
     await act(2, "join", {}, 409);
     await act(0, "join");
     await act(1, "join");
+    vi.spyOn(push, "ready").mockReturnValue(true);
+    const deliver = vi.spyOn(push, "send").mockResolvedValue(undefined);
+    const device = {
+      endpoint: "https://fcm.googleapis.com/test",
+      keys: { auth: "a".repeat(22), p256dh: "b".repeat(87) },
+    };
+    await act(2, "pushTest", { device }, 409);
+    for (const i of [0, 1])
+      await act(i, "pushTest", { device: { ...device, endpoint: device.endpoint + i } });
+    expect(deliver).toHaveBeenCalledTimes(2);
     const ticket = async (i: number, action: string, more = {}, day = 1): Promise<TicketState> => {
       const result = await act(i, "ticket", { day, ticket: { action, ...more } });
       return result.tickets;
@@ -171,6 +182,17 @@ it("runs a private Drop through reciprocal lock, Keep, trial and chat without pu
     await act(0, "confirm");
     await act(0, "chat", { sticker: "wave" }, 409);
     expect((await act(1, "confirm")).ready).toBe(true);
+    const notices = deliver.mock.calls.map((c) => c[2]?.body);
+    for (const event of [
+      "Hidden Twin found",
+      "Your mutual Twin is ready",
+      "Mutual Keep confirmed",
+      "A cooperative half arrived",
+      "Cooperative ticket complete",
+      "Chat unlocked",
+    ])
+      expect(notices.filter((n) => n === "Private QA - " + event)).toHaveLength(2);
+    expect((await act(0, "pushOff")).alerts).toBe(false);
     await act(0, "chat", { sticker: "wave" });
     expect((await act(1, "join")).messages[0].key).toBe("wave");
     await act(0, "capsule", { choice: 1 });
@@ -204,6 +226,7 @@ it("runs a private Drop through reciprocal lock, Keep, trial and chat without pu
     await admin("reset");
     await act(0, "join", {}, 409);
   } finally {
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
     await db.question.deleteMany({ where: { drop_id: drop } });
     await db.drop.deleteMany({ where: { id: drop } });

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
+import { browserSubscription } from "@/lib/push";
 import { PuzzleBoard } from "@/components/tickets/Games";
 import { Book } from "@/components/tickets/Book";
 import type { TicketState, AnswerPayload } from "@oddly/shared";
@@ -9,6 +10,8 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { CHAT_STICKERS } from "@/components/orbit/ExpressionTray";
 import { Button } from "@/components/ui/Button";
 type Board = {
+  pushKey?: string;
+  alerts?: boolean;
   tickets?: TicketState;
   me: string;
   day: number;
@@ -116,6 +119,25 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
       clearInterval(timer);
     };
   }, [call, account]);
+  const [testNote, setNote] = useState("");
+  useEffect(() => {
+    const receive = (e: MessageEvent) => {
+      if (e.data?.room === "/qa/" + params.id && typeof e.data?.notice === "string")
+        setNote("Browser displayed: " + e.data.notice);
+    };
+    navigator.serviceWorker?.addEventListener("message", receive);
+    return () => navigator.serviceWorker?.removeEventListener("message", receive);
+  }, [params.id]);
+  async function testPush() {
+    if (!b?.pushKey) return;
+    try {
+      setNote("Waiting for browser confirmation...");
+      const sub = await browserSubscription(b.pushKey);
+      await call("pushTest", { device: sub.toJSON() });
+    } catch {
+      setNote("Unable to subscribe. Check notification permission in your browser.");
+    }
+  }
   const tickets = b?.tickets;
   const sendTicket = (payload: Record<string, unknown>) =>
     void call("ticket", {
@@ -134,6 +156,27 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
         <Button variant="secondary" size="sm" onClick={() => call()}>
           Refresh
         </Button>
+      )}
+      {account && b?.pushKey && (
+        <div className="basis-full flex flex-wrap gap-2 items-center text-sm">
+          <Button variant="secondary" size="sm" disabled={busy} onClick={testPush}>
+            {b.alerts ? "Send test push" : "Enable QA alerts and test"}
+          </Button>
+          {b.alerts && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={busy}
+              onClick={() => {
+                setNote("");
+                void call("pushOff");
+              }}
+            >
+              Stop QA alerts
+            </Button>
+          )}
+          <p role="status">{testNote || "Private alerts expire with this run."}</p>
+        </div>
       )}
     </header>
   );

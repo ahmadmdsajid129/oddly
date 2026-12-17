@@ -55,9 +55,13 @@ const cmd = z.discriminatedUnion("action", [
     keys: z.object({ p256dh: z.string().min(40).max(150), auth: z.string().min(12).max(80) }),
   }),
 ]);
-const ready = () =>
+export const ready = () =>
   !!(process.env.VAPID_PRIVATE_KEY && process.env.VAPID_PUBLIC_KEY && process.env.VAPID_SUBJECT);
 export const inboxRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get("/v1/push/key", async (_req, reply) => {
+    reply.header("Cache-Control", "no-store");
+    return { key: ready() ? process.env.VAPID_PUBLIC_KEY : null };
+  });
   app.route({
     method: ["GET", "POST"],
     url: "/v1/inbox",
@@ -93,20 +97,20 @@ export const inboxRoutes: FastifyPluginAsyncZod = async (app) => {
     },
   });
 };
-type Device = { endpoint: string; keys: { auth: string; p256dh: string } };
-async function send(subscription: Device, id: string) {
+export type Device = { endpoint: string; keys: { auth: string; p256dh: string } };
+export async function send(subscription: Device, id: string, qa?: { room: string; body: string }) {
   const { webpush } = require("@oddly/worker/src/push/vapid.ts");
   await webpush.sendNotification(
     subscription,
     JSON.stringify({
       title: "OmeTwin",
-      body: "A new note is waiting in your inbox.",
+      body: qa?.body ?? "A new note is waiting in your inbox.",
       tag: "ot-" + id,
-      url: "/?inbox=1",
+      url: qa ? "/qa/" + qa.room : "/?inbox=1",
     }),
     {
       timeout: 5000,
-      TTL: 3600,
+      TTL: qa ? 120 : 3600,
       vapidDetails: {
         subject: process.env.VAPID_SUBJECT,
         privateKey: process.env.VAPID_PRIVATE_KEY,

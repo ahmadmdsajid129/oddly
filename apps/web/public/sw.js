@@ -126,7 +126,15 @@ self.addEventListener("push", (event) => {
     vibrate: [20, 40, 20],
   };
 
-  event.waitUntil(self.registration.showNotification(data.title, options));
+  event.waitUntil(
+    self.registration.showNotification(data.title, options).then(async () => {
+      if (!data.url?.startsWith("/qa/")) return;
+      for (const client of await clients.matchAll({ type: "window", includeUncontrolled: true })) {
+        if (new URL(client.url).pathname === data.url)
+          client.postMessage({ room: data.url, notice: data.body });
+      }
+    })
+  );
 });
 
 self.addEventListener("notificationclick", (event) => {
@@ -136,28 +144,28 @@ self.addEventListener("notificationclick", (event) => {
 
   // Track notification open telemetry (P10.09)
   try {
-    fetch("/v1/push/track", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ channel, event: "opened" }),
-    }).catch(() => {});
+    if (!targetUrl.startsWith("/qa/"))
+      fetch("/v1/push/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel, event: "opened" }),
+      }).catch(() => {});
   } catch {
     // ignore
   }
 
   event.waitUntil(
-    clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((clientList) => {
-        for (const client of clientList) {
-          if (client.url.includes(self.location.origin) && "focus" in client) {
-            client.navigate(targetUrl);
-            return client.focus();
-          }
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (targetUrl.startsWith("/qa/") && new URL(client.url).pathname !== targetUrl) continue;
+        if (new URL(client.url).origin === self.location.origin && "focus" in client) {
+          if (!targetUrl.startsWith("/qa/")) client.navigate(targetUrl);
+          return client.focus();
         }
-        if (clients.openWindow) {
-          return clients.openWindow(targetUrl);
-        }
-      })
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
   );
 });

@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState, useRef } from "react";
 import { useAuth } from "../providers/AuthProvider";
-import { registerServiceWorker, urlBase64ToUint8Array } from "@/lib/push";
+import { browserSubscription } from "@/lib/push";
 import { button } from "./PuzzleBoard";
 import s from "./game.module.css";
 type Data = {
@@ -49,29 +49,8 @@ function Letters() {
         await sync({ action: "off" });
         return;
       }
-      if (
-        !state?.key ||
-        !window.Notification ||
-        (await Notification.requestPermission()) !== "granted"
-      )
-        throw Error();
-      const reg = await registerServiceWorker();
-      if (!reg) throw Error();
-      await navigator.serviceWorker.ready;
-      const key = urlBase64ToUint8Array(state.key);
-      let sub = await reg.pushManager.getSubscription();
-      if (
-        sub &&
-        String(new Uint8Array(sub.options.applicationServerKey ?? new ArrayBuffer(0))) !==
-          String(key)
-      ) {
-        await sub.unsubscribe();
-        sub = null;
-      }
-      sub ??= await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: key as BufferSource,
-      });
+      if (!state?.key) throw Error();
+      const sub = await browserSubscription(state.key);
       await sync({ ...sub.toJSON(), action: "enable" });
     } catch {
       fail("Could not update alerts. Check browser permissions and try again.");
