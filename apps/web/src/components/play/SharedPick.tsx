@@ -9,13 +9,13 @@ export function WaitHeadline() {
       <svg
         aria-hidden="true"
         className="w-[4.6em] -mt-1 sm:mt-0"
-        viewBox="0 0 255 99"
+        viewBox="0 -12 274 112"
         fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
       >
         <path
-          d="M72 81Q151 63 240 71Q167 69 105 82"
+          d="M72 81Q151 63 254 71Q167 69 105 82"
           fill={colors.coral}
           stroke={colors.coral}
           strokeWidth="2"
@@ -28,9 +28,11 @@ export function WaitHeadline() {
           <path d="M17 27C4 70 25 60 38 28C36 48 25 95 7 85C-4 74 41 61 53 39" />
           <path d="M68 29C53 23 42 61 60 57C74 54 77 22 65 30C59 39 75 46 88 33" />
           <path d="M89 28C73 74 99 58 109 29C102 65 112 60 126 44" />
-          <path d="M149 10C136 47 130 78 160 41M128 28L167 24" />
-          <path d="M175 28C158 23 149 62 167 57C184 51 183 21 172 30C165 38 181 44 193 34M207 29C191 22 179 61 198 57C213 53 214 22 204 30Q200 37 215 39" />
-          <path d="M216 17C224 -2 252 4 244 21C240 30 224 31 225 43M224 56l-1 1" />
+          <g transform="translate(16 0)">
+            <path d="M149 10C136 47 130 78 160 41M128 28L167 24" />
+            <path d="M175 28C158 23 149 62 167 57C184 51 183 21 172 30C165 38 181 44 193 34M207 29C191 22 179 61 198 57C213 53 214 22 204 30Q200 37 215 39" />
+            <path d="M216 17C224 -2 252 4 244 21C240 30 224 31 225 43M224 56l-1 1" />
+          </g>
         </g>
       </svg>
     </span>
@@ -45,7 +47,7 @@ const strokes = [
   },
   {
     color: colors.coral,
-    angle: -40,
+    angle: -55,
     line: "M216 113 C203 157 121 128 151 92 C180 58 239 79 214 120",
   },
 ];
@@ -54,7 +56,7 @@ export function SharedPick() {
   return (
     <svg
       aria-hidden="true"
-      viewBox="0 0 360 190"
+      viewBox="0 -8 360 198"
       className="w-full max-w-[360px] justify-self-end overflow-visible"
       stroke={colors.ink}
       strokeWidth="3"
