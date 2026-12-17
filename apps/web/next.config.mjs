@@ -51,29 +51,29 @@ const nextConfig = {
     return config;
   },
   async headers() {
-    return [
-      {
-        source: "/:path*",
-        headers: [
-          {
-            key: "Content-Security-Policy",
-            value:
-              "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://app.posthog.com https://*.ingest.sentry.io; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-          },
-          {
-            key: "Strict-Transport-Security",
-            value: "max-age=31536000; includeSubDomains; preload",
-          },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
-          },
-        ],
-      },
-    ];
+    return [false, true].map((preview) => ({
+      source: preview ? "/playground-preview" : "/:path((?!playground-preview$).*)",
+      headers: [
+        {
+          key: "Content-Security-Policy",
+          value:
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://app.posthog.com https://*.ingest.sentry.io; object-src 'none'; frame-ancestors " +
+            (preview ? "https://oddly-ky1a.vercel.app" : "'none'") +
+            "; base-uri 'self'; form-action 'self'",
+        },
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=31536000; includeSubDomains; preload",
+        },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        ...(preview ? [] : [{ key: "X-Frame-Options", value: "DENY" }]),
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        {
+          key: "Permissions-Policy",
+          value: "camera=(), microphone=(), geolocation=()",
+        },
+      ],
+    }));
   },
   async rewrites() {
     const apiUrl = process.env.API_URL || "http://localhost:4000";
@@ -91,4 +91,3 @@ const nextConfig = {
 };
 
 export default nextConfig;
-

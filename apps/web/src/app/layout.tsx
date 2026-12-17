@@ -1,3 +1,4 @@
+import { PlayerSurface } from "./PlayerSurface";
 import { Launch } from "@/components/play/Launch";
 import type { Metadata, Viewport } from "next";
 import dynamic from "next/dynamic";
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="bg-cream text-ink antialiased min-h-screen overflow-x-hidden relative">
         {/* The root layout survives client navigation and remounts on every document load. */}
+        <PlayerSurface preview={children}>
         <Launch />
         <QueryProvider>
           <ToastProvider>
@@ -71,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </AuthProvider>
           </ToastProvider>
         </QueryProvider>
+        </PlayerSurface>
       </body>
     </html>
   );

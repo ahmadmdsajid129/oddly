@@ -7,7 +7,8 @@ export default function Preview() {
   const [p, set] = useState<Puzzle>(),
     [solved, finish] = useState(""),
     [mobile, size] = useState(false);
-  function reset() {
+  const [embedded, embed] = useState(false);
+  function reset(fresh = true) {
     try {
       const game = JSON.parse(decodeURIComponent(location.hash.slice(1)));
       if (
@@ -21,22 +22,35 @@ export default function Preview() {
         !Number.isInteger(game.seed)
       )
         return;
-      set({ ...puzzle(ticketDay(Date.now()), crypto.getRandomValues(new Uint8Array(24))), game });
+      set((old) => ({
+        ...(!fresh && old
+          ? old
+          : puzzle(ticketDay(Date.now()), crypto.getRandomValues(new Uint8Array(24)))),
+        game,
+      }));
       finish("");
     } catch {}
   }
   useEffect(() => {
+    embed(window.parent !== window);
     reset();
+    const sync = () => reset(false);
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
   }, []);
   return (
-    <main className="mx-auto p-4 text-center space-y-4">
-      <h1>Studio proof · Unranked · No results saved</h1>
-      <button className={button} onClick={() => size(!mobile)}>
-        {mobile ? "Desktop" : "Mobile"} preview
-      </button>
+    <main className="mx-auto p-2 text-center space-y-4">
+      {!embedded && (
+        <>
+          <h1>Studio proof · Unranked · No results saved</h1>
+          <button className={button} onClick={() => size(!mobile)}>
+            {mobile ? "Desktop" : "Mobile"} preview
+          </button>
+        </>
+      )}
       <section
         className={
-          "mx-auto p-3 bg-cream border-[2.5px] border-ink rounded-l shadow-sticker " +
+          "mx-auto p-2 bg-cream border-[2.5px] border-ink rounded-l shadow-sticker " +
           (mobile ? "max-w-[320px]" : "max-w-[450px]")
         }
       >
@@ -44,7 +58,13 @@ export default function Preview() {
           ? "Select a page in Mission Control."
           : solved || (
               <PuzzleBoard
-                key={p.salt.join()}
+                key={JSON.stringify([
+                  p.salt,
+                  p.game?.kind,
+                  p.game?.seed,
+                  p.game?.level,
+                  p.game?.art,
+                ])}
                 board={p}
                 busy={false}
                 onPlay={(v) => {
@@ -54,7 +74,7 @@ export default function Preview() {
               />
             )}
       </section>
-      <button className={button} onClick={reset}>
+      <button className={button} onClick={() => reset()}>
         Shuffle again
       </button>
     </main>
