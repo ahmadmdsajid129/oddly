@@ -8,7 +8,7 @@ import { getAuthAccount } from "../auth/tokens.js";
 const point = z
   .object({ x: z.number().finite().min(40).max(260), y: z.number().finite().min(54).max(246) })
   .strict();
-const input = z.discriminatedUnion("action", [
+export const ticketInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("open") }).strict(),
   z
     .object({ action: z.literal("move"), day: z.number().int(), points: z.tuple([point, point]) })
@@ -40,7 +40,7 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.code(503).send();
       const auth = await getAuthAccount(req);
       if (!auth) return reply.code(401).send();
-      const parsed = input.safeParse(req.body);
+      const parsed = ticketInput.safeParse(req.body);
       if (!parsed.success) return reply.code(400).send();
       const data = parsed.data,
         me = auth.accountId;

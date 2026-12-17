@@ -93,6 +93,29 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       await go("", open, 401);
       const [one, two] = await Promise.all(ids.map((id) => go(id, open)));
       const day = one!.puzzle.day;
+      // Choose unused historical QA days so current-day totals never need rewriting.
+      const samples = await db.$queryRaw<
+        { d: number }[]
+      >`SELECT d FROM generate_series(10000,11000) d WHERE NOT EXISTS(SELECT 1 FROM ticket_totals WHERE day=d) ORDER BY d LIMIT 3`;
+      const added: number[] = [];
+      try {
+        for (const [index, total] of [99, 100, 310].entries()) {
+          const d = samples[index]!.d;
+          await db.$executeRaw`INSERT INTO ticket_totals(day,found,solved,counts) VALUES(${d},${total},${total},ARRAY[${total - 12}::int,0,12,0,0])`;
+          added.push(d);
+          await db.$executeRaw`INSERT INTO hidden_tickets(day,account,route,moves) VALUES(${d},${a},2,1)`;
+        }
+        const history = (await go(a, open)).pages;
+        const [small, boundary, large] = added.map((d) => history.find((p) => p.day === d)!);
+        expect(rarity(small!)).toBeNull();
+        expect(boundary!.counts).toEqual([0, 0, 12, 0, 0]);
+        expect(rarity(boundary!)?.percent).toBeCloseTo(13.6);
+        expect(rarity(large!)?.percent).toBeCloseTo(5.07);
+        expect(rarity(large!)?.tier).toBe("Epic");
+      } finally {
+        await db.$executeRaw`DELETE FROM hidden_tickets WHERE account=${a} AND day=ANY(${added}::int[])`;
+        await db.$executeRaw`DELETE FROM ticket_totals WHERE day=ANY(${added}::int[])`;
+      }
       const date = new Date(day * 86400000);
       expect(one!.pages[0]!.counts).toEqual([0, 0, 0, 0, 0]);
       expect((await go(a, open)).puzzle).toEqual(one!.puzzle);

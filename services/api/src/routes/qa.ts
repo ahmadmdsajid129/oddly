@@ -1,3 +1,5 @@
+import { ticketInput } from "./tickets.js";
+import { nearest, puzzle, ticketDay, type TicketState, type TicketPage } from "@oddly/shared";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -36,6 +38,7 @@ const admin = z.object({
 });
 const play = z.object({
   action: z.enum([
+    "ticket",
     "join",
     "submit",
     "keep",
@@ -48,13 +51,23 @@ const play = z.object({
     "guess",
   ]),
   day: z.number().int(),
+  ticket: ticketInput.optional(),
   answers: z.array(AnswerPayloadSchema).length(5).optional(),
   choices: z.array(z.number().int().min(0).max(1)).length(8).optional(),
   sticker: z.string().optional(),
   choice: z.number().int().min(0).max(5).optional(),
 });
 type Person = { hash: string; player?: string; account?: string; did?: string; region?: string };
+type TestTicket = {
+  route: number | null;
+  moves: number;
+  seek: boolean;
+  peer?: number;
+  last?: number;
+  halves: Record<string, { sent: number; answered: boolean }>;
+};
 type Round = {
+  tickets?: Record<number, TestTicket>;
   day: number;
   locked: boolean;
   answers: Record<string, StoredAnswer[]>;
@@ -114,6 +127,7 @@ function monitor(r: Room) {
     lane: r.lane,
     expires: r.expires,
     locked: round.locked,
+    ticketSolves: Object.values(round.tickets ?? {}).filter((t) => t.route !== null).length,
     blocks: r.blocks,
     members: r.members.map((m, i) => ({
       label: slot(i),
@@ -197,10 +211,127 @@ async function match(r: Room, blocked: Set<string>) {
     reason: p.tie_break_reason ?? "similarity",
   }));
 }
+// The QA clock starts at the run's creation. Only the expiring room holds these plays.
+function privateTickets(
+  r: Room,
+  i: number,
+  blocked: Set<string>,
+  cmd?: z.infer<typeof ticketInput>
+): TicketState | null {
+  const d = current(r),
+    first = ticketDay(r.expires - ttl * 1000),
+    day = first + d.day - 1;
+  const rows = (d.tickets ??= {});
+  if (cmd?.action === "open") rows[i] ??= { moves: 0, route: null, seek: false, halves: {} };
+  const mine = rows[i];
+  if (!mine || (cmd && cmd.action !== "open" && cmd.day !== day)) return null;
+  const seed = (scope: string) =>
+    createHash("sha256")
+      .update(JSON.stringify([r.id, day, i, scope]))
+      .digest();
+  const board = puzzle(day, seed("solo"));
+  let cooldown = false;
+  if (cmd?.action === "move" && mine.route === null) {
+    const hit = nearest(board, ...cmd.points);
+    if (hit.d > 3 && Date.now() - (mine.last ?? 0) < 450) cooldown = true;
+    else {
+      mine.last = Date.now();
+      mine.moves++;
+      if (hit.d <= 3) mine.route = hit.mark;
+    }
+  }
+  const visible = (j: number) => i !== j && !blocked.has(key(i, j));
+  if (cmd?.action === "seek") {
+    if (mine.route === null) return null;
+    if (mine.peer === undefined) {
+      mine.seek = cmd.enabled;
+      const j = r.members.findIndex(
+        (_, n) =>
+          visible(n) &&
+          rows[n]?.seek &&
+          rows[n]?.route === mine.route &&
+          rows[n]?.peer === undefined
+      );
+      if (mine.seek && j >= 0) {
+        mine.peer = j;
+        rows[j]!.peer = i;
+        mine.seek = rows[j]!.seek = false;
+      }
+    }
+  }
+  const partners = r.members
+    .map((_, j) => j)
+    .filter((j) => visible(j) && r.bonds[key(i, j)]?.keeps.length === 2);
+  const orbit = (j: number) =>
+    digest(r.id + ":" + key(i, j)).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5");
+  const clue = (j: number) => seed(orbit(j))[0]! % 5;
+  if (cmd?.action === "half") {
+    const j = partners.find((n) => orbit(n) === cmd.orbit);
+    if (j === undefined || mine.route === null) return null;
+    if (cmd.answer === undefined) mine.halves[j] ??= { sent: clue(j), answered: false };
+    else if (mine.halves[j] && rows[j]?.halves[i]?.sent === cmd.answer)
+      mine.halves[j]!.answered = true;
+  }
+  const pages: TicketPage[] = [];
+  for (const prev of [...r.rounds].reverse()) {
+    const row = prev.tickets?.[i];
+    if (!row || (prev !== d && row.route === null)) continue;
+    const entries = Object.values(prev.tickets!);
+    const peer = row.peer,
+      paired = peer !== undefined && visible(peer) && prev.tickets?.[peer]?.peer === i;
+    pages.push({
+      day: first + prev.day - 1,
+      route: row.route,
+      moves: row.moves,
+      found: entries.length,
+      solved: entries.filter((x) => x.route !== null).length,
+      counts: [0, 0, 0, 0, 0],
+      paired,
+      coincidence:
+        paired &&
+        peer !== undefined &&
+        prev.locked &&
+        prev.pairs.some((p) => p.mutual && key(p.a, p.b) === key(i, peer)),
+      together: partners.some(
+        (j) => row.halves[j]?.answered && prev.tickets?.[j]?.halves[i]?.answered
+      ),
+    });
+  }
+  return {
+    puzzle: board,
+    pages,
+    efficiency: null,
+    cooldown,
+    seeking: mine.seek,
+    canPair: mine.peer === undefined,
+    coop:
+      mine.route === null
+        ? []
+        : partners.map((j) => {
+            const a = mine.halves[j],
+              b = rows[j]?.halves[i];
+            return {
+              id: orbit(j),
+              clue: clue(j),
+              sent: !!a,
+              received: a && b ? b.sent : null,
+              answered: !!a?.answered,
+              complete: !!(a?.answered && b?.answered),
+            };
+          }),
+  };
+}
 async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<typeof play>) {
   const d = current(r),
     day = d.day;
   if (cmd && cmd.day !== day) return null;
+  let ticketResult: TicketState | null = null;
+  if (cmd?.action === "ticket") {
+    if (!cmd.ticket) return null;
+    ticketResult = privateTickets(r, i, blocked, cmd.ticket);
+    if (!ticketResult) return null;
+    cmd = undefined;
+  }
   if (cmd?.action === "submit") {
     if (d.locked || d.answers[i] || !cmd.answers) return null;
     const list = cmd.answers;
@@ -243,6 +374,7 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
     repeats ? "Reunion" : "",
   ].filter(Boolean);
   const base = {
+    tickets: ticketResult ?? (d.tickets?.[i] ? privateTickets(r, i, blocked) : null),
     id: r.id,
     lane: r.lane,
     day,
@@ -281,6 +413,7 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
     guesses: {},
   });
   if (cmd?.action === "keep" && !b.keeps.includes(i)) b.keeps.push(i);
+  if (cmd?.action === "keep" && base.tickets) base.tickets = privateTickets(r, i, blocked);
   const kept = { ...base, kept: b.keeps.includes(i), orbit: b.keeps.length === 2 };
   if (!kept.orbit) return cmd && !["join", "keep", "sixth"].includes(cmd.action) ? null : kept;
   const limits = await getUnlockThresholds();
@@ -498,7 +631,10 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
             d.locked = true;
           }
         } else if (cmd.action === "advance") {
-          if (!d.locked || r.rounds.length >= 60) return null;
+          const ticketOnly =
+            !Object.keys(d.answers).length &&
+            Object.values(d.tickets ?? {}).filter((t) => t.route !== null).length >= 2;
+          if ((!d.locked && !ticketOnly) || r.rounds.length >= 60) return null;
           r.rounds.push(newRound(d.day + (cmd.days ?? 1)));
         } else if (cmd.action === "invite") {
           const hash = cmd.email;
@@ -516,12 +652,10 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       return (
         result ??
-        reply
-          .code(409)
-          .send({
-            message:
-              "Check the run, invitations and current day. Two submissions are needed before locking.",
-          })
+        reply.code(409).send({
+          message:
+            "Check the run, invitations and current day. Two submissions are needed before locking.",
+        })
       );
     }
   );
@@ -544,11 +678,9 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
         orderBy: { created_at: "asc" },
       });
       if (!player)
-        return reply
-          .code(403)
-          .send({
-            message: "Complete the age check on Today and sign in with the invited account.",
-          });
+        return reply.code(403).send({
+          message: "Complete the age check on Today and sign in with the invited account.",
+        });
       const result = await change(req.params.id, async (r) => {
         const i = r.members.findIndex((m) => m.hash === auth.emailHash);
         const m = r.members[i];
@@ -571,12 +703,10 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       return (
         result ??
-        reply
-          .code(409)
-          .send({
-            message:
-              "Check your invitation and refresh. The run may have changed, expired or already recorded this action.",
-          })
+        reply.code(409).send({
+          message:
+            "Check your invitation and refresh. The run may have changed, expired or already recorded this action.",
+        })
       );
     }
   );

@@ -3,7 +3,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { buildServer } from "./server.js";
 import { prisma as db } from "./db/client.js";
 import { signAccessToken } from "./auth/tokens.js";
-import { todayDropDate } from "@oddly/shared";
+import { todayDropDate, targets, streak, rarity, type TicketState } from "@oddly/shared";
 
 it("runs a private Drop through reciprocal lock, Keep, trial and chat without public writes", async () => {
   const app = await buildServer({ logger: false, underPressure: false });
@@ -107,6 +107,45 @@ it("runs a private Drop through reciprocal lock, Keep, trial and chat without pu
     await act(2, "join", {}, 409);
     await act(0, "join");
     await act(1, "join");
+    const ticket = async (i: number, action: string, more = {}, day = 1): Promise<TicketState> => {
+      const result = await act(i, "ticket", { day, ticket: { action, ...more } });
+      return result.tickets;
+    };
+    const solve = async (i: number, day = 1) => {
+      const { puzzle: p } = await ticket(i, "open", {}, day);
+      const t = targets(p).find((t) => t.mark === 2)!;
+      return ticket(
+        i,
+        "move",
+        {
+          day: p.day,
+          points: [
+            { x: 150 - t.x / 2, y: 150 - t.y / 2 },
+            { x: 150 + t.x / 2, y: 150 + t.y / 2 },
+          ],
+        },
+        day
+      );
+    };
+    const [first] = await Promise.all([solve(0), solve(1)]);
+    const td = first.puzzle.day;
+    expect(rarity(first.pages[0]!)).toBeNull();
+    expect((await solve(0)).pages[0]).toMatchObject({
+      moves: 1,
+      solved: 2,
+      found: 2,
+      paired: false,
+    });
+    await admin("block", { pair: [0, 1] });
+    for (const i of [0, 1])
+      expect((await ticket(i, "seek", { day: td, enabled: true })).pages[0]!.paired).toBe(false);
+    await admin("unblock", { pair: [0, 1] });
+    await Promise.all([0, 1].map((i) => ticket(i, "seek", { day: td, enabled: true })));
+    for (const i of [0, 1])
+      expect((await ticket(i, "open")).pages[0]).toMatchObject({
+        paired: true,
+        coincidence: false,
+      });
     const answers = questions.map((question_id) => ({ question_id, type: "text", value: "A" }));
     await Promise.all([act(0, "submit", { answers }), act(1, "submit", { answers })]);
     await act(0, "keep", {}, 409);
@@ -119,6 +158,23 @@ it("runs a private Drop through reciprocal lock, Keep, trial and chat without pu
     expect((await act(1, "join")).result.partner).toBe("Player 1");
     expect((await act(0, "keep")).orbit).toBe(false);
     expect((await act(1, "keep")).orbit).toBe(true);
+    const paired = await ticket(0, "open");
+    expect(paired.pages[0]!.coincidence).toBe(true);
+    const half = { day: td, orbit: paired.coop[0]!.id };
+    await ticket(0, "half", half);
+    expect((await ticket(1, "open")).coop[0]!.received).toBeNull();
+    await ticket(1, "half", half);
+    for (const i of [0, 1]) {
+      const received = (await ticket(i, "open")).coop[0]!.received!;
+      expect(
+        (await ticket(i, "half", { ...half, answer: (received + 1) % 5 })).coop[0]!.answered
+      ).toBe(false);
+      await ticket(i, "half", { ...half, answer: received });
+    }
+    for (const i of [0, 1]) expect((await ticket(i, "open")).pages[0]!.together).toBe(true);
+    await admin("block", { pair: [0, 1] });
+    expect((await ticket(1, "open")).coop).toEqual([]);
+    await admin("unblock", { pair: [0, 1] });
     await act(0, "confirm", {}, 409);
     const choices = Array(8).fill(0);
     await act(0, "trial", { choices });
@@ -129,7 +185,26 @@ it("runs a private Drop through reciprocal lock, Keep, trial and chat without pu
     await act(0, "chat", { sticker: "wave" });
     expect((await act(1, "join")).messages[0].key).toBe("wave");
     await act(0, "capsule", { choice: 1 });
-    await admin("advance", { days: 7 });
+    await admin("advance");
+    const next = await solve(0, 2);
+    expect(
+      streak(
+        next.pages.map((p) => p.day),
+        td + 1
+      )
+    ).toBe(2);
+    await solve(1, 2);
+    await admin("advance", { days: 6 });
+    const gap = await solve(0, 8);
+    expect(
+      streak(
+        gap.pages.map((p) => p.day),
+        td + 7
+      )
+    ).toBe(1);
+    expect(
+      await db.$queryRaw`SELECT account FROM hidden_tickets WHERE account=ANY(${accounts}::text[])`
+    ).toEqual([]);
     await act(0, "submit", { answers, day: 8 });
     await act(1, "submit", { answers, day: 8 });
     await admin("lock");
