@@ -1,4 +1,5 @@
 "use client";
+import { DeskSketch } from "./DeskSketch";
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -168,9 +169,9 @@ export function AppNav() {
             type="button"
             onClick={() => (auth.isAuthenticated ? router.push("/me") : auth.openLoginModal())}
             aria-label={auth.isAuthenticated ? "Profile settings" : "Sign in"}
-            className="min-h-[44px] w-full flex items-center justify-center xl:justify-start gap-2.5 px-3 py-2 rounded-m shadow-sticker sticker-press bg-cream hover:bg-lavender/60 border-[2.5px] border-ink font-display text-xs font-bold text-ink cursor-pointer transition-colors"
+            className="min-h-[44px] w-full flex items-center justify-center xl:justify-start gap-2.5 px-3 py-2 rounded-m shadow-sticker sticker-press bg-mint hover:bg-lavender border-[2.5px] border-ink font-display text-sm font-bold text-ink cursor-pointer transition-colors"
           >
-            <User className="w-4 h-4 shrink-0" />
+            <DeskSketch kind="account" className="size-7"/>
             <span className="hidden xl:inline truncate">
               {auth.isAuthenticated ? auth.account?.displayName || "Profile" : "Sign in"}
             </span>

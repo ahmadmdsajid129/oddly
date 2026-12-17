@@ -1,7 +1,7 @@
 "use client";
+import { DeskSketch } from "./DeskSketch";
 
 import React, { useState } from "react";
-import { Flame } from "lucide-react";
 
 interface StreakFlameProps {
   streak: number;
@@ -11,10 +11,8 @@ interface StreakFlameProps {
   className?: string;
 }
 
-// Section 7: Streak chip = coral with a flame icon. Display 700 12, padding 4x10, radius-pill, outline-thin, ink text on its fill.
 export function StreakFlame({
   streak,
-  longestStreak,
   nextMilestone = 7,
   onFlameClick,
   className = "",
@@ -28,33 +26,29 @@ export function StreakFlame({
       <button
         type="button"
         onClick={onFlameClick}
+        onFocus={() => setShowTooltip(true)}
+        onBlur={() => setShowTooltip(false)}
         onMouseEnter={() => setShowTooltip(true)}
         onMouseLeave={() => setShowTooltip(false)}
-        className={`flex items-center justify-center gap-1.5 px-2 py-1 rounded-pill border-[2.5px] border-ink sticker-press font-display font-bold text-chip select-none cursor-pointer transition-transform duration-[140ms] active:scale-[0.97] min-h-[44px] min-w-[44px] ${
-          isActive
-            ? "bg-coral text-ink shadow-sticker"
-            : "bg-paper text-muted shadow-sticker"
-        }`}
+        className={`flex items-center justify-center gap-1 px-1 xl:px-3 py-1 rounded-m border-[2.5px] border-ink sticker-press shadow-sticker font-display font-bold text-sm min-h-[44px] min-w-[44px] ${isActive ? "bg-coral text-ink" : "bg-paper text-muted"}`}
         aria-label={`${streak} day streak`}
-        title={`${streak} day streak`}
       >
-        <Flame
-          className={`w-3.5 h-3.5 stroke-[2.5] ${
-            isActive ? "text-ink" : "text-muted"
-          }`}
-        />
+        <DeskSketch kind="streak" className="size-7" />
         <span className="tabular-nums">
           {streak}
+          <span className="hidden xl:inline"> day streak</span>
         </span>
       </button>
 
       {showTooltip && (
         <div
           role="tooltip"
-          className="absolute top-full mt-2 left-1/2 -translate-x-1/2 z-50 px-3 py-1.5 rounded-m bg-paper border-[1.5px] border-ink shadow-sticker text-ink text-caption font-bold whitespace-nowrap"
+          className="absolute top-full mt-2 right-0 md:top-auto md:bottom-full md:mb-2 md:left-0 md:right-auto w-36 z-50 px-3 py-1.5 rounded-m bg-paper border-[1.5px] border-ink shadow-sticker text-ink text-caption font-bold"
         >
           {isActive ? (
-            <span>{streak} day streak • {daysRemaining} days to next milestone</span>
+            <span>
+              {streak} day streak • {daysRemaining} days to next milestone
+            </span>
           ) : (
             <span>Start your streak today!</span>
           )}

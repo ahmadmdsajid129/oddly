@@ -1,5 +1,6 @@
 "use client";
 
+import { DeskSketch } from "../ui/DeskSketch";
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -8,17 +9,7 @@ import { getLaneIcon } from "./LaneChip";
 import { Button } from "@/components/ui/Button";
 import { LiveStatsBadge } from "@/components/ui/LiveStatsBadge";
 import { usePresence } from "@/lib/use-presence";
-import {
-  Bell,
-  Check,
-  Coffee,
-  Smile,
-  MessagesSquare,
-  Headphones,
-  Sparkles,
-  ArrowRight,
-  CheckCircle2,
-} from "lucide-react";
+import { Bell, Check, ArrowRight, CheckCircle2 } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { LaneSummary } from "@oddly/shared";
@@ -53,19 +44,6 @@ export interface LanePickerProps {
   className?: string;
 }
 
-const ACCENT_BORDER_COLORS: Record<string, string> = {
-  violet: "border-l-violet",
-  sun: "border-l-sun",
-  mint: "border-l-mint",
-  coral: "border-l-coral",
-  lavender: "border-l-lavender",
-  lilac: "border-l-lilac",
-};
-
-/**
- * Responsive LanePicker Home UI (Stage B0 / Slice A1 / Decision D1)
- * Follows Sticker Pop guidelines: cream desk, paper stickers, ink outlines, hard shadows.
- */
 export function LanePicker({
   selectedSlug,
   draftCount = 0,
@@ -133,17 +111,26 @@ export function LanePicker({
     if (lane.status === "resting") return 3;
     return lane.slug === selectedSlug ? 0 : 1;
   };
-  const sortedLanes = [...data].sort((a,b) => rank(a)-rank(b) || a.sort_order-b.sort_order);
+  const sortedLanes = [...data].sort((a, b) => rank(a) - rank(b) || a.sort_order - b.sort_order);
 
   return (
     <section aria-label="Subject Lanes" className={cn("w-full space-y-4 sm:space-y-6", className)}>
       {/* Header bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-violet stroke-[2.5]" />
-          <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-muted">
-            Choose Your Lane
-          </h2>
+          <h2 className="font-display text-lg font-extrabold tracking-tight">Choose your lane</h2>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 54 24"
+            className="w-12 text-violet"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M2 10C41 -4 27 23 19 13S43 3 49 20L40 16M49 20L51 10" />
+          </svg>
         </div>
         {sortedLanes.some((l) => l.status === "open") &&
           sortedLanes
@@ -155,7 +142,7 @@ export function LanePicker({
             ) && <LiveStatsBadge />}
       </div>
 
-      <div className="grid gap-4 grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
+      <div className="grid gap-6 grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]">
         {sortedLanes.map((lane) => {
           const Icon = getLaneIcon(lane.icon_key, lane.slug);
           const isSelected = lane.slug === selectedSlug;
@@ -170,8 +157,6 @@ export function LanePicker({
             Date.now() - Date.parse(lane.opened_at) < 7 * 86400000;
           const isPlayedToday = playedLanesToday.includes(lane.slug);
           const isInterested = interestedLanes[lane.id];
-          const borderAccent =
-            ACCENT_BORDER_COLORS[lane.accent_token.toLowerCase()] || "border-l-lavender";
 
           // Coming Soon card for planned lanes
           if (isPlanned) {
@@ -236,42 +221,40 @@ export function LanePicker({
               key={lane.id}
               data-testid={`lane-card-${lane.slug}`}
               className={cn(
-                "w-full text-left bg-paper border-[2.5px] border-ink shadow-sticker rounded-l p-4 sm:p-5 flex flex-col justify-between gap-3 relative transition-transform min-h-[200px]",
-                "border-l-[5px]",
-                borderAccent,
-                lane === sortedLanes[0] && !isResting && "ring-2 ring-violet ring-offset-2 ring-offset-cream",
-                isResting ? "bg-lavender" : "motion-safe:hover:-translate-y-0.5"
+                "w-full text-left border-[2.5px] border-ink shadow-sticker rounded-l p-4 sm:p-5 flex flex-col justify-between gap-3 relative",
+                isResting ? "bg-lavender" : "bg-paper"
               )}
             >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "absolute -top-2 left-7 w-16 h-4 border-x border-dashed border-ink/40",
+                  lane.slug === "memes" ? "bg-sun/70 -rotate-3" : "bg-mint/70 rotate-3"
+                )}
+              />
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1 mb-2">
                   <div className="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "relative grid place-items-center size-14 border-[2.5px] border-ink rounded-l shadow-sticker -rotate-6",
-                        lane.slug === "memes" ? "bg-sun" : "bg-mint"
-                      )}
-                    >
-                      {lane.slug === "memes" ? (
-                        <>
-                          <Smile size={32} />
-                          <MessagesSquare className="absolute -right-2 -top-2 fill-coral" />
-                        </>
-                      ) : lane.slug === "everyday" ? (
-                        <>
-                          <Coffee size={30} />
-                          <Headphones className="absolute -right-2 -top-2 fill-paper" />
-                        </>
-                      ) : (
-                        <Icon className="size-7" />
-                      )}
-                    </span>
-                    <span className="font-display text-xl font-extrabold text-ink capitalize">
+                    {lane.slug === "memes" || lane.slug === "everyday" ? (
+                      <DeskSketch kind={lane.slug} className="size-12 lg:size-16" />
+                    ) : (
+                      <Icon className="size-10" />
+                    )}
+                    <h3 className="relative font-display text-xl lg:text-2xl font-extrabold tracking-tight capitalize">
                       {getLaneDisplayName(lane)}
-                    </span>
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 100 9"
+                        preserveAspectRatio="none"
+                        className={cn(
+                          "absolute w-full h-2 -bottom-1",
+                          lane.slug === "memes" ? "text-coral" : "text-violet"
+                        )}
+                      >
+                        <path d="M1 7Q40 -3 99 4Q54 4 4 9Z" fill="currentColor" />
+                      </svg>
+                    </h3>
                   </div>
-
                   {/* Status chip */}
                   {isResting ? (
                     <span className="bg-cream text-muted border-[1.5px] border-muted rounded-pill px-2 py-0.5 text-[11px] font-bold">
@@ -297,12 +280,12 @@ export function LanePicker({
                   )}
                 </div>
 
-                <p className="font-body text-sm text-ink pt-3">{getLaneDisplayDescription(lane)}</p>
+                <p className="font-body text-sm text-ink">{getLaneDisplayDescription(lane)}</p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-dashed border-ink text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-dashed border-ink/50 text-[11px]">
                 {isResting ? (
-                  <span className="text-sm text-ink font-bold">
+                  <span className="text-sm text-ink font-bold min-h-[44px] flex items-center">
                     Check back at the next Drop &middot; 7 AM IST
                   </span>
                 ) : (
@@ -327,7 +310,7 @@ export function LanePicker({
                       type="button"
                       onClick={() => onSelectLane(lane, isPlayedToday ? "view_twin" : "play")}
                       className={cn(
-                        "min-h-[44px] px-4 py-1 rounded-pill border-[2.5px] border-ink font-display text-sm font-bold transition-transform shadow-sticker sticker-press",
+                        "min-h-[44px] px-3 py-1 rounded-m border-[2.5px] border-ink font-display text-sm font-bold transition-transform shadow-sticker sticker-press",
                         isPlayedToday
                           ? "bg-lavender text-ink hover:bg-lilac"
                           : "bg-sun text-ink hover:bg-sun/90"

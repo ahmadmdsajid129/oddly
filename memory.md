@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-17 | Owner: Founder + AI agent
 
+## 2026-12-17 - Illustrated home controls
+
+DeskSketch shares hand-drawn artwork across lane tickets, preferences, history, Passport, streak and account controls. Existing lane states and access rules remain intact.
+
 ## 2026-12-17 - Homepage illustration
 
 Wait... you too? uses custom SVG lettering. SharedPick draws two pencil loops after Launch, with a static reduced-motion version. Resume and result headlines still reflect play state.

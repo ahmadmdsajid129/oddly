@@ -1,16 +1,15 @@
 "use client";
 import Link from "next/link";
-import { useQuery,useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useHomeHistory } from "@/lib/use-home-history";
 import { extractValidYesterdayTwin } from "@/lib/yesterday-twin";
 import { KeepButton } from "@/components/orbit/KeepButton";
 import { Discovery } from "./Discovery";
-import { TwinMark } from "./TwinMark";
+import { DeskSketch, deskAction } from "../ui/DeskSketch";
 import { useState } from "react";
 
-const action =
-  "inline-flex items-center justify-center min-h-[44px] font-display font-bold text-sm px-4 rounded-pill border-[2.5px] border-ink bg-paper shadow-sticker sticker-press";
+const action = deskAction;
 function Yesterday({
   id,
   date,
@@ -31,13 +30,13 @@ function Yesterday({
     gcTime: 0,
     refetchInterval: 60000,
   });
-  const cache=useQueryClient();
+  const cache = useQueryClient();
   const twin = extractValidYesterdayTwin(date, day, data?.match);
   if (!twin || isError) return null;
   return (
-    <article className="bg-paper rounded-l border-[2.5px] border-ink p-4 flex flex-wrap items-center justify-between gap-4">
+    <article className="bg-paper shadow-sticker rounded-l border-[2.5px] border-ink p-4 flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-3">
-        <TwinMark stage="paired" className="w-20" />
+        <DeskSketch kind="match" className="size-16" />
         <div>
           <h3 className="text-xs font-display font-bold uppercase tracking-wider">
             Yesterday&apos;s Twin
@@ -46,7 +45,13 @@ function Yesterday({
           <p className="text-sm capitalize">{[lane, twin.region].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
-      <KeepButton dropId={id} onKeepSuccess={()=>{void cache.invalidateQueries({queryKey:["home-orbits",owner]});void cache.invalidateQueries({queryKey:["home-incoming",owner]})}} />
+      <KeepButton
+        dropId={id}
+        onKeepSuccess={() => {
+          void cache.invalidateQueries({ queryKey: ["home-orbits", owner] });
+          void cache.invalidateQueries({ queryKey: ["home-incoming", owner] });
+        }}
+      />
     </article>
   );
 }
@@ -88,7 +93,7 @@ export function HomeNxCards() {
             owner={owner}
           />
         ))}
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
         {!!requests && (
           <Link className={action} href="/orbit">
             Review Keep requests ({requests})
@@ -99,7 +104,7 @@ export function HomeNxCards() {
             className={action + " gap-2 flex-wrap"}
             href={"/orbit/" + orbit.orbit_id + (doors?.can_chat ? "#chat" : "")}
           >
-            <TwinMark stage="orbit" className="w-12" />
+            <DeskSketch kind="match" />
             {doors?.can_chat
               ? "Open sticker chat"
               : doors?.chat_state === "pending_confirm"
@@ -114,12 +119,20 @@ export function HomeNxCards() {
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
+            <DeskSketch kind="passport" />
             {expanded ? "Close" : "Open"} Passport &amp; Wrapped
+            <span aria-hidden="true" className="ml-auto text-xl">
+              {expanded ? "?" : "+"}
+            </span>
           </button>
         )}
         {latest && (
           <Link className={action} href="/history">
+            <DeskSketch kind="history" />
             View history
+            <span aria-hidden="true" className="ml-auto text-xl">
+              ?
+            </span>
           </Link>
         )}
       </div>

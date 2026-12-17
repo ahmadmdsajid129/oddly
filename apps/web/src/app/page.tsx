@@ -8,6 +8,7 @@ import { BrandMark } from "@/components/icons";
 import { Atmosphere } from "@/components/ui/Atmosphere";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import {DeskSketch,deskAction} from "@/components/ui/DeskSketch";
 import {SharedPick, WaitHeadline} from "@/components/play/SharedPick";
 import {useHomeHistory} from "@/lib/use-home-history";
 import { Skeleton } from "@/components/ui/FeedbackPrimitives";
@@ -790,16 +791,16 @@ function HomePageInner() {
           playedLanesToday={playedLanesToday}
           onSelectLane={handleSelectLane}
         />
-        <div className="mt-6 grid sm:grid-cols-2 gap-4">
-          <details>
-            <summary className="cursor-pointer w-fit px-4 py-3 bg-paper rounded-pill border-[2.5px] border-ink shadow-sticker sticker-press font-display font-bold text-sm min-h-[44px]">Matching preferences{useRhythm?" (rhythm on)":""}</summary>
+        <div className="mt-6 grid sm:grid-cols-2 gap-4 sm:gap-6">
+          <details className="group">
+            <summary className={deskAction+" list-none [&::-webkit-details-marker]:hidden"}><DeskSketch kind="settings"/>Matching preferences{useRhythm?" (rhythm on)":""}<span aria-hidden="true" className="ml-auto text-xl group-open:rotate-45">+</span></summary>
             <label className="flex items-center gap-3 p-3 min-h-[44px] text-sm">
               <input type="checkbox" className="size-5 shrink-0 accent-violet" checked={useRhythm} onChange={e=>setUseRhythm(e.target.checked)}/>
               <span><strong>Use my answer rhythm for close ties</strong><br/>Optional for this visit. Similar timing can break ties. Speed earns no points. Times clear after pairing.</span>
             </label>
           </details>
-          <details>
-            <summary className="sm:ml-auto cursor-pointer w-fit px-4 py-3 bg-paper rounded-pill border-[2.5px] border-ink shadow-sticker sticker-press font-display font-bold text-sm min-h-[44px]">How it works</summary>
+          <details className="group">
+            <summary className={deskAction+" list-none [&::-webkit-details-marker]:hidden"}><DeskSketch kind="help"/>How it works<span aria-hidden="true" className="ml-auto text-xl group-open:rotate-45">+</span></summary>
             <p className="p-3 text-sm">Pick a lane and answer five questions. Your closest match can change until pairing at 7 AM IST. If you get a mutual Twin, you can both choose Keep to start an Orbit.</p>
           </details>
         </div>
