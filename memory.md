@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-17 | Owner: Founder + AI agent
 
+## 2026-12-17 - Homepage illustration
+
+Wait... you too? uses custom SVG lettering. SharedPick draws two pencil loops after Launch, with a static reduced-motion version. Resume and result headlines still reflect play state.
+
 ## 2026-12-17 - OmeTwin paper background
 
 AppShell now frames the cream page with static five-punch ticket edges, the logo spark and a faint dot grid. The artwork scales down on phones and clears the desktop rail. Launch animation unchanged.

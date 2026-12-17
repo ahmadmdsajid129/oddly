@@ -1,0 +1,33 @@
+.tip {
+  offset-rotate: 0deg;
+  offset-distance: 100%;
+  offset-anchor: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .line {
+    stroke-dasharray: 1;
+    animation: draw var(--dur-flip) ease-in-out var(--delay) both;
+  }
+  .tip {
+    animation: trace var(--dur-flip) ease-in-out var(--delay) both;
+  }
+  body:has([data-ometwin-launch]) :is(.line, .tip) {
+    animation-play-state: paused;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes trace {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}

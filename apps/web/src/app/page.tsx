@@ -8,7 +8,7 @@ import { BrandMark } from "@/components/icons";
 import { Atmosphere } from "@/components/ui/Atmosphere";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import {TwinMark} from "@/components/play/TwinMark";
+import {SharedPick, WaitHeadline} from "@/components/play/SharedPick";
 import {useHomeHistory} from "@/lib/use-home-history";
 import { Skeleton } from "@/components/ui/FeedbackPrimitives";
 import { StreakFlame } from "@/components/ui/StreakFlame";
@@ -762,7 +762,7 @@ function HomePageInner() {
   }) as StoredPlayResult|undefined;
   const paired=latestPlay?.match?.is_mutual && latestPlay.match.is_provisional===false;
   const headline=draftCount?"Pick up where you left off.":paired?"Meet your Twin.":playedLanesToday.length?"Your five are in.":null;
-  const intro=draftCount?"Resume your saved answers in this lane.":paired?"Open your result to compare picks and choose Keep.":latestPlay?.waiting?"Pairing is still open. Try a prediction while you wait.":playedLanesToday.length?"Check your closest match or play another lane. Final pairing at 7 AM IST.":"Five questions. One possible Twin.";
+  const intro=draftCount?"Resume your saved answers in this lane.":paired?"Open your result to compare picks and choose Keep.":latestPlay?.waiting?"Pairing is still open. Try a prediction while you wait.":playedLanesToday.length?"Check your closest match or play another lane. Final pairing at 7 AM IST.":"Answer five questions. Discover who thinks like you.";
   return (
     <main className="min-h-screen flex flex-col justify-between select-none overflow-x-hidden">
       <div className="sticky top-0 z-30 md:hidden"><TopBar streak={homeHistory?.streak.current} longestStreak={homeHistory?.streak.longest} /></div>
@@ -774,14 +774,15 @@ function HomePageInner() {
         lane={currentLane.slug}
         className="flex-1 max-w-6xl md:py-10"
       >
-        <section className="flex gap-2 items-center justify-between mb-6 md:mb-10">
+        <section className="grid grid-cols-[54%_46%] sm:grid-cols-[62%_38%] items-center mb-6 md:mb-10">
           <div>
-            <p className="font-display text-xs font-extrabold uppercase tracking-widest mb-3">Daily Drop &middot; 7 AM IST</p>
-            <h1 className="font-display text-2xl sm:text-5xl lg:text-6xl tracking-tight font-extrabold leading-tight">
-            {headline ?? <>Someone out there<br/>thinks like you.</>}</h1>
-            <p className="mt-3 text-sm sm:text-lg">{intro}</p>
+            <p className="font-display text-[10px] sm:text-xs font-extrabold uppercase tracking-widest mb-2">Daily Drop &middot; 7 AM IST</p>
+            <h1 className={headline ? "font-display text-2xl sm:text-4xl lg:text-5xl tracking-tight font-extrabold leading-tight" : "font-display text-[clamp(28px,10vw,56px)] sm:text-[clamp(38px,6vw,64px)] tracking-tight font-extrabold leading-none"}>
+              {headline ?? <WaitHeadline/>}
+            </h1>
           </div>
-          <TwinMark stage={paired?"paired":draftCount?"play":"drift"} progress={draftCount} className="w-1/5 sm:w-1/3 max-w-xs shrink-0"/>
+          <div className="sm:row-span-2 grid"><SharedPick/></div>
+          <p className="col-span-2 sm:col-span-1 mt-2 text-sm sm:text-lg">{intro}</p>
         </section>
         <LanePicker
           selectedSlug={currentLane.slug}

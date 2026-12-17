@@ -134,6 +134,7 @@ export function Launch() {
     <button
       type="button"
       ref={root}
+      data-ometwin-launch=""
       className={styles.launch + " bg-cream text-ink font-display"}
       onClick={() => finish(true)}
       aria-label="Skip OmeTwin introduction"
