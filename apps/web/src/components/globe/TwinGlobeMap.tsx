@@ -1,3 +1,4 @@
+import type {Tools} from "./atlas";
 "use client";
 
 import React, { useEffect, useState } from "react";
@@ -29,6 +30,7 @@ export interface TwinGlobeMapProps {
   arcs: GlobeArc[];
   userOrbits?: UserOrbitLine[];
   className?: string;
+  tools?:Tools;
   onSupport?:(enabled:boolean)=>void;
   lane?: string;
   replayToken?: number;
@@ -69,7 +71,7 @@ function hasWebGL(): boolean {
 export function TwinGlobeMap({
   arcs,
   userOrbits = [],
-  className,onSupport,
+  className,onSupport,tools,
   lane,
   replayToken,
   twinReveal,
@@ -118,7 +120,7 @@ export function TwinGlobeMap({
       {webgl === null ? (
         <GlobeSkeleton />
       ) : (
-        <TwinGlobeCanvas
+        <TwinGlobeCanvas tools={tools}
           arcs={effectiveArcs}
           userOrbits={effectiveOrbits}
           lane={lane}

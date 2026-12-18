@@ -20,11 +20,26 @@ test("fits the globe and controls above navigation and exposes regional results"
             twins_formed_count: 100,
             twins_formed_window: "yesterday",
           }
-        : path.endsWith("/answer-map")
+        : path.endsWith("/atlas")
           ? {
-              ok: true,
-              prompt: "Choose one",
-              regions: [{ region: "South Asia", top_label: "Rain", top_pct: 75, count: 20 }],
+              today: "2026-12-18",
+              date: "2026-12-18",
+              signed: true,
+              home: [22, 78],
+              trail: [
+                { date: "2026-12-12", code: "DE", coords: [51, 10] },
+                { date: "2026-12-13", code: "JP", coords: [36, 139] },
+              ],
+              questions: Array.from({ length: 5 }, (_, i) => ({
+                position: i + 1,
+                prompt: "Choose " + (i + 1),
+                mine: 1,
+                labels: ["Sun", "Rain"],
+                regions: [
+                  { code: "IN", coords: [22, 78], agreement: 75, winners: [1], shares: [25, 75] },
+                  { code: "DE", coords: [51, 10], agreement: 30, winners: [0], shares: [70, 30] },
+                ],
+              })),
             }
           : path.endsWith("/lanes")
             ? { ok: true, lanes: [{ slug: "memes", status: "open" }] }
@@ -77,7 +92,33 @@ test("fits the globe and controls above navigation and exposes regional results"
   await page.getByRole("button", { name: "Stars" }).click();
   await expect(page.getByRole("button", { name: "Earth" })).toBeVisible();
   await page.getByRole("button", { name: "Answer Map" }).click();
-  await expect(page.getByText(/Rain.*75/)).toBeInViewport();
+  const press = async (name: string) =>
+    page.getByRole("button", { name, exact: true }).click({ timeout: 7000 });
+  await expect(page.getByText(/Rain.*75/)).toBeVisible();
+  await press("Q5");
+  await expect(page.getByText("Choose 5")).toBeVisible();
+  await press("Predict");
+  await press("Rain");
+  await expect(page.getByText(/You called it/)).toBeVisible();
+  await press("Explore");
+  await expect(page.getByText(/Closest.*75%/)).toBeVisible();
+  await page.getByLabel("Country or region").selectOption("DE");
+  await expect(page.getByText(/30% average/)).toBeVisible();
+  await press("Passport");
+  await press("Play trail");
+  await expect(page.getByText(/2026-12-13/)).toBeVisible({ timeout: 7000 });
+  await press("Hunt");
+  await press("Point me there");
+  await press("Find the lost ticket");
+  await expect(page.getByText(/Remember the four/)).toBeVisible();
+  await expect(page.getByText(/k\s*[>\u2265]|20\+ players|at least 20/)).toHaveCount(0);
+  await expect
+    .poll(async () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  const marks = await page.locator("aside p.tracking-widest").innerText();
+  await press("Hide and play");
+  for (const mark of marks.trim().split(/\s+/)) await press(mark);
+  await expect(page.getByText(/Ticket recovered/)).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -86,4 +127,42 @@ test("Studio preview stays outside the player shell", async ({ page }) => {
   await page.goto("/playground-preview#" + encodeURIComponent(JSON.stringify(game)));
   await expect(page.getByRole("heading", { name: "Fold test" })).toBeVisible({ timeout: 15000 });
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
+});
+
+test("only announces a new live route after a change", async ({ page }) => {
+  let count = 25;
+  await page.clock.install();
+  await page.route("**/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path !== "/v1/globe") return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({
+      json: {
+        ok: true,
+        mode: "live",
+        status_text: "Live matches",
+        live_count: 500,
+        arcs: [
+          {
+            id: "in-de",
+            from_region: "IN",
+            to_region: "DE",
+            from_coords: [22, 78],
+            to_coords: [51, 10],
+            count,
+          },
+        ],
+        user_orbits: [],
+        twins_formed_count: count,
+        twins_formed_window: "today",
+      },
+    });
+  });
+  await page.goto("/globe");
+  await expect(page.getByRole("button", { name: "Tour", exact: true })).toBeVisible({
+    timeout: 20000,
+  });
+  await expect(page.getByText(/New activity/)).toHaveCount(0);
+  count++;
+  await page.clock.fastForward(60000);
+  await expect(page.getByText(/New activity.*India to Germany/)).toBeVisible();
 });

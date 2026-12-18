@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { ArrowLeft, Repeat, Sparkles, Heart } from "lucide-react";
-import { TwinGlobeMap } from "@/components/globe/TwinGlobeMap";
+import { ArrowLeft, Sparkles, Heart } from "lucide-react";
+import { World } from "@/components/globe/World";
 import { DeskSketch } from "@/components/ui/DeskSketch";
 import { Page } from "@/components/ui/AppShell";
 import { LiveStatsBadge } from "@/components/ui/LiveStatsBadge";
@@ -33,16 +33,8 @@ export default function TwinGlobePage() {
     { slug: "everyday", label: "Everyday" },
     { slug: "memes", label: "Memes" },
   ]);
-  const [interactive, support] = useState(false);
-  const [answerStatus, status] = useState("");
-  const [question, prompt] = useState("");
-  const [replayToken, setReplayToken] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
-  const [showAnswerMap, setShowAnswerMap] = useState(false);
   const presence = usePresence(selectedLane);
-  const [answerMapRegions, setAnswerMapRegions] = useState<
-    Array<{ region: string; top_label: string; top_pct: number; count: number }>
-  >([]);
   const [pulse, setPulse] = useState<{
     twins_formed: number | null;
     active_regions: number;
@@ -110,198 +102,57 @@ export default function TwinGlobePage() {
       clearInterval(timer);
     };
   }, [selectedLane]);
-  useEffect(() => {
-    if (!showAnswerMap) return;
-    const controller = new AbortController();
-    setAnswerMapRegions([]);
-    prompt("");
-    status("Loading regional answers...");
-    fetch("/v1/globe/answer-map?lane=" + encodeURIComponent(selectedLane), {
-      signal: controller.signal,
-    })
-      .then(async (r) => {
-        if (!r.ok) throw Error();
-        const d = await r.json();
-        if (controller.signal.aborted) return;
-        setAnswerMapRegions(d.regions ?? []);
-        prompt(d.prompt ?? "");
-        status("");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          status("Regional answers could not load. Close and reopen to retry.");
-      });
-    return () => controller.abort();
-  }, [selectedLane, showAnswerMap]);
-
   const isLive = data?.mode === "live";
 
   return (
     <Page variant="bleed" lane={selectedLane}>
       <main className="text-ink px-3 py-3 sm:px-5 lg:px-6 max-w-[1440px] mx-auto space-y-4">
-        <section
-          className={
-            "flex flex-col gap-3 " +
-            (showAnswerMap
-              ? ""
-              : "h-[calc(100svh-var(--dock-h)-2rem)] md:h-[calc(100svh-2rem)] max-h-[min(960px,calc(105vw+10rem))] min-h-[450px]")
-          }
-        >
-          <header className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <Link
-                href="/"
-                className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-m bg-paper border-[2.5px] border-ink shadow-sticker sticker-press flex items-center justify-center text-ink"
-                aria-label="Back to home"
-              >
-                <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
-              </Link>
-              <div>
-                <h1 className="font-display text-display-m font-extrabold text-ink leading-tight">
-                  <span className="inline-flex gap-2 items-center">
-                    <DeskSketch kind="globe" className="size-7" />
-                    Twin Globe
-                  </span>
-                </h1>
-                <p className="font-body text-xs text-muted">
-                  {isLoading
-                    ? "Opening globe..."
-                    : !data
-                      ? "Globe data unavailable"
-                      : isLive
-                        ? "Today \u00b7 Live"
-                        : "Yesterday \u00b7 Replay"}
-                </p>
-                {data && (
-                  <LiveStatsBadge
-                    playedToday={data?.live_count ?? 0}
-                    hereNow={presence.lanes[selectedLane] ?? presence.total_here_now}
-                    className="mt-1"
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* Live vs Replay Interactive Button (GL-08 / U0.15) */}
-            {interactive && !!data?.arcs.length && (
-              <button
-                type="button"
-                onClick={() => setReplayToken((n) => n + 1)}
-                aria-label={isLive ? "Replay live globe tour" : "Replay yesterday's twins tour"}
-                className="min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 rounded-pill border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold bg-paper cursor-pointer active:translate-x-[1px] active:translate-y-[1px]"
-              >
-                <Repeat size={16} />
-                Tour
-              </button>
-            )}
-          </header>
-
-          {/* Lane Filter Chips (P10R.04 / U0.09) */}
-          <div
-            className="flex shrink-0 items-center gap-2 overflow-x-auto pb-1 pr-1 [&>button]:shrink-0"
-            role="group"
-            aria-label="Filter globe by lane"
-          >
-            {openLanes.map((lane) => {
-              const active = selectedLane === lane.slug;
-              return (
-                <button
-                  key={lane.slug}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    setSelectedLane(lane.slug);
-                    setShowAnswerMap(false);
-                  }}
-                  className={`min-h-[44px] px-4 py-2 rounded-pill border-[2px] border-ink font-display text-xs font-extrabold cursor-pointer transition-transform ${
-                    active
-                      ? "bg-violet text-paper shadow-sticker-flat"
-                      : "bg-paper text-ink shadow-sticker"
-                  }`}
-                >
-                  {lane.label}
-                </button>
-              );
-            })}
-
-            {/* NX-16b: World's Answer Map Toggle */}
-            <button
-              type="button"
-              aria-pressed={showAnswerMap}
-              onClick={() => setShowAnswerMap((v) => !v)}
-              className={`min-h-[44px] px-4 py-2 rounded-pill border-[2px] border-ink font-display text-xs font-extrabold cursor-pointer transition-transform ml-auto ${
-                showAnswerMap
-                  ? "bg-sun text-ink shadow-sticker-flat"
-                  : "bg-paper text-ink shadow-sticker"
-              }`}
+        <section className="flex flex-col gap-3 min-w-0 lg:h-[calc(100svh-2rem)] lg:max-h-[960px] lg:min-h-[490px]">
+          <header className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+            <Link
+              href="/"
+              aria-label="Back to home"
+              className="flex items-center justify-center size-11 bg-paper rounded-m border-[2.5px] border-ink shadow-sticker sticker-press"
             >
-              Answer Map
-            </button>
-          </div>
-
-          {/* NX-16b: World's Answer Map (k >= 20 regions) */}
-          {showAnswerMap && (
-            <div className="answer-panel max-h-[32svh] overflow-auto p-3 rounded-l bg-paper border-[2px] border-ink shadow-sticker space-y-2">
-              <div className="flex items-center justify-between text-xs font-display font-extrabold text-ink">
-                <span>Yesterday &middot; Question 1</span>
-                <span className="text-[11px] text-muted">20+ players per region</span>
-              </div>
-              {question && <p className="text-sm font-bold break-words">{question}</p>}
-              {answerMapRegions.length === 0 ? (
-                <p className="text-xs font-body text-muted">
-                  {answerStatus || "No regional results available for this lane yet."}
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {answerMapRegions.map((r) => (
-                    <span
-                      key={r.region}
-                      className="max-w-full break-words px-3 py-1 rounded-m bg-sun/60 border-[1.5px] border-ink text-xs font-display font-bold text-ink"
-                    >
-                      {r.region}: {r.top_label} ({r.top_pct}%)
-                    </span>
-                  ))}
-                </div>
+              <ArrowLeft size={19} />
+            </Link>
+            <h1 className="flex gap-2 items-center font-display text-base min-[375px]:text-xl sm:text-2xl font-extrabold leading-tight">
+              <DeskSketch kind="globe" className="hidden min-[375px]:block size-7 sm:size-10" />
+              Twin Globe
+            </h1>
+            <select
+              aria-label="Globe lane"
+              className="max-w-[28vw] min-h-[44px] min-w-[44px] bg-sun px-2 rounded-m border-[2.5px] border-ink shadow-sticker font-display font-bold text-xs sm:text-sm"
+              value={selectedLane}
+              onChange={(e) => setSelectedLane(e.target.value)}
+            >
+              {openLanes.map((l) => (
+                <option key={l.slug} value={l.slug}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            <div className="col-span-3 flex flex-wrap justify-between items-center gap-x-2 text-xs text-muted font-bold px-1 pt-1">
+              <span>
+                {isLoading
+                  ? "Opening globe..."
+                  : !data
+                    ? "Globe unavailable"
+                    : isLive
+                      ? "Live today"
+                      : "Yesterday's replay"}
+              </span>
+              {data && (
+                <LiveStatsBadge
+                  playedToday={data.live_count}
+                  hereNow={presence.lanes[selectedLane] ?? presence.total_here_now}
+                />
               )}
             </div>
-          )}
-
-          <div
-            className={
-              "relative min-h-[260px] " + (showAnswerMap ? "h-[min(60svh,100vw)]" : "flex-1")
-            }
-          >
-            <TwinGlobeMap
-              key={selectedLane}
-              onSupport={support}
-              className="absolute inset-0 h-full aspect-auto"
-              arcs={data?.arcs || []}
-              userOrbits={data?.user_orbits || []}
-              lane={selectedLane}
-              replayToken={replayToken}
-              superTwinArcs={data?.super_twin_arcs || []}
-              antiTwinArc={data?.anti_twin_arc ?? null}
-              regionHeat={data?.region_heat || []}
-              twinReveal={
-                data?.twin_reveal
-                  ? {
-                      alias: data.twin_reveal.alias,
-                      similarity: data.twin_reveal.similarity,
-                      twinRegion: data.twin_reveal.twin_region,
-                      twinCoords: data.twin_reveal.twin_coords,
-                      meCoords: data.twin_reveal.me_coords,
-                    }
-                  : undefined
-              }
-            />
-          </div>
+          </header>
+          <World key={selectedLane} lane={selectedLane} data={data} />
         </section>
         <div className="space-y-4">
-          {data && !data.arcs.length && (
-            <p className="text-sm text-muted">
-              No public routes yet. A line appears once at least 20 matches share a regional route.
-            </p>
-          )}
           {/* NX-17b: Yesterday's Pulse Strip */}
           {pulse && (pulse.twins_formed !== null || pulse.active_regions > 0) && (
             <div className="p-3 rounded-m bg-paper border-[2px] border-ink shadow-sticker-flat flex flex-wrap items-center justify-between gap-2 text-xs font-display font-bold">
@@ -313,7 +164,7 @@ export default function TwinGlobePage() {
                   </span>
                 )}
                 <span className="px-2.5 py-0.5 rounded-pill bg-lavender border border-ink">
-                  {pulse.active_regions} regions (k &ge; 20)
+                  {pulse.active_regions} regions
                 </span>
                 {pulse.busiest_pair && (
                   <span className="px-2.5 py-0.5 rounded-pill bg-sun border border-ink">
@@ -325,13 +176,13 @@ export default function TwinGlobePage() {
           )}
 
           {/* GL-11: Aggregated Twins Formed Counter (only shown when k >= 20) */}
-          {data?.twins_formed_count != null && data.twins_formed_count >= 20 && (
+          {data?.twins_formed_count != null && (
             <div className="px-4 py-2 rounded-m bg-lavender border-[2px] border-ink text-xs font-display font-extrabold text-ink flex items-center justify-between">
               <span>
                 {data.twins_formed_count.toLocaleString()} twins formed{" "}
                 {data.twins_formed_window === "today" ? "today" : "yesterday"}
               </span>
-              <span className="text-[11px] font-body text-muted">Aggregated (k &ge; 20)</span>
+              <span className="text-[11px] font-body text-muted">Grouped for privacy</span>
             </div>
           )}
 
@@ -389,7 +240,7 @@ export default function TwinGlobePage() {
           <div className="p-4 rounded-l bg-cream border-[1.5px] border-ink grid grid-cols-2 gap-3 text-xs font-display font-bold">
             <div className="flex items-center gap-2">
               <div className="w-6 h-0 border-t-2 border-dashed border-ink" />
-              <span className="text-muted">Twin Matches (k &ge; 20)</span>
+              <span className="text-muted">Twin Matches</span>
             </div>
 
             <div className="flex items-center gap-2">

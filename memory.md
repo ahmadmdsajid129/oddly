@@ -2,6 +2,13 @@
 
 Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
 
+## 2026-12-18 - Interactive Twin Globe
+
+- Reflowed the lane selector, heading, tabs and map controls. Removed privacy math from player copy while retaining server checks. Country options localize after mount to prevent hydration differences.
+- Explore compares five eligible choices and ranks regions. Answer Map colors by question. Predict is casual and local. Passport collects distinct confirmed destinations and replays the trail. Hunt hides a daily memory ticket. Live paper planes respond to increases in public routes after the initial snapshot.
+- GET /v1/globe/atlas is lane-specific and private, no-store. Signed players see today after submitting, otherwise yesterday. Small groups stay private. Confirmed history excludes blocked and synthetic pairs. No migration.
+- Production web build, web/API types, 180 web unit tests, 7 API integration tests and 6 Playwright checks passed. Browser tests use fixtures, six viewport sizes from 320 to 1908 pixels, desktop and emulated mobile Chrome.
+
 ## 2026-12-18 - Responsive Twin Globe and sidebar
 
 Globe uses available viewport height above the mobile dock. Controls include zoom, reset, rotation pause and stars. Sidebar stickers preserve branding. Shared layout passes route children once to fix direct loads. Answer Map uses yesterday?s first question and region-level option counts. Pulse uses actual confirmed matches. Globe route cache is scoped by lane and Drop, with private responses excluded from shared caching. Seven API tests and four Chrome checks passed including six screen sizes and Studio preview. Browser fixtures are separate from production traffic.

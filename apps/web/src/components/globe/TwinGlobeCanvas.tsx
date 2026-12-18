@@ -1,15 +1,14 @@
 "use client";
 
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Globe, { type GlobeMethods } from "react-globe.gl";
 import { feature } from "topojson-client";
 import {
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  Vector3,
+  Quaternion,
   AmbientLight,
   BufferAttribute,
   BufferGeometry,
@@ -18,7 +17,11 @@ import {
   Points,
   PointsMaterial,
 } from "three";
-import landTopology from "world-atlas/land-110m.json";
+import landTopology from "world-atlas/countries-110m.json";
+import { countries } from "@oddly/shared/atlas";
+import type { Tools } from "./atlas";
+const codes = new Map(countries.map(([id, code]) => [id, code]));
+const countryCode = (p: object) => codes.get(Number((p as { id?: string }).id));
 import type { GlobeArc, GlobeRegionHeat, UserOrbitLine } from "@oddly/api-client";
 import { GLOBE_COLORS, getLaneSkin } from "./globePalette";
 import {
@@ -34,7 +37,8 @@ import type { TwinRevealData } from "./TwinGlobeMap";
 const LAND: object[] = (
   feature(
     landTopology as unknown as Parameters<typeof feature>[0],
-    (landTopology as unknown as { objects: { land: Parameters<typeof feature>[1] } }).objects.land
+    (landTopology as unknown as { objects: { countries: Parameters<typeof feature>[1] } }).objects
+      .countries
   ) as unknown as { features: object[] }
 ).features;
 
@@ -90,6 +94,7 @@ interface Controls {
 }
 
 export interface TwinGlobeCanvasProps {
+  tools?: Tools;
   arcs: GlobeArc[];
   userOrbits: UserOrbitLine[];
   lane?: string;
@@ -123,8 +128,7 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-const clamp = (n: number, lo: number, hi: number) =>
-  Math.min(hi, Math.max(lo, n));
+const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 const AUTO_ROTATE_RESUME_MS = 4000;
 
@@ -143,6 +147,7 @@ function latLngToVec3(lat: number, lng: number, radius: number): [number, number
 /* ------------------------------------------------------------------ */
 export default function TwinGlobeCanvas({
   arcs,
+  tools,
   userOrbits,
   lane,
   replayToken,
@@ -162,9 +167,9 @@ export default function TwinGlobeCanvas({
   const [activePin, setActivePin] = useState<string | null>(null);
   const [showRevealCard, setShowRevealCard] = useState(Boolean(twinReveal));
   const [tourIndex, setTourIndex] = useState<number | null>(null);
-  const [paused,pause]=useState(false);
-  const pausedRef=useRef(false);
-  pausedRef.current=paused;
+  const [paused, pause] = useState(false);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
   const [constellation, setConstellation] = useState(false);
 
   const skin = useMemo(() => getLaneSkin(lane), [lane]);
@@ -176,17 +181,11 @@ export default function TwinGlobeCanvas({
   const prevReplayTokenRef = useRef<number | undefined>(replayToken);
 
   /* ---- Aggregate unique active regions (sorted by match count desc, max 12 labels) ---- */
-  const { allPins: pins, labeledPins } = useMemo(
-    () => aggregatePinCounts(arcs, 12),
-    [arcs]
-  );
+  const { allPins: pins, labeledPins } = useMemo(() => aggregatePinCounts(arcs, 12), [arcs]);
 
   /* ---- Top 8 arcs for Cinematic Replay ---- */
-  const tourArcs = useMemo(
-    () => [...arcs].sort((a, b) => b.count - a.count).slice(0, 8),
-    [arcs]
-  );
-  const activeTourArc = tourIndex !== null ? tourArcs[tourIndex] ?? null : null;
+  const tourArcs = useMemo(() => [...arcs].sort((a, b) => b.count - a.count).slice(0, 8), [arcs]);
+  const activeTourArc = tourIndex !== null ? (tourArcs[tourIndex] ?? null) : null;
 
   /* ---- One arc layer: base + comets + orbits + reveal + active tour highlight ---- */
   const arcData = useMemo<ArcDatum[]>(() => {
@@ -251,6 +250,16 @@ export default function TwinGlobeCanvas({
         count: 0,
       });
     }
+    if (tools?.flight)
+      out.push({
+        id: tools.flight.id,
+        kind: "tour",
+        startLat: tools.flight.from[0],
+        startLng: tools.flight.from[1],
+        endLat: tools.flight.to[0],
+        endLng: tools.flight.to[1],
+        count: 0,
+      });
     if (activeTourArc) {
       out.push({
         id: `tour-${activeTourArc.id}`,
@@ -263,7 +272,7 @@ export default function TwinGlobeCanvas({
       });
     }
     return out;
-  }, [arcs, userOrbits, superTwinArcs, antiTwinArc, twinReveal, activeTourArc]);
+  }, [arcs, userOrbits, superTwinArcs, antiTwinArc, twinReveal, activeTourArc, tools?.flight]);
 
   /* ---- Rings data: pin pulses + reveal beacons + region heat glow (GL-12) + Super Twin star (GL-09) ---- */
   const ringsData = useMemo<RingDatum[]>(() => {
@@ -324,6 +333,73 @@ export default function TwinGlobeCanvas({
     return () => ro.disconnect();
   }, []);
 
+  const focus = tools?.focus,
+    flight = tools?.flight;
+  useEffect(() => {
+    if (!globeReady || !focus) return;
+    const [lat, lng] = focus.coords;
+    setConstellation(false);
+    globeRef.current?.pointOfView({ lat, lng, altitude: 1.85 }, reducedRef.current ? 0 : 650);
+  }, [focus, globeReady]);
+
+  // Folded paper plane rides a great-circle route. No React updates per frame.
+  useEffect(() => {
+    const globe = globeRef.current;
+    if (!globe || !globeReady || !flight || reduced) return;
+    const scene = globe.scene();
+    const a = new Vector3(...latLngToVec3(...flight.from, 1)),
+      b = new Vector3(...latLngToVec3(...flight.to, 1));
+    if (a.distanceTo(b) < 0.001) return;
+    const turn = new Quaternion().setFromUnitVectors(a, b),
+      rotation = new Quaternion();
+    const planeGeo = new BufferGeometry();
+    planeGeo.setAttribute(
+      "position",
+      new BufferAttribute(
+        new Float32Array([0, 7, 0, -5, -4, 0, 0, -2, 2, 0, 7, 0, 0, -2, 2, 5, -4, 0]),
+        3
+      )
+    );
+    planeGeo.addGroup(0, 3, 0);
+    planeGeo.addGroup(3, 3, 1);
+    const materials = [GLOBE_COLORS.sun, GLOBE_COLORS.coral].map(
+      (color) => new MeshBasicMaterial({ color, side: DoubleSide })
+    );
+    const plane = new Mesh(planeGeo, materials);
+    scene.add(plane);
+    const radial = new Vector3(),
+      tangent = new Vector3(),
+      axis = new Vector3(turn.x, turn.y, turn.z).normalize();
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / 2200);
+      rotation.identity().slerp(turn, t);
+      radial.copy(a).applyQuaternion(rotation);
+      plane.position.copy(radial).multiplyScalar(104 + 16 * Math.sin(Math.PI * t));
+      plane.up.copy(tangent.crossVectors(axis, radial).normalize());
+      plane.lookAt(0, 0, 0);
+      if (t < 1) raf = requestAnimationFrame(tick);
+      else plane.visible = false;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      scene.remove(plane);
+      planeGeo.dispose();
+      materials.forEach((m) => m.dispose());
+    };
+  }, [globeReady, flight, reduced]);
+  const labels = useMemo(
+    () =>
+      tools?.hidden
+        ? [
+            ...labeledPins,
+            { name: "Ticket", count: -1, lat: tools.hidden[0], lng: tools.hidden[1] },
+          ]
+        : labeledPins,
+    [tools?.hidden, labeledPins]
+  );
   /* ---- Globe material ---- */
   const globeMaterial = useMemo(
     () =>
@@ -406,7 +482,7 @@ export default function TwinGlobeCanvas({
     const colors = new Float32Array(starCount * 3);
     const tints = [
       [1, 0.97, 0.94], // cream/white
-      [0.8, 0.75, 1],  // lilac
+      [0.8, 0.75, 1], // lilac
       [1, 0.82, 0.25], // sun
     ];
 
@@ -499,10 +575,7 @@ export default function TwinGlobeCanvas({
     if (!g || !twinReveal.meCoords || !twinReveal.twinCoords) return;
 
     if (!reducedRef.current) {
-      g.pointOfView(
-        { lat: twinReveal.meCoords[0], lng: twinReveal.meCoords[1], altitude: 1.9 },
-        0
-      );
+      g.pointOfView({ lat: twinReveal.meCoords[0], lng: twinReveal.meCoords[1], altitude: 1.9 }, 0);
       const t = setTimeout(() => {
         g.pointOfView(
           { lat: twinReveal.twinCoords![0], lng: twinReveal.twinCoords![1], altitude: 1.65 },
@@ -559,7 +632,7 @@ export default function TwinGlobeCanvas({
   useEffect(() => {
     const c = globeRef.current?.controls() as Controls | undefined;
     if (c && initialAppliedRef.current) c.autoRotate = !reduced && !paused;
-  }, [reduced,paused]);
+  }, [reduced, paused]);
 
   // Cleanup on unmount
   useEffect(
@@ -574,10 +647,7 @@ export default function TwinGlobeCanvas({
   const flyTo = useCallback((pin: AggregatedPin) => {
     setTourIndex(null);
     setActivePin((cur) => (cur === pin.name ? null : pin.name));
-    globeRef.current?.pointOfView(
-      { lat: pin.lat, lng: pin.lng, altitude: 1.5 },
-      800
-    );
+    globeRef.current?.pointOfView({ lat: pin.lat, lng: pin.lng, altitude: 1.5 }, 800);
   }, []);
 
   const zoom = useCallback((factor: number) => {
@@ -632,18 +702,21 @@ export default function TwinGlobeCanvas({
     [skin, constellation]
   );
 
-  const arcStroke = useCallback((d: object): number => {
-    const a = d as ArcDatum;
-    if (a.kind === "keep") return 1.5;
-    if (a.kind === "keepGlow") return 2.8;
-    if (a.kind === "orbit") return 0.9;
-    if (a.kind === "orbitGlow") return 2.2;
-    if (a.kind === "superTwin") return 1.3;
-    if (a.kind === "antiTwin") return 0.7;
-    if (a.kind === "reveal" || a.kind === "tour") return 1.4;
-    if (a.kind === "twinBase") return constellation ? 0.45 : 0.25;
-    return clamp(0.35 + 0.12 * Math.log10(Math.max(a.count, 20)), 0.4, 0.85);
-  }, [constellation]);
+  const arcStroke = useCallback(
+    (d: object): number => {
+      const a = d as ArcDatum;
+      if (a.kind === "keep") return 1.5;
+      if (a.kind === "keepGlow") return 2.8;
+      if (a.kind === "orbit") return 0.9;
+      if (a.kind === "orbitGlow") return 2.2;
+      if (a.kind === "superTwin") return 1.3;
+      if (a.kind === "antiTwin") return 0.7;
+      if (a.kind === "reveal" || a.kind === "tour") return 1.4;
+      if (a.kind === "twinBase") return constellation ? 0.45 : 0.25;
+      return clamp(0.35 + 0.12 * Math.log10(Math.max(a.count, 20)), 0.4, 0.85);
+    },
+    [constellation]
+  );
 
   const createLabelElement = useCallback(
     (d: object) => {
@@ -662,13 +735,30 @@ export default function TwinGlobeCanvas({
       btn.style.cursor = "pointer";
       btn.style.transition = "opacity 150ms ease";
       btn.textContent = `${pin.name} · ${pin.count}`;
+      if (pin.count === -1) {
+        btn.textContent = "\u2727";
+        btn.setAttribute("aria-label", "Find the lost ticket");
+        Object.assign(btn.style, {
+          width: "44px",
+          height: "44px",
+          background: GLOBE_COLORS.sun,
+          borderStyle: "dashed",
+          fontSize: "22px",
+        });
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          tools?.find();
+        };
+        return btn;
+      }
       btn.onclick = (e) => {
         e.stopPropagation();
         flyTo(pin);
+        tools?.select(pin.name);
       };
       return btn;
     },
-    [flyTo]
+    [flyTo, tools?.find, tools?.select]
   );
 
   const revealDistance =
@@ -681,186 +771,204 @@ export default function TwinGlobeCanvas({
 
   return (
     <>
-    <div
-      ref={wrapRef}
-      className="absolute inset-x-0 top-0 bottom-16 cursor-grab active:cursor-grabbing"
-    >
-      {size && (
-        <Globe
-          ref={globeRef}
-          width={size.w}
-          height={size.h}
-          backgroundColor="rgba(0,0,0,0)"
-          rendererConfig={{ antialias: true, alpha: true }}
-          onGlobeReady={handleReady}
-          globeMaterial={globeMaterial}
-          showGlobe={!constellation}
-          /* Atmosphere */
-          showAtmosphere={!constellation}
-          atmosphereColor={skin.accent}
-          atmosphereAltitude={0.2}
-          /* Land as filled polygons (hidden in Constellation mode GL-14) */
-          polygonsData={constellation ? [] : LAND}
-          polygonCapColor={() => skin.landCap}
-          polygonSideColor={() => skin.landSide}
-          polygonStrokeColor={() => GLOBE_COLORS.ink}
-          polygonAltitude={0.012}
-          /* Twin arcs + comets + orbits + keeps + super twin + anti twin + reveal + tour */
-          arcsData={arcData}
-          arcStartLat="startLat"
-          arcStartLng="startLng"
-          arcEndLat="endLat"
-          arcEndLng="endLng"
-          arcColor={arcColor}
-          arcStroke={arcStroke}
-          arcAltitudeAutoScale={0.45}
-          arcDashLength={(d) => {
-            const k = (d as ArcDatum).kind;
-            if (k === "antiTwin") return 0.08;
-            if (k === "twin" && !reduced) return 0.18;
-            if ((k === "orbit" || k === "keep") && !reduced) return 0.7;
-            return 1;
-          }}
-          arcDashGap={(d) => {
-            const k = (d as ArcDatum).kind;
-            if (k === "antiTwin") return 0.16;
-            if (k === "twin" && !reduced) return 0.82;
-            if ((k === "orbit" || k === "keep") && !reduced) return 0.3;
-            return 0;
-          }}
-          arcDashAnimateTime={(d) => {
-            if (reduced) return 0;
-            const k = (d as ArcDatum).kind;
-            if (k === "twin" || k === "superTwin") return 2800;
-            if (k === "orbit" || k === "keep") return 5000;
-            return 0;
-          }}
-          arcsTransitionDuration={600}
-          /* Region pins */
-          pointsData={pins}
-          pointLat="lat"
-          pointLng="lng"
-          pointColor={() => (constellation ? GLOBE_COLORS.sun : GLOBE_COLORS.coral)}
-          pointAltitude={0.014}
-          pointRadius={(d) => ((d as AggregatedPin).name === activePin ? 0.8 : 0.55)}
-          pointResolution={16}
-          pointLabel={(d) =>
-            `<div style="background:${GLOBE_COLORS.cream};color:${GLOBE_COLORS.ink};border:2px solid ${GLOBE_COLORS.ink};border-radius:10px;padding:3px 8px;font-weight:800;font-size:12px">${escapeHtml(
-              `${(d as AggregatedPin).name} (${(d as AggregatedPin).count})`
-            )}</div>`
-          }
-          onPointClick={(d) => flyTo(d as AggregatedPin)}
-          /* Top-12 floating sticker labels (hidden on far side) */
-          htmlElementsData={labeledPins}
-          htmlLat="lat"
-          htmlLng="lng"
-          htmlAltitude={0.03}
-          htmlElement={createLabelElement}
-          htmlElementVisibilityModifier={(el, isVisible) => {
-            el.style.opacity = isVisible ? "1" : "0";
-            el.style.pointerEvents = isVisible ? "auto" : "none";
-          }}
-          /* Pulse rings under pins & reveal beacons */
-          ringsData={ringsData}
-          ringLat="lat"
-          ringLng="lng"
-          ringColor={(d: object) => (t: number) => {
-            const kind = (d as RingDatum).kind;
-            if (kind === "superStar") return `rgba(255,210,63,${1 - t})`;
-            if (kind === "heat") return `rgba(255,107,94,${0.55 * (1 - t)})`;
-            if (kind === "twin") return `rgba(255,107,94,${1 - t})`;
-            if (kind === "me") return `rgba(108,76,241,${1 - t})`;
-            return skin.accentGlow.replace(/[\d.]+\)$/, `${1 - t})`);
-          }}
-          ringMaxRadius={(d: object) => {
-            const r = d as RingDatum;
-            if (r.kind === "heat") return clamp(3 + Math.log10(Math.max(r.heatCount ?? 20, 20)) * 2.5, 4, 9);
-            if (r.kind === "superStar") return 5.5;
-            return r.kind === "pin" ? 4 : 6;
-          }}
-          ringPropagationSpeed={1.4}
-          ringRepeatPeriod={1800}
-        />
-      )}
-
-      {/* Selected pin tooltip */}
-      {activePin && (
-        <div className="absolute bottom-3 left-3 bg-paper px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold text-ink">
-          📍 {activePin}
-        </div>
-      )}
-
-      {/* Cinematic tour stop chip */}
-      {activeTourArc && (
-        <div className="absolute top-12 left-1/2 -translate-x-1/2 bg-paper px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold text-ink text-center w-max max-w-[90%]">
-          {activeTourArc.from_region} and {activeTourArc.to_region}, {activeTourArc.count} twins
-        </div>
-      )}
-
-      {/* Twin Reveal sticker card */}
-      {twinReveal && showRevealCard && (
-        <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-xs bg-paper p-3 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display text-ink space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-extrabold">
-              {twinReveal.alias} &middot; {Math.round(twinReveal.similarity * 100)}%
-            </span>
-            <button
-              type="button"
-              aria-label="Close twin reveal card"
-              onClick={() => setShowRevealCard(false)}
-              className="min-w-[44px] min-h-[44px] rounded border border-ink bg-cream font-extrabold leading-none"
-            >
-              ×
-            </button>
-          </div>
-          {twinReveal.twinCoords ? (
-            <p className="text-[11px] font-body text-muted">
-              {twinReveal.twinRegion}
-              {revealDistance !== null ? ` · ${revealDistance.toLocaleString()} km` : ""}
-              {revealTime ? ` · ${revealTime}` : ""}
-            </p>
-          ) : (
-            <p className="text-[11px] font-body text-muted">
-              Location hidden for privacy
-            </p>
-          )}
-        </div>
-      )}
-
-      </div>
-<div className="absolute bottom-0 inset-x-0 h-16 px-2 flex items-center justify-center gap-2 sm:gap-3">
-      {/* Constellation Mode Toggle (GL-14) */}
-      <button
-        type="button"
-        aria-pressed={constellation}
-        onClick={() => setConstellation((c) => !c)}
-        className={`sticker-press min-h-[44px] min-w-[44px] px-1 sm:px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker font-display text-xs font-extrabold cursor-pointer ${
-          constellation ? "bg-sun text-ink" : "bg-paper text-ink"
-        }`}
+      <div
+        ref={wrapRef}
+        className="absolute inset-x-0 top-0 bottom-16 cursor-grab active:cursor-grabbing"
       >
-        {constellation ? "Earth" : "Stars"}
-      </button>
+        {size && (
+          <Globe
+            ref={globeRef}
+            width={size.w}
+            height={size.h}
+            backgroundColor="rgba(0,0,0,0)"
+            rendererConfig={{ antialias: true, alpha: true }}
+            onGlobeReady={handleReady}
+            globeMaterial={globeMaterial}
+            showGlobe={!constellation}
+            /* Atmosphere */
+            showAtmosphere={!constellation}
+            atmosphereColor={skin.accent}
+            atmosphereAltitude={0.2}
+            /* Land as filled polygons (hidden in Constellation mode GL-14) */
+            polygonsData={constellation ? [] : LAND}
+            polygonCapColor={(p) => tools?.paint.get(countryCode(p) ?? "") ?? skin.landCap}
+            polygonLabel={(p) =>
+              escapeHtml((p as { properties: { name: string } }).properties.name)
+            }
+            onPolygonClick={(p) => {
+              const code = countryCode(p);
+              if (code && tools) tools.select(code);
+            }}
+            polygonsTransitionDuration={0}
+            polygonSideColor={() => skin.landSide}
+            polygonStrokeColor={() => GLOBE_COLORS.ink}
+            polygonAltitude={0.012}
+            /* Twin arcs + comets + orbits + keeps + super twin + anti twin + reveal + tour */
+            arcsData={arcData}
+            arcStartLat="startLat"
+            arcStartLng="startLng"
+            arcEndLat="endLat"
+            arcEndLng="endLng"
+            arcColor={arcColor}
+            arcStroke={arcStroke}
+            arcAltitudeAutoScale={0.45}
+            arcDashLength={(d) => {
+              const k = (d as ArcDatum).kind;
+              if (k === "antiTwin") return 0.08;
+              if (k === "twin" && !reduced) return 0.18;
+              if ((k === "orbit" || k === "keep") && !reduced) return 0.7;
+              return 1;
+            }}
+            arcDashGap={(d) => {
+              const k = (d as ArcDatum).kind;
+              if (k === "antiTwin") return 0.16;
+              if (k === "twin" && !reduced) return 0.82;
+              if ((k === "orbit" || k === "keep") && !reduced) return 0.3;
+              return 0;
+            }}
+            arcDashAnimateTime={(d) => {
+              if (reduced) return 0;
+              const k = (d as ArcDatum).kind;
+              if (k === "twin" || k === "superTwin") return 2800;
+              if (k === "orbit" || k === "keep") return 5000;
+              return 0;
+            }}
+            arcsTransitionDuration={600}
+            /* Region pins */
+            pointsData={pins}
+            pointLat="lat"
+            pointLng="lng"
+            pointColor={() => (constellation ? GLOBE_COLORS.sun : GLOBE_COLORS.coral)}
+            pointAltitude={0.014}
+            pointRadius={(d) => ((d as AggregatedPin).name === activePin ? 0.8 : 0.55)}
+            pointResolution={16}
+            pointLabel={(d) =>
+              `<div style="background:${GLOBE_COLORS.cream};color:${GLOBE_COLORS.ink};border:2px solid ${GLOBE_COLORS.ink};border-radius:10px;padding:3px 8px;font-weight:800;font-size:12px">${escapeHtml(
+                `${(d as AggregatedPin).name} (${(d as AggregatedPin).count})`
+              )}</div>`
+            }
+            onPointClick={(d) => {
+              flyTo(d as AggregatedPin);
+              tools?.select((d as AggregatedPin).name);
+            }}
+            /* Top-12 floating sticker labels (hidden on far side) */
+            htmlElementsData={labels}
+            htmlLat="lat"
+            htmlLng="lng"
+            htmlAltitude={0.03}
+            htmlElement={createLabelElement}
+            htmlElementVisibilityModifier={(el, isVisible) => {
+              el.tabIndex = isVisible ? 0 : -1;
+              el.style.opacity = isVisible ? "1" : "0";
+              el.style.pointerEvents = isVisible ? "auto" : "none";
+            }}
+            /* Pulse rings under pins & reveal beacons */
+            ringsData={ringsData}
+            ringLat="lat"
+            ringLng="lng"
+            ringColor={(d: object) => (t: number) => {
+              const kind = (d as RingDatum).kind;
+              if (kind === "superStar") return `rgba(255,210,63,${1 - t})`;
+              if (kind === "heat") return `rgba(255,107,94,${0.55 * (1 - t)})`;
+              if (kind === "twin") return `rgba(255,107,94,${1 - t})`;
+              if (kind === "me") return `rgba(108,76,241,${1 - t})`;
+              return skin.accentGlow.replace(/[\d.]+\)$/, `${1 - t})`);
+            }}
+            ringMaxRadius={(d: object) => {
+              const r = d as RingDatum;
+              if (r.kind === "heat")
+                return clamp(3 + Math.log10(Math.max(r.heatCount ?? 20, 20)) * 2.5, 4, 9);
+              if (r.kind === "superStar") return 5.5;
+              return r.kind === "pin" ? 4 : 6;
+            }}
+            ringPropagationSpeed={1.4}
+            ringRepeatPeriod={1800}
+          />
+        )}
 
-      {/* Zoom controls (44px touch targets) */}
-      {!reduced&&<button type="button" className="min-w-[44px] h-11 bg-paper border-[2.5px] border-ink rounded-m sticker-press shadow-sticker font-display text-xs font-bold" onClick={()=>pause(!paused)} aria-label={paused?"Resume rotation":"Pause rotation"}>{paused?"Spin":"Pause"}</button>}
-      <div className="flex gap-2">
-        {[
-          { label: "Zoom in", text: "+", onClick: () => zoom(0.7) },
-          { label: "Zoom out", text: "−", onClick: () => zoom(1.4) },
-          { label: "Reset view", text: "⟲", onClick: reset },
-        ].map((b) => (
-          <button
-            key={b.label}
-            type="button"
-            aria-label={b.label}
-            onClick={b.onClick}
-            className="h-11 w-11 grid place-items-center bg-paper rounded-m border-[2.5px] border-ink sticker-press shadow-sticker font-display font-extrabold text-ink text-lg leading-none active:translate-y-px"
-          >
-            {b.text}
-          </button>
-        ))}
+        {/* Selected pin tooltip */}
+        {activePin && (
+          <div className="absolute bottom-3 left-3 bg-paper px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold text-ink">
+            📍 {activePin}
+          </div>
+        )}
+
+        {/* Cinematic tour stop chip */}
+        {activeTourArc && (
+          <div className="absolute top-12 left-1/2 -translate-x-1/2 bg-paper px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold text-ink text-center w-max max-w-[90%]">
+            {activeTourArc.from_region} and {activeTourArc.to_region}, {activeTourArc.count} twins
+          </div>
+        )}
+
+        {/* Twin Reveal sticker card */}
+        {twinReveal && showRevealCard && (
+          <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-xs bg-paper p-3 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display text-ink space-y-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-extrabold">
+                {twinReveal.alias} &middot; {Math.round(twinReveal.similarity * 100)}%
+              </span>
+              <button
+                type="button"
+                aria-label="Close twin reveal card"
+                onClick={() => setShowRevealCard(false)}
+                className="min-w-[44px] min-h-[44px] rounded border border-ink bg-cream font-extrabold leading-none"
+              >
+                ×
+              </button>
+            </div>
+            {twinReveal.twinCoords ? (
+              <p className="text-[11px] font-body text-muted">
+                {twinReveal.twinRegion}
+                {revealDistance !== null ? ` · ${revealDistance.toLocaleString()} km` : ""}
+                {revealTime ? ` · ${revealTime}` : ""}
+              </p>
+            ) : (
+              <p className="text-[11px] font-body text-muted">Location hidden for privacy</p>
+            )}
+          </div>
+        )}
       </div>
+      <div className="absolute bottom-0 inset-x-0 h-16 px-2 flex items-center justify-center gap-2 sm:gap-3">
+        {/* Constellation Mode Toggle (GL-14) */}
+        <button
+          type="button"
+          aria-pressed={constellation}
+          onClick={() => setConstellation((c) => !c)}
+          className={`sticker-press min-h-[44px] min-w-[44px] px-1 sm:px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker font-display text-xs font-extrabold cursor-pointer ${
+            constellation ? "bg-sun text-ink" : "bg-paper text-ink"
+          }`}
+        >
+          {constellation ? "Earth" : "Stars"}
+        </button>
 
+        {/* Zoom controls (44px touch targets) */}
+        {!reduced && (
+          <button
+            type="button"
+            className="min-w-[44px] h-11 bg-paper border-[2.5px] border-ink rounded-m sticker-press shadow-sticker font-display text-xs font-bold"
+            onClick={() => pause(!paused)}
+            aria-label={paused ? "Resume rotation" : "Pause rotation"}
+          >
+            {paused ? "Spin" : "Pause"}
+          </button>
+        )}
+        <div className="flex gap-2">
+          {[
+            { label: "Zoom in", text: "+", onClick: () => zoom(0.7) },
+            { label: "Zoom out", text: "−", onClick: () => zoom(1.4) },
+            { label: "Reset view", text: "⟲", onClick: reset },
+          ].map((b) => (
+            <button
+              key={b.label}
+              type="button"
+              aria-label={b.label}
+              onClick={b.onClick}
+              className="h-11 w-11 grid place-items-center bg-paper rounded-m border-[2.5px] border-ink sticker-press shadow-sticker font-display font-extrabold text-ink text-lg leading-none active:translate-y-px"
+            >
+              {b.text}
+            </button>
+          ))}
+        </div>
       </div>
       {/* Gesture hint */}
       <div className="pointer-events-none absolute top-3 left-3 hidden lg:block rounded-full border-[2px] border-ink bg-paper/90 px-3 py-1 text-[11px] font-display font-extrabold text-ink">
