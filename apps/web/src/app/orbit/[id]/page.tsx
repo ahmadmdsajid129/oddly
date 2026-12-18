@@ -1,6 +1,7 @@
 "use client";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 import { Discovery } from "@/components/play/Discovery";
+import { OrbitStudio } from "@/components/orbit/OrbitStudio";
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -129,7 +130,7 @@ export default function OrbitDetailPage() {
   return (
     <main className="min-h-screen text-ink p-3 sm:p-6 max-w-[1200px] mx-auto pb-8">
       {/* Top Navigation */}
-      <header className="flex items-center justify-between py-2 mb-6">
+      <header className="flex flex-wrap items-center gap-2 py-2 mb-6">
         <Link
           href="/orbit"
           className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-pill bg-paper border-[2px] border-ink shadow-sticker flex items-center justify-center text-ink active:translate-x-[2px] active:translate-y-[2px] active:shadow-sticker-flat"
@@ -138,10 +139,15 @@ export default function OrbitDetailPage() {
           <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
         </Link>
 
-        <span className="flex items-center gap-2 font-display font-extrabold text-ink">
+        <span className="flex flex-1 min-w-0 items-center gap-2 font-display font-extrabold text-ink">
           <DeskSketch kind="orbit" className="size-8" />
           Your Orbit
         </span>
+        {!isEnded && (
+          <a href="#studio" className={deskAction + " !bg-mint !min-h-11 text-xs"}>
+            <DeskSketch kind="match" className="size-7" /> Play studio
+          </a>
+        )}
       </header>
 
       <div className="max-w-5xl mx-auto space-y-6">
@@ -212,6 +218,7 @@ export default function OrbitDetailPage() {
 
           {/* Right Column: Telepathy, Subject Sync, Expression Tray */}
           <div className="min-w-0 lg:col-span-7 space-y-4">
+            {!isEnded && <OrbitStudio key={orbitId} orbitId={orbitId} />}
             {!isEnded && <Discovery key={orbitId} id={orbitId} orbit />}
             {/* Daily Telepathy (Instinct Sync) */}
             {!isEnded && (
