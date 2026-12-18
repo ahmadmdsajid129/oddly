@@ -1,0 +1,159 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+test("My Orbits handles incoming Keeps, partial failure, real chat state and daily Waves", async ({
+  page,
+  isMobile,
+}) => {
+  test.setTimeout(100000);
+  await page.addInitScript(() => localStorage.setItem("oddly_push_prompt_dismissed", "true"));
+  const day = "2026-12-18",
+    p = "00000000-0000-4000-8000-000000000001",
+    q = "00000000-0000-4000-8000-000000000002";
+  const requests = [
+    {
+      id: "request-a",
+      drop_date: day,
+      similarity_snapshot: 0.8,
+      region: "India",
+      age_band: "25-34",
+      created_at: day + "T01:30:00Z",
+      expires_at: "2026-12-20T01:30:00Z",
+      lane_slug: "memes",
+    },
+    {
+      id: "request-b",
+      drop_date: day,
+      similarity_snapshot: 1,
+      region: "Germany",
+      age_band: "18-24",
+      created_at: day + "T01:30:00Z",
+      expires_at: "2026-12-20T01:30:00Z",
+      lane_slug: "everyday",
+    },
+  ];
+  const base = {
+    orbit_id: p,
+    status: "active",
+    started_on: day,
+    co_streak_current: 0,
+    co_streak_best: 0,
+    last_co_date: null,
+    chat_state: "closed",
+    lane_slug: "memes",
+    partner: { region: "India", age_band: "25-34" },
+  };
+  const orbits = [{ ...base, chat_state: "chat_ready", co_streak_current: 4, co_streak_best: 5 }];
+  let failed = true,
+    sent = false;
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/v1/auth/session")
+      return route.fulfill({
+        json: { authenticated: true, account: { id: p, displayName: "QA" } },
+      });
+    if (path === "/v1/keeps/incoming")
+      return route.fulfill({ json: { ok: true, incoming: requests } });
+    if (path === "/v1/orbits")
+      return failed
+        ? route.fulfill({ status: 503, json: { message: "Try again" } })
+        : route.fulfill({ json: { ok: true, orbits, max_active: 3 } });
+    if (path.startsWith("/v1/keeps/") && path.endsWith("/respond")) {
+      const id = path.split("/")[3];
+      const i = requests.findIndex((r) => r.id === id);
+      if (i >= 0) requests.splice(i, 1);
+      const action = route.request().postDataJSON().decision;
+      if (action === "accept") orbits.push({ ...base, orbit_id: q });
+      return route.fulfill({ json: { ok: true, decision: action, orbit_id: q } });
+    }
+    if (path === "/v1/orbits/" + q)
+      return route.fulfill({
+        json: {
+          ok: true,
+          orbit: {
+            ...base,
+            id: q,
+            can_express_today: !sent,
+            today_expressions: sent
+              ? [
+                  {
+                    id: "exp",
+                    is_from_me: true,
+                    expression_key: "wave_hand",
+                    created_at: day + "T05:00:00Z",
+                  },
+                ]
+              : [],
+          },
+        },
+      });
+    if (path.endsWith("/express")) {
+      sent = true;
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path.endsWith("/doors")) return route.fulfill({ status: 503, json: {} });
+    if (path.includes("/discovery/"))
+      return route.fulfill({ json: { games: [], wrapped: [], stamps: [] } });
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/orbit");
+  const skip = page.getByRole("button", { name: /Skip OmeTwin/ });
+  if (await skip.isVisible()) await skip.click();
+  await expect(page.getByText("Could not load your Orbits.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keep Twin" })).toHaveCount(2);
+  failed = false;
+  await page.getByRole("button", { name: "Retry Orbits" }).click();
+  await expect(page.getByText("Chat ready", { exact: true })).toBeVisible();
+  for (const width of isMobile ? [320, 390, 430] : [768, 1366, 1908]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+      .toBe(true);
+  }
+  await page.getByRole("button", { name: "Keep Twin" }).first().click();
+  await expect(
+    page.getByRole("region", { name: "Incoming Keep requests" }).locator("article")
+  ).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Not now" })).toBeEnabled();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByText("Your inbox is quiet")).toBeVisible();
+  await expect(page.getByRole("link", { name: /Your Twin/ })).toHaveCount(2);
+  const audit = await new AxeBuilder({ page })
+    .include("main")
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(audit.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual(
+    []
+  );
+  await page.screenshot({
+    path: "test-results/orbits-" + (isMobile ? "mobile" : "desktop") + ".png",
+    scale: "css",
+  });
+  await page.locator('a[href="/orbit/' + q + '"]').click();
+  await expect(page.getByRole("button", { name: "Send Wave" })).toBeVisible();
+  if(isMobile)await page.setViewportSize({width:320,height:720});
+  const waves=page.getByRole("button",{name:/^Send (Wave|Sparkle|Nod|Coffee|High five|Eyes)$/});
+  await expect(waves).toHaveCount(6);
+  expect(await waves.evaluateAll(nodes=>nodes.every(el=>el.getBoundingClientRect().width>=44&&el.getBoundingClientRect().height>=44))).toBe(true);
+  await expect(page.getByText("Could not load your chat progress.")).toBeVisible();
+  await page.getByRole("button", { name: "Send Wave" }).click();
+  await expect(page.getByText("Expressed today!")).toBeVisible();
+  await expect(page.getByText(/You expressed Wave/)).toBeVisible();
+  await page.screenshot({path:"test-results/orbit-detail-"+(isMobile?"mobile":"desktop")+".png",scale:"css",fullPage:true});
+  if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("guest sees sign-in prompt and no fabricated Orbit statistics", async ({ page }) => {
+  await page.route("**/v1/**", (r) => r.fulfill({ json: {} }));
+  await page.goto("/orbit");
+  const skip = page.getByRole("button", { name: /Skip OmeTwin/ });
+  if (await skip.isVisible()) await skip.click();
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your connections" })).toHaveCount(0);
+});

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { colors as c } from "@oddly/ui-tokens";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -10,11 +11,11 @@ function cn(...inputs: (string | undefined | null | false)[]) {
 
 // Sticker pop color pairs
 const PALETTE_PAIRS = [
-  { primary: "#6C4CF1", secondary: "#EEEAFE" }, // Violet + Lavender
-  { primary: "#3DDBB0", secondary: "#14123A" }, // Mint + Ink
-  { primary: "#FF6B5E", secondary: "#FFF8F0" }, // Coral + Cream
-  { primary: "#FFD23F", secondary: "#6C4CF1" }, // Sun + Violet
-  { primary: "#CDBFFF", secondary: "#FF6B5E" }, // Lilac + Coral
+  { primary: c.violet, secondary: c.lavender }, // Violet + Lavender
+  { primary: c.mint, secondary: c.ink }, // Mint + Ink
+  { primary: c.coral, secondary: c.cream }, // Coral + Cream
+  { primary: c.sun, secondary: c.violet }, // Sun + Violet
+  { primary: c.lilac, secondary: c.coral }, // Lilac + Coral
 ];
 
 export interface ProceduralAvatarProps {
@@ -33,11 +34,7 @@ function hashString(str: string): number {
   return Math.abs(hash);
 }
 
-export function ProceduralAvatar({
-  seed,
-  size = 48,
-  className,
-}: ProceduralAvatarProps) {
+export function ProceduralAvatar({ seed, size = 48, className }: ProceduralAvatarProps) {
   const hash = hashString(seed || "oddly-orbit");
   const pair = PALETTE_PAIRS[hash % PALETTE_PAIRS.length]!;
   const patternType = (hash >> 3) % 4;
@@ -68,7 +65,7 @@ export function ProceduralAvatar({
               cy="24"
               r="14"
               fill={pair.secondary}
-              stroke="#14123A"
+              stroke={c.ink}
               strokeWidth="2"
               fillOpacity="0.7"
             />
@@ -85,7 +82,7 @@ export function ProceduralAvatar({
               height="14"
               transform="rotate(45 24 24)"
               fill={pair.secondary}
-              stroke="#14123A"
+              stroke={c.ink}
               strokeWidth="2"
             />
           </>
@@ -119,7 +116,7 @@ export function ProceduralAvatar({
               ry="10"
               transform="rotate(60 24 24)"
               fill={pair.secondary}
-              stroke="#14123A"
+              stroke={c.ink}
               strokeWidth="1.5"
               fillOpacity="0.8"
             />
@@ -129,4 +126,3 @@ export function ProceduralAvatar({
     </div>
   );
 }
-

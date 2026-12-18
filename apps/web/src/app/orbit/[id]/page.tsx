@@ -1,5 +1,6 @@
 "use client";
-import {Discovery} from "@/components/play/Discovery";
+import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
+import { Discovery } from "@/components/play/Discovery";
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -30,26 +31,34 @@ export default function OrbitDetailPage() {
   const [isEndDialogOpen, setIsEndDialogOpen] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
 
-  const loadOrbit = useCallback(async () => {
-    if (!orbitId) return;
-    setIsLoading(true);
-    try {
-      const res = await api.orbits.get(orbitId);
-      if (res && res.ok && res.orbit) {
-        setOrbit(res.orbit);
-      } else {
-        error("Could not load Orbit.");
+  const loadOrbit = useCallback(
+    async (showLoading = false) => {
+      if (!orbitId) return;
+      if (showLoading) setIsLoading(true);
+      try {
+        const res = await api.orbits.get(orbitId);
+        if (res && res.ok && res.orbit) {
+          setOrbit(res.orbit);
+        } else {
+          setOrbit(null);
+          error("Could not load Orbit.");
+        }
+      } catch (err: unknown) {
+        setOrbit(null);
+        error("Could not open this Orbit.");
+      } finally {
+        setIsLoading(false);
       }
-    } catch (err: unknown) {
-      console.error(err);
-      error("Orbit not found or access denied.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [orbitId, error]);
+    },
+    [orbitId, error]
+  );
 
   useEffect(() => {
-    void loadOrbit();
+    void loadOrbit(true);
+    const timer = setInterval(() => {
+      if (!document.hidden) void loadOrbit();
+    }, 60000);
+    return () => clearInterval(timer);
   }, [loadOrbit]);
 
   const handleSendExpression = async (key: string) => {
@@ -93,9 +102,7 @@ export default function OrbitDetailPage() {
   if (isLoading) {
     return (
       <main className="min-h-screen bg-cream text-ink p-6 max-w-xl mx-auto flex items-center justify-center">
-        <div className="font-display font-extrabold text-muted animate-pulse">
-          Loading Orbit...
-        </div>
+        <div className="font-display font-extrabold text-muted animate-pulse">Loading Orbit...</div>
       </main>
     );
   }
@@ -103,16 +110,15 @@ export default function OrbitDetailPage() {
   if (!orbit) {
     return (
       <main className="min-h-screen bg-cream text-ink p-6 max-w-xl mx-auto flex flex-col items-center justify-center text-center space-y-4">
-        <h2 className="font-display text-xl font-extrabold text-ink">
-          Orbit Not Found
-        </h2>
+        <h2 className="font-display text-xl font-extrabold text-ink">Orbit Not Found</h2>
         <p className="font-body text-xs text-muted">
-          This Orbit may have ended or belongs to another account.
+          This Orbit may be unavailable or you may need to reconnect.
         </p>
-        <Link href="/orbit">
-          <Button variant="primary" size="md">
-            Return to Orbits
-          </Button>
+        <button className={deskAction} onClick={() => void loadOrbit(true)}>
+          Try again
+        </button>
+        <Link href="/orbit" className={deskAction}>
+          Return to Orbits
         </Link>
       </main>
     );
@@ -121,7 +127,7 @@ export default function OrbitDetailPage() {
   const isEnded = orbit.status === "ended";
 
   return (
-    <main className="min-h-screen bg-cream text-ink p-4 sm:p-6 max-w-xl mx-auto pb-24 select-none">
+    <main className="min-h-screen text-ink p-3 sm:p-6 max-w-[1200px] mx-auto pb-8">
       {/* Top Navigation */}
       <header className="flex items-center justify-between py-2 mb-6">
         <Link
@@ -132,17 +138,18 @@ export default function OrbitDetailPage() {
           <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
         </Link>
 
-        <span className="text-caption font-display font-extrabold text-muted bg-paper px-3 py-1 rounded-pill border-[1.5px] border-ink">
-          Orbit Detail
+        <span className="flex items-center gap-2 font-display font-extrabold text-ink">
+          <DeskSketch kind="orbit" className="size-8" />
+          Your Orbit
         </span>
       </header>
 
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Hero, Staged Unlocks, Chat Doors */}
-          <div className="lg:col-span-5 space-y-6">
+          <div className="min-w-0 lg:col-span-5 space-y-4">
             {/* Partner Hero Card */}
-            <div className="p-6 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-4">
+            <div className="p-6 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker space-y-4">
               <div className="flex items-center gap-4">
                 <ProceduralAvatar seed={orbit.id} size={56} />
 
@@ -163,7 +170,7 @@ export default function OrbitDetailPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs font-display font-bold text-muted">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-display font-bold text-muted">
                     <span className="flex items-center gap-1 truncate">
                       <MapPin className="w-3.5 h-3.5 text-violet stroke-[2]" />
                       <span>{orbit.partner.region}</span>
@@ -177,7 +184,7 @@ export default function OrbitDetailPage() {
                 </div>
               </div>
 
-              <div className="pt-2 border-t-[1.5px] border-ink/10 flex items-center justify-between text-xs font-display font-bold text-muted">
+              <div className="pt-2 border-t-2 border-dashed border-ink flex flex-wrap gap-2 items-center justify-between text-xs font-display font-bold text-muted">
                 <span className="flex items-center gap-1">
                   <Calendar className="w-3.5 h-3.5" />
                   <span>Orbit started {orbit.started_on}</span>
@@ -193,9 +200,10 @@ export default function OrbitDetailPage() {
             />
 
             {/* Three Doors Chat Unlock Engine (Stage B0 Slice A12 / P10V.15) */}
-            <div id="chat" className="scroll-mt-20"/>
+            <div id="chat" className="scroll-mt-20" />
             {!isEnded && (
-              <ChatUnlockDoorsCard key={orbitId}
+              <ChatUnlockDoorsCard
+                key={orbitId}
                 orbitId={orbitId}
                 coStreak={orbit.co_streak_current}
               />
@@ -203,20 +211,15 @@ export default function OrbitDetailPage() {
           </div>
 
           {/* Right Column: Telepathy, Subject Sync, Expression Tray */}
-          <div className="lg:col-span-7 space-y-6">
-            {!isEnded&&<Discovery key={orbitId} id={orbitId} orbit/>}
+          <div className="min-w-0 lg:col-span-7 space-y-4">
+            {!isEnded && <Discovery key={orbitId} id={orbitId} orbit />}
             {/* Daily Telepathy (Instinct Sync) */}
             {!isEnded && (
-              <TelepathyGameCard
-                orbitId={orbitId}
-                onSyncUpdated={() => void loadOrbit()}
-              />
+              <TelepathyGameCard orbitId={orbitId} onSyncUpdated={() => void loadOrbit()} />
             )}
 
             {/* Mutual Subject Sync (Rule 19) */}
-            {!isEnded && (
-              <SubjectSyncCard orbitId={orbitId} />
-            )}
+            {!isEnded && <SubjectSyncCard orbitId={orbitId} />}
 
             {/* Daily Expression Tray (The Wave) */}
             {!isEnded && (
@@ -226,95 +229,95 @@ export default function OrbitDetailPage() {
               />
             )}
 
+            {/* Today's Exchanged Expressions */}
+            {orbit.today_expressions.length > 0 && (
+              <div className="p-5 rounded-l bg-paper border-[2.5px] border-ink shadow-card space-y-3">
+                <h3 className="font-display text-xs font-extrabold text-ink uppercase tracking-wider">
+                  Today&apos;s Waves
+                </h3>
+                <div className="space-y-2">
+                  {orbit.today_expressions.map((exp) => {
+                    const item = APPROVED_EXPRESSIONS.find((e) => e.key === exp.expression_key);
+                    return (
+                      <div
+                        key={exp.id}
+                        className="p-3 rounded-m bg-cream border-[1.5px] border-ink flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-xl">{item?.emoji || "👋"}</span>
+                          <span className="font-display text-xs font-bold text-ink">
+                            {exp.is_from_me ? "You expressed" : "Twin expressed"}{" "}
+                            {item?.label || "Wave"}
+                          </span>
+                        </div>
+                        <span className="text-[11px] font-display font-bold text-muted">
+                          {new Date(exp.created_at).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
-        {/* Today's Exchanged Expressions */}
-        {orbit.today_expressions.length > 0 && (
-          <div className="p-5 rounded-l bg-paper border-[2.5px] border-ink shadow-card space-y-3">
-            <h3 className="font-display text-xs font-extrabold text-ink uppercase tracking-wider">
-              Today&apos;s Waves
-            </h3>
-            <div className="space-y-2">
-              {orbit.today_expressions.map((exp) => {
-                const item = APPROVED_EXPRESSIONS.find((e) => e.key === exp.expression_key);
-                return (
-                  <div
-                    key={exp.id}
-                    className="p-3 rounded-m bg-cream border-[1.5px] border-ink flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-xl">{item?.emoji || "👋"}</span>
-                      <span className="font-display text-xs font-bold text-ink">
-                        {exp.is_from_me ? "You expressed" : "Twin expressed"}{" "}
-                        {item?.label || "Wave"}
-                      </span>
-                    </div>
-                    <span className="text-[11px] font-display font-bold text-muted">
-                      {new Date(exp.created_at).toLocaleTimeString([], {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </span>
-                  </div>
-                );
-              })}
+            {/* End Orbit Action (Instant unprovoked dissolution) */}
+            {!isEnded && (
+              <div className="pt-4 text-center">
+                <button
+                  type="button"
+                  onClick={() => setIsEndDialogOpen(true)}
+                  className={deskAction + " mx-auto"}
+                >
+                  End this Orbit
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* End Orbit Neutral Confirmation Dialog */}
+          <ResponsiveDialog
+            open={isEndDialogOpen}
+            onOpenChange={setIsEndDialogOpen}
+            title="End Orbit"
+          >
+            <div className="p-4 space-y-4 text-center">
+              <div className="w-12 h-12 rounded-pill bg-coral/20 border-[2px] border-ink mx-auto flex items-center justify-center">
+                <AlertCircle className="w-6 h-6 text-coral stroke-[2.5]" />
+              </div>
+
+              <div className="space-y-1">
+                <h3 className="font-display text-base font-extrabold text-ink">
+                  End this twin connection?
+                </h3>
+                <p className="font-body text-xs text-muted max-w-sm mx-auto leading-relaxed">
+                  Both of you will quietly return to the stranger matching pool. No alert or blame
+                  is shown to your twin.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  disabled={isEnding}
+                  onClick={() => setIsEndDialogOpen(false)}
+                >
+                  Keep Orbit
+                </Button>
+                <Button
+                  variant="danger"
+                  size="md"
+                  isLoading={isEnding}
+                  onClick={handleConfirmEndOrbit}
+                >
+                  End Orbit
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
-
-        {/* End Orbit Action (Instant unprovoked dissolution) */}
-        {!isEnded && (
-          <div className="pt-4 text-center">
-            <button
-              type="button"
-              onClick={() => setIsEndDialogOpen(true)}
-              className="text-xs font-display font-bold text-muted hover:text-coral underline underline-offset-4 cursor-pointer"
-            >
-              End this Orbit
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* End Orbit Neutral Confirmation Dialog */}
-      <ResponsiveDialog
-        open={isEndDialogOpen}
-        onOpenChange={setIsEndDialogOpen}
-        title="End Orbit"
-      >
-        <div className="p-4 space-y-4 text-center">
-          <div className="w-12 h-12 rounded-pill bg-coral/20 border-[2px] border-ink mx-auto flex items-center justify-center">
-            <AlertCircle className="w-6 h-6 text-coral stroke-[2.5]" />
-          </div>
-
-          <div className="space-y-1">
-            <h3 className="font-display text-base font-extrabold text-ink">
-              End this twin connection?
-            </h3>
-            <p className="font-body text-xs text-muted max-w-sm mx-auto leading-relaxed">
-              Both of you will quietly return to the stranger matching pool. No alert or blame is shown to your twin.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <Button
-              variant="secondary"
-              size="md"
-              disabled={isEnding}
-              onClick={() => setIsEndDialogOpen(false)}
-            >
-              Keep Orbit
-            </Button>
-            <Button
-              variant="danger"
-              size="md"
-              isLoading={isEnding}
-              onClick={handleConfirmEndOrbit}
-            >
-              End Orbit
-            </Button>
-          </div>
-        </div>
-      </ResponsiveDialog>
+          </ResponsiveDialog>
         </div>
       </div>
     </main>

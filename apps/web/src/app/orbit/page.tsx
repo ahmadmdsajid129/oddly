@@ -1,213 +1,258 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { BrandMark } from "@/components/icons";
-import { Button } from "@/components/ui/Button";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, RefreshCw } from "lucide-react";
+import { Page } from "@/components/ui/AppShell";
+import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 import { OrbitRequestCard } from "@/components/orbit/OrbitRequestCard";
 import { OrbitListRow } from "@/components/orbit/OrbitListRow";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
-import type { IncomingKeepItem, OrbitListItem } from "@oddly/api-client";
-import { Sparkles, ArrowLeft, Heart, Globe, Users } from "lucide-react";
 
+const sheet = "bg-paper rounded-l border-[2.5px] border-ink shadow-sticker p-4 sm:p-5";
 export default function OrbitListPage() {
-  const router = useRouter();
-  const { isAuthenticated, isLoading: authLoading, openLoginModal } = useAuth();
-  const { success, error, info } = useToast();
-
-  const [incoming, setIncoming] = useState<IncomingKeepItem[]>([]);
-  const [orbits, setOrbits] = useState<OrbitListItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
+  const auth = useAuth(),
+    owner = auth.account?.id ?? "guest",
+    cache = useQueryClient(),
+    toast = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
+  const enabled = auth.isAuthenticated && !auth.isLoading;
+  const keeps = useQuery({
+    queryKey: ["orbit-requests", owner],
+    queryFn: () => api.keeps.getIncoming(),
+    enabled,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 30000,
+  });
+  const connections = useQuery({
+    queryKey: ["orbit-list", owner],
+    queryFn: () => api.orbits.list(),
+    enabled,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 30000,
+  });
+  const incoming = keeps.data?.incoming ?? [],
+    orbits = (connections.data?.orbits ?? []).filter((o) => o.status === "active");
+  const cap = connections.data?.max_active,
+    full = cap !== undefined && orbits.length >= cap;
+  const latest = connections.data?.ok === true && !connections.isError;
+  const requestReady = keeps.data?.ok === true && !keeps.isError;
+  const refresh = () =>
+    Promise.all([
+      cache.invalidateQueries({ queryKey: ["orbit-requests", owner] }),
+      cache.invalidateQueries({ queryKey: ["orbit-list", owner] }),
+    ]);
+  async function respond(id: string, decision: "accept" | "decline") {
+    if (busy) return;
+    setBusy(id);
     try {
-      const [incomingRes, orbitsRes] = await Promise.allSettled([
-        api.keeps.getIncoming(),
-        api.orbits.list(),
-      ]);
-
-      if (incomingRes.status === "fulfilled" && incomingRes.value?.ok) {
-        setIncoming(incomingRes.value.incoming || []);
-      }
-      if (orbitsRes.status === "fulfilled" && orbitsRes.value?.ok) {
-        setOrbits(orbitsRes.value.orbits || []);
-      }
+      const res = await api.keeps.respond(id, decision);
+      if (!res?.ok) throw Error(res?.message || "Could not respond.");
+      toast.success(decision === "accept" ? "Your Orbit is connected!" : "Request dismissed.");
+      await refresh();
+      return true;
     } catch (err) {
-      console.error("Failed to load orbit data", err);
+      toast.error(err instanceof Error ? err.message : "Could not respond. Try again.");
+      await refresh();
+      return false;
     } finally {
-      setIsLoading(false);
+      setBusy(null);
     }
-  }, []);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      void loadData();
-    } else {
-      setIsLoading(false);
-    }
-  }, [isAuthenticated, loadData]);
-
-  const handleAcceptKeep = async (id: string) => {
-    try {
-      const res = await api.keeps.respond(id, "accept");
-      if (res && res.ok) {
-        success("Orbit formed! Your co-streak starts today ✨");
-        // Remove from incoming and reload orbits
-        setIncoming((prev) => prev.filter((k) => k.id !== id));
-        void loadData();
-      } else {
-        error(res.message || "Failed to accept keep.");
-      }
-    } catch (err: unknown) {
-      const errObj = err as { message?: string };
-      error(errObj?.message || "Failed to accept keep.");
-    }
-  };
-
-  const handleDeclineKeep = async (id: string) => {
-    try {
-      const res = await api.keeps.respond(id, "decline");
-      if (res && res.ok) {
-        info("Request dismissed.");
-        setIncoming((prev) => prev.filter((k) => k.id !== id));
-      }
-    } catch (err: unknown) {
-      const errObj = err as { message?: string };
-      error(errObj?.message || "Failed to decline keep.");
-    }
-  };
-
+  }
   return (
-    <main className="min-h-screen bg-transparent text-ink p-4 sm:p-6 max-w-4xl mx-auto pb-24 select-none">
-      {/* Top Header */}
-      <header className="flex items-center justify-between py-2 mb-6">
-        <div className="flex items-center gap-3">
+    <Page variant="bleed">
+      <main className="max-w-[1200px] mx-auto px-3 sm:px-5 lg:px-8 py-4 sm:py-6 space-y-6">
+        <header className="flex items-start sm:items-center gap-3">
           <Link
             href="/"
-            className="w-11 h-11 rounded-pill bg-paper/90 border-[1.5px] border-ink/12 shadow-[0_8px_20px_-8px_rgba(20,18,58,0.22)] flex items-center justify-center text-ink hover:bg-cream transition-colors"
             aria-label="Back to home"
+            className={deskAction + " !p-0 size-11 shrink-0 justify-center"}
           >
-            <ArrowLeft className="w-4 h-4 stroke-[2]" />
+            <ArrowLeft size={19} />
           </Link>
-          <div>
-            <h1 className="font-display text-display-m font-extrabold text-ink leading-tight">
-              Orbits
+          <div className="flex-1 min-w-0">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold flex gap-2 items-center">
+              <DeskSketch kind="orbit" className="size-9 sm:size-11" /> My Orbits
             </h1>
-            <p className="font-body text-xs text-muted">
-              Mutual twin bonds &amp; daily co-streaks
-            </p>
+            <p className="text-sm text-muted mt-1">The people you decided to keep.</p>
           </div>
-        </div>
-
-        <Link
-          href="/globe"
-          className="min-h-[44px] flex items-center gap-1.5 px-4 py-2 rounded-pill bg-lavender/80 border-[1.5px] border-ink/12 text-xs font-display font-extrabold text-ink hover:bg-lavender transition-colors"
-        >
-          <Globe className="w-3.5 h-3.5 text-violet stroke-[2]" />
-          <span>Globe</span>
-        </Link>
-      </header>
-
-      {!isAuthenticated && !authLoading ? (
-        // Guest Soft Sign-In Callout
-        <div className="p-6 sm:p-8 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] text-center space-y-4 my-8 max-w-lg mx-auto">
-          <div className="w-14 h-14 rounded-pill bg-coral/15 border-[1.5px] border-coral/30 mx-auto flex items-center justify-center">
-            <Heart className="w-7 h-7 text-coral fill-coral" />
+          <Link href="/globe" className={deskAction + " hidden sm:flex"}>
+            <DeskSketch kind="globe" className="size-8" /> Twin Globe
+          </Link>
+        </header>
+        {auth.isLoading ? (
+          <div role="status" className={sheet + " font-bold"}>
+            Opening your Orbits...
           </div>
-
-          <div className="space-y-1">
-            <h2 className="font-display text-lg font-extrabold text-ink">
-              Sign in to keep your twins
-            </h2>
-            <p className="font-body text-xs text-muted max-w-xs mx-auto">
-              Orbits let you hold onto your stranger twins across drops, build co-streaks, and exchange daily tactile waves.
-            </p>
-          </div>
-
-          <div className="flex justify-center">
-            <Button
-              variant="primary"
-              size="md"
-              className="px-6"
-              onClick={openLoginModal}
-            >
-              Sign in with Google
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {/* Section 1: Incoming Keep Requests */}
-          {incoming.length > 0 && (
+        ) : !auth.isAuthenticated ? (
+          <section className={sheet + " grid sm:grid-cols-[minmax(0,1fr)_auto] items-center gap-5"}>
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-display text-xs font-extrabold text-ink uppercase tracking-wider">
-                  Pending Requests ({incoming.length})
-                </span>
-                <span className="text-[11px] font-display font-bold text-muted">
-                  Expires in 48h
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {incoming.map((req) => (
-                  <OrbitRequestCard
-                    key={req.id}
-                    request={req}
-                    onAccept={handleAcceptKeep}
-                    onDecline={handleDeclineKeep}
+              <h2 className="font-display text-2xl font-extrabold">Keep the coincidence alive.</h2>
+              <p className="text-sm text-muted max-w-lg">
+                When you and a Twin both choose Keep, you form an Orbit. Play together, send daily
+                waves and unlock your private chat.
+              </p>
+              <button className={deskAction + " !bg-mint"} onClick={auth.openLoginModal}>
+                <DeskSketch kind="account" className="size-8" /> Sign in with Google
+              </button>
+            </div>
+            <DeskSketch kind="orbit" className="size-28 sm:size-36 mx-auto -rotate-6" />
+          </section>
+        ) : (
+          <>
+            <section aria-label="Your connections" className="grid grid-cols-3 gap-2 sm:gap-3">
+              {[
+                {
+                  label: "Active Orbits",
+                  value: latest ? orbits.length : undefined,
+                  art: "orbit",
+                  color: "!bg-mint",
+                },
+                {
+                  label: "Incoming Keeps",
+                  value: requestReady ? incoming.length : undefined,
+                  art: "match",
+                  color: "!bg-sun",
+                },
+                {
+                  label: "Chat unlocked",
+                  value:
+                    latest && orbits.every((o) => o.chat_state !== undefined)
+                      ? orbits.filter((o) => o.chat_state === "chat_ready").length
+                      : undefined,
+                  art: "passport",
+                  color: "!bg-lavender",
+                },
+              ].map((item, i) => (
+                <div
+                  key={item.label}
+                  className={
+                    sheet +
+                    " flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-3 !p-2 sm:!p-3 min-w-0 " +
+                    item.color
+                  }
+                >
+                  <DeskSketch
+                    kind={item.art as "orbit" | "match" | "passport"}
+                    className="size-7 sm:size-10 -rotate-6"
                   />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Section 2: Active Orbits */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="font-display text-xs font-extrabold text-ink uppercase tracking-wider">
-                Active Orbits ({orbits.filter((o) => o.status === "active").length} / 3)
-              </span>
-              <span className="text-[11px] font-display font-bold text-muted">
-                Max 3 simultaneous
-              </span>
-            </div>
-
-            {orbits.length === 0 && !isLoading ? (
-              <div className="p-8 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] text-center space-y-3">
-                <div className="w-12 h-12 rounded-pill bg-cream border-[1.5px] border-ink/12 mx-auto flex items-center justify-center">
-                  <Users className="w-6 h-6 text-muted" />
+                  <div className="min-w-0">
+                    <span className="block font-bold leading-tight text-[11px] sm:text-xs">
+                      {item.label}
+                    </span>
+                    <strong className="block font-display font-extrabold text-2xl tabular-nums">
+                      {item.value ?? "—"}
+                      {i === 0 && cap !== undefined ? (
+                        <span className="text-sm"> / {cap}</span>
+                      ) : null}
+                    </strong>
+                  </div>
                 </div>
-                <h3 className="font-display text-base font-extrabold text-ink">
-                  No active orbits yet
-                </h3>
-                <p className="font-body text-xs text-muted max-w-xs mx-auto leading-relaxed">
-                  Play today&apos;s drop, match with a stranger twin, and tap &quot;Keep this twin&quot; to form your first Orbit!
+              ))}
+            </section>
+            <section aria-label="Incoming Keep requests" className="space-y-3">
+              <div className="flex flex-wrap justify-between gap-2 items-center">
+                <h2 className="font-display text-xl font-extrabold flex items-center gap-2">
+                  <DeskSketch kind="match" className="size-8" /> Keeps inbox
+                </h2>
+                <button
+                  className={deskAction + " !min-h-11"}
+                  onClick={() => void refresh()}
+                  disabled={!!busy || keeps.isFetching || connections.isFetching}
+                >
+                  <RefreshCw size={16} /> Refresh
+                </button>
+              </div>
+              {keeps.isPending ? (
+                <p role="status" className={sheet}>
+                  Checking your requests...
                 </p>
-                <Link href="/">
-                  <Button variant="primary" size="sm" className="mt-2">
-                    Play Today&apos;s Drop
-                  </Button>
-                </Link>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {orbits.map((orbit, idx) => (
-                  <OrbitListRow
-                    key={orbit.orbit_id}
-                    orbit={orbit}
-                    index={idx}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </main>
+              ) : keeps.isError || !requestReady ? (
+                <div role="alert" className={sheet + " space-y-3"}>
+                  <p>Could not load your Keeps.</p>
+                  <button className={deskAction} onClick={() => void keeps.refetch()}>
+                    Retry requests
+                  </button>
+                </div>
+              ) : incoming.length === 0 ? (
+                <div className={sheet + " flex items-center gap-3"}>
+                  <DeskSketch kind="match" className="size-12" />
+                  <div>
+                    <h3 className="font-display font-extrabold">Your inbox is quiet</h3>
+                    <p className="text-sm text-muted">
+                      When a Twin sends a Keep, it will appear here.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {full && (
+                    <p className="p-3 border-2 border-ink rounded-m bg-lavender text-sm font-bold">
+                      Your Orbits are full. End a connection before accepting another.
+                    </p>
+                  )}
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {incoming.map((request) => (
+                      <OrbitRequestCard
+                        key={request.id}
+                        request={request}
+                        onAccept={(id) => respond(id, "accept")}
+                        onDecline={(id) => respond(id, "decline")}
+                        disabled={!!busy}
+                        full={full}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+            <section aria-label="Active Orbit connections" className="space-y-4">
+              <h2 className="font-display text-xl font-extrabold flex items-center gap-2">
+                <DeskSketch kind="orbit" className="size-8" /> Your constellation
+              </h2>
+              {connections.isPending ? (
+                <p role="status" className={sheet}>
+                  Finding your connections...
+                </p>
+              ) : connections.isError || !latest ? (
+                <div role="alert" className={sheet + " space-y-3"}>
+                  <p>Could not load your Orbits.</p>
+                  <button className={deskAction} onClick={() => void connections.refetch()}>
+                    Retry Orbits
+                  </button>
+                </div>
+              ) : orbits.length === 0 ? (
+                <div className={sheet + " space-y-3 text-center"}>
+                  <DeskSketch kind="orbit" className="size-16 mx-auto -rotate-6" />
+                  <h3 className="font-display text-xl font-extrabold">
+                    Your first Orbit is waiting
+                  </h3>
+                  <p className="text-sm text-muted">
+                    Find a Twin and choose Keep. When you both agree, you can start a connection.
+                  </p>
+                  <Link href="/" className={deskAction + " !bg-mint mx-auto w-fit"}>
+                    Play today
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {orbits.map((orbit, index) => (
+                    <OrbitListRow key={orbit.orbit_id} orbit={orbit} index={index} />
+                  ))}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+        <Link href="/globe" className={deskAction + " sm:hidden justify-center"}>
+          <DeskSketch kind="globe" className="size-8" /> Twin Globe
+        </Link>
+      </main>
+    </Page>
   );
 }

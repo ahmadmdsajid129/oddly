@@ -91,19 +91,19 @@ describe("Phase 10B: Orbit & Globe UI (Stage F2)", () => {
     it("defines 5 progressive milestones from Day 1 to Day 30", () => {
       expect(ORBIT_MILESTONES.length).toBe(5);
       expect(ORBIT_MILESTONES[0]?.day).toBe(1);
-      expect(ORBIT_MILESTONES[0]?.title).toBe("Globe Line");
+      expect(ORBIT_MILESTONES[0]?.title).toBe("First day");
 
       expect(ORBIT_MILESTONES[1]?.day).toBe(3);
-      expect(ORBIT_MILESTONES[1]?.title).toBe("Pick Overlap");
+      expect(ORBIT_MILESTONES[1]?.title).toBe("Three together");
 
       expect(ORBIT_MILESTONES[2]?.day).toBe(7);
-      expect(ORBIT_MILESTONES[2]?.title).toBe("Telepathy Sync");
+      expect(ORBIT_MILESTONES[2]?.title).toBe("One week");
 
       expect(ORBIT_MILESTONES[3]?.day).toBe(14);
-      expect(ORBIT_MILESTONES[3]?.title).toBe("Orbit Card");
+      expect(ORBIT_MILESTONES[3]?.title).toBe("Two weeks");
 
       expect(ORBIT_MILESTONES[4]?.day).toBe(30);
-      expect(ORBIT_MILESTONES[4]?.title).toBe("Co-Anniversary");
+      expect(ORBIT_MILESTONES[4]?.title).toBe("One month");
     });
 
     it("correctly identifies unlocked milestones based on co-streak", () => {
@@ -113,7 +113,7 @@ describe("Phase 10B: Orbit & Globe UI (Stage F2)", () => {
 
       const next = ORBIT_MILESTONES.find((m) => currentStreak < m.day);
       expect(next?.day).toBe(7);
-      expect(next?.title).toBe("Telepathy Sync");
+      expect(next?.title).toBe("One week");
     });
   });
 

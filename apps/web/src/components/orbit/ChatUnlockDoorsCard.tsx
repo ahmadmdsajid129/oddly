@@ -2,14 +2,22 @@
 
 import { StickerChatCard } from "./StickerChatCard";
 import React, { useState, useEffect, useCallback } from "react";
-import { Lock, Unlock, Sparkles, Flame, Check, ArrowRight, MessageSquare, ShieldCheck } from "lucide-react";
+import {
+  Lock,
+  Unlock,
+  Sparkles,
+  Flame,
+  Check,
+  ArrowRight,
+  MessageSquare,
+  ShieldCheck,
+} from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/lib/api";
 import {
   DEFAULT_TRIAL_PROMPTS,
-
   type TrialAnswerEntry,
   type TrialPromptItem,
 } from "@oddly/shared/chat-unlock";
@@ -46,6 +54,7 @@ export function ChatUnlockDoorsCard({
   const [prompts, setPrompts] = useState<readonly TrialPromptItem[]>(DEFAULT_TRIAL_PROMPTS);
   const [doors, setDoors] = useState<Awaited<ReturnType<typeof api.orbits.getDoors>>["doors"]>();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [doorError, setDoorError] = useState(false);
 
   const loadDoors = useCallback(async () => {
     if (!orbitId) return;
@@ -56,18 +65,21 @@ export function ChatUnlockDoorsCard({
         setChatState(res.chat_state);
         setHasConfirmed(res.i_have_confirmed);
         setDoors(res.doors);
+        setDoorError(false);
         if (res.doors.trial.passed) {
           setTrialSuccess(true);
         }
-      }
+      } else setDoorError(true);
     } catch {
-      // Fallback gracefully
+      setDoorError(true);
     }
   }, [orbitId]);
 
   useEffect(() => {
     loadDoors();
-    const timer = setInterval(() => { if (!document.hidden) void loadDoors(); }, 15000);
+    const timer = setInterval(() => {
+      if (!document.hidden) void loadDoors();
+    }, 15000);
     return () => clearInterval(timer);
   }, [loadDoors]);
 
@@ -131,6 +143,29 @@ export function ChatUnlockDoorsCard({
     }
   };
 
+  if (!doors)
+    return (
+      <section className="p-4 rounded-l border-[2.5px] border-ink bg-paper shadow-sticker space-y-2">
+        <h3 className="font-display font-extrabold">The Three Doors</h3>
+        {doorError ? (
+          <>
+            <p role="alert" className="text-sm">
+              Could not load your chat progress.
+            </p>
+            <button
+              className="min-h-11 px-3 rounded-m border-2 border-ink shadow-sticker sticker-press font-bold"
+              onClick={() => void loadDoors()}
+            >
+              Retry chat progress
+            </button>
+          </>
+        ) : (
+          <p role="status" className="text-sm">
+            Checking your chat progress...
+          </p>
+        )}
+      </section>
+    );
   return (
     <div
       className={cn(
@@ -160,15 +195,11 @@ export function ChatUnlockDoorsCard({
             chatState === "chat_ready"
               ? "bg-mint text-ink"
               : isUnlocked
-              ? "bg-sun text-ink"
-              : "bg-cream text-muted"
+                ? "bg-sun text-ink"
+                : "bg-cream text-muted"
           )}
         >
-          {chatState === "chat_ready"
-            ? "Chat Ready"
-            : isUnlocked
-            ? "Doors Open"
-            : "Locked"}
+          {chatState === "chat_ready" ? "Chat Ready" : isUnlocked ? "Doors Open" : "Locked"}
         </span>
       </div>
 
@@ -182,10 +213,8 @@ export function ChatUnlockDoorsCard({
         {/* Door 1: Duo Trial */}
         <div
           className={cn(
-            "p-3 rounded-m border-[1.5px] border-ink flex items-center justify-between transition-colors",
-            trialSuccess
-              ? "bg-mint/30"
-              : "bg-cream"
+            "p-3 rounded-m border-[1.5px] border-ink flex flex-wrap gap-2 items-center justify-between transition-colors",
+            trialSuccess ? "bg-mint/30" : "bg-cream"
           )}
         >
           <div className="flex items-center gap-2.5">
@@ -193,10 +222,8 @@ export function ChatUnlockDoorsCard({
               1
             </span>
             <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-display text-xs font-extrabold text-ink">
-                  Duo Trial v0
-                </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-display text-xs font-extrabold text-ink">Duo Trial</span>
                 <span className="text-[10px] font-display font-bold text-muted uppercase">
                   (8 Prompts)
                 </span>
@@ -214,7 +241,9 @@ export function ChatUnlockDoorsCard({
               <span className="px-2 py-0.5 rounded-pill bg-mint text-ink border border-ink text-[11px] font-display font-black">
                 Passed ✓
               </span>
-            ) : waiting ? <span>Waiting for your twin</span> : !isTrialActive ? (
+            ) : waiting ? (
+              <span>Waiting for your twin</span>
+            ) : !isTrialActive ? (
               <button
                 type="button"
                 onClick={handleStartTrial}
@@ -240,12 +269,13 @@ export function ChatUnlockDoorsCard({
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-display text-xs font-extrabold text-ink">
-                  3-Day Co-Streak
+                  {doors.streak.required}-Day Co-Streak
                 </span>
                 <Flame className="w-3.5 h-3.5 text-coral" />
               </div>
               <span className="text-[11px] font-display font-medium text-muted block">
-                {doors?.streak.current ?? coStreak} of {doors?.streak.required ?? "..."} consecutive drops together
+                {doors?.streak.current ?? coStreak} of {doors?.streak.required ?? "..."} consecutive
+                drops together
               </span>
             </div>
           </div>
@@ -253,12 +283,12 @@ export function ChatUnlockDoorsCard({
           <span
             className={cn(
               "px-2 py-0.5 rounded-pill border border-ink text-[11px] font-display font-bold",
-              doors?.streak.passed
-                ? "bg-mint text-ink font-black"
-                : "bg-paper text-muted"
+              doors?.streak.passed ? "bg-mint text-ink font-black" : "bg-paper text-muted"
             )}
           >
-            {doors?.streak.passed ? "Passed ✓" : `${doors?.streak.current ?? coStreak}/${doors?.streak.required ?? "..."}d`}
+            {doors?.streak.passed
+              ? "Passed ✓"
+              : `${doors?.streak.current ?? coStreak}/${doors?.streak.required ?? "..."}d`}
           </span>
         </div>
 
@@ -281,7 +311,8 @@ export function ChatUnlockDoorsCard({
                 <Sparkles className="w-3.5 h-3.5 text-violet" />
               </div>
               <span className="text-[11px] font-display font-medium text-muted block">
-                Reach {doors?.sync.required_score ?? "..."}% over {doors?.sync.required_rounds ?? "..."} rounds
+                Reach {doors?.sync.required_score ?? "..."}% over{" "}
+                {doors?.sync.required_rounds ?? "..."} rounds
               </span>
             </div>
           </div>
@@ -289,9 +320,7 @@ export function ChatUnlockDoorsCard({
           <span
             className={cn(
               "px-2 py-0.5 rounded-pill border border-ink text-[11px] font-display font-bold",
-              doors?.sync.passed
-                ? "bg-mint text-ink font-black"
-                : "bg-paper text-muted"
+              doors?.sync.passed ? "bg-mint text-ink font-black" : "bg-paper text-muted"
             )}
           >
             {doors?.sync.passed ? "Passed ✓" : `${doors?.sync.current ?? syncScorePct}%`}
@@ -304,9 +333,7 @@ export function ChatUnlockDoorsCard({
         <div className="p-4 rounded-m bg-paper border-[2px] border-ink shadow-sticker space-y-3">
           <div className="flex items-center justify-between text-xs font-display font-extrabold text-ink border-b border-ink/20 pb-2">
             <span>Duo Trial Prompt {currentPromptIdx + 1} of 8</span>
-            <span className="text-muted font-bold">
-              {prompts[currentPromptIdx].category}
-            </span>
+            <span className="text-muted font-bold">{prompts[currentPromptIdx].category}</span>
           </div>
 
           <h4 className="font-display text-sm font-extrabold text-ink">
@@ -316,18 +343,14 @@ export function ChatUnlockDoorsCard({
           <div className="grid grid-cols-1 gap-2 pt-1">
             <button
               type="button"
-              onClick={() =>
-                handlePickTrialOption(prompts[currentPromptIdx].option_a)
-              }
+              onClick={() => handlePickTrialOption(prompts[currentPromptIdx].option_a)}
               className="w-full min-h-[44px] p-2.5 rounded-m bg-cream border-[1.5px] border-ink font-display text-xs font-bold text-ink text-left hover:bg-sun active:translate-x-[2px] active:translate-y-[2px]"
             >
               A: {prompts[currentPromptIdx].option_a}
             </button>
             <button
               type="button"
-              onClick={() =>
-                handlePickTrialOption(prompts[currentPromptIdx].option_b)
-              }
+              onClick={() => handlePickTrialOption(prompts[currentPromptIdx].option_b)}
               className="w-full min-h-[44px] p-2.5 rounded-m bg-cream border-[1.5px] border-ink font-display text-xs font-bold text-ink text-left hover:bg-sun active:translate-x-[2px] active:translate-y-[2px]"
             >
               B: {prompts[currentPromptIdx].option_b}
@@ -357,9 +380,7 @@ export function ChatUnlockDoorsCard({
                 <span className="font-display text-xs font-extrabold text-ink">
                   Awaiting Twin Confirmation
                 </span>
-                <span className="text-[10px] font-display font-bold text-muted">
-                  1/2 Confirmed
-                </span>
+                <span className="text-[10px] font-display font-bold text-muted">1/2 Confirmed</span>
               </div>
               <p className="text-xs font-display font-medium text-muted">
                 You confirmed. Chat opens when your twin confirms too.

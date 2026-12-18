@@ -34,11 +34,7 @@ export interface ExpressionTrayProps {
   className?: string;
 }
 
-export function ExpressionTray({
-  canExpressToday,
-  onSend,
-  className,
-}: ExpressionTrayProps) {
+export function ExpressionTray({ canExpressToday, onSend, className }: ExpressionTrayProps) {
   const [isSending, setIsSending] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [timeUntilRefresh, setTimeUntilRefresh] = useState<string>("");
@@ -86,7 +82,7 @@ export function ExpressionTray({
         className
       )}
     >
-      <div className="flex items-center justify-between border-b-[1.5px] border-ink/20 pb-3">
+      <div className="flex flex-wrap gap-2 items-center justify-between border-b-2 border-dashed border-ink pb-3">
         <div>
           <span className="font-display text-xs font-bold text-muted uppercase tracking-wider block">
             The Wave
@@ -105,12 +101,10 @@ export function ExpressionTray({
 
       {canExpressToday ? (
         <div className="space-y-3">
-          <p className="font-body text-xs text-muted">
-            Tap a sticker to send to your twin today. It presses flat with physical tactile feedback:
-          </p>
+          <p className="font-body text-xs text-muted">Choose a sticker to send your Twin today.</p>
 
           {/* 6 Sticker Grid with >= 44x44px touch targets */}
-          <div className="grid grid-cols-6 gap-2">
+          <div className="grid grid-cols-3 sm:grid-cols-3 xl:grid-cols-6 gap-2">
             {APPROVED_EXPRESSIONS.map((item) => {
               const isChosen = selectedKey === item.key;
               return (

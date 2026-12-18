@@ -1,128 +1,113 @@
 "use client";
-
 import React, { useState } from "react";
-import { MapPin, User, Sparkles, Check, X } from "lucide-react";
-import { Button } from "@/components/ui/Button";
-import { feedback } from "@/lib/feedback";
 import type { IncomingKeepItem } from "@oddly/api-client";
-import { clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
-
-function cn(...inputs: (string | undefined | null | false)[]) {
-  return twMerge(clsx(inputs));
-}
+import { DeskSketch, deskAction } from "../ui/DeskSketch";
+import { feedback } from "@/lib/feedback";
+import { Check, X } from "lucide-react";
 
 export interface OrbitRequestCardProps {
   request: IncomingKeepItem;
-  onAccept: (id: string) => Promise<void> | void;
-  onDecline: (id: string) => Promise<void> | void;
+  onAccept: (id: string) => Promise<boolean | void> | void;
+  onDecline: (id: string) => Promise<boolean | void> | void;
+  disabled?: boolean;
+  full?: boolean;
   className?: string;
 }
-
 export function OrbitRequestCard({
   request,
   onAccept,
   onDecline,
-  className,
+  disabled = false,
+  full = false,
+  className = "",
 }: OrbitRequestCardProps) {
-  const [loadingAction, setLoadingAction] = useState<"accept" | "decline" | null>(null);
-
-  const handleAccept = async () => {
-    if (loadingAction) return;
-    setLoadingAction("accept");
-    feedback.triggerHaptic("reveal");
-    feedback.playSound("celebrate");
-    try {
-      await onAccept(request.id);
-    } finally {
-      setLoadingAction(null);
-    }
-  };
-
-  const handleDecline = async () => {
-    if (loadingAction) return;
-    setLoadingAction("decline");
+  const [action, setAction] = useState<"accept" | "decline" | null>(null);
+  const date = new Date(request.drop_date + "T00:00:00Z").toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const expiry = request.expires_at
+    ? new Date(request.expires_at).toLocaleString("en-GB", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Kolkata",
+      })
+    : null;
+  const lane =
+    request.lane_slug === "memes"
+      ? "Memes"
+      : request.lane_slug === "everyday"
+        ? "Everyday"
+        : request.lane_slug;
+  async function respond(decision: "accept" | "decline") {
+    if (action || disabled || (decision === "accept" && full)) return;
+    setAction(decision);
     feedback.triggerHaptic("select");
-    feedback.playSound("tick");
     try {
-      await onDecline(request.id);
+      const ok = await (decision === "accept" ? onAccept(request.id) : onDecline(request.id));
+      if (ok === true && decision === "accept") {
+        feedback.triggerHaptic("reveal");
+        feedback.playSound("celebrate");
+      }
     } finally {
-      setLoadingAction(null);
+      setAction(null);
     }
-  };
-
-  const matchPct = Math.round(request.similarity_snapshot * 100);
-
+  }
   return (
-    <div
-      className={cn(
-        "p-5 rounded-l bg-paper border-[2.5px] border-ink shadow-card space-y-4 select-none",
-        className
-      )}
+    <article
+      className={
+        "rounded-l border-[2.5px] border-ink bg-paper shadow-sticker overflow-hidden " + className
+      }
     >
-      {/* Top Row: Title & Similarity Badge */}
-      <div className="flex items-center justify-between border-b-[1.5px] border-ink/20 pb-3">
-        <div>
-          <span className="font-display text-xs font-bold text-muted uppercase tracking-wider block">
-            Incoming Request
-          </span>
-          <h3 className="font-display text-base font-extrabold text-ink mt-0.5">
-            Your Twin from {request.drop_date}
-          </h3>
+      <header className="bg-sun border-b-2 border-dashed border-ink px-3 py-2 flex flex-wrap justify-between gap-2 font-display text-xs font-extrabold">
+        <span>Keep from {date}</span>
+        {lane && <span>{lane}</span>}
+      </header>
+      <div className="p-4 space-y-3">
+        <div className="flex gap-3 items-center">
+          <DeskSketch kind="match" className="size-12 -rotate-6" />
+          <div className="flex-1 min-w-0">
+            <h3 className="font-display text-lg font-extrabold">Your Twin wants to stay</h3>
+            <p className="text-xs text-muted break-words">
+              {request.region}
+              {request.age_band && request.age_band !== "Unknown"
+                ? " · Age " + request.age_band
+                : ""}
+            </p>
+          </div>
+          <div className="text-center rounded-m bg-mint border-2 border-ink p-2 -rotate-2">
+            <strong className="block font-display text-xl font-extrabold">
+              {Math.round(request.similarity_snapshot * 100)}%
+            </strong>
+            <span className="font-bold text-xs">agreement</span>
+          </div>
         </div>
-
-        <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-sun border-[1.5px] border-ink text-xs font-display font-extrabold text-ink shadow-sticker-flat">
-          <Sparkles className="w-3.5 h-3.5 stroke-[2.5]" />
-          <span>{matchPct}% Match</span>
+        {expiry && <p className="text-xs font-bold text-muted">Expires {expiry} IST</p>}
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            className={deskAction + " justify-center disabled:opacity-50"}
+            disabled={disabled || !!action}
+            onClick={() => void respond("decline")}
+          >
+            <X size={17} />
+            {action === "decline" ? "Dismissing..." : "Not now"}
+          </button>
+          <button
+            type="button"
+            className={deskAction + " !bg-mint justify-center disabled:opacity-50"}
+            disabled={disabled || !!action || full}
+            onClick={() => void respond("accept")}
+          >
+            <Check size={17} />
+            {action === "accept" ? "Connecting..." : "Keep Twin"}
+          </button>
         </div>
       </div>
-
-      {/* Anonymous Traits (k >= 20 region, age band) */}
-      <div className="flex items-center gap-3 py-1">
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-m bg-cream border-[1.5px] border-ink text-xs font-display font-bold text-ink">
-          <MapPin className="w-3.5 h-3.5 text-violet stroke-[2.5]" />
-          <span>{request.region}</span>
-        </div>
-
-        <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-m bg-cream border-[1.5px] border-ink text-xs font-display font-bold text-ink">
-          <User className="w-3.5 h-3.5 text-muted stroke-[2.5]" />
-          <span>Age {request.age_band}</span>
-        </div>
-      </div>
-
-      <p className="font-body text-xs text-muted leading-relaxed">
-        Both of you can start an Orbit co-streak and exchange one tactile wave each day.
-      </p>
-
-      {/* Action Buttons with >= 44px touch target */}
-      <div className="grid grid-cols-2 gap-3 pt-1">
-        <Button
-          type="button"
-          variant="secondary"
-          size="md"
-          isLoading={loadingAction === "decline"}
-          disabled={loadingAction !== null}
-          onClick={handleDecline}
-          className="border-[2px] border-ink text-muted hover:text-ink"
-        >
-          <X className="w-4 h-4 stroke-[2.5] shrink-0" />
-          <span>Not now</span>
-        </Button>
-
-        <Button
-          type="button"
-          variant="primary"
-          size="md"
-          isLoading={loadingAction === "accept"}
-          disabled={loadingAction !== null}
-          onClick={handleAccept}
-          className="bg-mint hover:bg-mint text-ink border-[2.5px] border-ink shadow-sticker font-extrabold"
-        >
-          <Check className="w-4 h-4 stroke-[3] shrink-0" />
-          <span>Accept</span>
-        </Button>
-      </div>
-    </div>
+    </article>
   );
 }
-

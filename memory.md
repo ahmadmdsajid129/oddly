@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
 
+## 2026-12-18 - Illustrated My Orbits
+
+Rebuilt My Orbits as an illustrated Keeps inbox and connection cards with compact mobile stats, real lane labels, current and best co-streaks, and server chat state. Separate query error/retry states, authenticated cache isolation and refresh after responses. Detail uses full desktop width, paper cards, honest streak milestones, touch-sized Waves, retryable chat progress and periodic refresh. API now filters expired and blocked Keeps/Orbits, returns configured expiry and capacity, handles accept/decline atomically with participant advisory locks, and uses the 7 AM IST daily boundary for expressions. No schema migration. API type check, 180 web tests, 20 API integration tests (concurrent response, block, expiry, Wave and chat unlock), four browser tests and production web build passed. Browser interactions tested with controlled fixtures and widths 320px to 1908px.
+
 ## 2026-12-18 - Five interactive Twin Archive activities
 
 Production verification after 3cc7419: Vercel History includes Your memory desk, and the journal and answer read APIs returned HTTP 200 with six milestone definitions and an empty guest answer list. Signed-account persistence remains locally verified against PostgreSQL.
