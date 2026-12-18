@@ -1,3 +1,4 @@
+import {publicGame} from "@oddly/shared";
 import { pushHost, ready, send, type Device } from "./inbox.js";
 import { schedule } from "./studio.js";
 import { ticketInput } from "./tickets.js";
@@ -355,7 +356,7 @@ function privateTickets(
     });
   }
   return {
-    puzzle: board,
+    puzzle: {...board,game:publicGame(game)},
     insights:
       mine.point && mine.peer != null && visible(mine.peer)
         ? {
@@ -369,7 +370,7 @@ function privateTickets(
             percentile: null,
           }
         : undefined,
-    pages,
+    pages: pages.map(p=>p.game?{...p,game:publicGame(p.game)}:p),
     efficiency: null,
     cooldown,
     seeking: mine.seek,

@@ -9,6 +9,10 @@ import {
   solve,
   puzzle,
   FLOW,
+  SCENE,
+  sceneSchema,
+  proofsSchema,
+  sceneError,
   graphSchema,
   graphError,
 } from "@oddly/shared";
@@ -26,9 +30,11 @@ const game = z
       .number()
       .int()
       .min(0)
-      .max(FLOW)
+      .max(SCENE)
       .refine((k) => k !== 7),
     graph: graphSchema.optional(),
+    scene: sceneSchema.optional(),
+    proofs: proofsSchema.optional(),
     title: z.string().trim().min(2).max(45),
     hint: z.string().trim().max(120),
     goal: z.number().int().min(15).max(45),
@@ -37,13 +43,16 @@ const game = z
     level: z.number().int().min(1).max(3),
   })
   .strict()
-  .refine((g) => (g.kind === FLOW ? !!g.graph && !graphError(g.graph) : !g.graph));
+  .refine((g) =>
+    g.kind === SCENE
+      ? !g.graph && !sceneError(g)
+      : !g.scene && !g.proofs && (g.kind === FLOW ? !!g.graph && !graphError(g.graph) : !g.graph)
+  );
 export const pack = z
   .array(game)
   .length(7)
   .refine(
-    (rows) =>
-      new Set(rows.map((g) => (g.kind === FLOW ? g.title.toLowerCase() : g.kind))).size === 7
+    (rows) => new Set(rows.map((g) => (g.kind >= FLOW ? g.title.toLowerCase() : g.kind))).size === 7
   );
 const input = z.object({
   monday: z.number().int(),

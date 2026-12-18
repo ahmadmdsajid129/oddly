@@ -7,6 +7,8 @@ import { prisma as db } from "./db/client.js";
 import { signAccessToken } from "./auth/tokens.js";
 import {
   FLOW,
+  SCENE,
+  newRule,
   week,
   monday,
   ticketDay,
@@ -110,6 +112,18 @@ it.each([false, true])(
             ],
           },
         };
+        rows[1] = {
+          ...rows[1]!,
+          kind: SCENE,
+          scene: {
+            version: 1,
+            instructions: "Move and wait",
+            objects: [{ name: "Token", shape: "\u2600", x: 0, y: 1 }],
+            vars: [0, 0, 0],
+            rules: [newRule, { ...newRule, event: "Wait", op: "Win", source: 0 }],
+          },
+          proofs: Array.from({ length: 5 }, (_, i) => [...Array(i).fill(1), 4]),
+        };
         const [r] = await db.$queryRaw<
           { id: string }[]
         >`INSERT INTO ot_weeks(monday,games,actor,action) VALUES(${startDay},${JSON.stringify(rows)}::jsonb,${lane},'draft') RETURNING id::text`;
@@ -164,6 +178,11 @@ it.each([false, true])(
       const solve = async (i: number, day = 1) => {
         const { puzzle: p } = await ticket(i, "open", {}, day);
         if (custom && day === 1) expect(p.game?.kind).toBe(FLOW);
+        if (custom && day === 2) {
+          expect(p.game?.kind).toBe(SCENE);
+          expect(p.game?.proofs).toBeUndefined();
+          return ticket(i, "move", { day: p.day, proof: [1, 1, 4] }, day);
+        }
         return ticket(i, "move", { day: p.day, proof: ticketProof(p, 2) }, day);
       };
       const [first] = await Promise.all([solve(0), solve(1)]);

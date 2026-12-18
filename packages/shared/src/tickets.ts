@@ -1,3 +1,5 @@
+import {SCENE,replay,type Scene} from "./scene";
+export * from "./scene";
 import {FLOW,solveFlow,type Graph} from "./flow";
 export * from "./flow";
 export const marks = ["Sun", "Moon", "Heart", "Club", "Star"];
@@ -80,6 +82,7 @@ export const mirror = (p: Puzzle, row: number, col: number) => {
 };
 export const shifts = (p: Puzzle) => [1 + (p.salt[3]! % 4), 1 + (p.salt[9]! % 4)];
 export function solve(p: Puzzle, v: number[]): number | null {
+  if(p.game?.kind===SCENE)return p.game.scene?replay(p.game.scene,p.game.seed,v).outcome:null;
   if(p.game?.kind===FLOW)return solveFlow(p,v);
   if (p.game && p.game.kind >= 8) return solveLab(p, v);
   if (!v.length || v.some((n) => !Number.isInteger(n) || n < 0 || n > 5)) return null;
@@ -189,6 +192,8 @@ export function streak(days: number[], today: number) {
 
 export type Game = {
   graph?:Graph;
+  scene?:Scene;
+  proofs?:number[][];
   kind: number;
   title: string;
   level: number;

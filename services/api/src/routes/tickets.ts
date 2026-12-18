@@ -1,3 +1,4 @@
+import {publicGame} from "@oddly/shared";
 import { schedule } from "./studio.js";
 import { ticketDay, gameOf, deckPair, type Game, performancePoints } from "@oddly/shared";
 import { createHmac } from "node:crypto";
@@ -68,7 +69,7 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
         }),
       };
     const games = await cached.games;
-    return { day, games, pairs: me ? [5, 6, 8].map((n) => secretPair(me, day, n)) : null };
+    return { day, games:games.map(g=>publicGame(g)), pairs: me ? [5, 6, 8].map((n) => secretPair(me, day, n)) : null };
   });
   app.get("/v1/tickets/today", async (_req, reply) => {
     reply.header("Cache-Control", "no-store");
@@ -307,8 +308,8 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
             insights,
             efficiency: null,
             timeRank,
-            puzzle: board,
-            pages,
+            puzzle: {...board,game:publicGame(game)},
+            pages: pages.map(p=>p.game?{...p,game:publicGame(p.game)}:p),
             coop,
             cooldown,
             seeking: row.seeking && !today.paired,

@@ -1,5 +1,6 @@
-import { FLOW,flowProof,type Puzzle, lab, gameOf, mirror, ink, shifts, tilt } from "@oddly/shared";
+import { SCENE,FLOW,flowProof,type Puzzle, lab, gameOf, mirror, ink, shifts, tilt } from "@oddly/shared";
 export function ticketProof(p: Puzzle, item: number) {
+  if(p.game?.kind===SCENE)return p.game.proofs?.[item]??[];
   if(p.game?.kind===FLOW)return flowProof(p,item);
   const a = p.left.indexOf(item),
     b = p.right.indexOf(item);

@@ -1,3 +1,4 @@
+import { SCENE, newRule, replay, type Scene } from "@oddly/shared";
 import { FLOW, graphError, flowProof, solve, puzzle, type Graph } from "@oddly/shared";
 import fastify from "fastify";
 import { it, expect } from "vitest";
@@ -39,6 +40,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
     };
     const games = week(start);
     games[0] = { ...games[0]!, kind: FLOW, graph: example };
+    games[1] = { ...games[1]!, ...sceneFixture() };
     const url = "/v1/admin/studio";
     const read = async () => (await app.inject({ url: url + "?week=" + start, headers })).json();
     const post = async (action: string, base: string, rows = games, day = start) =>
@@ -126,4 +128,40 @@ it("rejects unsafe, disconnected, incomplete and circular games", () => {
       false
     );
   }
+});
+
+function sceneFixture() {
+  const scene: Scene = {
+    version: 1,
+    instructions: "Move and wait",
+    objects: [{ name: "Token", shape: "\u2600", x: 0, y: 1 }],
+    vars: [0, 0, 0],
+    rules: [newRule, { ...newRule, event: "Wait", op: "Win", source: 0 }],
+  };
+  return {
+    scene,
+    kind: SCENE,
+    proofs: Array.from({ length: 5 }, (_, i) => [...Array<number>(i).fill(1), 4]),
+  };
+}
+it("replays scene wins, rejects extra moves, missing routes and unsafe scripts", () => {
+  const games = week(20000),
+    g = { ...games[0]!, ...sceneFixture() };
+  games[0] = g;
+  expect(pack.safeParse(games).success).toBe(true);
+  expect(simulate([g], 20000)).toEqual([100]);
+  for (const proof of [[0, 4], [1, 4, 4], [1, 11], [1, -1], [1, 1.5], Array(33).fill(1)])
+    expect(replay(g.scene, 0, proof).outcome).toBeNull();
+  for (const patch of [
+    { proofs: g.proofs.slice(0, 4) },
+    { seed: -1 },
+    { proofs: Array(5).fill([4]) },
+    { scene: { ...g.scene, rules: [{ ...newRule, op: "Script" }] } },
+    { scene: { ...g.scene, rules: Array(25).fill(newRule) } },
+  ])
+    expect(pack.safeParse([{ ...g, ...patch }, ...games.slice(1)]).success).toBe(false);
+  const s = { ...g.scene, rules: [{ ...newRule, op: "Random" as const, amount: 4, delay: 1 }] };
+  const a = replay(s, 103, [1, 1]);
+  expect(a).toEqual(replay(s, 103, [1, 1]));
+  expect(a.trace).toContain("#1 Random");
 });
