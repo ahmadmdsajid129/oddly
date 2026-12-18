@@ -11,7 +11,7 @@
 
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
 import { randomUUID } from "node:crypto";
-import { PrismaClient, getRedisClient } from "@oddly/shared";
+import { PrismaClient, todayDropDate, getRedisClient } from "@oddly/shared";
 import { buildServer } from "./server.js";
 
 const DATABASE_URL =
@@ -26,20 +26,16 @@ describe("P10B.06–P10B.08: Twin Globe API (/v1/globe)", () => {
   const dropId = randomUUID();
   let laneId = "";
 
-  const yesterdayDate = new Date(new Date(Date.now() - 86400000).toISOString().split("T")[0]!);
+  const yesterdayDate = new Date(todayDropDate(new Date(Date.now() - 86400000)));
 
   beforeAll(async () => {
     prisma = new PrismaClient({ datasources: { db: { url: DATABASE_URL } } });
     await prisma.$connect();
 
-    server = await buildServer({ logger: false });
+    server = await buildServer({ logger: false, underPressure: false });
     await server.ready();
 
     const redis = getRedisClient("cache");
-    if (redis) {
-      await redis.del("oddly:globe:aggregated_arcs");
-    }
-
     const lane = await prisma.lane.upsert({
       where: { slug: "everyday" },
       update: {},
@@ -54,6 +50,10 @@ describe("P10B.06–P10B.08: Twin Globe API (/v1/globe)", () => {
       },
     });
     laneId = lane.id;
+    if (redis)
+      await redis.del(
+        "oddly:globe:routes:v2:" + laneId + ":" + yesterdayDate.toISOString().slice(0, 10)
+      );
 
     await prisma.drop.create({
       data: {
@@ -97,7 +97,9 @@ describe("P10B.06–P10B.08: Twin Globe API (/v1/globe)", () => {
   afterAll(async () => {
     const redis = getRedisClient("cache");
     if (redis) {
-      await redis.del("oddly:globe:aggregated_arcs");
+      await redis.del(
+        "oddly:globe:routes:v2:" + laneId + ":" + yesterdayDate.toISOString().slice(0, 10)
+      );
     }
     await prisma.match.deleteMany({ where: { id: { in: createdMatchIds } } });
     await prisma.drop.deleteMany({ where: { id: dropId } });
@@ -121,12 +123,71 @@ describe("P10B.06–P10B.08: Twin Globe API (/v1/globe)", () => {
     expect(body.arcs).toEqual([]);
   });
 
+  it("groups yesterday's first pick by region and suppresses small groups", async () => {
+    const id = randomUUID(),
+      ids = Array.from({ length: 59 }, () => randomUUID());
+    try {
+      await prisma.question.create({
+        data: {
+          id,
+          drop_id: dropId,
+          lane_id: laneId,
+          position: 1,
+          type: "text",
+          payload: {
+            prompt: "Choose one",
+            options: [
+              { label: "Sun", value: "a" },
+              { label: "Rain", value: "b" },
+            ],
+          },
+        },
+      });
+      await prisma.player.createMany({
+        data: ids.map((pid, i) => ({
+          id: pid,
+          did: pid,
+          region: i < 20 ? "DE" : i < 40 ? "IN" : "NP",
+          age_band: "25-34",
+        })),
+      });
+      await prisma.submission.createMany({
+        data: ids.map((pid, i) => ({
+          player_id: pid,
+          request_id: pid,
+          drop_id: dropId,
+          lane_id: laneId,
+          drop_date: yesterdayDate,
+          answers: [{ question_id: id, value: i < 15 ? "a" : "b" }],
+        })),
+      });
+      const result = await server.inject({
+        method: "GET",
+        url: "/v1/globe/answer-map?lane=everyday",
+      });
+      expect(result.statusCode, result.body).toBe(200);
+      expect(result.json().regions).toHaveLength(2);
+      expect(result.json().regions).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ region: "DE", top_label: "Sun", top_pct: 75 }),
+          expect.objectContaining({ region: "IN", top_label: "Rain", top_pct: 100 }),
+        ])
+      );
+      const pulse = await server.inject({ method: "GET", url: "/v1/globe/pulse?lane=everyday" });
+      expect(pulse.json()).toMatchObject({ active_regions: 2, busiest_pair: null });
+    } finally {
+      await prisma.submission.deleteMany({ where: { drop_id: dropId, player_id: { in: ids } } });
+      await prisma.player.deleteMany({ where: { id: { in: ids } } });
+      await prisma.question.deleteMany({ where: { id } });
+    }
+  });
+
   it("returns cached arcs only when count >= 20", async () => {
     const redis = getRedisClient("cache");
     if (!redis) return;
 
     await redis.set(
-      "oddly:globe:aggregated_arcs",
+      "oddly:globe:routes:v2:" + laneId + ":" + yesterdayDate.toISOString().slice(0, 10),
       JSON.stringify([
         { from_region: "South Asia", to_region: "Western Europe", count: 19 },
         { from_region: "South Asia", to_region: "East Asia", count: 24 },
@@ -146,8 +207,14 @@ describe("P10B.06–P10B.08: Twin Globe API (/v1/globe)", () => {
     expect(body.arcs[0].to_region).toBe("East Asia");
     expect(body.arcs[0].count).toBe(24);
     // GL-11 & GL-12: k >= 20 region_heat & suppressed counter below 20
-    expect(body.region_heat.some((r: { region: string; count: number }) => r.region === "Western Europe")).toBe(false);
-    expect(body.region_heat.some((r: { region: string; count: number }) => r.region === "South Asia" && r.count >= 20)).toBe(true);
+    expect(
+      body.region_heat.some((r: { region: string; count: number }) => r.region === "Western Europe")
+    ).toBe(false);
+    expect(
+      body.region_heat.some(
+        (r: { region: string; count: number }) => r.region === "South Asia" && r.count >= 20
+      )
+    ).toBe(true);
     expect(body.anti_twin_arc).toBeNull();
   });
 });

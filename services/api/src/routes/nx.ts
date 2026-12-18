@@ -11,7 +11,7 @@
 
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { getTwinDay, getSafeRedisClient } from "@oddly/shared";
+import { todayDropDate, getSafeRedisClient } from "@oddly/shared";
 import { prisma } from "../db/client.js";
 import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
 
@@ -33,15 +33,15 @@ const REGION_COORDS: Record<string, [number, number]> = {
   "East Asia": [35.67, 139.65],
   "Southeast Asia": [1.35, 103.82],
   "Middle East": [25.2, 55.27],
-  "Oceania": [-33.86, 151.2],
+  Oceania: [-33.86, 151.2],
   "South America": [-23.55, -46.63],
-  "Africa": [-1.29, 36.82],
-  "Global": [25.0, 15.0],
+  Africa: [-1.29, 36.82],
+  Global: [25.0, 15.0],
 };
 
 function getYesterdayTwinDay(): string {
   const yesterday = new Date(Date.now() - 86400_000);
-  return getTwinDay(yesterday);
+  return todayDropDate(yesterday);
 }
 
 export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -80,42 +80,57 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.send({ ok: true, drop_date: dropDateStr, lane: laneSlug, regions: [] });
       }
 
-      const stats = await prisma.answerStat.findMany({
-        where: { drop_id: drop.id },
-        orderBy: { count: "desc" },
-        take: 20,
+      const q = await prisma.question.findFirst({
+        where: { drop_id: drop.id, position: 1 },
+        select: {
+          id: true,
+          payload: true,
+          answerOptions: { select: { label: true, value: true } },
+        },
       });
-
-      const submissions = await prisma.submission.findMany({
-        where: { drop_date: dropDate, lane_id: lane.id },
-        select: { player: { select: { region: true } } },
-        take: 2000,
-      });
-
-      const regionCounts = new Map<string, number>();
-      for (const s of submissions) {
-        const reg = s.player?.region;
-        if (reg) {
-          regionCounts.set(reg, (regionCounts.get(reg) ?? 0) + 1);
-        }
+      if (!q) return reply.send({ ok: true, drop_date: dropDateStr, lane: laneSlug, regions: [] });
+      const payload = q.payload as { prompt?: string; options?: unknown };
+      const options = z
+        .array(z.object({ value: z.union([z.string(), z.number()]), label: z.string() }))
+        .safeParse(payload?.options);
+      const labels = new Map(
+        (q.answerOptions.length ? q.answerOptions : options.success ? options.data : []).map(
+          (o) => [String(o.value), o.label]
+        )
+      );
+      const votes = await prisma.$queryRaw<{ region: string; value: string; n: number }[]>`
+        SELECT p.region,a->>'value' AS value,count(DISTINCT s.player_id)::int AS n
+        FROM submissions s JOIN players p ON p.id=s.player_id
+        CROSS JOIN LATERAL jsonb_array_elements(s.answers::jsonb) a
+        WHERE s.drop_date=${dropDate} AND s.drop_id=${drop.id} AND s.lane_id=${lane.id}
+          AND p.region IS NOT NULL AND p.region <> 'UNKNOWN' AND NOT s.is_bot_flagged AND s.is_synthetic IS NOT TRUE
+          AND a->>'question_id'=${q.id}
+        GROUP BY p.region,a->>'value' ORDER BY n DESC,value`;
+      const byRegion = new Map<string, typeof votes>();
+      for (const row of votes) {
+        if (!labels.has(row.value)) continue;
+        const group = byRegion.get(row.region) ?? [];
+        group.push(row);
+        byRegion.set(row.region, group);
       }
-
-      const topGlobalOption = stats[0]?.value || "Option A";
-      const totalStatCount = stats.reduce((acc, s) => acc + s.count, 0);
-      const topPct = totalStatCount > 0 ? Math.round((stats[0].count / totalStatCount) * 100) : 0;
-
-      const regions = Array.from(regionCounts.entries())
-        .filter(([, count]) => count >= K_ANON_FLOOR)
-        .map(([region, count]) => ({
+      const regions = Array.from(byRegion, ([region, rows]) => {
+        const count = rows.reduce((sum, r) => sum + r.n, 0);
+        const top = rows[0]!;
+        const top_label = rows
+          .filter((r) => r.n === top.n)
+          .map((r) => labels.get(r.value))
+          .join(" / ");
+        return {
           region,
-          coords: REGION_COORDS[region] ?? [20, 0],
-          top_label: topGlobalOption,
-          top_pct: topPct,
+          coords: REGION_COORDS[region] ?? null,
+          top_label,
+          top_pct: Math.round((100 * top.n) / count),
           count,
-        }));
-
+        };
+      }).filter((r) => r.count >= K_ANON_FLOOR);
       return reply.send({
         ok: true,
+        prompt: typeof payload?.prompt === "string" ? payload.prompt : "",
         drop_date: dropDateStr,
         lane: laneSlug,
         regions,
@@ -156,39 +171,30 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      const [totalMatches, submissions] = await Promise.all([
+      const [totalMatches, qualifiedRegions, pairs] = await Promise.all([
         prisma.match.count({
-          where: { drop_date: dropDate, lane_id: lane.id },
+          where: {
+            drop_date: dropDate,
+            lane_id: lane.id,
+            is_provisional: false,
+            is_mutual: true,
+            NOT: { is_synthetic: true },
+          },
         }),
-        prisma.submission.findMany({
-          where: { drop_date: dropDate, lane_id: lane.id },
-          select: { player: { select: { region: true } } },
-          take: 2000,
-        }),
+        prisma.$queryRaw<
+          { region: string }[]
+        >`SELECT p.region FROM submissions s JOIN players p ON s.player_id=p.id
+          WHERE s.drop_date=${dropDate} AND s.lane_id=${lane.id} AND p.region IS NOT NULL AND p.region <> 'UNKNOWN'
+          AND NOT s.is_bot_flagged AND s.is_synthetic IS NOT TRUE GROUP BY p.region HAVING count(DISTINCT s.player_id)>=20`,
+        prisma.$queryRaw<{ from_region: string; to_region: string; count: number }[]>`
+          SELECT least(a.region,b.region) AS from_region,greatest(a.region,b.region) AS to_region,count(*)::int AS count
+          FROM matches m JOIN players a ON m.player_a_id=a.id JOIN players b ON m.player_b_id=b.id
+          WHERE m.drop_date=${dropDate} AND m.lane_id=${lane.id} AND NOT m.is_provisional AND m.is_mutual AND m.is_synthetic IS NOT TRUE
+          AND a.region <> 'UNKNOWN' AND b.region <> 'UNKNOWN' AND a.region <> b.region
+          GROUP BY 1,2 HAVING count(*)>=20 ORDER BY count DESC,1,2 LIMIT 1`,
       ]);
-
-      const regionCounts = new Map<string, number>();
-      for (const s of submissions) {
-        const reg = s.player?.region;
-        if (reg) {
-          regionCounts.set(reg, (regionCounts.get(reg) ?? 0) + 1);
-        }
-      }
-
-      const qualifiedRegions = Array.from(regionCounts.entries())
-        .filter(([, count]) => count >= K_ANON_FLOOR)
-        .sort((a, b) => b[1] - a[1]);
-
       const twinsFormed = totalMatches >= K_ANON_FLOOR ? totalMatches : null;
-      const busiestPair =
-        qualifiedRegions.length >= 2 && twinsFormed !== null
-          ? {
-              from_region: qualifiedRegions[0][0],
-              to_region: qualifiedRegions[1][0],
-              count: Math.min(qualifiedRegions[0][1], qualifiedRegions[1][1]),
-            }
-          : null;
-
+      const busiestPair = pairs[0] ?? null;
       return reply.send({
         ok: true,
         drop_date: dropDateStr,
@@ -229,15 +235,11 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       });
 
-      if (
-        !orbit ||
-        (orbit.player_a_id !== player.id && orbit.player_b_id !== player.id)
-      ) {
+      if (!orbit || (orbit.player_a_id !== player.id && orbit.player_b_id !== player.id)) {
         return reply.status(404).send({ ok: false, error: "ORBIT_NOT_FOUND" });
       }
 
-      const partnerId =
-        orbit.player_a_id === player.id ? orbit.player_b_id : orbit.player_a_id;
+      const partnerId = orbit.player_a_id === player.id ? orbit.player_b_id : orbit.player_a_id;
       const blocked = await prisma.block.findFirst({
         where: {
           OR: [
@@ -325,15 +327,11 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       });
 
-      if (
-        !orbit ||
-        (orbit.player_a_id !== player.id && orbit.player_b_id !== player.id)
-      ) {
+      if (!orbit || (orbit.player_a_id !== player.id && orbit.player_b_id !== player.id)) {
         return reply.status(404).send({ ok: false, error: "ORBIT_NOT_FOUND" });
       }
 
-      const partnerId =
-        orbit.player_a_id === player.id ? orbit.player_b_id : orbit.player_a_id;
+      const partnerId = orbit.player_a_id === player.id ? orbit.player_b_id : orbit.player_a_id;
       const blocked = await prisma.block.findFirst({
         where: {
           OR: [
@@ -411,8 +409,20 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
           regions: [],
           quests: [
             { id: "q_3_drops", title: "Play 3 Drops", progress: 0, target: 3, completed: false },
-            { id: "q_3_regions", title: "Twin 3 k>=20 regions", progress: 0, target: 3, completed: false },
-            { id: "q_first_keep", title: "Send a Keep request", progress: 0, target: 1, completed: false },
+            {
+              id: "q_3_regions",
+              title: "Twin 3 k>=20 regions",
+              progress: 0,
+              target: 3,
+              completed: false,
+            },
+            {
+              id: "q_first_keep",
+              title: "Send a Keep request",
+              progress: 0,
+              target: 1,
+              completed: false,
+            },
           ],
         });
       }
@@ -445,8 +455,7 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
 
       const regionMap = new Map<string, number>();
       for (const m of matches) {
-        const partnerRegion =
-          m.player_a_id === player.id ? m.player_b?.region : m.player_a?.region;
+        const partnerRegion = m.player_a_id === player.id ? m.player_b?.region : m.player_a?.region;
         if (partnerRegion && eligibleRegions.has(partnerRegion)) {
           regionMap.set(partnerRegion, (regionMap.get(partnerRegion) ?? 0) + 1);
         }

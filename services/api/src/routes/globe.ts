@@ -8,6 +8,7 @@
  */
 
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
+import { todayDropDate } from "@oddly/shared";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
 import { redis } from "../lib/redis.js";
@@ -29,11 +30,11 @@ export const REGION_COORDINATES: Record<string, [number, number]> = {
   "Eastern India": [22.5726, 88.3639],
   "East Asia": [35.6762, 139.6503],
   "Southeast Asia": [1.3521, 103.8198],
-  "Oceania": [-33.8688, 151.2093],
+  Oceania: [-33.8688, 151.2093],
   "Middle East": [25.2048, 55.2708],
   "Latin America": [-14.235, -51.9253],
-  "Africa": [0.0236, 37.9062],
-  "Global": [20.0, 0.0],
+  Africa: [0.0236, 37.9062],
+  Global: [20.0, 0.0],
 };
 
 export const getCoordsForRegion = (regionName: string): [number, number] => {
@@ -46,7 +47,24 @@ export const getCoordsForRegion = (regionName: string): [number, number] => {
       return coords;
     }
   }
-  return [20.5937, 78.9629]; // fallback to Central India
+  const groups: Record<string, string> = {
+    "South Asia": "IN PK NP BD LK BT MV AF",
+    "East Asia": "CN HK MO KR KP TW JP MN",
+    "Southeast Asia": "PH VN ID SG MM KH TH MY BN LA TL",
+    "North America": "CA US",
+    "Latin America": "MX BR CO AR CL PE BO UY PY VE EC CR DO GT HN PA CU SV NI",
+    "Northern Europe": "GB IE DK NO SE FI IS EE LV LT",
+    "Western Europe": "FR DE BE NL AT CH LU LI MC",
+    "Southern Europe": "ES IT PT GR AL HR SI RS MT BA ME MK SM",
+    "Eastern Europe": "PL RO UA CZ SK HU BG BY MD RU",
+    "Middle East": "IL SA QA KW SY IQ IR TR AE BH LB JO PS OM YE",
+    Oceania: "AU NZ FJ PG WS TO",
+    Africa: "ZA NG KE EG MA GH ET TZ UG ZW TN DZ CM SN SD RW AO ZM CI",
+  };
+  const group = Object.keys(groups).find((k) =>
+    groups[k]!.split(" ").includes(regionName.toUpperCase())
+  );
+  return REGION_COORDINATES[group ?? "Global"]!;
 };
 
 const GlobeArcSchema = z.object({
@@ -117,15 +135,18 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
     async (request, reply) => {
       // 1. Resolve current user if authenticated
       const player = await resolveAuthenticatedPlayer(request);
-      const laneSlug = ((request.query as { lane?: string } | undefined)?.lane || "everyday").toLowerCase();
+      const laneSlug = (
+        (request.query as { lane?: string } | undefined)?.lane || "everyday"
+      ).toLowerCase();
       const laneRecord = await prisma.lane.findFirst({
         where: { OR: [{ slug: laneSlug }, { id: laneSlug }] },
         select: { id: true, slug: true },
       });
 
+      if (!laneRecord) return reply.code(404).send();
       // 2. Determine today's drop date in UTC/IST
       const now = new Date();
-      const dropDateStr = now.toISOString().split("T")[0];
+      const dropDateStr = todayDropDate(now);
 
       // 3. Count submissions today in this lane to determine live vs replay
       const liveCount = await prisma.submission.count({
@@ -141,64 +162,46 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
       const statusText = isLive
         ? "Live matches"
         : liveCount > 0
-        ? "Quiet right now. Replaying yesterday's twins."
-        : "Replay of yesterday's twins";
+          ? "Quiet right now. Replaying yesterday's twins."
+          : "Replay of yesterday's twins";
 
-      // 4. Build regional arcs from pre-aggregated Redis cache (P10B.06) or fallback to lane-scoped matches
-      let cachedArcs: Array<{ from_region: string; to_region: string; count: number }> | null = null;
+      // Old worker keys mixed lanes and days. Cache only this lane and Drop.
+      const windowDay = isLive ? dropDateStr : todayDropDate(new Date(+now - 86400000));
+      const targetWindowDate = new Date(windowDay);
+      const cacheKey = "oddly:globe:routes:v2:" + laneRecord.id + ":" + windowDay;
+      let cachedArcs: Array<{ from_region: string; to_region: string; count: number }> | null =
+        null;
       try {
         if (redis.status === "ready") {
-          const cacheKey =
-            laneSlug === "everyday"
-              ? "oddly:globe:aggregated_arcs"
-              : `oddly:globe:aggregated_arcs:${laneSlug}`;
           const raw = await redis.get(cacheKey);
           if (raw) cachedArcs = JSON.parse(raw);
         }
       } catch {}
 
       const pairCounts = new Map<string, { from: string; to: string; count: number }>();
-      if (cachedArcs && cachedArcs.length > 0) {
-        for (const item of cachedArcs) {
-          const key = item.from_region < item.to_region ? `${item.from_region}:::${item.to_region}` : `${item.to_region}:::${item.from_region}`;
-          pairCounts.set(key, { from: item.from_region, to: item.to_region, count: item.count });
-        }
-      } else {
-        const rawMatches = await prisma.match.findMany({
-          where: {
-            drop_date: isLive
-              ? new Date(dropDateStr)
-              : new Date(new Date(Date.now() - 86400000).toISOString().split("T")[0]),
-            ...(laneRecord ? { lane_id: laneRecord.id } : {}),
-          },
-          take: 100,
-          select: {
-            id: true,
-            player_a: { select: { region: true } },
-            player_b: { select: { region: true } },
-          },
-        });
-
-        for (const m of rawMatches) {
-          const fromReg = m.player_a?.region;
-          const toReg = m.player_b?.region;
-          // Discard matches without coarse regions (Rule 36: zero invented data)
-          if (!fromReg || !toReg || fromReg === "UNKNOWN" || toReg === "UNKNOWN") continue;
-          const key = fromReg < toReg ? `${fromReg}:::${toReg}` : `${toReg}:::${fromReg}`;
-          const existing = pairCounts.get(key);
-          if (existing) {
-            existing.count++;
-          } else {
-            pairCounts.set(key, { from: fromReg, to: toReg, count: 1 });
-          }
-        }
+      if (!cachedArcs) {
+        cachedArcs = await prisma.$queryRaw<
+          Array<{ from_region: string; to_region: string; count: number }>
+        >`
+          SELECT least(a.region,b.region) AS from_region,greatest(a.region,b.region) AS to_region,count(*)::int AS count
+          FROM matches m JOIN players a ON m.player_a_id=a.id JOIN players b ON m.player_b_id=b.id
+          WHERE m.drop_date=${targetWindowDate} AND m.lane_id=${laneRecord.id}
+          AND (${isLive} OR (NOT m.is_provisional AND m.is_mutual))
+          AND m.is_synthetic IS NOT TRUE AND a.region <> 'UNKNOWN' AND b.region <> 'UNKNOWN'
+          GROUP BY 1,2 ORDER BY count DESC,1,2`;
+        if (redis.status === "ready")
+          await redis.set(cacheKey, JSON.stringify(cachedArcs), "EX", 60).catch(() => {});
       }
-
+      for (const item of cachedArcs) {
+        pairCounts.set(item.from_region + ":::" + item.to_region, {
+          from: item.from_region,
+          to: item.to_region,
+          count: item.count,
+        });
+      }
       // Enforce k >= 20 k-anonymity on all globe arcs (P10B.06, P10B.07, P10V.17)
       // If no arc meets k >= 20, return honest empty arcs array (Rule 36)
-      const kAnonymousPairs = Array.from(pairCounts.entries()).filter(
-        ([, val]) => val.count >= 20
-      );
+      const kAnonymousPairs = Array.from(pairCounts.entries()).filter(([, val]) => val.count >= 20);
       const arcs =
         kAnonymousPairs.length > 0
           ? kAnonymousPairs.map(([key, val], idx) => ({
@@ -213,15 +216,7 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
           : [];
 
       // GL-11 & GL-12: Aggregated twins formed counter & region heat glow (strictly k >= 20)
-      const targetWindowDate = isLive
-        ? new Date(dropDateStr)
-        : new Date(new Date(Date.now() - 86400000).toISOString().split("T")[0]);
-      const windowMatchCount = await prisma.match.count({
-        where: {
-          drop_date: targetWindowDate,
-          ...(laneRecord ? { lane_id: laneRecord.id } : {}),
-        },
-      });
+      const windowMatchCount = cachedArcs.reduce((n, row) => n + row.count, 0);
       const twinsFormedCount = windowMatchCount >= 20 ? windowMatchCount : null;
       const twinsFormedWindow = isLive ? ("today" as const) : ("yesterday" as const);
 
@@ -403,10 +398,11 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
         }
       }
 
-      // Edge caching header: s-maxage=60 per Per-Route Policy
+      // Only anonymous globe responses may be shared across viewers.
+      reply.header("Vary", "Cookie, Authorization");
       reply.header(
         "Cache-Control",
-        "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
+        player ? "private, no-store" : "public, max-age=30, s-maxage=60, stale-while-revalidate=120"
       );
 
       return reply.status(200).send({
@@ -426,4 +422,3 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
     }
   );
 };
-
