@@ -1,5 +1,6 @@
 "use client";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CountryPicker } from "./CountryPicker";
 import { centres } from "@oddly/shared/atlas";
 import { ticketDate, ticketDay } from "@oddly/shared/tickets";
 import type { GlobeResponse } from "@oddly/api-client";
@@ -226,33 +227,16 @@ export function World({ lane, data }: { lane: string; data: GlobeResponse | null
       ))}
     </div>
   );
-  // ICU country names and sorting can differ between Node and the browser.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
   const destination = (
-    <select
-      aria-label="Country or region"
+    <CountryPicker
       value={selected}
-      className={btn + " w-full bg-cream"}
-      onChange={(e) => open(e.target.value)}
-    >
-      <option value="" disabled>
-        Choose a country
-      </option>
-      {Array.from(
-        new Set([
-          ...(selected ? [selected] : []),
-          ...(q?.regions.map((r) => r.code) ?? []),
-          ...(mounted && tab === 0 ? centres.keys() : []),
-        ])
-      )
-        .sort((a, b) => country(a).localeCompare(country(b)))
-        .map((c) => (
-          <option key={c} value={c}>
-            {country(c)}
-          </option>
-        ))}
-    </select>
+      onPick={open}
+      choices={[
+        ...(selected ? [selected] : []),
+        ...(q?.regions.map((r) => r.code) ?? []),
+        ...(tab === 0 ? centres.keys() : []),
+      ]}
+    />
   );
   const login = (
     <button className={btn + " bg-mint"} onClick={() => auth.openLoginModal()}>

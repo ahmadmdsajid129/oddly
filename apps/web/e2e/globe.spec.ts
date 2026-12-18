@@ -102,7 +102,31 @@ test("fits the globe and controls above navigation and exposes regional results"
   await expect(page.getByText(/You called it/)).toBeVisible();
   await press("Explore");
   await expect(page.getByText(/Closest.*75%/)).toBeVisible();
-  await page.getByLabel("Country or region").selectOption("DE");
+  const picker = page.getByRole("button", { name: /^Country or region:/ });
+  await picker.click();
+  const sheet = page.getByRole("dialog", { name: "Where to?" });
+  const search = sheet.getByRole("searchbox");
+  if (isMobile) await page.setViewportSize({ width: 320, height: 568 });
+  await expect
+    .poll(() =>
+      sheet.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight
+      )
+    )
+    .toBe(true);
+  await search.fill("zzzz");
+  await expect(sheet.getByText(/No matches/)).toBeVisible();
+  await search.fill("Germany");
+  await sheet.getByRole("button", { name: /Germany/ }).click();
+  await expect(picker).toContainText("Germany");
+  await picker.click();
+  await search.fill("IN");
+  await search.press("ArrowDown");
+  await expect(sheet.getByRole("button", { name: /India/ })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  if (isMobile) await page.setViewportSize({ width: 430, height: 932 });
+  await expect(picker).toContainText("Germany");
   await expect(page.getByText(/30% average/)).toBeVisible();
   await press("Passport");
   await press("Play trail");

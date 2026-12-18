@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
 
+## 2026-12-18 - Globe destination picker
+
+Explore, Answer Map and Predict use a shared passport-style search dialog with country names, codes and keyboard navigation. Production build and six desktop/mobile Chrome checks passed, including a 320px picker test.
+
 ## 2026-12-18 - Interactive Twin Globe
 
 - Reflowed the lane selector, heading, tabs and map controls. Removed privacy math from player copy while retaining server checks. Country options localize after mount to prevent hydration differences.
