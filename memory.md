@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
 
+## TODO - No-code mechanics designer (deferred by founder, 2026-12-18)
+
+Future work only. Let creators invent new rules beyond the eight existing nodes. Proposed scope includes a visual scene editor, objects and properties, events, conditions, actions, variables, timers, seeded randomness, reusable mechanics, custom win conditions and five Hidden Twin outcomes. Add step-through debugging, mobile playtesting, bounded execution, server replay and validation before publishing. Prove the design by building a delayed mirror movement puzzle entirely in Studio without game-specific code. Preserve existing games and private QA. No implementation requested yet.
+
 ## 2026-12-18 - Visual node editor
 
 Studio opens on next Monday. Create an empty game or branching example, connect and drag blocks, playtest, export or import a project. See docs/playground-nodes.md. Custom kind 17 uses a versioned graph in existing game JSON. Up to 20 blocks and five challenges per path. Server validates all five stamp outcomes and replays proofs. No new migration. Incomplete games can be exported locally. Only validated editions can be saved and approved. Admin and web builds passed, 15 admin tests, 178 web tests and 14 API integration tests including a custom private QA edition with fixture accounts.
