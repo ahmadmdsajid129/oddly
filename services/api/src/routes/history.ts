@@ -52,6 +52,9 @@ export const historyRoutes: FastifyPluginAsyncZod = async (app) => {
                 twinCity: z.string(),
                 shareCardUrl: z.string().nullable(),
                 answersCount: z.number(),
+                matchStatus: z.enum(["locked", "closest", "waiting", "unmatched"]).optional(),
+                similarity: z.number().nullable().optional(),
+                oddnessAvailable: z.boolean().optional(),
                 laneSlug: z.string().optional(),
               })
             ),
@@ -77,18 +80,15 @@ export const historyRoutes: FastifyPluginAsyncZod = async (app) => {
 
       // 1. Resolve player ID from signed session or auth cookies
       let playerId: string | undefined;
-      if (req.cookies.oddly_at) {
+      const auth = await getAuthAccount(req);
+      if (auth?.accountId) {
+        const linked = await PlayersRepository.findByAccountId(auth.accountId);
+        if (linked) playerId = linked.id;
+      }
+      if (!playerId && !auth && req.cookies.oddly_at) {
         const unsignedAt = req.unsignCookie(req.cookies.oddly_at);
         if (unsignedAt.valid && unsignedAt.value) {
           playerId = unsignedAt.value;
-        }
-      }
-
-      if (!playerId) {
-        const auth = await getAuthAccount(req);
-        if (auth?.accountId) {
-          const linkedPlayer = await PlayersRepository.findByAccountId(auth.accountId);
-          if (linkedPlayer) playerId = linkedPlayer.id;
         }
       }
 
@@ -100,8 +100,8 @@ export const historyRoutes: FastifyPluginAsyncZod = async (app) => {
         }
       }
 
-      const limit = Math.min(Number(req.query.limit) || 30, 100);
-      const offset = Number(req.query.offset) || 0;
+      const limit = Math.max(1, Math.min(Math.trunc(Number(req.query.limit) || 30), 100));
+      const offset = Math.max(0, Math.min(Math.trunc(Number(req.query.offset) || 0), 2147483647));
 
       if (!playerId) {
         return reply.send({
@@ -118,23 +118,23 @@ export const historyRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       // 2. Fetch history and streak stats
-      const { items, total } = await HistoryRepository.getPlayerHistory(playerId, {
+      const { items, total, streak } = await HistoryRepository.getPlayerHistory(playerId, {
         limit,
         offset,
         lane: req.query.lane,
       });
 
-      const streakSummary = await StreaksRepository.getStreakSummary(playerId);
+      const streakSummary = streak ? null : await StreaksRepository.getStreakSummary(playerId);
 
       return reply.send({
         ok: true,
         items,
         total,
-        streak: {
-          current: streakSummary.currentStreak,
-          longest: streakSummary.longestStreak,
+        streak: streak ?? {
+          current: streakSummary!.currentStreak,
+          longest: streakSummary!.longestStreak,
           total_played: total,
-          next_milestone: streakSummary.nextMilestone,
+          next_milestone: streakSummary!.nextMilestone,
         },
       });
     }

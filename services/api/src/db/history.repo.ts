@@ -5,6 +5,7 @@
  * Repository for player historical drops, sealed twin records, and calendar archives (P8.03).
  */
 
+import { todayDropDate, calculateStreak, calculateLongestStreak } from "@oddly/shared";
 import { executeReplicaQueryWithFallback } from "./client.js";
 
 export interface HistoryItem {
@@ -18,6 +19,9 @@ export interface HistoryItem {
   twinCity: string;
   shareCardUrl: string | null;
   answersCount: number;
+  matchStatus?: "locked" | "closest" | "waiting" | "unmatched";
+  similarity?: number | null;
+  oddnessAvailable?: boolean;
   laneSlug?: string;
 }
 
@@ -38,7 +42,11 @@ export class HistoryRepository {
   static async getPlayerHistory(
     playerId: string,
     options: { limit?: number; offset?: number; lane?: string } = {}
-  ): Promise<{ items: HistoryItem[]; total: number }> {
+  ): Promise<{
+    items: HistoryItem[];
+    total: number;
+    streak?: { current: number; longest: number; total_played: number; next_milestone: number };
+  }> {
     const limit = options.limit ?? 30;
     const offset = options.offset ?? 0;
     const laneFilter = options.lane;
@@ -91,7 +99,7 @@ export class HistoryRepository {
             oddnessScore: true,
             shareCards: true,
           },
-          orderBy: { submitted_at: "desc" },
+          orderBy: [{ submitted_at: "desc" }, { id: "desc" }],
           take: limit,
           skip: offset,
         });
@@ -106,22 +114,32 @@ export class HistoryRepository {
           let match = await db.match.findFirst({
             where: {
               drop_id: sub.drop_id,
-              OR: [{ player_a_id: sub.player_id }, { player_b_id: sub.player_id,is_provisional:false,is_mutual:true }],
+              OR: [
+                { player_a_id: sub.player_id },
+                { player_b_id: sub.player_id, is_provisional: false, is_mutual: true },
+              ],
             },
-            orderBy: [
-              { is_provisional: "asc" },
-              { finalized_at: "desc" },
-              { matched_at: "desc" },
-            ],
+            orderBy: [{ is_provisional: "asc" }, { finalized_at: "desc" }, { matched_at: "desc" }],
             include: {
               player_a: { select: { region: true } },
               player_b: { select: { region: true } },
             },
           });
 
-          if(match){
-            const other=match.player_a_id===sub.player_id?match.player_b_id:match.player_a_id;
-            if(await db.block.findFirst({where:{OR:[{blocker_id:sub.player_id,blocked_id:other},{blocker_id:other,blocked_id:sub.player_id}]}}))match=null;
+          if (match) {
+            const other =
+              match.player_a_id === sub.player_id ? match.player_b_id : match.player_a_id;
+            if (
+              await db.block.findFirst({
+                where: {
+                  OR: [
+                    { blocker_id: sub.player_id, blocked_id: other },
+                    { blocker_id: other, blocked_id: sub.player_id },
+                  ],
+                },
+              })
+            )
+              match = null;
           }
           const twinPlayer = match
             ? match.player_a_id === sub.player_id
@@ -135,6 +153,13 @@ export class HistoryRepository {
 
           const laneSlug = sub.drop?.lane?.slug ?? "everyday";
 
+          const matchStatus = match
+            ? !match.is_provisional && match.is_mutual
+              ? "locked"
+              : "closest"
+            : dropDateStr >= todayDropDate()
+              ? "waiting"
+              : "unmatched";
           items.push({
             submissionId: sub.id,
             dropId: sub.drop_id,
@@ -144,17 +169,38 @@ export class HistoryRepository {
             sharerTier: sub.oddnessScore?.tier ?? "Common",
             sharerPercentile: sub.oddnessScore?.percentile ?? 0,
             twinCity: twinPlayer?.region ? `Region ${twinPlayer.region}` : "Hidden",
-            shareCardUrl: sub.shareCards?.[0]?.storage_key
-              ? `http://localhost:3000/cards/${sub.shareCards[0].storage_key}`
-              : null,
-            answersCount: 5,
+            shareCardUrl:
+              matchStatus === "locked" && sub.shareCards?.[0]?.storage_key
+                ? "/v1/cards/" + sub.shareCards[0].storage_key.replace(/^cards\//, "")
+                : null,
+            answersCount: Array.isArray(sub.answers) ? sub.answers.length : 0,
+            matchStatus,
+            similarity: match?.similarity_score ?? null,
+            oddnessAvailable: !!sub.oddnessScore,
             laneSlug,
           });
         }
 
-        return { items, total };
+        const days = await db.submission.findMany({
+          where: { player_id: { in: playerIds } },
+          distinct: ["drop_date"],
+          select: { drop_date: true },
+        });
+        const dates = days.map((d) => d.drop_date.toISOString().slice(0, 10));
+        const current = calculateStreak(dates, todayDropDate());
+        return {
+          items,
+          total,
+          streak: {
+            current,
+            longest: calculateLongestStreak(dates),
+            total_played: dates.length,
+            next_milestone: [7, 30, 100, 365].find((n) => n > current) ?? 365,
+          },
+        };
       });
-    } catch {
+    } catch (error) {
+      if (process.env.NODE_ENV !== "test" || !inMemoryHistory.has(playerId)) throw error;
       let items = inMemoryHistory.get(playerId) || [];
       if (laneFilter) {
         items = items.filter((i) => i.laneSlug === laneFilter);

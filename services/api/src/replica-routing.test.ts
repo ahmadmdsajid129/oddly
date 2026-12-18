@@ -97,27 +97,30 @@ describe("P8.11: Database Read Replica Routing & Failover Resilience", () => {
           findMany: vi.fn().mockResolvedValue([{ id: mockPlayerId }]),
         },
         submission: {
-          findMany: vi.fn().mockResolvedValue([
-            {
-              id: "sub_replica_1",
-              drop_id: "drop_replica_1",
-              player_id: mockPlayerId,
-              submitted_at: new Date("2026-11-22T07:15:00.000Z"),
-              drop: {
-                id: "drop_replica_1",
-                drop_date: dropDate,
-              },
-              oddnessScore: {
-                tier: "Rare",
-                percentile: 88,
-              },
-              shareCards: [
-                {
-                  storage_key: "card_replica_1.png",
+          findMany: vi
+            .fn()
+            .mockResolvedValueOnce([
+              {
+                id: "sub_replica_1",
+                drop_id: "drop_replica_1",
+                player_id: mockPlayerId,
+                submitted_at: new Date("2026-11-22T07:15:00.000Z"),
+                drop: {
+                  id: "drop_replica_1",
+                  drop_date: dropDate,
                 },
-              ],
-            },
-          ]),
+                oddnessScore: {
+                  tier: "Rare",
+                  percentile: 88,
+                },
+                shareCards: [
+                  {
+                    storage_key: "card_replica_1.png",
+                  },
+                ],
+              },
+            ])
+            .mockResolvedValueOnce([{ drop_date: dropDate }]),
           count: vi.fn().mockResolvedValue(1),
         },
         match: {
@@ -125,8 +128,14 @@ describe("P8.11: Database Read Replica Routing & Failover Resilience", () => {
             id: "match_replica_1",
             drop_id: "drop_replica_1",
             similarity_score: 0.8,
+            player_a_id: mockPlayerId,
+            player_b_id: "partner",
+            player_b: { region: "IN" },
+            is_provisional: false,
+            is_mutual: true,
           }),
         },
+        block: { findFirst: vi.fn().mockResolvedValue(null) },
       } as unknown as PrismaClient;
 
       setReplicaClientForTest(mockReplica);
@@ -149,7 +158,7 @@ describe("P8.11: Database Read Replica Routing & Failover Resilience", () => {
 
       // Assert queries were handled by replica
       expect(mockReplica.player.findUnique).toHaveBeenCalledTimes(1);
-      expect(mockReplica.submission.findMany).toHaveBeenCalledTimes(1);
+      expect(mockReplica.submission.findMany).toHaveBeenCalledTimes(2);
       expect(mockReplica.submission.count).toHaveBeenCalledTimes(1);
     });
   });
@@ -163,12 +172,14 @@ describe("P8.11: Database Read Replica Routing & Failover Resilience", () => {
           count: vi.fn().mockResolvedValue(4200),
         },
         oddnessScore: {
-          findMany: vi.fn().mockResolvedValue([
-            { tier: "Common" },
-            { tier: "Common" },
-            { tier: "Rare" },
-            { tier: "Mythic" },
-          ]),
+          findMany: vi
+            .fn()
+            .mockResolvedValue([
+              { tier: "Common" },
+              { tier: "Common" },
+              { tier: "Rare" },
+              { tier: "Mythic" },
+            ]),
         },
         answerStat: {
           findMany: vi.fn().mockResolvedValue([
@@ -213,7 +224,9 @@ describe("P8.11: Database Read Replica Routing & Failover Resilience", () => {
       // Mock replica that crashes with connection timeout
       const mockFailingReplica = {
         player: {
-          findUnique: vi.fn().mockRejectedValue(new Error("Connection terminated unexpectedly on replica")),
+          findUnique: vi
+            .fn()
+            .mockRejectedValue(new Error("Connection terminated unexpectedly on replica")),
         },
         submission: {
           count: vi.fn().mockRejectedValue(new Error("Replica lag timeout")),

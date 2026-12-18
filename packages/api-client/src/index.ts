@@ -182,6 +182,9 @@ export interface HistoryResponse {
     twinCity: string;
     shareCardUrl: string | null;
     answersCount: number;
+    matchStatus?: "locked" | "closest" | "waiting" | "unmatched";
+    similarity?: number | null;
+    oddnessAvailable?: boolean;
     laneSlug?: string;
   }>;
   total: number;

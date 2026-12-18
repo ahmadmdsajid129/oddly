@@ -243,8 +243,18 @@ describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () =
 
         await prisma.player.createMany({
           data: [
-            { id: playerId, did: `did-p8-${playerId.slice(0, 8)}`, region: "IN-MH", age_band: "25-34" },
-            { id: partnerId, did: `did-p8-${partnerId.slice(0, 8)}`, region: "IN-KA", age_band: "25-34" },
+            {
+              id: playerId,
+              did: `did-p8-${playerId.slice(0, 8)}`,
+              region: "IN-MH",
+              age_band: "25-34",
+            },
+            {
+              id: partnerId,
+              did: `did-p8-${partnerId.slice(0, 8)}`,
+              region: "IN-KA",
+              age_band: "25-34",
+            },
             { id: provId, did: `did-p8-${provId.slice(0, 8)}`, region: "IN-DL", age_band: "25-34" },
           ],
         });
@@ -309,6 +319,56 @@ describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () =
         expect(historyBody.items[0].sharerScore).toBe(4);
         expect(historyBody.items[0].twinCity).toBe("Region IN-KA");
         expect(historyBody.items[0].laneSlug).toBe("everyday");
+        expect(historyBody.items[0]).toMatchObject({
+          matchStatus: "locked",
+          similarity: 0.8,
+          answersCount: 1,
+          oddnessAvailable: false,
+        });
+        expect(historyBody.streak.total_played).toBe(1);
+        const accountId = randomUUID();
+        await prisma.account.create({
+          data: {
+            id: accountId,
+            google_sub: accountId,
+            display_name: "Archive QA",
+            email_hash: accountId,
+          },
+        });
+        try {
+          await prisma.player.update({ where: { id: playerId }, data: { account_id: accountId } });
+          const token = await signAccessToken({
+            accountId,
+            emailHash: accountId,
+            displayName: "Archive QA",
+          });
+          const signed = await app.inject({
+            url: "/v1/history",
+            headers: { authorization: "Bearer " + token },
+          });
+          expect(signed.statusCode).toBe(200);
+          expect(signed.json().items[0]).toMatchObject({ matchStatus: "locked", dropId });
+        } finally {
+          await prisma.player.update({ where: { id: playerId }, data: { account_id: null } });
+          await prisma.account.deleteMany({ where: { id: accountId } });
+        }
+        await prisma.block.create({ data: { blocker_id: partnerId, blocked_id: playerId } });
+        try {
+          const blocked = await app.inject({
+            method: "GET",
+            url: "/v1/history?limit=1&offset=-2",
+            headers: { cookie: signedCookie },
+          });
+          expect(blocked.statusCode).toBe(200);
+          expect(blocked.json().items[0]).toMatchObject({
+            similarity: null,
+            twinCity: "Hidden",
+            shareCardUrl: null,
+          });
+          expect(blocked.json().items[0].matchStatus).not.toBe("locked");
+        } finally {
+          await prisma.block.deleteMany({ where: { blocker_id: partnerId, blocked_id: playerId } });
+        }
       } finally {
         await prisma.match.deleteMany({ where: { drop_date: testDate } });
         await prisma.submission.deleteMany({ where: { drop_date: testDate } });
