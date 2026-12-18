@@ -4,6 +4,8 @@ Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
 
 ## 2026-12-18 - Paper atlas and no-code scene workshop
 
+Production checks after 282fe70. Verified new public globe artwork in desktop Chrome and Pixel 5 emulation, no horizontal overflow or page errors. Selected India, opened all five questions in Answer Map and Predict, confirmed Passport sign-in gate, completed Hunt on both. No eligible public regions, so predictions, rankings, live flights and personal trails remain fixture-tested only. Verified Studio bundle and solved a delayed action in the deployed unranked player. No signed production Studio edit or private two-user run.
+
 - Globe uses a reusable canvas ocean, ink coastlines, a sketched sky, clouds and folded plane. Stars uses a static illustrated sky instead of the previous continuous particle loop.
 - Studio kind 18 adds a visual 5x5 turn-based scene, six pieces, three variables, events, conditions, actions, seeded randomness, turn timers, reusable rules, step debugger, phone preview and five recorded wins. See docs/playground-nodes.md. Server validates all recordings, hides them from players and replays submitted inputs. Existing games and QA require no schema migration.
 - Admin and player builds passed. 180 web tests, 15 admin tests, 14 API integration tests and eight browser checks passed. The browser test assembles Delayed mirror from scratch with only Studio controls and a local fixture week. QA uses two fixture accounts. Live two-account verification still needs a distinct second invited account. Globe reads public lane aggregates separately from private QA.
