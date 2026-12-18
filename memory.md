@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
 
+## 2026-12-18 - Illustrated map controls
+
+Globe zoom, reset, rotation and sky controls use DeskSketch artwork with compact phone labels. Hunt pauses rotation when aiming at the lost ticket. Build and six browser checks passed including control sizing at six widths and resuming rotation before Hunt.
+
 ## 2026-12-18 - Illustrated Globe controls
 
 Explore, Answer Map, Predict, Passport and Hunt now share DeskSketch artwork with their panels. The selected sticker has a drawn underline. Compact layouts stack icons above labels and shorten Answer Map to Map. Production build and six Chrome checks passed, including button fit and minimum touch sizes across six viewport widths.

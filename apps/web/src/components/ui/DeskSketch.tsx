@@ -1,7 +1,51 @@
 import React from "react";
 import { colors as c, recognition } from "@oddly/ui-tokens";
 
+function lens(plus: boolean) {
+  return (
+    <>
+      <path d="M37 43l7-7 16 15q4 7-6 10Z" fill={plus ? c.coral : c.sun} />
+      <path d="M49 54l6-6" />
+      <path d="M48 25C49 53 6 56 5 27S47-3 48 25Z" fill={plus ? c.mint : c.paper} />
+      <path d="M12 23q2-9 10-11" stroke={plus ? c.paper : c.mint} />
+      <path d="M16 28l21-2" strokeWidth="6" />
+      {plus && <path d="M26 16l1 22" strokeWidth="6" />}
+    </>
+  );
+}
+
 const drawings = {
+  zoomIn: lens(true),
+  zoomOut: lens(false),
+  resetView: (
+    <>
+      <path
+        d="M16 15C42-8 73 26 51 50Q35 66 13 51l6-10C38 56 54 31 38 23Q31 18 24 24L32 32 5 34 8 6Z"
+        fill={c.coral}
+      />
+      <path d="M9 42l-5 2m28-14v10m-5-5h10" />
+    </>
+  ),
+  pauseSpin: (
+    <>
+      <path fill={c.coral} d="M10 10l15-2 1 46-16 2Z" />
+      <path fill={c.sun} d="M38 9l16 2-1 44-16-2Z" />
+      <path d="M16 16v11m28-10v7" stroke={c.paper} />
+    </>
+  ),
+  resumeSpin: (
+    <>
+      <path fill={c.mint} d="M12 6Q10 33 14 58L57 31Z" />
+      <path d="M20 20v14" stroke={c.paper} />
+    </>
+  ),
+  starChart: (
+    <>
+      <path d="M27 5l9 17 20 1-14 14 5 20-19-10-18 10 4-20L2 24l18-2Z" fill={c.sun} />
+      <path d="M47 10h13M54 4l-1 13m-1 31 7 5" />
+      <path d="M23 28v3m10-4v3m-9 7q5 5 10-1" strokeWidth="3" />
+    </>
+  ),
   globe: (
     <>
       <path d="M14 6C-10 34 12 64 45 52M30 53l-2 6M16 60l26-1" />

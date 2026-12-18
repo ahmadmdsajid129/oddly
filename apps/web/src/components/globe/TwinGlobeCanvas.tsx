@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DeskSketch } from "../ui/DeskSketch";
 import Globe, { type GlobeMethods } from "react-globe.gl";
 import { feature } from "topojson-client";
 import {
@@ -333,14 +334,17 @@ export default function TwinGlobeCanvas({
     return () => ro.disconnect();
   }, []);
 
+  const hunting = !!tools?.hidden;
   const focus = tools?.focus,
     flight = tools?.flight;
   useEffect(() => {
     if (!globeReady || !focus) return;
+    // Hold the ticket still after the player asks for directions.
+    if (hunting) pause(true);
     const [lat, lng] = focus.coords;
     setConstellation(false);
     globeRef.current?.pointOfView({ lat, lng, altitude: 1.85 }, reducedRef.current ? 0 : 650);
-  }, [focus, globeReady]);
+  }, [focus, globeReady, hunting]);
 
   // Folded paper plane rides a great-circle route. No React updates per frame.
   useEffect(() => {
@@ -928,47 +932,59 @@ export default function TwinGlobeCanvas({
           </div>
         )}
       </div>
-      <div className="absolute bottom-0 inset-x-0 h-16 px-2 flex items-center justify-center gap-2 sm:gap-3">
-        {/* Constellation Mode Toggle (GL-14) */}
-        <button
-          type="button"
-          aria-pressed={constellation}
-          onClick={() => setConstellation((c) => !c)}
-          className={`sticker-press min-h-[44px] min-w-[44px] px-1 sm:px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker font-display text-xs font-extrabold cursor-pointer ${
-            constellation ? "bg-sun text-ink" : "bg-paper text-ink"
-          }`}
-        >
-          {constellation ? "Earth" : "Stars"}
-        </button>
-
-        {/* Zoom controls (44px touch targets) */}
-        {!reduced && (
-          <button
-            type="button"
-            className="min-w-[44px] h-11 bg-paper border-[2.5px] border-ink rounded-m sticker-press shadow-sticker font-display text-xs font-bold"
-            onClick={() => pause(!paused)}
-            aria-label={paused ? "Resume rotation" : "Pause rotation"}
-          >
-            {paused ? "Spin" : "Pause"}
-          </button>
-        )}
-        <div className="flex gap-2">
-          {[
-            { label: "Zoom in", text: "+", onClick: () => zoom(0.7) },
-            { label: "Zoom out", text: "−", onClick: () => zoom(1.4) },
-            { label: "Reset view", text: "⟲", onClick: reset },
-          ].map((b) => (
+      <div
+        role="group"
+        aria-label="Globe controls"
+        className="absolute bottom-0 inset-x-0 h-16 px-2 pb-1 flex items-center justify-center gap-2 min-[375px]:gap-3 sm:gap-4"
+      >
+        {(
+          [
+            {
+              label: constellation ? "Earth" : "Stars",
+              caption: constellation ? "Earth" : "Stars",
+              kind: constellation ? "globe" : "starChart",
+              active: constellation,
+              run: () => setConstellation((c) => !c),
+            },
+            {
+              label: paused ? "Resume rotation" : "Pause rotation",
+              caption: paused ? "Spin" : "Pause",
+              kind: paused ? "resumeSpin" : "pauseSpin",
+              active: paused,
+              run: () => pause(!paused),
+            },
+            { label: "Zoom in", kind: "zoomIn", run: () => zoom(0.7) },
+            { label: "Zoom out", kind: "zoomOut", run: () => zoom(1.4) },
+            { label: "Reset view", kind: "resetView", caption: "Reset", run: reset },
+          ] as const
+        ).map(({ label, kind, run, ...rest }) => {
+          if (reduced && (kind === "pauseSpin" || kind === "resumeSpin")) return null;
+          const caption = "caption" in rest ? rest.caption : undefined;
+          return (
             <button
-              key={b.label}
+              key={kind === "globe" ? "starChart" : kind === "resumeSpin" ? "pauseSpin" : kind}
               type="button"
-              aria-label={b.label}
-              onClick={b.onClick}
-              className="h-11 w-11 grid place-items-center bg-paper rounded-m border-[2.5px] border-ink sticker-press shadow-sticker font-display font-extrabold text-ink text-lg leading-none active:translate-y-px"
+              title={label}
+              aria-label={label}
+              aria-pressed={kind === "starChart" || kind === "globe" ? constellation : undefined}
+              onClick={run}
+              className={
+                "group flex flex-col sm:flex-row items-center justify-center h-12 w-11 min-[375px]:w-12 rounded-m border-[2.5px] border-ink shadow-sticker sticker-press text-ink font-display font-extrabold " +
+                (caption ? "sm:w-auto sm:px-3 sm:gap-2 " : "") +
+                ("active" in rest && rest.active ? "bg-mint" : "bg-cream hover:bg-paper")
+              }
             >
-              {b.text}
+              <DeskSketch
+                kind={kind}
+                className={
+                  "motion-safe:transition-transform motion-safe:group-hover:-rotate-6 " +
+                  (caption ? "size-6 sm:size-8" : "size-8")
+                }
+              />
+              {caption && <span className="text-[10px] leading-tight sm:text-sm">{caption}</span>}
             </button>
-          ))}
-        </div>
+          );
+        })}
       </div>
       {/* Gesture hint */}
       <div className="pointer-events-none absolute top-3 left-3 hidden lg:block rounded-full border-[2px] border-ink bg-paper/90 px-3 py-1 text-[11px] font-display font-extrabold text-ink">

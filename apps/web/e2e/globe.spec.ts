@@ -83,6 +83,24 @@ test("fits the globe and controls above navigation and exposes regional results"
         return b ? b.y + b.height : Infinity;
       })
       .toBeLessThanOrEqual(height - (isMobile ? 80 : 0));
+    const controls = page.getByRole("group", { name: "Globe controls" }).getByRole("button");
+    await expect(controls).toHaveCount(5);
+    expect(
+      await controls.evaluateAll((nodes) =>
+        nodes.every((el, i) => {
+          const box = el.getBoundingClientRect();
+          return (
+            box.width >= 44 &&
+            box.height >= 44 &&
+            box.right <= innerWidth &&
+            box.left >= 0 &&
+            (!i || box.left >= nodes[i - 1]!.getBoundingClientRect().right) &&
+            el.scrollWidth <= el.clientWidth &&
+            !!el.querySelector("svg")
+          );
+        })
+      )
+    ).toBe(true);
     const tools = page.getByRole("group", { name: "Explore the globe" }).getByRole("button");
     await expect(tools).toHaveCount(5);
     expect(
@@ -133,11 +151,14 @@ test("fits the globe and controls above navigation and exposes regional results"
   await switched;
   await expect(page.getByRole("button", { name: "Globe lane: Memes" })).toBeVisible();
   await zoom.click();
+  await page.getByRole("button", { name: "Zoom out" }).click();
   await page.getByRole("button", { name: "Reset view" }).click();
   await page.getByRole("button", { name: "Pause rotation" }).click();
   await expect(page.getByRole("button", { name: "Resume rotation" })).toBeVisible();
+  await page.getByRole("button", { name: "Resume rotation" }).click();
   await page.getByRole("button", { name: "Stars" }).click();
   await expect(page.getByRole("button", { name: "Earth" })).toBeVisible();
+  await page.getByRole("button", { name: "Earth" }).click();
   await page.getByRole("button", { name: "Answer Map" }).click();
   const press = async (name: string) =>
     page.getByRole("button", { name, exact: true }).click({ timeout: 7000 });
@@ -180,6 +201,7 @@ test("fits the globe and controls above navigation and exposes regional results"
   await expect(page.getByText(/2026-12-13/)).toBeVisible({ timeout: 7000 });
   await press("Hunt");
   await press("Point me there");
+  await expect(page.getByRole("button", { name: "Resume rotation" })).toBeVisible();
   await press("Find the lost ticket");
   await expect(page.getByText(/Remember the four/)).toBeVisible();
   await expect(page.getByText(/k\s*[>\u2265]|20\+ players|at least 20/)).toHaveCount(0);
