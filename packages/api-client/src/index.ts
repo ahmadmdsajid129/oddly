@@ -266,6 +266,8 @@ export interface IncomingKeepItem {
   region: string;
   age_band: string;
   created_at: string;
+  expires_at?:string;
+  lane_slug?:string;
 }
 
 export interface ServerTimeResponse {
@@ -295,6 +297,7 @@ export interface OrbitListItem {
   co_streak_best: number;
   last_co_date: string | null;
   lane_slug?: string;
+  chat_state?:"closed"|"pending_confirm"|"chat_ready";
   partner: {
     region: string;
     age_band: string;
@@ -304,6 +307,7 @@ export interface OrbitListItem {
 export interface OrbitsListResponse {
   ok: boolean;
   orbits: OrbitListItem[];
+  max_active?:number;
 }
 
 export interface OrbitExpressionItem {

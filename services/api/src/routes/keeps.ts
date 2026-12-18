@@ -137,7 +137,8 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      const targetPlayerId = match.player_a_id === player.id ? match.player_b_id : match.player_a_id;
+      const targetPlayerId =
+        match.player_a_id === player.id ? match.player_b_id : match.player_a_id;
 
       // Invariant: Cannot keep yourself
       if (targetPlayerId === player.id) {
@@ -166,7 +167,11 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       // Invariant: Single Keep per drop
-      const alreadySent = await KeepsRepository.hasSentKeepForDrop(match.drop_date, player.id,match.lane_id);
+      const alreadySent = await KeepsRepository.hasSentKeepForDrop(
+        match.drop_date,
+        player.id,
+        match.lane_id
+      );
       if (alreadySent) {
         return reply.status(409).send({
           ok: false,
@@ -215,7 +220,8 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
       // Check if target already sent a keep to this player for today (instant mutual match!)
       const reverseKeep = await prisma.twinKeep.findFirst({
         where: {
-          drop_date: match.drop_date, lane_id: match.lane_id,
+          drop_date: match.drop_date,
+          lane_id: match.lane_id,
           from_player_id: targetPlayerId,
           to_player_id: player.id,
           status: "pending",
@@ -224,8 +230,16 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       if (reverseKeep) {
         // Mutual Keep! Accept reverse keep and form Orbit immediately
-        await KeepsRepository.respondToKeep(reverseKeep.id, reverseKeep.drop_date, player.id, "accept");
-        await OrbitsRepository.createOrbit(player.id, targetPlayerId, new Date(), match.lane_id || undefined);
+        const result = await KeepsRepository.decideKeep(
+          reverseKeep.id,
+          reverseKeep.drop_date,
+          player.id,
+          targetPlayerId,
+          "accept",
+          config.maxActivePerPlayer,
+          config.keepExpiryHours
+        );
+        if (!result.ok) return reply.status(400).send(result);
 
         return reply.status(201).send({
           ok: true,
@@ -237,7 +251,8 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       // Create new pending Keep
       const keep = await KeepsRepository.createKeep({
-        dropDate: match.drop_date, laneId:match.lane_id,
+        dropDate: match.drop_date,
+        laneId: match.lane_id,
         fromPlayerId: player.id,
         toPlayerId: targetPlayerId,
         similaritySnapshot: match.similarity_score,
@@ -276,6 +291,8 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
                 region: z.string(),
                 age_band: z.string(),
                 created_at: z.string(),
+                expires_at: z.string().optional(),
+                lane_slug: z.string().optional(),
               })
             ),
           }),
@@ -297,7 +314,12 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      const incoming = await KeepsRepository.getIncomingPendingKeeps(player.id);
+      reply.header("Cache-Control", "private, no-store");
+      const config = await getOrbitConfig();
+      const incoming = await KeepsRepository.getIncomingPendingKeeps(
+        player.id,
+        config.keepExpiryHours
+      );
       return reply.send({
         ok: true,
         incoming,
@@ -457,66 +479,51 @@ export const keepsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       const config = await getOrbitConfig();
 
-      if (decision === "accept") {
-        // Check active orbits cap for both players
-        const myActive = await OrbitsRepository.countActiveOrbits(player.id);
-        if (myActive >= config.maxActivePerPlayer) {
-          return reply.status(400).send({
-            ok: false,
-            error: "ORBIT_CAP_REACHED",
-            message: `You have reached your maximum active orbits (${config.maxActivePerPlayer}).`,
-          });
-        }
-
-        const senderActive = await OrbitsRepository.countActiveOrbits(keep.from_player_id);
-        if (senderActive >= config.maxActivePerPlayer) {
-          return reply.status(400).send({
-            ok: false,
-            error: "SENDER_CAP_REACHED",
-            message: "The sender has reached their maximum active orbits.",
-          });
-        }
-
-        await KeepsRepository.respondToKeep(keep.id, keep.drop_date, player.id, "accept");
-        const originMatch = await prisma.match.findFirst({
+      if (+keep.created_at + config.keepExpiryHours * 3600000 <= Date.now()) {
+        return reply
+          .status(400)
+          .send({ ok: false, error: "KEEP_EXPIRED", message: "This request has expired." });
+      }
+      if (
+        await prisma.block.findFirst({
           where: {
-            drop_date: keep.drop_date, lane_id:keep.lane_id,
             OR: [
-              { player_a_id: keep.from_player_id, player_b_id: player.id },
-              { player_a_id: player.id, player_b_id: keep.from_player_id },
+              { blocker_id: player.id, blocked_id: keep.from_player_id },
+              { blocker_id: keep.from_player_id, blocked_id: player.id },
             ],
           },
-          select: { lane_id: true },
-        });
-        const orbit = await OrbitsRepository.createOrbit(
-          keep.from_player_id,
-          player.id,
-          new Date(),
-          originMatch?.lane_id || undefined
-        );
-
-        // Dispatch push notification to sender (P10A.07)
+        })
+      ) {
+        return reply
+          .status(403)
+          .send({
+            ok: false,
+            error: "KEEP_UNAVAILABLE",
+            message: "This request is no longer available.",
+          });
+      }
+      const result = await KeepsRepository.decideKeep(
+        keep.id,
+        keep.drop_date,
+        player.id,
+        keep.from_player_id,
+        decision,
+        config.maxActivePerPlayer,
+        config.keepExpiryHours
+      );
+      if (!result.ok) return reply.status(400).send(result);
+      if (decision === "accept" && result.orbitId)
         void sendOrbitNotification({
           playerId: keep.from_player_id,
           type: "orbit_established",
-          orbitId: orbit.id,
+          orbitId: result.orbitId,
         });
-
-        return reply.send({
-          ok: true,
-          decision: "accept",
-          orbit_id: orbit.id,
-          message: "Orbit connected! You can now send expressions and play Telepathy together.",
-        });
-      } else {
-        // Silent decline: sender sees nothing, request transitions silently
-        await KeepsRepository.respondToKeep(keep.id, keep.drop_date, player.id, "decline");
-        return reply.send({
-          ok: true,
-          decision: "decline",
-          message: "Request declined.",
-        });
-      }
+      return reply.send({
+        ok: true,
+        decision,
+        orbit_id: result.orbitId,
+        message: decision === "accept" ? "Orbit connected!" : "Request declined.",
+      });
     }
   );
 };

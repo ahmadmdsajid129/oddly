@@ -13,7 +13,7 @@
 
 import { prisma } from "./client.js";
 import { randomUUID } from "node:crypto";
-import type { KeepStatus } from "@oddly/shared";
+import { todayDropDate, type KeepStatus } from "@oddly/shared";
 
 export interface CreateKeepInput {
   laneId?: string | null;
@@ -30,17 +30,24 @@ export interface SanitizedIncomingKeep {
   region: string;
   age_band: string;
   created_at: string;
+  expires_at?: string;
+  lane_slug?: string;
 }
 
 export class KeepsRepository {
   /**
    * Check if a player already sent a Keep for this drop_date.
    */
-  static async hasSentKeepForDrop(dropDate: Date, fromPlayerId: string, laneId?: string | null): Promise<boolean> {
+  static async hasSentKeepForDrop(
+    dropDate: Date,
+    fromPlayerId: string,
+    laneId?: string | null
+  ): Promise<boolean> {
     const existing = await prisma.twinKeep.findFirst({
       where: {
         drop_date: dropDate,
-        from_player_id: fromPlayerId, lane_id:laneId,
+        from_player_id: fromPlayerId,
+        lane_id: laneId,
       },
     });
     return !!existing;
@@ -106,7 +113,8 @@ export class KeepsRepository {
     return prisma.twinKeep.create({
       data: {
         id: randomUUID(),
-        drop_date: data.dropDate, lane_id:data.laneId,
+        drop_date: data.dropDate,
+        lane_id: data.laneId,
         from_player_id: data.fromPlayerId,
         to_player_id: data.toPlayerId,
         similarity_snapshot: data.similaritySnapshot,
@@ -133,11 +141,15 @@ export class KeepsRepository {
    * Get incoming pending keeps for a player, returning strictly sanitized partner traits.
    * Privacy Invariant: NEVER exposes sender user ID or private vector.
    */
-  static async getIncomingPendingKeeps(toPlayerId: string): Promise<SanitizedIncomingKeep[]> {
+  static async getIncomingPendingKeeps(
+    toPlayerId: string,
+    expiryHours = 48
+  ): Promise<SanitizedIncomingKeep[]> {
     const keeps = await prisma.twinKeep.findMany({
       where: {
         to_player_id: toPlayerId,
         status: "pending",
+        created_at: { gt: new Date(Date.now() - expiryHours * 3600000) },
       },
       include: {
         from_player: true,
@@ -145,14 +157,31 @@ export class KeepsRepository {
       orderBy: { created_at: "desc" },
     });
 
-    return keeps.map((k) => ({
-      id: k.id,
-      drop_date: k.drop_date.toISOString().split("T")[0]!,
-      similarity_snapshot: k.similarity_snapshot,
-      region: k.from_player?.region || "Unknown",
-      age_band: k.from_player?.age_band || "18-24",
-      created_at: k.created_at.toISOString(),
-    }));
+    const [blocks, lanes] = await Promise.all([
+      prisma.block.findMany({
+        where: { OR: [{ blocker_id: toPlayerId }, { blocked_id: toPlayerId }] },
+        select: { blocker_id: true, blocked_id: true },
+      }),
+      prisma.lane.findMany({
+        where: { id: { in: keeps.flatMap((k) => (k.lane_id ? [k.lane_id] : [])) } },
+        select: { id: true, slug: true },
+      }),
+    ]);
+    const blocked = new Set(
+      blocks.map((b) => (b.blocker_id === toPlayerId ? b.blocked_id : b.blocker_id))
+    );
+    return keeps
+      .filter((k) => !blocked.has(k.from_player_id))
+      .map((k) => ({
+        id: k.id,
+        drop_date: k.drop_date.toISOString().split("T")[0]!,
+        similarity_snapshot: k.similarity_snapshot,
+        region: k.from_player?.region || "Unknown",
+        age_band: k.from_player?.age_band || "Unknown",
+        expires_at: new Date(+k.created_at + expiryHours * 3600000).toISOString(),
+        lane_slug: lanes.find((l) => l.id === k.lane_id)?.slug,
+        created_at: k.created_at.toISOString(),
+      }));
   }
 
   /**
@@ -174,6 +203,89 @@ export class KeepsRepository {
         status,
         decided_at: new Date(),
       },
+    });
+  }
+
+  /** Atomically respond and create an Orbit, serializing cap checks for both participants. */
+  static async decideKeep(
+    id: string,
+    date: Date,
+    recipient: string,
+    sender: string,
+    decision: "accept" | "decline",
+    maxActive: number,
+    expiryHours: number
+  ) {
+    return prisma.$transaction(async (tx) => {
+      const pair = [recipient, sender].sort();
+      for (const playerId of pair)
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${playerId}), 31029)::text`;
+      const keep = await tx.twinKeep.findUnique({
+        where: { id_drop_date: { id, drop_date: date } },
+      });
+      const fail = (error: string, message: string) => ({ ok: false as const, error, message });
+      if (
+        !keep ||
+        keep.to_player_id !== recipient ||
+        keep.from_player_id !== sender ||
+        keep.status !== "pending"
+      )
+        return fail("ALREADY_DECIDED", "This request is no longer pending.");
+      if (+keep.created_at + expiryHours * 3600000 <= Date.now())
+        return fail("KEEP_EXPIRED", "This request has expired.");
+      if (
+        await tx.block.findFirst({
+          where: {
+            OR: [
+              { blocker_id: recipient, blocked_id: sender },
+              { blocker_id: sender, blocked_id: recipient },
+            ],
+          },
+        })
+      )
+        return fail("KEEP_UNAVAILABLE", "This request is no longer available.");
+      const decide = (status: "accepted" | "declined") =>
+        tx.twinKeep.updateMany({
+          where: {
+            id,
+            drop_date: date,
+            status: "pending",
+            created_at: { gt: new Date(Date.now() - expiryHours * 3600000) },
+          },
+          data: { status, decided_at: new Date() },
+        });
+      if (decision === "decline") {
+        if (!(await decide("declined")).count)
+          return fail("KEEP_UNAVAILABLE", "This request is no longer pending.");
+        return { ok: true as const, orbitId: undefined };
+      }
+      const existing = await tx.orbit.findFirst({
+        where: { player_a_id: pair[0]!, player_b_id: pair[1]!, status: "active" },
+      });
+      if (existing) return fail("ORBIT_EXISTS", "You already have an active Orbit with this Twin.");
+      const counts = await Promise.all(
+        [recipient, sender].map((p) =>
+          tx.orbit.count({
+            where: { status: "active", OR: [{ player_a_id: p }, { player_b_id: p }] },
+          })
+        )
+      );
+      if (counts[0]! >= maxActive)
+        return fail("ORBIT_CAP_REACHED", "You have reached your maximum active Orbits.");
+      if (counts[1]! >= maxActive)
+        return fail("SENDER_CAP_REACHED", "The sender has reached their maximum active Orbits.");
+      if (!(await decide("accepted")).count)
+        return fail("KEEP_UNAVAILABLE", "This request is no longer pending.");
+      const orbit = await tx.orbit.create({
+        data: {
+          player_a_id: pair[0]!,
+          player_b_id: pair[1]!,
+          lane_id: keep.lane_id,
+          status: "active",
+          started_on: new Date(todayDropDate()),
+        },
+      });
+      return { ok: true as const, orbitId: orbit.id };
     });
   }
 

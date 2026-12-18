@@ -19,6 +19,7 @@ import { sendOrbitNotification } from "../notifications/orbit-push.js";
 import { getOrbitConfig } from "../config/orbit.config.js";
 import { prisma } from "../db/client.js";
 import {
+  todayDropDate,
   DEFAULT_TRIAL_PROMPTS,
   scoreDuoTrial,
   transitionChatConfirm,
@@ -64,6 +65,7 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
         response: {
           200: z.object({
             ok: z.literal(true),
+            max_active:z.number(),
             orbits: z.array(
               z.object({
                 orbit_id: z.string(),
@@ -73,6 +75,7 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
                 co_streak_best: z.number(),
                 last_co_date: z.string().nullable(),
                 lane_slug: z.string().optional(),
+                chat_state:z.enum(["closed","pending_confirm","chat_ready"]).optional(),
                 partner: z.object({
                   region: z.string(),
                   age_band: z.string(),
@@ -98,10 +101,11 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      const orbits = await OrbitsRepository.listActiveOrbitsForPlayer(player.id);
+      reply.header("Cache-Control","private, no-store");
+      const [orbits,config]=await Promise.all([OrbitsRepository.listActiveOrbitsForPlayer(player.id),getOrbitConfig()]);
       return reply.send({
         ok: true,
-        orbits,
+        orbits,max_active:config.maxActivePerPlayer,
       });
     }
   );
@@ -143,6 +147,7 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
                 })
               ),
               can_express_today: z.boolean(),
+              chat_state:z.enum(["closed","pending_confirm","chat_ready"]).optional(),
             }),
           }),
           401: z.object({
@@ -184,8 +189,7 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const partner = orbit.player_a_id === player.id ? orbit.player_b : orbit.player_a;
-      const todayDate = new Date();
-      todayDate.setUTCHours(0, 0, 0, 0);
+      const todayDate = new Date(todayDropDate());
 
       const expressions = await OrbitsRepository.getTodayExpressions(orbit.id, todayDate);
       const mySentToday = expressions.some((e) => e.from_player_id === player.id);
@@ -200,7 +204,7 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
           co_streak_best: orbit.co_streak_best,
           partner: {
             region: partner?.region || "Unknown",
-            age_band: partner?.age_band || "18-24",
+            age_band: partner?.age_band || "Unknown",
           },
           today_expressions: expressions.map((e) => ({
             id: e.id,
@@ -208,6 +212,7 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
             expression_key: e.expression_key,
             created_at: e.created_at.toISOString(),
           })),
+          chat_state:orbit.chat_state==="chat_ready"?"chat_ready":orbit.chat_state==="pending_confirm"?"pending_confirm":"closed",
           can_express_today: !mySentToday && orbit.status === "active",
         },
       });
@@ -368,8 +373,7 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      const todayDate = new Date();
-      todayDate.setUTCHours(0, 0, 0, 0);
+      const todayDate = new Date(todayDropDate());
 
       try {
         const expression = await OrbitsRepository.addExpression(

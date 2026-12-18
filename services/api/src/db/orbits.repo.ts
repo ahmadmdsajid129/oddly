@@ -33,6 +33,7 @@ export interface SanitizedOrbitPartner {
   co_streak_best: number;
   last_co_date: string | null;
   lane_slug?: string;
+  chat_state?: "closed" | "pending_confirm" | "chat_ready";
   partner: {
     region: string;
     age_band: string;
@@ -123,6 +124,18 @@ export class OrbitsRepository {
     if (orbit.player_a_id !== playerId && orbit.player_b_id !== playerId) {
       return null; // Not authorized to view this orbit
     }
+    const partnerId = orbit.player_a_id === playerId ? orbit.player_b_id : orbit.player_a_id;
+    if (
+      await prisma.block.findFirst({
+        where: {
+          OR: [
+            { blocker_id: playerId, blocked_id: partnerId },
+            { blocker_id: partnerId, blocked_id: playerId },
+          ],
+        },
+      })
+    )
+      return null;
     return orbit;
   }
 
@@ -142,25 +155,45 @@ export class OrbitsRepository {
       orderBy: { started_on: "desc" },
     });
 
-    return orbits.map((o) => {
-      const partner = o.player_a_id === playerId ? o.player_b : o.player_a;
-      const lane_slug =
-        o.lane_id === "00000000-0000-4000-a000-000000000002" ? "memes" : "everyday";
+    const [lanes, blocks] = await Promise.all([
+      prisma.lane.findMany({
+        where: { id: { in: orbits.flatMap((o) => (o.lane_id ? [o.lane_id] : [])) } },
+        select: { id: true, slug: true },
+      }),
+      prisma.block.findMany({
+        where: { OR: [{ blocker_id: playerId }, { blocked_id: playerId }] },
+        select: { blocker_id: true, blocked_id: true },
+      }),
+    ]);
+    const blocked = new Set(
+      blocks.map((b) => (b.blocker_id === playerId ? b.blocked_id : b.blocker_id))
+    );
+    return orbits
+      .filter((o) => !blocked.has(o.player_a_id === playerId ? o.player_b_id : o.player_a_id))
+      .map((o) => {
+        const partner = o.player_a_id === playerId ? o.player_b : o.player_a;
+        const lane_slug = lanes.find((l) => l.id === o.lane_id)?.slug;
 
-      return {
-        orbit_id: o.id,
-        status: o.status as "active" | "ended",
-        started_on: o.started_on.toISOString().split("T")[0]!,
-        co_streak_current: o.co_streak_current,
-        co_streak_best: o.co_streak_best,
-        last_co_date: o.last_co_date ? o.last_co_date.toISOString().split("T")[0]! : null,
-        lane_slug,
-        partner: {
-          region: partner?.region || "Unknown",
-          age_band: partner?.age_band || "18-24",
-        },
-      };
-    });
+        return {
+          orbit_id: o.id,
+          status: o.status as "active" | "ended",
+          started_on: o.started_on.toISOString().split("T")[0]!,
+          co_streak_current: o.co_streak_current,
+          co_streak_best: o.co_streak_best,
+          last_co_date: o.last_co_date ? o.last_co_date.toISOString().split("T")[0]! : null,
+          lane_slug,
+          chat_state:
+            o.chat_state === "chat_ready"
+              ? "chat_ready"
+              : o.chat_state === "pending_confirm"
+                ? "pending_confirm"
+                : "closed",
+          partner: {
+            region: partner?.region || "Unknown",
+            age_band: partner?.age_band || "Unknown",
+          },
+        };
+      });
   }
 
   /**
@@ -341,9 +374,7 @@ export class OrbitsRepository {
         agreement_percentage: isUnlocked
           ? Math.round((r.agreement_count / Math.max(1, r.shared_questions)) * 100)
           : null,
-        lock_reason: isUnlocked
-          ? null
-          : `Play more drops together to unlock ${tagLabel} sync.`,
+        lock_reason: isUnlocked ? null : `Play more drops together to unlock ${tagLabel} sync.`,
       };
     });
   }

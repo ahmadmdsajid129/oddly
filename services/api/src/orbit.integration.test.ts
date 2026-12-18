@@ -112,7 +112,6 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
     testDropDate = new Date("2025-05-10T00:00:00.000Z");
     const provisionalDate = new Date("2025-05-11T00:00:00.000Z");
 
-
     testDropId = randomUUID();
     await prisma.drop.create({
       data: {
@@ -173,13 +172,17 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
   afterAll(async () => {
     // Cleanup test data
     try {
-      await prisma.orbitExpression.deleteMany({ where: { from_player_id: {in:[playerAId,playerBId]} } });
+      await prisma.orbitExpression.deleteMany({
+        where: { from_player_id: { in: [playerAId, playerBId] } },
+      });
       await prisma.orbit.deleteMany({
         where: {
           OR: [{ player_a_id: playerAId }, { player_b_id: playerAId }],
         },
       });
-      await prisma.twinKeep.deleteMany({ where: { from_player_id: {in:[playerAId,playerBId]} } });
+      await prisma.twinKeep.deleteMany({
+        where: { from_player_id: { in: [playerAId, playerBId] } },
+      });
       await prisma.match.deleteMany({
         where: {
           OR: [
@@ -188,9 +191,9 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
           ],
         },
       });
-      await prisma.submission.deleteMany({where:{drop_id:testDropId}});
-      await prisma.drop.deleteMany({where:{id:{in:[testDropId,testProvisionalDropId]}}});
-      await prisma.lane.deleteMany({where:{id:everydayLaneId}});
+      await prisma.submission.deleteMany({ where: { drop_id: testDropId } });
+      await prisma.drop.deleteMany({ where: { id: { in: [testDropId, testProvisionalDropId] } } });
+      await prisma.lane.deleteMany({ where: { id: everydayLaneId } });
       await prisma.player.deleteMany({
         where: { id: { in: [playerAId, playerBId, playerCId] } },
       });
@@ -296,6 +299,53 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
     expect(item.similarity_snapshot).toBe(0.8);
     expect(item.region).toBe("IN"); // Player A's coarse region
     expect(item.age_band).toBe("18-24"); // Player A's age band
+    expect(Date.parse(item.expires_at)).toBeGreaterThan(Date.parse(item.created_at));
+    const original = await prisma.twinKeep.findUnique({
+      where: { id_drop_date: { id: keepId, drop_date: testDropDate } },
+    });
+    await prisma.twinKeep.update({
+      where: { id_drop_date: { id: keepId, drop_date: testDropDate } },
+      data: { created_at: new Date(Date.now() - 72 * 3600000) },
+    });
+    try {
+      expect(
+        (
+          await server.inject({ url: "/v1/keeps/incoming", headers: { "x-player-id": playerBId } })
+        ).json().incoming
+      ).toEqual([]);
+      const expired = await server.inject({
+        method: "POST",
+        url: "/v1/keeps/" + keepId + "/respond",
+        headers: { "x-player-id": playerBId },
+        payload: { decision: "accept" },
+      });
+      expect(expired.json().error).toBe("KEEP_EXPIRED");
+    } finally {
+      await prisma.twinKeep.update({
+        where: { id_drop_date: { id: keepId, drop_date: testDropDate } },
+        data: { created_at: original!.created_at },
+      });
+    }
+    await prisma.block.create({ data: { blocker_id: playerAId, blocked_id: playerBId } });
+    try {
+      expect(
+        (
+          await server.inject({ url: "/v1/keeps/incoming", headers: { "x-player-id": playerBId } })
+        ).json().incoming
+      ).toEqual([]);
+      expect(
+        (
+          await server.inject({
+            method: "POST",
+            url: "/v1/keeps/" + keepId + "/respond",
+            headers: { "x-player-id": playerBId },
+            payload: { decision: "accept" },
+          })
+        ).statusCode
+      ).toBe(403);
+    } finally {
+      await prisma.block.deleteMany({ where: { blocker_id: playerAId, blocked_id: playerBId } });
+    }
 
     // Absolute Privacy Verification: sender player_id is NOT in the response
     expect((item as Record<string, unknown>).from_player_id).toBeUndefined();
@@ -306,12 +356,16 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
   // 3. Orbit Formation & Lexicographical Ordering
   // --------------------------------------------------------------------------
   it("P10A.05 State Machine: mutual acceptance creates Orbit with player_a_id < player_b_id", async () => {
-    const res = await server.inject({
-      method: "POST",
-      url: `/v1/keeps/${keepId}/respond`,
-      headers: { "x-player-id": playerBId },
-      payload: { decision: "accept", drop_date: testDropDate.toISOString() },
-    });
+    const accept = () =>
+      server.inject({
+        method: "POST",
+        url: "/v1/keeps/" + keepId + "/respond",
+        headers: { "x-player-id": playerBId },
+        payload: { decision: "accept", drop_date: testDropDate.toISOString() },
+      });
+    const outcomes = await Promise.all([accept(), accept()]);
+    expect(outcomes.map((r) => r.statusCode).sort()).toEqual([200, 400]);
+    const res = outcomes.find((r) => r.statusCode === 200)!;
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
@@ -325,28 +379,74 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
     expect(orbitRow).toBeDefined();
     expect(orbitRow!.status).toBe("active");
     expect(orbitRow!.player_a_id < orbitRow!.player_b_id).toBe(true);
+    const list = await server.inject({ url: "/v1/orbits", headers: { "x-player-id": playerBId } });
+    expect(list.json().orbits).toMatchObject([
+      {
+        orbit_id: orbitId,
+        chat_state: "closed",
+        lane_slug: (await prisma.lane.findUnique({ where: { id: everydayLaneId } }))!.slug,
+      },
+    ]);
+    expect(list.json().max_active).toBeGreaterThan(0);
   });
 
   it("requires a shared trial and two confirmations, then delivers multiple stickers independently of Waves", async () => {
-    const post = (id: string, path: string, payload = {}) => server.inject({
-      method: "POST", url: `/v1/orbits/${orbitId}/${path}`, headers: { "x-player-id": id }, payload,
-    });
+    const post = (id: string, path: string, payload = {}) =>
+      server.inject({
+        method: "POST",
+        url: `/v1/orbits/${orbitId}/${path}`,
+        headers: { "x-player-id": id },
+        payload,
+      });
     expect((await post(playerAId, "doors/confirm")).statusCode).toBe(400);
     const trial = (await post(playerAId, "doors/trial/start")).json();
     expect(trial.prompts).toHaveLength(8);
     expect((await post(playerBId, "doors/trial/start")).json().trial_id).toBe(trial.trial_id);
-    const picks = { trial_id: trial.trial_id, answers: trial.prompts.map((p: {id:string;option_a:string}) =>
-      ({prompt_id:p.id,choice:p.option_a})) };
+    const picks = {
+      trial_id: trial.trial_id,
+      answers: trial.prompts.map((p: { id: string; option_a: string }) => ({
+        prompt_id: p.id,
+        choice: p.option_a,
+      })),
+    };
     expect((await post(playerAId, "doors/trial/answers", picks)).json().is_unlocked).toBe(false);
     expect((await post(playerBId, "doors/trial/answers", picks)).json().is_unlocked).toBe(true);
-    for (let i=0;i<2;i++) expect((await post(playerAId, "doors/confirm")).json().chat_state).toBe("pending_confirm");
+    for (let i = 0; i < 2; i++)
+      expect((await post(playerAId, "doors/confirm")).json().chat_state).toBe("pending_confirm");
     expect((await post(playerBId, "doors/confirm")).json().chat_state).toBe("chat_ready");
     for (const sender of [playerAId, playerAId, playerBId]) {
-      const res = await post(sender, "chat", {expression_key:"wave"});
-      expect(res.statusCode,res.body).toBe(201);
+      const res = await post(sender, "chat", { expression_key: "wave" });
+      expect(res.statusCode, res.body).toBe(201);
     }
-    const log = await server.inject({method:"GET",url:`/v1/orbits/${orbitId}/chat`,headers:{"x-player-id":playerBId}});
-    expect(log.json().messages.map((m:{from_me:boolean})=>m.from_me)).toEqual([false,false,true]);
+    const log = await server.inject({
+      method: "GET",
+      url: `/v1/orbits/${orbitId}/chat`,
+      headers: { "x-player-id": playerBId },
+    });
+    expect(log.json().messages.map((m: { from_me: boolean }) => m.from_me)).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    const list = await server.inject({ url: "/v1/orbits", headers: { "x-player-id": playerBId } });
+    expect(list.json().orbits[0].chat_state).toBe("chat_ready");
+    await prisma.block.create({ data: { blocker_id: playerAId, blocked_id: playerBId } });
+    try {
+      expect(
+        (await server.inject({ url: "/v1/orbits", headers: { "x-player-id": playerBId } })).json()
+          .orbits
+      ).toEqual([]);
+      expect(
+        (
+          await server.inject({
+            url: "/v1/orbits/" + orbitId,
+            headers: { "x-player-id": playerBId },
+          })
+        ).statusCode
+      ).toBe(404);
+    } finally {
+      await prisma.block.deleteMany({ where: { blocker_id: playerAId, blocked_id: playerBId } });
+    }
   });
 
   it("P10A.05 Invariant: partial unique index blocks duplicate active orbit between same pair", async () => {
@@ -456,7 +556,10 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
 
     // 2. A missed drop -> co-streak quietly resets to 0 (zero guilt copy)
     const dummyDropId = randomUUID();
-    const resultMissed = await workerModule.PipelineWorker.computeCoStreaks(dummyDropId, new Date());
+    const resultMissed = await workerModule.PipelineWorker.computeCoStreaks(
+      dummyDropId,
+      new Date()
+    );
     expect(resultMissed.resetCoStreak).toBeGreaterThanOrEqual(1);
 
     const orbitAfterMiss = await prisma.orbit.findUnique({ where: { id: orbitId } });
