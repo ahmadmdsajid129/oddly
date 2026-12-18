@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
 
+## 2026-12-18 - Responsive Twin Globe and sidebar
+
+Globe uses available viewport height above the mobile dock. Controls include zoom, reset, rotation pause and stars. Sidebar stickers preserve branding. Shared layout passes route children once to fix direct loads. Answer Map uses yesterday?s first question and region-level option counts. Pulse uses actual confirmed matches. Globe route cache is scoped by lane and Drop, with private responses excluded from shared caching. Seven API tests and four Chrome checks passed including six screen sizes and Studio preview. Browser fixtures are separate from production traffic.
+
 ## TODO - No-code mechanics designer (deferred by founder, 2026-12-18)
 
 Future work only. Let creators invent new rules beyond the eight existing nodes. Proposed scope includes a visual scene editor, objects and properties, events, conditions, actions, variables, timers, seeded randomness, reusable mechanics, custom win conditions and five Hidden Twin outcomes. Add step-through debugging, mobile playtesting, bounded execution, server replay and validation before publishing. Prove the design by building a delayed mirror movement puzzle entirely in Studio without game-specific code. Preserve existing games and private QA. No implementation requested yet.

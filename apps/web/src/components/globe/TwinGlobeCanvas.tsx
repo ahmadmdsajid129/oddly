@@ -162,6 +162,9 @@ export default function TwinGlobeCanvas({
   const [activePin, setActivePin] = useState<string | null>(null);
   const [showRevealCard, setShowRevealCard] = useState(Boolean(twinReveal));
   const [tourIndex, setTourIndex] = useState<number | null>(null);
+  const [paused,pause]=useState(false);
+  const pausedRef=useRef(false);
+  pausedRef.current=paused;
   const [constellation, setConstellation] = useState(false);
 
   const skin = useMemo(() => getLaneSkin(lane), [lane]);
@@ -359,7 +362,7 @@ export default function TwinGlobeCanvas({
       if (reducedRef.current) return;
       if (resumeTimer.current) clearTimeout(resumeTimer.current);
       resumeTimer.current = setTimeout(() => {
-        c.autoRotate = true;
+        c.autoRotate = !pausedRef.current && !reducedRef.current;
       }, AUTO_ROTATE_RESUME_MS);
     };
     c.addEventListener("start", onStart);
@@ -383,7 +386,7 @@ export default function TwinGlobeCanvas({
       initialAppliedRef.current = true;
       const c = g.controls() as Controls | undefined;
       if (c) {
-        c.autoRotate = !reducedRef.current;
+        c.autoRotate = !reducedRef.current && !pausedRef.current;
       }
     });
     return () => cancelAnimationFrame(raf);
@@ -555,8 +558,8 @@ export default function TwinGlobeCanvas({
   // Respect live change of reduced-motion
   useEffect(() => {
     const c = globeRef.current?.controls() as Controls | undefined;
-    if (c && initialAppliedRef.current) c.autoRotate = !reduced;
-  }, [reduced]);
+    if (c && initialAppliedRef.current) c.autoRotate = !reduced && !paused;
+  }, [reduced,paused]);
 
   // Cleanup on unmount
   useEffect(
@@ -677,9 +680,10 @@ export default function TwinGlobeCanvas({
     : null;
 
   return (
+    <>
     <div
       ref={wrapRef}
-      className="absolute inset-0 cursor-grab active:cursor-grabbing"
+      className="absolute inset-x-0 top-0 bottom-16 cursor-grab active:cursor-grabbing"
     >
       {size && (
         <Globe
@@ -788,14 +792,14 @@ export default function TwinGlobeCanvas({
 
       {/* Cinematic tour stop chip */}
       {activeTourArc && (
-        <div className="absolute top-12 left-1/2 -translate-x-1/2 bg-paper px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold text-ink whitespace-nowrap">
+        <div className="absolute top-12 left-1/2 -translate-x-1/2 bg-paper px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display font-extrabold text-ink text-center w-max max-w-[90%]">
           {activeTourArc.from_region} and {activeTourArc.to_region}, {activeTourArc.count} twins
         </div>
       )}
 
       {/* Twin Reveal sticker card */}
       {twinReveal && showRevealCard && (
-        <div className="absolute bottom-3 left-3 right-16 sm:right-auto sm:max-w-xs bg-paper p-3 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display text-ink space-y-1">
+        <div className="absolute bottom-3 left-3 right-3 sm:right-auto sm:max-w-xs bg-paper p-3 rounded-m border-[2px] border-ink shadow-sticker text-xs font-display text-ink space-y-1">
           <div className="flex items-center justify-between gap-2">
             <span className="font-extrabold">
               {twinReveal.alias} &middot; {Math.round(twinReveal.similarity * 100)}%
@@ -804,7 +808,7 @@ export default function TwinGlobeCanvas({
               type="button"
               aria-label="Close twin reveal card"
               onClick={() => setShowRevealCard(false)}
-              className="min-w-[28px] min-h-[28px] rounded border border-ink bg-cream font-extrabold leading-none"
+              className="min-w-[44px] min-h-[44px] rounded border border-ink bg-cream font-extrabold leading-none"
             >
               ×
             </button>
@@ -823,20 +827,23 @@ export default function TwinGlobeCanvas({
         </div>
       )}
 
+      </div>
+<div className="absolute bottom-0 inset-x-0 h-16 px-2 flex items-center justify-center gap-2 sm:gap-3">
       {/* Constellation Mode Toggle (GL-14) */}
       <button
         type="button"
         aria-pressed={constellation}
         onClick={() => setConstellation((c) => !c)}
-        className={`absolute top-3 right-3 min-h-[44px] px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker font-display text-xs font-extrabold cursor-pointer ${
-          constellation ? "bg-[#FFD23F] text-ink" : "bg-paper text-ink"
+        className={`sticker-press min-h-[44px] min-w-[44px] px-1 sm:px-3 py-1.5 rounded-m border-[2px] border-ink shadow-sticker font-display text-xs font-extrabold cursor-pointer ${
+          constellation ? "bg-sun text-ink" : "bg-paper text-ink"
         }`}
       >
-        {constellation ? "✦ Constellation" : "✦ Night Sky"}
+        {constellation ? "Earth" : "Stars"}
       </button>
 
       {/* Zoom controls (44px touch targets) */}
-      <div className="absolute bottom-3 right-3 flex flex-col gap-2">
+      {!reduced&&<button type="button" className="min-w-[44px] h-11 bg-paper border-[2.5px] border-ink rounded-m sticker-press shadow-sticker font-display text-xs font-bold" onClick={()=>pause(!paused)} aria-label={paused?"Resume rotation":"Pause rotation"}>{paused?"Spin":"Pause"}</button>}
+      <div className="flex gap-2">
         {[
           { label: "Zoom in", text: "+", onClick: () => zoom(0.7) },
           { label: "Zoom out", text: "−", onClick: () => zoom(1.4) },
@@ -847,15 +854,16 @@ export default function TwinGlobeCanvas({
             type="button"
             aria-label={b.label}
             onClick={b.onClick}
-            className="h-11 w-11 grid place-items-center bg-paper rounded-m border-[2px] border-ink shadow-sticker font-display font-extrabold text-ink text-lg leading-none active:translate-y-px"
+            className="h-11 w-11 grid place-items-center bg-paper rounded-m border-[2.5px] border-ink sticker-press shadow-sticker font-display font-extrabold text-ink text-lg leading-none active:translate-y-px"
           >
             {b.text}
           </button>
         ))}
       </div>
 
+      </div>
       {/* Gesture hint */}
-      <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 hidden sm:block rounded-full border-[2px] border-ink bg-paper/90 px-3 py-1 text-[11px] font-display font-extrabold text-ink">
+      <div className="pointer-events-none absolute top-3 left-3 hidden lg:block rounded-full border-[2px] border-ink bg-paper/90 px-3 py-1 text-[11px] font-display font-extrabold text-ink">
         Drag to spin · Scroll to zoom
       </div>
 
@@ -869,6 +877,6 @@ export default function TwinGlobeCanvas({
           </li>
         ))}
       </ul>
-    </div>
+    </>
   );
 }

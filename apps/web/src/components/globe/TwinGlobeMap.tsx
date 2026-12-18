@@ -29,6 +29,7 @@ export interface TwinGlobeMapProps {
   arcs: GlobeArc[];
   userOrbits?: UserOrbitLine[];
   className?: string;
+  onSupport?:(enabled:boolean)=>void;
   lane?: string;
   replayToken?: number;
   twinReveal?: TwinRevealData;
@@ -48,7 +49,7 @@ const TwinGlobeCanvas = dynamic(() => import("./TwinGlobeCanvas"), {
 function GlobeSkeleton() {
   return (
     <div className="absolute inset-0 grid place-items-center">
-      <div className="h-40 w-40 rounded-full border-[2.5px] border-ink bg-[#EEEAFE] animate-pulse" />
+      <div className="h-40 w-40 rounded-full border-[2.5px] border-ink bg-lavender animate-pulse" />
     </div>
   );
 }
@@ -68,7 +69,7 @@ function hasWebGL(): boolean {
 export function TwinGlobeMap({
   arcs,
   userOrbits = [],
-  className,
+  className,onSupport,
   lane,
   replayToken,
   twinReveal,
@@ -77,7 +78,7 @@ export function TwinGlobeMap({
   regionHeat = [],
 }: TwinGlobeMapProps) {
   const [webgl, setWebgl] = useState<boolean | null>(null);
-  useEffect(() => setWebgl(hasWebGL()), []);
+  useEffect(() => {const enabled=hasWebGL();setWebgl(enabled);onSupport?.(enabled)}, [onSupport]);
 
   const effectiveArcs = IS_DEMO_MODE && arcs.length === 0 ? DEMO_ARCS : arcs;
   const effectiveOrbits =
@@ -98,10 +99,10 @@ export function TwinGlobeMap({
 
   return (
     <div
-      role="img"
+      role="region"
       aria-label="Interactive 3D globe of twin matches. Drag to rotate, scroll or pinch to zoom."
       className={cn(
-        "relative w-full aspect-[4/3] sm:aspect-[16/9] min-h-[320px] rounded-l border-[2.5px] border-ink shadow-card overflow-hidden select-none",
+        "relative w-full h-[min(65svh,94vw)] min-h-[260px] rounded-l border-[2.5px] border-ink shadow-card overflow-hidden select-none",
         className
       )}
       style={{
@@ -109,7 +110,7 @@ export function TwinGlobeMap({
       }}
     >
       {IS_DEMO_MODE && (
-        <div className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border-[2px] border-ink bg-[#FFD23F] px-2.5 py-1 text-[10px] font-display font-extrabold text-ink shadow-sticker">
+        <div className="pointer-events-none absolute top-3 left-3 z-20 rounded-full border-[2px] border-ink bg-sun px-2.5 py-1 text-[10px] font-display font-extrabold text-ink shadow-sticker">
           DEMO DATA, not real players
         </div>
       )}

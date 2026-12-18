@@ -2,6 +2,34 @@ import React from "react";
 import { colors as c, recognition } from "@oddly/ui-tokens";
 
 const drawings = {
+  globe: (
+    <>
+      <path d="M14 6C-10 34 12 64 45 52M30 53l-2 6M16 60l26-1" />
+      <circle cx="34" cy="28" r="23" fill={c.mint} />
+      <path
+        fill={c.sun}
+        d="M13 19l15-9 9 9-11 6 3 8-10 3-7-9zM51 14l-8 9 4 6-9 4 2 12 11-3 6-16z"
+        strokeWidth="3"
+      />
+      <path stroke={c.coral} d="M11 40Q36 64 58 26" />
+    </>
+  ),
+  orbit: (
+    <>
+      <circle cx="31" cy="32" r="16" fill={c.violet} />
+      <ellipse
+        cx="32"
+        cy="32"
+        rx="31"
+        ry="10"
+        transform="rotate(-32 32 32)"
+        stroke={c.ink}
+        strokeWidth="3"
+      />
+      <circle cx="49" cy="13" r="7" fill={c.coral} />
+      <path d="M9 13h10m-5-5v10M47 50h10m-5-5v10" stroke={c.sun} />
+    </>
+  ),
   memes: (
     <>
       <path fill={c.coral} d="M22 20Q59 8 57 33Q57 45 49 47L53 56L39 50L22 46Z" />

@@ -24,6 +24,7 @@ export interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
 }
 
+const sketches = ["match", "globe", "history", "orbit", "account"] as const;
 const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "Today", icon: Sparkles },
   { href: "/globe", label: "Globe", icon: Globe },
@@ -130,11 +131,11 @@ export function AppNav() {
           </div>
 
           {/* Navigation destinations */}
-          <nav aria-label="Main" className="space-y-1.5">
-            {NAV_ITEMS.map((item) => {
+          <nav aria-label="Main" className="space-y-3">
+            {NAV_ITEMS.map((item, i) => {
               const isActive =
                 item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-              const Icon = item.icon;
+
               return (
                 <Link
                   key={item.href}
@@ -143,14 +144,33 @@ export function AppNav() {
                   aria-current={isActive ? "page" : undefined}
                   aria-label={item.label}
                   className={cn(
-                    "relative min-h-[44px] flex items-center justify-center xl:justify-start gap-3 px-3 py-2.5 rounded-[18px] font-display text-sm font-bold transition-all duration-[140ms]",
-                    isActive
-                      ? "bg-ink text-cream shadow-sticker"
-                      : "text-muted hover:text-ink hover:bg-lavender/50"
+                    "group relative min-h-[48px] flex items-center justify-center xl:justify-start gap-3 px-1 xl:px-3 py-1.5 rounded-m border-[2.5px] border-ink shadow-sticker sticker-press font-display text-sm font-bold text-ink transition-colors",
+                    isActive ? "bg-sun" : "bg-paper hover:bg-lavender"
                   )}
                 >
-                  <Icon className="w-5 h-5 shrink-0 stroke-[2.2]" />
-                  <span className="hidden xl:inline">{item.label}</span>
+                  <DeskSketch
+                    kind={sketches[i]!}
+                    className="size-8 motion-safe:transition-transform motion-safe:group-hover:-rotate-6"
+                  />
+                  <span className="hidden xl:inline relative">
+                    {item.label}
+                    {isActive && (
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 90 9"
+                        preserveAspectRatio="none"
+                        className="absolute w-full h-2 -bottom-1 left-0 text-coral"
+                      >
+                        <path
+                          d="M2 6Q30 0 87 4"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                          fill="none"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    )}
+                  </span>
                 </Link>
               );
             })}
@@ -171,7 +191,7 @@ export function AppNav() {
             aria-label={auth.isAuthenticated ? "Profile settings" : "Sign in"}
             className="min-h-[44px] w-full flex items-center justify-center xl:justify-start gap-2.5 px-3 py-2 rounded-m shadow-sticker sticker-press bg-mint hover:bg-lavender border-[2.5px] border-ink font-display text-sm font-bold text-ink cursor-pointer transition-colors"
           >
-            <DeskSketch kind="account" className="size-7"/>
+            <DeskSketch kind="account" className="size-7" />
             <span className="hidden xl:inline truncate">
               {auth.isAuthenticated ? auth.account?.displayName || "Profile" : "Sign in"}
             </span>
