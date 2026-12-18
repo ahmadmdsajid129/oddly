@@ -36,9 +36,13 @@ import {
   Check,
   Rocket,
 } from "lucide-react";
+import { FlowEditor, blank, demo } from "./FlowEditor";
+import { FLOW, projectFile, graphError, type Graph } from "@oddly/shared/tickets";
 import React, { useEffect, useState } from "react";
 import {
   week,
+  monday,
+  ticketDay,
   type Game,
   themes,
   skills,
@@ -101,6 +105,7 @@ export default function Studio() {
     [busy, wait] = useState(false),
     [message, note] = useState("");
 
+  const upload = React.useRef<HTMLInputElement>(null);
   const library = React.useRef<HTMLDialogElement>(null);
   const [past, back] = useState<Game[][]>([]),
     [future, ahead] = useState<Game[][]>([]),
@@ -148,7 +153,7 @@ export default function Studio() {
     }
   }
   useEffect(() => {
-    void load();
+    void load(monday(ticketDay(Date.now())) + 7);
   }, []);
   async function action(action: string, rows = games) {
     if (!data || busy) return;
@@ -206,6 +211,41 @@ export default function Studio() {
   const preview = base + "/playground-preview#" + encodeURIComponent(JSON.stringify(g));
   const last = data.history[0];
 
+  function createGraph(graph: Graph) {
+    change(
+      games.map((v, j) =>
+        j !== index
+          ? v
+          : {
+              ...v,
+              kind: FLOW,
+              title: (graph === blank ? "Untitled" : "Split signal") + " " + names[index],
+              hint: "",
+              graph,
+            }
+      )
+    );
+  }
+  function download(game: Game) {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(game, null, 2)], { type: "application/json" })
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "OmeTwin-" + ticketDate(data!.start + index) + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  const duplicate = games.some(
+    (v, i) =>
+      v.graph &&
+      games.some(
+        (w, j) =>
+          i !== j && w.graph && w.title.trim().toLowerCase() === v.title.trim().toLowerCase()
+      )
+  );
+  const issue = g.graph ? graphError(g.graph) : "";
+  const broken = games.findIndex((v) => v.graph && graphError(v.graph));
   const bad = games.findIndex(
     (v) =>
       v.title.trim().length < 2 ||
@@ -311,6 +351,90 @@ export default function Studio() {
           );
         })}
       </nav>
+      <div className="flex flex-wrap gap-2 items-center">
+        <strong className="mr-auto">Node editor &middot; {names[index]}</strong>
+        <button
+          className={press + " text-mint"}
+          disabled={busy || locked}
+          onClick={() => createGraph(blank)}
+        >
+          <Blocks size={17} />
+          New blank game
+        </button>
+        <button className={press} disabled={busy || locked} onClick={() => createGraph(demo)}>
+          Load branching example
+        </button>
+        {g.graph && (
+          <button
+            className={press}
+            disabled={!projectFile.safeParse(g).success}
+            onClick={() => download(g)}
+          >
+            Export game
+          </button>
+        )}
+        <input
+          type="file"
+          hidden
+          accept=".json"
+          ref={upload}
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (!file || locked || busy) return;
+            wait(true);
+            try {
+              if (file.size > 32768) throw Error();
+              const imported = projectFile.parse(JSON.parse(await file.text()));
+              change(games.map((v, j) => (j === index ? imported : v)));
+            } catch {
+              alert("Choose an OmeTwin game file up to 32 KB with valid blocks and settings.");
+            } finally {
+              wait(false);
+            }
+          }}
+        />
+        <button className={press} disabled={locked || busy} onClick={() => upload.current?.click()}>
+          Import game
+        </button>
+        <button
+          className={press}
+          disabled={busy || !past.length}
+          onClick={() => {
+            ahead([games, ...future]);
+            deck(past[past.length - 1]!);
+            back(past.slice(0, -1));
+            report([]);
+            note("");
+          }}
+        >
+          <Undo2 size={16} />
+          Undo
+        </button>
+        <button
+          className={press}
+          disabled={busy || !future.length}
+          onClick={() => {
+            back([...past, games]);
+            deck(future[0]!);
+            ahead(future.slice(1));
+            report([]);
+            note("");
+          }}
+        >
+          <Redo2 size={16} />
+          Redo
+        </button>
+      </div>
+      {locked && <p className="text-sm text-sun">Select a future week to create games.</p>}
+      {g.graph && (
+        <FlowEditor
+          key={index + "-" + data.start}
+          graph={g.graph}
+          locked={busy || locked}
+          commit={(graph) => update({ graph })}
+        />
+      )}
       <div className={"grid gap-4 " + (focus ? "" : "lg:grid-cols-[minmax(0,1fr)_320px]")}>
         <section className="rounded-card overflow-hidden border border-line-strong bg-s1 flex flex-col">
           <div className="flex flex-wrap items-center gap-1 p-2 border-b border-line">
@@ -342,7 +466,8 @@ export default function Studio() {
             <a
               className={press}
               title="Play in new tab"
-              href={preview}
+              href={issue ? undefined : preview}
+              aria-disabled={!!issue}
               target="_blank"
               rel="noreferrer"
             >
@@ -361,16 +486,20 @@ export default function Studio() {
               </defs>
               <rect width="100%" height="100%" fill="url(#studiodots)" />
             </svg>
-            <iframe
-              key={index + "-" + run}
-              title="Playable unranked puzzle"
-              src={preview}
-              className={
-                "relative border-2 border-lilac rounded-card w-full " +
-                (phone ? "max-w-[375px]" : "max-w-[540px]")
-              }
-              style={{ height: focus ? 720 : 550 }}
-            />
+            {issue ? (
+              <p className="relative max-w-xs text-center text-sun">{issue}</p>
+            ) : (
+              <iframe
+                key={index + "-" + run}
+                title="Playable unranked puzzle"
+                src={preview}
+                className={
+                  "relative border-2 border-lilac rounded-card w-full " +
+                  (phone ? "max-w-[375px]" : "max-w-[540px]")
+                }
+                style={{ height: focus ? 720 : 550 }}
+              />
+            )}
           </div>
           <footer className="flex justify-between gap-2 px-4 py-3 text-xs text-tx2 font-mono">
             <span>UNRANKED / No saves</span>
@@ -386,34 +515,6 @@ export default function Studio() {
                 <SlidersHorizontal size={17} className="text-lilac" />
                 Inspector
               </h2>
-              <button
-                title="Undo edit"
-                className={press}
-                disabled={!past.length || busy}
-                onClick={() => {
-                  ahead([games, ...future]);
-                  deck(past[past.length - 1]!);
-                  back(past.slice(0, -1));
-                  report([]);
-                  note("");
-                }}
-              >
-                <Undo2 size={16} />
-              </button>
-              <button
-                title="Redo edit"
-                className={press}
-                disabled={!future.length || busy}
-                onClick={() => {
-                  back([...past, games]);
-                  deck(future[0]!);
-                  ahead(future.slice(1));
-                  report([]);
-                  note("");
-                }}
-              >
-                <Redo2 size={16} />
-              </button>
             </div>
             <fieldset
               disabled={locked || busy}
@@ -426,7 +527,7 @@ export default function Studio() {
                   onClick={() => library.current?.showModal()}
                 >
                   <ActiveIcon size={20} className="text-mint" />
-                  <span className="mr-auto">{themes[g.kind]}</span>
+                  <span className="mr-auto">{g.graph ? "Custom graph" : themes[g.kind]}</span>
                   <Blocks size={16} />
                 </button>
                 <dialog
@@ -458,7 +559,10 @@ export default function Studio() {
                           }
                           aria-pressed={slot === index}
                           onClick={() => {
-                            if (slot < 0) update(recipe(i, g.seed, g.level));
+                            if (slot < 0)
+                              change(
+                                games.map((v, j) => (j === index ? recipe(i, g.seed, g.level) : v))
+                              );
                             else if (slot !== index)
                               change(
                                 games.map((v, j) =>
@@ -496,7 +600,7 @@ export default function Studio() {
                 />
               </label>
               <div role="group" aria-label="Difficulty">
-                Difficulty
+                {g.graph ? "Difficulty label" : "Difficulty"}
                 <div className="flex mt-1">
                   {[1, 2, 3].map((n) => (
                     <button
@@ -582,6 +686,8 @@ export default function Studio() {
               className={press + (i === 0 ? " bg-mint text-bg" : i === 1 ? " bg-s3" : "")}
               disabled={
                 busy ||
+                duplicate ||
+                broken >= 0 ||
                 bad >= 0 ||
                 (i > 0 && locked) ||
                 (i > 1 && dirty) ||
@@ -596,13 +702,17 @@ export default function Studio() {
           ))}
         </div>
         <p role="status" className="text-sm text-lilac">
-          {bad >= 0
-            ? names[bad] +
-              " needs a title of at least two characters, a valid target and a whole-number seed."
-            : message ||
-              (locked
-                ? "Read-only week. Select a future Monday to edit."
-                : "Save, approve, then publish before Monday at 7 AM IST.")}
+          {duplicate
+            ? "Give each custom game a different title."
+            : broken >= 0
+              ? names[broken] + " - " + graphError(games[broken]!.graph!)
+              : bad >= 0
+                ? names[bad] +
+                  " needs a title of at least two characters, a valid target and a whole-number seed."
+                : message ||
+                  (locked
+                    ? "Read-only week. Select a future Monday to edit."
+                    : "Save, approve, then publish before Monday at 7 AM IST.")}
         </p>
       </section>
       <section className={card}>

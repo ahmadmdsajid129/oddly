@@ -1,6 +1,15 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { puzzle, solve, themes, ticketDay, discovery, type Puzzle } from "@oddly/shared";
+import {
+  FLOW,
+  graphError,
+  puzzle,
+  solve,
+  themes,
+  ticketDay,
+  discovery,
+  type Puzzle,
+} from "@oddly/shared";
 import { PuzzleBoard } from "@/components/tickets/Games";
 import { button } from "@/components/tickets/PuzzleBoard";
 export default function Preview() {
@@ -13,7 +22,7 @@ export default function Preview() {
       const game = JSON.parse(decodeURIComponent(location.hash.slice(1)));
       if (
         !Number.isInteger(game.kind) ||
-        !themes[game.kind] ||
+        (game.kind === FLOW ? !!graphError(game.graph) : !themes[game.kind]) ||
         game.kind === 7 ||
         ![1, 2, 3].includes(game.level) ||
         ![0, 1, 2, 3, 4].includes(game.art) ||
@@ -64,6 +73,7 @@ export default function Preview() {
                   p.game?.seed,
                   p.game?.level,
                   p.game?.art,
+                  p.game?.graph,
                 ])}
                 board={p}
                 busy={false}
