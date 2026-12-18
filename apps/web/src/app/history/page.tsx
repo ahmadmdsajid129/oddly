@@ -3,7 +3,8 @@
 import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ChevronDown, X, Share2 } from "lucide-react";
+import { JournalShelf, type MemoryTarget } from "@/components/history/JournalShelf";
+import { ArrowLeft, ChevronDown, X, Share2, Heart } from "lucide-react";
 import { offsetDate, todayDropDate } from "@oddly/shared";
 import { getSyncedNowMs } from "@/lib/server-clock";
 import type { HistoryResponse } from "@oddly/api-client";
@@ -35,11 +36,13 @@ function ArchiveEntry({
   expanded,
   onExpand,
   onCard,
+  onPin,
 }: {
   item: Entry;
   expanded: boolean;
   onExpand: () => void;
   onCard: (url: string) => void;
+  onPin: () => void;
 }) {
   const status = item.matchStatus;
   const similarity = item.similarity;
@@ -111,6 +114,11 @@ function ArchiveEntry({
           {expanded ? "Close entry" : "Open entry"}{" "}
           <ChevronDown size={18} className={expanded ? "rotate-180" : ""} />
         </button>
+        {status === "locked" && (
+          <button type="button" className={deskAction} onClick={onPin}>
+            <Heart size={17} /> Pin memory
+          </button>
+        )}
         {item.shareCardUrl && (
           <button type="button" className={deskAction} onClick={() => onCard(item.shareCardUrl!)}>
             <Share2 size={17} /> Card
@@ -142,6 +150,9 @@ export default function HistoryPage() {
   const auth = useAuth();
   const viewer = auth.account?.id ?? "guest";
   const [lane, setLane] = useState<Lane>("all");
+  const [target, setTarget] = useState<MemoryTarget | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const journal = useRef<HTMLElement>(null);
   const [entry, setEntry] = useState<string | null>(null);
   const [offset, setOffset] = useState(0);
   const limit = 30;
@@ -157,12 +168,18 @@ export default function HistoryPage() {
     retry: false,
   });
   const filtered = useQuery({
-    queryKey: ["archive-page", viewer, lane, offset],
-    queryFn: () => api.history.get({ limit, offset, lane: lane === "all" ? undefined : lane }),
-    enabled: (lane !== "all" || offset > 0) && !auth.isLoading,
+    queryKey: ["archive-page", viewer, lane, offset, selectedDate],
+    queryFn: () =>
+      api.history.get({
+        limit,
+        offset,
+        lane: lane === "all" ? undefined : lane,
+        date: selectedDate ?? undefined,
+      }),
+    enabled: (lane !== "all" || offset > 0 || !!selectedDate) && !auth.isLoading,
     staleTime: 60_000,
   });
-  const archive = lane === "all" && offset === 0 ? all : filtered;
+  const archive = lane === "all" && offset === 0 && !selectedDate ? all : filtered;
   const items = archive.data?.items ?? [];
   const streak = all.data?.streak;
   const today = todayDropDate(new Date(getSyncedNowMs()));
@@ -174,6 +191,21 @@ export default function HistoryPage() {
     setLane(id);
     setOffset(0);
     setEntry(null);
+  }
+  function scrollJournal() {
+    journal.current?.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
+  function openDay(day: string) {
+    setSelectedDate(day);
+    setLane("all");
+    setOffset(0);
+    setEntry(null);
+    requestAnimationFrame(scrollJournal);
   }
   function openCard(url: string) {
     setCardError(false);
@@ -270,7 +302,30 @@ export default function HistoryPage() {
             </div>
           </div>
         </section>
-        <section aria-label="Drop archive" className="space-y-4">
+        <JournalShelf
+          key={viewer}
+          today={today}
+          target={target}
+          onTarget={setTarget}
+          onDate={openDay}
+          onJournal={scrollJournal}
+        />
+        <section ref={journal} aria-label="Drop archive" className="space-y-4 scroll-mt-4">
+          {selectedDate && (
+            <div className="flex flex-wrap items-center gap-2">
+              <strong className="font-display">Revisiting {dateLabel(selectedDate)}</strong>
+              <button
+                className={deskAction}
+                onClick={() => {
+                  setSelectedDate(null);
+                  setOffset(0);
+                  setEntry(null);
+                }}
+              >
+                All dates <X size={18} />
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-display text-xl font-extrabold">Your Drop journal</h2>
             <div
@@ -351,6 +406,9 @@ export default function HistoryPage() {
                             setEntry(entry === item.submissionId ? null : item.submissionId)
                           }
                           onCard={openCard}
+                          onPin={() =>
+                            setTarget({ submission: item.submissionId, date: item.dropDate })
+                          }
                         />
                       ))}
                   </div>

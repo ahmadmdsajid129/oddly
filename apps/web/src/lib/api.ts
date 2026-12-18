@@ -153,7 +153,7 @@ export const api = {
     refresh: () => rawClient.refreshToken(),
   },
   history: {
-    get: (params?: { limit?: number; offset?: number; lane?: string }) =>
+    get: (params?: { limit?: number; offset?: number; lane?: string; date?:string }) =>
       rawClient.getHistory(params),
   },
   me: {

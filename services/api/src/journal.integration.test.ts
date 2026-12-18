@@ -200,6 +200,8 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       await prisma.block.create({ data: { blocker_id: peer, blocked_id: player } });
       const blocked = (await get(path)).json();
       expect(blocked.scrapbook).toEqual([]);
+      const blockedDate = await get("/v1/history?date=" + dates[1]);
+      expect(blockedDate.json().items[0]).toMatchObject({ similarity: null, twinCity: "Hidden" });
       expect(blocked.milestones.find((m: { id: string }) => m.id === "first-twin").value).toBe(0);
       expect((await save(ids[0]!, dates[0]!, "spark")).statusCode).toBe(404);
       expect((await save(ids[0]!, dates[0]!, null)).statusCode).toBe(200);

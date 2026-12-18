@@ -122,20 +122,36 @@ export class HistoryRepository {
             },
             orderBy: [{ is_provisional: "asc" }, { finalized_at: "desc" }, { matched_at: "desc" }],
             include: {
-              player_a: { select: { region: true } },
-              player_b: { select: { region: true } },
+              player_a: { select: { region: true, account_id: true } },
+              player_b: { select: { region: true, account_id: true } },
             },
           });
 
           if (match) {
             const other =
               match.player_a_id === sub.player_id ? match.player_b_id : match.player_a_id;
+            const otherAccount =
+              match.player_a_id === sub.player_id
+                ? match.player_b?.account_id
+                : match.player_a?.account_id;
             if (
               await db.block.findFirst({
                 where: {
                   OR: [
-                    { blocker_id: sub.player_id, blocked_id: other },
-                    { blocker_id: other, blocked_id: sub.player_id },
+                    {
+                      blocker_id: { in: playerIds },
+                      OR: [
+                        { blocked_id: other },
+                        ...(otherAccount ? [{ blocked: { account_id: otherAccount } }] : []),
+                      ],
+                    },
+                    {
+                      blocked_id: { in: playerIds },
+                      OR: [
+                        { blocker_id: other },
+                        ...(otherAccount ? [{ blocker: { account_id: otherAccount } }] : []),
+                      ],
+                    },
                   ],
                 },
               })

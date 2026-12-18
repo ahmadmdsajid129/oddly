@@ -41,6 +41,18 @@ test("archive distinguishes results, filters, pages, and recovers from failures"
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/v1/**", (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === "/v1/history/journal")
+      return route.fulfill({
+        json: {
+          calendar: [],
+          firstDay: null,
+          milestones: [],
+          scrapbook: [],
+          flashbacks: [],
+          today: day,
+          signed: false,
+        },
+      });
     if (url.pathname === "/v1/history") {
       if (url.searchParams.get("lane") === "everyday" && failed)
         return route.fulfill({ status: 503, json: {} });
@@ -109,14 +121,15 @@ test("archive distinguishes results, filters, pages, and recovers from failures"
 test("a new guest sees an honest empty journal and sign-in action", async ({ page }) => {
   await page.route("**/v1/**", (route) =>
     route.fulfill({
-      json: route.request().url().includes("/v1/history")
-        ? {
-            ok: true,
-            items: [],
-            total: 0,
-            streak: { current: 0, longest: 0, total_played: 0, next_milestone: 7 },
-          }
-        : {},
+      json:
+        new URL(route.request().url()).pathname === "/v1/history"
+          ? {
+              ok: true,
+              items: [],
+              total: 0,
+              streak: { current: 0, longest: 0, total_played: 0, next_milestone: 7 },
+            }
+          : {},
     })
   );
   await page.goto("/history");
