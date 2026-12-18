@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, Sparkles, Heart } from "lucide-react";
+import { LanePicker } from "@/components/globe/LanePicker";
 import { World } from "@/components/globe/World";
 import { DeskSketch } from "@/components/ui/DeskSketch";
 import { Page } from "@/components/ui/AppShell";
@@ -108,7 +109,7 @@ export default function TwinGlobePage() {
     <Page variant="bleed" lane={selectedLane}>
       <main className="text-ink px-3 py-3 sm:px-5 lg:px-6 max-w-[1440px] mx-auto space-y-4">
         <section className="flex flex-col gap-3 min-w-0 lg:h-[calc(100svh-2rem)] lg:max-h-[960px] lg:min-h-[490px]">
-          <header className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+          <header className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-x-2 sm:gap-x-3 gap-y-1">
             <Link
               href="/"
               aria-label="Back to home"
@@ -120,18 +121,7 @@ export default function TwinGlobePage() {
               <DeskSketch kind="globe" className="hidden min-[375px]:block size-7 sm:size-10" />
               Twin Globe
             </h1>
-            <select
-              aria-label="Globe lane"
-              className="max-w-[28vw] min-h-[44px] min-w-[44px] bg-sun px-2 rounded-m border-[2.5px] border-ink shadow-sticker font-display font-bold text-xs sm:text-sm"
-              value={selectedLane}
-              onChange={(e) => setSelectedLane(e.target.value)}
-            >
-              {openLanes.map((l) => (
-                <option key={l.slug} value={l.slug}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
+            <LanePicker lanes={openLanes} value={selectedLane} onPick={setSelectedLane} />
             <div className="col-span-3 flex flex-wrap justify-between items-center gap-x-2 text-xs text-muted font-bold px-1 pt-1">
               <span>
                 {isLoading

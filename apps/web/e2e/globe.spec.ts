@@ -42,7 +42,14 @@ test("fits the globe and controls above navigation and exposes regional results"
               })),
             }
           : path.endsWith("/lanes")
-            ? { ok: true, lanes: [{ slug: "memes", status: "open" }] }
+            ? {
+                ok: true,
+                lanes: [
+                  { slug: "everyday", status: "open" },
+                  { slug: "memes", status: "open" },
+                  { slug: "parked", status: "planned" },
+                ],
+              }
             : null;
     return route.fulfill({ status: json ? 200 : 503, json: json ?? {} });
   });
@@ -76,6 +83,23 @@ test("fits the globe and controls above navigation and exposes regional results"
         return b ? b.y + b.height : Infinity;
       })
       .toBeLessThanOrEqual(height - (isMobile ? 80 : 0));
+    const lane = page.getByRole("button", { name: /^Globe lane:/ });
+    expect(
+      await lane.getByText("Everyday").evaluate((el) => el.scrollWidth <= el.clientWidth)
+    ).toBe(true);
+    await lane.click();
+    const lanes = page.getByRole("dialog", { name: "Pick a lane" });
+    await expect(lanes.getByRole("button", { name: "Everyday" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await expect(lanes.getByText("Parked")).toHaveCount(0);
+    expect(
+      await lanes.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().bottom <= innerHeight
+      )
+    ).toBe(true);
+    await lanes.getByRole("button", { name: "Close lane picker" }).click();
     const canvas = map.locator("canvas").first();
     await expect
       .poll(async () => {
@@ -85,6 +109,14 @@ test("fits the globe and controls above navigation and exposes regional results"
       })
       .toBe(true);
   }
+  await page.getByRole("button", { name: "Globe lane: Everyday" }).click();
+  const switched = page.waitForRequest(/globe\/atlas\?lane=memes/);
+  await page
+    .getByRole("dialog", { name: "Pick a lane" })
+    .getByRole("button", { name: "Memes" })
+    .click();
+  await switched;
+  await expect(page.getByRole("button", { name: "Globe lane: Memes" })).toBeVisible();
   await zoom.click();
   await page.getByRole("button", { name: "Reset view" }).click();
   await page.getByRole("button", { name: "Pause rotation" }).click();
