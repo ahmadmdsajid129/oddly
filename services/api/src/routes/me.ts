@@ -284,6 +284,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
             submissions_count: z.number(),
             submissions: z.array(z.any()),
             tickets:z.array(z.any()),
+            scrapbook:z.array(z.any()),
             discovery:z.array(z.any()),
             rhythm:z.array(z.any()),
             streaks: z.object({
@@ -429,6 +430,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         export_date: new Date().toISOString(),
         account: accountData,
         tickets:auth?.accountId ? await prisma.$queryRaw<unknown[]>`SELECT day,route,moves,seeking FROM hidden_tickets WHERE account=${auth.accountId}` : [],
+        scrapbook:auth?.accountId ? await prisma.$queryRaw<unknown[]>`SELECT submission_id,drop_date::text,stamp,saved_at::text FROM twin_scrapbook WHERE account_id=${auth.accountId}` : [],
         discovery:await prisma.discoveryPlay.findMany({where:{player_id:{in:playerIds}}}),
         rhythm:await prisma.submission.findMany({where:{player_id:{in:playerIds}},select:{drop_id:true,rhythm:true}}),
         submissions_count: submissions.length,
@@ -582,6 +584,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       if (auth?.accountId) {
+        await prisma.$executeRaw`DELETE FROM twin_scrapbook WHERE account_id=${auth.accountId}`;
         await prisma.$executeRaw`DELETE FROM hidden_tickets WHERE account=${auth.accountId}`;
         await prisma.account.updateMany({
           where: { id: auth.accountId },

@@ -935,11 +935,12 @@ export class OddlyApiClient {
   }
 
   /** Player historical gameplay and past sealed drops */
-  async getHistory(params?: { limit?: number; offset?: number; lane?: string }): Promise<HistoryResponse> {
+  async getHistory(params?: { limit?: number; offset?: number; lane?: string; date?:string }): Promise<HistoryResponse> {
     const query = new URLSearchParams();
     if (params?.limit) query.set("limit", String(params.limit));
     if (params?.offset) query.set("offset", String(params.offset));
     if (params?.lane) query.set("lane", String(params.lane));
+    if(params?.date) query.set("date",params.date);
     const qs = query.toString() ? `?${query.toString()}` : "";
     return this.request<HistoryResponse>(`/v1/history${qs}`);
   }

@@ -213,6 +213,27 @@ export const ROUTE_POLICIES: RoutePolicy[] = [
     degradationBehavior: "L2+: served stale or shed under overload",
   },
 
+  ...["/v1/history/journal", "/v1/history/answers"].map((path) => ({
+    method: "GET" as const,
+    path,
+    timeoutMs: 3000,
+    rateLimitClass: "standard" as const,
+    cacheControl: "private, no-store",
+    idempotencyRequired: false,
+    priorityLane: "normal" as const,
+    degradationBehavior: "L2+: shed under overload",
+  })),
+  {
+    method: "PUT",
+    path: "/v1/history/scrapbook",
+    timeoutMs: 3000,
+    rateLimitClass: "tight",
+    cacheControl: "private, no-store",
+    idempotencyRequired: false,
+    priorityLane: "normal",
+    degradationBehavior: "Private idempotent save or remove",
+  },
+
   // Auth, Account & Privacy
   {
     method: "POST",
@@ -681,4 +702,3 @@ export function getRoutePolicy(method: string, path: string): RoutePolicy | unde
     (p) => p.method.toUpperCase() === method.toUpperCase() && p.path === path
   );
 }
-

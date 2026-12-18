@@ -41,7 +41,7 @@ export class HistoryRepository {
    */
   static async getPlayerHistory(
     playerId: string,
-    options: { limit?: number; offset?: number; lane?: string } = {}
+    options: { limit?: number; offset?: number; lane?: string; date?: string } = {}
   ): Promise<{
     items: HistoryItem[];
     total: number;
@@ -85,6 +85,7 @@ export class HistoryRepository {
         const whereCondition: any = {
           player_id: { in: playerIds },
           ...(targetLaneId ? { lane_id: targetLaneId } : {}),
+          ...(options.date ? { drop_date: new Date(options.date) } : {}),
         };
 
         // 2. Query submissions with drop (and its lane), oddnessScore, and shareCards
