@@ -46,6 +46,7 @@ import { reportsRoutes } from "./routes/reports.js";
 import { pushRoutes } from "./routes/push.js";
 import { keepsRoutes } from "./routes/keeps.js";
 import { orbitsRoutes } from "./routes/orbits.js";
+import {atlasRoutes} from "./routes/atlas.js";
 import { globeRoutes } from "./routes/globe.js";
 import { nxRoutes } from "./routes/nx.js";
 import { telepathyRoutes } from "./routes/telepathy.js";
@@ -395,6 +396,7 @@ export async function buildServer(
   await app.register(keepsRoutes);
   await app.register(orbitsRoutes);
   await app.register(globeRoutes);
+  await app.register(atlasRoutes);
   await app.register(nxRoutes);
   await app.register(telepathyRoutes);
   await app.register(antiTwinRoutes);

@@ -1,3 +1,4 @@
+import {centres} from "@oddly/shared/atlas";
 /**
  * @file globe.ts
  * @package @oddly/api
@@ -38,6 +39,7 @@ export const REGION_COORDINATES: Record<string, [number, number]> = {
 };
 
 export const getCoordsForRegion = (regionName: string): [number, number] => {
+  const exact=centres.get(regionName);if(exact)return exact;
   if (REGION_COORDINATES[regionName]) {
     return REGION_COORDINATES[regionName];
   }
@@ -269,6 +271,8 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
       } | null = null;
 
       if (player) {
+        const blocks=await prisma.block.findMany({where:{OR:[{blocker_id:player.id},{blocked_id:player.id}]}});
+        const hidden=new Set(blocks.map(b=>b.blocker_id===player.id?b.blocked_id:b.blocker_id));
         const activeOrbits = await prisma.orbit.findMany({
           where: {
             status: "active",
@@ -282,6 +286,7 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
         });
 
         for (const orb of activeOrbits) {
+          if(hidden.has(orb.player_a_id)||hidden.has(orb.player_b_id))continue;
           const isA = orb.player_a_id === player.id;
           const userReg = (isA ? orb.player_a.region : orb.player_b.region) || "Global";
           const partnerReg = (isA ? orb.player_b.region : orb.player_a.region) || "Global";
@@ -305,6 +310,7 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
         });
         for (const st of superTwins) {
           const partnerId = st.player_a_id === player.id ? st.player_b_id : st.player_a_id;
+          if(hidden.has(partnerId))continue;
           const partner = await prisma.player.findUnique({
             where: { id: partnerId },
             select: { region: true },
@@ -343,7 +349,7 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
               where: { id: antiTwin.opposite_submission_ref, drop_date: targetWindowDate },
               select: { player_id: true },
             });
-            const oppPlayer = oppSub
+            const oppPlayer = oppSub&&!hidden.has(oppSub.player_id)
               ? await prisma.player.findUnique({
                   where: { id: oppSub.player_id },
                   select: { region: true },
@@ -383,7 +389,7 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
             player_b: { select: { id: true, region: true } },
           },
         });
-        if (latestMatch) {
+        if (latestMatch&&!hidden.has(latestMatch.player_a_id)&&!hidden.has(latestMatch.player_b_id)) {
           const isA = latestMatch.player_a_id === player.id;
           const myReg = isA ? latestMatch.player_a.region : latestMatch.player_b.region;
           const twinReg = isA ? latestMatch.player_b.region : latestMatch.player_a.region;

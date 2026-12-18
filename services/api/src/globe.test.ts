@@ -125,6 +125,7 @@ describe("P10B.06–P10B.08: Twin Globe API (/v1/globe)", () => {
 
   it("groups yesterday's first pick by region and suppresses small groups", async () => {
     const id = randomUUID(),
+      accountId = randomUUID(),
       ids = Array.from({ length: 59 }, () => randomUUID());
     try {
       await prisma.question.create({
@@ -175,9 +176,51 @@ describe("P10B.06–P10B.08: Twin Globe API (/v1/globe)", () => {
       );
       const pulse = await server.inject({ method: "GET", url: "/v1/globe/pulse?lane=everyday" });
       expect(pulse.json()).toMatchObject({ active_regions: 2, busiest_pair: null });
+      const url = "/v1/globe/atlas?lane=everyday";
+      const guest = await server.inject({ method: "GET", url });
+      expect(guest.statusCode, guest.body).toBe(200);
+      expect(guest.headers["cache-control"]).toBe("private, no-store");
+      expect(guest.json()).toMatchObject({ signed: false, trail: [], questions: [{ mine: -1 }] });
+      expect(guest.json().questions[0].regions).toHaveLength(2);
+      await prisma.account.create({
+        data: {
+          id: accountId,
+          google_sub: accountId,
+          display_name: "Atlas",
+          email_hash: accountId,
+        },
+      });
+      await prisma.player.update({ where: { id: ids[0]! }, data: { account_id: accountId } });
+      await prisma.match.create({
+        data: {
+          drop_id: dropId,
+          drop_date: yesterdayDate,
+          lane_id: laneId,
+          player_a_id: ids[0]!,
+          player_b_id: ids[20]!,
+          similarity_score: 0.8,
+          is_provisional: false,
+        },
+      });
+      const atlas = () =>
+        server.inject({ method: "GET", url, headers: { "x-player-id": ids[0]! } });
+      const own = await atlas();
+      expect(own.statusCode, own.body).toBe(200);
+      expect(own.json()).toMatchObject({
+        signed: true,
+        trail: [{ code: "IN" }],
+        questions: [{ mine: 0 }],
+      });
+      expect(own.json().questions[0].regions).toContainEqual(
+        expect.objectContaining({ code: "DE", agreement: 75 })
+      );
+      await prisma.block.create({ data: { blocker_id: ids[20]!, blocked_id: ids[0]! } });
+      expect((await atlas()).json().trail).toEqual([]);
     } finally {
+      await prisma.match.deleteMany({ where: { player_a_id: ids[0]! } });
       await prisma.submission.deleteMany({ where: { drop_id: dropId, player_id: { in: ids } } });
       await prisma.player.deleteMany({ where: { id: { in: ids } } });
+      await prisma.account.deleteMany({ where: { id: accountId } });
       await prisma.question.deleteMany({ where: { id } });
     }
   });
