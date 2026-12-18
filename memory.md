@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
 
+## 2026-12-18 - Illustrated Globe controls
+
+Explore, Answer Map, Predict, Passport and Hunt now share DeskSketch artwork with their panels. The selected sticker has a drawn underline. Compact layouts stack icons above labels and shorten Answer Map to Map. Production build and six Chrome checks passed, including button fit and minimum touch sizes across six viewport widths.
+
 ## 2026-12-18 - Globe lane picker
 
 The Globe header now uses an illustrated ticket picker for open lanes, with the same paper styling as the country dialog. Production build and six Chrome checks passed, including lane switching with fixture data and widths from 320px to 1908px.

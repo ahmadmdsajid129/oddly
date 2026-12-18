@@ -83,6 +83,21 @@ test("fits the globe and controls above navigation and exposes regional results"
         return b ? b.y + b.height : Infinity;
       })
       .toBeLessThanOrEqual(height - (isMobile ? 80 : 0));
+    const tools = page.getByRole("group", { name: "Explore the globe" }).getByRole("button");
+    await expect(tools).toHaveCount(5);
+    expect(
+      await tools.evaluateAll((nodes) =>
+        nodes.every((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.width >= 44 &&
+            r.height >= 44 &&
+            el.scrollWidth <= el.clientWidth &&
+            !!el.querySelector("svg")
+          );
+        })
+      )
+    ).toBe(true);
     const lane = page.getByRole("button", { name: /^Globe lane:/ });
     expect(
       await lane.getByText("Everyday").evaluate((el) => el.scrollWidth <= el.clientWidth)

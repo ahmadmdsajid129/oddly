@@ -17,13 +17,13 @@ import {
   type Point,
   type Trip,
 } from "./atlas";
-import { Compass, Palette, Dices, BookOpen, Ticket, Repeat } from "lucide-react";
+import { Repeat } from "lucide-react";
 
 const tabs = ["Explore", "Answer Map", "Predict", "Passport", "Hunt"] as const;
-const icons = [Compass, Palette, Dices, BookOpen, Ticket];
+
 const btn =
   "inline-flex items-center justify-center text-center gap-1 px-2 py-1 min-w-[44px] min-h-[44px] rounded-m border-[2.5px] border-ink shadow-sticker sticker-press font-display text-xs font-bold disabled:opacity-60";
-const art = ["globe", "everyday", "memes", "passport", "match"] as const;
+const art = ["compass", "foldedMap", "crystalBall", "passport", "ticketHunt"] as const;
 const titles = [
   "What if I lived here?",
   "The world thinks",
@@ -252,13 +252,16 @@ export function World({ lane, data }: { lane: string; data: GlobeResponse | null
         aria-label="Explore the globe"
       >
         {tabs.map((name, i) => {
-          const Icon = icons[i]!;
+          const active = tab === i;
           return (
             <button
               key={name}
               aria-label={name}
               aria-pressed={tab === i}
-              className={btn + " !px-0 flex-col sm:flex-row " + (i === tab ? "bg-sun" : "bg-paper")}
+              className={
+                "group sticker-press shadow-sticker flex flex-col md:flex-row min-w-0 min-h-[44px] items-center justify-center gap-0.5 md:gap-2 border-[2.5px] border-ink rounded-m py-1 md:py-2 font-display font-extrabold text-ink " +
+                (active ? "bg-sun" : "bg-paper hover:bg-cream")
+              }
               onClick={() => {
                 mode(i);
                 fly(undefined);
@@ -275,17 +278,39 @@ export function World({ lane, data }: { lane: string; data: GlobeResponse | null
                 }
               }}
             >
-              <Icon size={17} />
-              <span className="hidden sm:inline">{name}</span>
-              <span className="sm:hidden text-[10px]">
-                {["Explore", "Map", "Predict", "Stamps", "Hunt"][i]}
+              <DeskSketch
+                kind={art[i]!}
+                className={
+                  "size-7 min-[375px]:size-8 md:size-9 lg:size-10 motion-safe:transition-transform motion-safe:group-hover:-rotate-6 " +
+                  (active ? "-rotate-6" : "")
+                }
+              />
+              <span className="relative pb-1 text-[10px] min-[375px]:text-[11px] md:text-xs xl:text-base leading-tight">
+                <span className="hidden md:inline">{name}</span>
+                <span className="md:hidden">{i === 1 ? "Map" : name}</span>
+                {active && (
+                  <svg
+                    aria-hidden="true"
+                    className="absolute bottom-0 left-0 h-1 w-full"
+                    viewBox="0 0 80 6"
+                    preserveAspectRatio="none"
+                  >
+                    <path
+                      d="M2 4 Q29 0 78 3 L58 5"
+                      stroke="currentColor"
+                      fill="none"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                )}
               </span>
             </button>
           );
         })}
       </div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(290px,30%)] lg:grid-rows-[minmax(0,1fr)] lg:flex-1 lg:min-h-0">
-        <div className="relative h-[clamp(248px,min(100vw,calc(100svh-var(--dock-h)-13rem)),630px)] lg:h-auto lg:min-h-[300px]">
+        <div className="relative h-[clamp(248px,min(100vw,calc(100svh-var(--dock-h)-14rem)),630px)] lg:h-auto lg:min-h-[300px]">
           <TwinGlobeMap
             onSupport={support}
             className="absolute inset-0 h-full min-h-0 aspect-auto"

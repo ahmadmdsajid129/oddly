@@ -68,6 +68,50 @@ const drawings = {
       <path d="M41 25L49 24M42 33L48 32" />
     </>
   ),
+  compass: (
+    <>
+      <circle cx="39" cy="9" r="6" fill={c.sun} />
+      <path fill={c.coral} d="M53 34Q55 55 33 59C14 62 3 47 6 31S19 9 34 11Q52 14 53 34Z" />
+      <circle cx="31" cy="33" r="20" fill={c.paper} />
+      <path d="M30 14v4m2 30v4M12 34h4m30-2h4" strokeWidth="3" />
+      <path fill={c.mint} d="M18 46l8-18 18-9-8 19Z" />
+      <path fill={c.coral} d="M26 28l18-9-8 19Z" strokeWidth="3" />
+      <path d="M52 12l5-6m-2 12 6-1" />
+    </>
+  ),
+  foldedMap: (
+    <>
+      <path fill={c.paper} d="M4 19l18-9 17 8 17-7 4 39-18 6-18-8-17 9Z" />
+      <path fill={c.mint} d="M22 10l17 8 3 38-18-8Z" />
+      <path d="M11 42Q20 24 28 37T47 35" strokeDasharray="3 6" strokeWidth="3" />
+      <path fill={c.coral} d="M46 32C43 26 32 19 36 10C41 0 56 3 57 13Q58 20 46 32Z" />
+      <circle cx="46" cy="14" r="4" fill={c.paper} strokeWidth="2" />
+      <path d="M8 8l6 5m0-6-6 7" stroke={c.violet} />
+    </>
+  ),
+  crystalBall: (
+    <>
+      <path fill={c.mint} d="M20 48C1 38 10 10 29 9S60 34 43 48Z" />
+      <path d="M17 29Q17 20 25 17" stroke={c.paper} />
+      <path
+        fill={c.sun}
+        d="M34 17Q35 29 46 30Q35 32 33 42Q31 32 22 31Q32 28 34 17Z"
+        strokeWidth="3"
+      />
+      <path fill={c.violet} d="M17 47Q33 50 46 46L52 56Q35 60 11 57Z" />
+      <path d="M49 12l4-7m0 13 7-2M5 13l5 4" />
+    </>
+  ),
+  ticketHunt: (
+    <>
+      <path fill={c.sun} d="M4 15L45 6l2 10q-8 6 3 11l2 10-41 10-2-10q8-7-3-12Z" />
+      <path d="M16 14l6 28" strokeDasharray="3 6" strokeWidth="3" />
+      <path fill={c.coral} d="M39 43l6-6 15 16q1 7-7 7Z" />
+      <circle cx="34" cy="32" r="16" fill={c.mint} />
+      <path d="M24 31q1-7 8-9" stroke={c.paper} />
+      <path d="M30 30l8 8m0-9-9 10M53 12l5-5m-3 12 6-1" />
+    </>
+  ),
   passport: (
     <>
       <path fill={c.paper} d="M12 9L51 7L55 55L14 59Z" />
