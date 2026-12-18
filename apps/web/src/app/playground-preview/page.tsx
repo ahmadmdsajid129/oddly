@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import {
-  FLOW,
+  FLOW,SCENE,structuralError,
   graphError,
   puzzle,
   solve,
@@ -22,7 +22,7 @@ export default function Preview() {
       const game = JSON.parse(decodeURIComponent(location.hash.slice(1)));
       if (
         !Number.isInteger(game.kind) ||
-        (game.kind === FLOW ? !!graphError(game.graph) : !themes[game.kind]) ||
+        (game.kind===SCENE?!!structuralError(game.scene):game.kind === FLOW ? !!graphError(game.graph) : !themes[game.kind]) ||
         game.kind === 7 ||
         ![1, 2, 3].includes(game.level) ||
         ![0, 1, 2, 3, 4].includes(game.art) ||

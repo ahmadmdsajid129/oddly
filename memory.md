@@ -2,6 +2,12 @@
 
 Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
 
+## 2026-12-18 - Paper atlas and no-code scene workshop
+
+- Globe uses a reusable canvas ocean, ink coastlines, a sketched sky, clouds and folded plane. Stars uses a static illustrated sky instead of the previous continuous particle loop.
+- Studio kind 18 adds a visual 5x5 turn-based scene, six pieces, three variables, events, conditions, actions, seeded randomness, turn timers, reusable rules, step debugger, phone preview and five recorded wins. See docs/playground-nodes.md. Server validates all recordings, hides them from players and replays submitted inputs. Existing games and QA require no schema migration.
+- Admin and player builds passed. 180 web tests, 15 admin tests, 14 API integration tests and eight browser checks passed. The browser test assembles Delayed mirror from scratch with only Studio controls and a local fixture week. QA uses two fixture accounts. Live two-account verification still needs a distinct second invited account. Globe reads public lane aggregates separately from private QA.
+
 ## 2026-12-18 - Illustrated map controls
 
 Globe zoom, reset, rotation and sky controls use DeskSketch artwork with compact phone labels. Hunt pauses rotation when aiming at the lost ticket. Build and six browser checks passed including control sizing at six widths and resuming rotation before Hunt.
@@ -29,9 +35,6 @@ Explore, Answer Map and Predict use a shared passport-style search dialog with c
 
 Globe uses available viewport height above the mobile dock. Controls include zoom, reset, rotation pause and stars. Sidebar stickers preserve branding. Shared layout passes route children once to fix direct loads. Answer Map uses yesterday?s first question and region-level option counts. Pulse uses actual confirmed matches. Globe route cache is scoped by lane and Drop, with private responses excluded from shared caching. Seven API tests and four Chrome checks passed including six screen sizes and Studio preview. Browser fixtures are separate from production traffic.
 
-## TODO - No-code mechanics designer (deferred by founder, 2026-12-18)
-
-Future work only. Let creators invent new rules beyond the eight existing nodes. Proposed scope includes a visual scene editor, objects and properties, events, conditions, actions, variables, timers, seeded randomness, reusable mechanics, custom win conditions and five Hidden Twin outcomes. Add step-through debugging, mobile playtesting, bounded execution, server replay and validation before publishing. Prove the design by building a delayed mirror movement puzzle entirely in Studio without game-specific code. Preserve existing games and private QA. No implementation requested yet.
 
 ## 2026-12-18 - Visual node editor
 

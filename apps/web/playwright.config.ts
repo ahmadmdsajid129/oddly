@@ -28,10 +28,25 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: process.env.ODDLY_E2E_URL ? "node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3137" : "pnpm start",
-    url: process.env.ODDLY_E2E_URL || "http://localhost:3000",
-    reuseExistingServer: true,
-    timeout: 120 * 1000,
-  },
+  webServer: [
+    {
+      command: process.env.ODDLY_E2E_URL
+        ? "node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3137"
+        : "pnpm start",
+      url: process.env.ODDLY_E2E_URL || "http://localhost:3000",
+      reuseExistingServer: true,
+      timeout: 120 * 1000,
+    },
+    ...(process.env.STUDIO_TEST_URL
+      ? [
+          {
+            command:
+              "node ../admin/node_modules/next/dist/bin/next start ../admin --hostname 127.0.0.1 --port 3138",
+            url: "http://127.0.0.1:3138/studio",
+            reuseExistingServer: true,
+            timeout: 120000,
+          },
+        ]
+      : []),
+  ],
 });

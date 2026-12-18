@@ -37,7 +37,17 @@ import {
   Rocket,
 } from "lucide-react";
 import { FlowEditor, blank, demo } from "./FlowEditor";
-import { FLOW, projectFile, graphError, type Graph } from "@oddly/shared/tickets";
+import { SceneEditor, blankScene, exampleScene, emptyWins, exampleWins } from "./SceneEditor";
+import {
+  FLOW,
+  SCENE,
+  sceneProject,
+  sceneError,
+  structuralError,
+  projectFile,
+  graphError,
+  type Graph,
+} from "@oddly/shared/tickets";
 import React, { useEffect, useState } from "react";
 import {
   week,
@@ -211,13 +221,28 @@ export default function Studio() {
   const preview = base + "/playground-preview#" + encodeURIComponent(JSON.stringify(g));
   const last = data.history[0];
 
+  function createScene(demo: boolean) {
+    change(
+      games.map((v, j) =>
+        j !== index
+          ? v
+          : {
+              ...recipe(0, v.seed, v.level),
+              kind: SCENE,
+              title: (demo ? "Delayed mirror" : "Untitled scene") + " " + names[index],
+              scene: demo ? exampleScene : blankScene,
+              proofs: demo ? exampleWins : emptyWins(),
+            }
+      )
+    );
+  }
   function createGraph(graph: Graph) {
     change(
       games.map((v, j) =>
         j !== index
           ? v
           : {
-              ...v,
+              ...recipe(0, v.seed, v.level),
               kind: FLOW,
               title: (graph === blank ? "Untitled" : "Split signal") + " " + names[index],
               hint: "",
@@ -238,14 +263,17 @@ export default function Studio() {
   }
   const duplicate = games.some(
     (v, i) =>
-      v.graph &&
+      (v.graph || v.scene) &&
       games.some(
         (w, j) =>
-          i !== j && w.graph && w.title.trim().toLowerCase() === v.title.trim().toLowerCase()
+          i !== j &&
+          (w.graph || w.scene) &&
+          w.title.trim().toLowerCase() === v.title.trim().toLowerCase()
       )
   );
-  const issue = g.graph ? graphError(g.graph) : "";
-  const broken = games.findIndex((v) => v.graph && graphError(v.graph));
+  const issue = g.scene ? structuralError(g.scene) : g.graph ? graphError(g.graph) : "";
+  const problem = (v: Game) => (v.scene ? sceneError(v) : v.graph ? graphError(v.graph) : "");
+  const broken = games.findIndex((v) => problem(v));
   const bad = games.findIndex(
     (v) =>
       v.title.trim().length < 2 ||
@@ -352,7 +380,7 @@ export default function Studio() {
         })}
       </nav>
       <div className="flex flex-wrap gap-2 items-center">
-        <strong className="mr-auto">Node editor &middot; {names[index]}</strong>
+        <strong className="mr-auto">Mechanics &middot; {names[index]}</strong>
         <button
           className={press + " text-mint"}
           disabled={busy || locked}
@@ -364,10 +392,45 @@ export default function Studio() {
         <button className={press} disabled={busy || locked} onClick={() => createGraph(demo)}>
           Load branching example
         </button>
-        {g.graph && (
+        <button className={press} disabled={busy || locked} onClick={() => createScene(false)}>
+          New scene
+        </button>
+        <button className={press} disabled={busy || locked} onClick={() => createScene(true)}>
+          Delayed mirror
+        </button>
+        {g.scene && games.some((v, i) => i !== index && v.scene) && (
+          <select
+            aria-label="Reuse rules"
+            disabled={locked || busy}
+            className={press}
+            value=""
+            onChange={(e) => {
+              if (!e.target.value) return;
+              const source = games[Number(e.target.value)]?.scene;
+              if (!source || !g.scene) return;
+              const next = { ...g.scene, rules: [...g.scene.rules, ...source.rules] };
+              const reason = structuralError(next);
+              if (reason) {
+                note("Cannot append rules. " + reason);
+                return;
+              }
+              update({ scene: next });
+            }}
+          >
+            <option value="">Append rules from...</option>
+            {games.map((v, i) =>
+              i !== index && v.scene ? (
+                <option key={i} value={i}>
+                  {names[i]} / {v.title}
+                </option>
+              ) : null
+            )}
+          </select>
+        )}
+        {(g.graph || g.scene) && (
           <button
             className={press}
-            disabled={!projectFile.safeParse(g).success}
+            disabled={!sceneProject.or(projectFile).safeParse(g).success}
             onClick={() => download(g)}
           >
             Export game
@@ -385,7 +448,7 @@ export default function Studio() {
             wait(true);
             try {
               if (file.size > 32768) throw Error();
-              const imported = projectFile.parse(JSON.parse(await file.text()));
+              const imported = sceneProject.or(projectFile).parse(JSON.parse(await file.text()));
               change(games.map((v, j) => (j === index ? imported : v)));
             } catch {
               alert("Choose an OmeTwin game file up to 32 KB with valid blocks and settings.");
@@ -427,6 +490,14 @@ export default function Studio() {
         </button>
       </div>
       {locked && <p className="text-sm text-sun">Select a future week to create games.</p>}
+      {g.scene && (
+        <SceneEditor
+          key={index + "-" + data.start + "-" + g.seed}
+          game={g}
+          commit={update}
+          locked={busy || locked}
+        />
+      )}
       {g.graph && (
         <FlowEditor
           key={index + "-" + data.start}
@@ -504,7 +575,7 @@ export default function Studio() {
           <footer className="flex justify-between gap-2 px-4 py-3 text-xs text-tx2 font-mono">
             <span>UNRANKED / No saves</span>
             <span>
-              {skills[g.kind]} &middot; {g.goal}s
+              {skills[g.kind] ?? "Custom"} &middot; {g.goal}s
             </span>
           </footer>
         </section>
@@ -527,7 +598,9 @@ export default function Studio() {
                   onClick={() => library.current?.showModal()}
                 >
                   <ActiveIcon size={20} className="text-mint" />
-                  <span className="mr-auto">{g.graph ? "Custom graph" : themes[g.kind]}</span>
+                  <span className="mr-auto">
+                    {g.scene ? "Custom scene" : g.graph ? "Custom graph" : themes[g.kind]}
+                  </span>
                   <Blocks size={16} />
                 </button>
                 <dialog
@@ -600,7 +673,7 @@ export default function Studio() {
                 />
               </label>
               <div role="group" aria-label="Difficulty">
-                {g.graph ? "Difficulty label" : "Difficulty"}
+                {g.graph || g.scene ? "Difficulty label" : "Difficulty"}
                 <div className="flex mt-1">
                   {[1, 2, 3].map((n) => (
                     <button
@@ -705,7 +778,7 @@ export default function Studio() {
           {duplicate
             ? "Give each custom game a different title."
             : broken >= 0
-              ? names[broken] + " - " + graphError(games[broken]!.graph!)
+              ? names[broken] + " - " + problem(games[broken]!)
               : bad >= 0
                 ? names[bad] +
                   " needs a title of at least two characters, a valid target and a whole-number seed."

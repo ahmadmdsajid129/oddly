@@ -1,5 +1,6 @@
 import {FlowBoard} from "./FlowBoard";
-import {FLOW} from "@oddly/shared";
+import {SceneBoard} from "./SceneBoard";
+import {SCENE,FLOW} from "@oddly/shared";
 import { Picture as Stamp } from "./Sketch";
 import { Lab } from "./Lab";
 import React, { useState } from "react";
@@ -67,6 +68,7 @@ export function PuzzleBoard({
     [v, set] = useState<number[]>([]),
     [hint, reveal] = useState(false),
     [miss, wrong] = useState(false);
+  if(g===SCENE&&p.game?.scene)return <SceneBoard key={JSON.stringify(p.game)} game={p.game} busy={busy} onPlay={onPlay}/>;
   if(g===FLOW)return <FlowBoard board={p} busy={busy} onPlay={onPlay}/>;
   if (g >= 8)
     return (

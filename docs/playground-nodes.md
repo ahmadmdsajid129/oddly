@@ -26,3 +26,22 @@ Use up to 20 blocks and 1 to 5 challenges on each path. Every stamp must reach F
 ## Release
 
 Use distinct titles for custom games. Run 700 checks, save the draft, then use its version in Test Playground for a private run. Approve the unchanged draft and publish before Monday at 7 AM IST. Preview and solver runs do not award streaks or create matches. Only published versions or rollbacks enter the public schedule.
+
+## Create your own mechanics
+
+Select a day in a future week and choose **New scene**. Pick a piece, tap the board to place it, then name it and choose a symbol. The board is five by five. Both axes start at zero in the upper left and wrap around. A scene can contain six pieces and three integer variables, A, B and C.
+
+Choose **Add rule**. Pick an input or Every turn, a condition, an action and its value. Rules run from top to bottom. A delay captures the value when the condition passes and applies it before the input on the due turn. Random draws an integer from zero through the absolute value supplied. Replaying the same moves with the same seed gives the same result. A game allows up to 24 rules, five turns of delay and 32 inputs. There are no callbacks or script execution.
+
+### Delayed mirror
+
+Choose **Delayed mirror** to inspect an editable example, or build it yourself.
+
+1. Start with Sun at (2,1). Add Moon at (2,3).
+2. Subtract one from Sun x on Left. Add one on Right.
+3. Create two Reflect rules for Left and Right. Target Moon x, read Sun x and delay one turn.
+4. On Wait when Turn is greater than one, set A to Sun x. On Wait add Moon x to A. Finally, on Wait when A equals four, Win using Sun x.
+5. In **Debug from start**, enter a sequence and use **Record win**. Record Left Left, Left, Left Right, Right and Right Right, ending each sequence with Wait. These reach Sun, Moon, Heart, Club and Star respectively. Select a recording and use Step or Back to inspect state, queued timers and fired rules.
+6. Use **Phone width** to playtest. Export the project to reuse it, or append rules from another scene in the week. When copying rules, object numbers refer to the destination scene. Recheck all five recordings after changes.
+
+Saved weeks require five valid wins per scene. The API replays every recording before accepting the schedule and replays submitted inputs to decide the actual stamp. Player responses omit creator recordings. The scene seed belongs to the edition. Keep it fixed for reproducible play.
