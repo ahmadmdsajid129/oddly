@@ -12,6 +12,8 @@ const messages = {
   keep: ["Your Twin sent a Keep.", "/orbit"],
   hidden: ["Someone found the same secret ticket.", "/?tickets=1"],
   half: ["Your Orbit partner sent half a puzzle.", "/?tickets=1"],
+  studio_half: ["Your Twin left half a new activity.", "/orbit"],
+  studio_complete: ["A shared Orbit memory is ready.", "/orbit"],
 };
 type News = {
   id: string;
@@ -25,7 +27,12 @@ function present(n: News) {
   return {
     id: n.id,
     body,
-    url: n.kind === "orbit" ? "/orbit/" + n.ref : url,
+    url:
+      n.kind === "orbit"
+        ? "/orbit/" + n.ref
+        : n.kind === "studio_half" || n.kind === "studio_complete"
+          ? "/orbit/" + n.ref.split(":")[0] + "#studio"
+          : url,
     seen: !!n.seen,
     created: n.created,
   };
@@ -86,7 +93,7 @@ export const inboxRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const items = await db.$queryRaw<
         News[]
-      >`SELECT id::text,kind,created,seen,ref FROM ot_visible WHERE recipient=${me} ORDER BY created DESC,ot_visible.id DESC LIMIT 40`;
+      >`SELECT n.id::text,n.kind,n.created,n.seen,n.ref FROM ot_visible n WHERE n.recipient=${me} AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active')) ORDER BY n.created DESC,n.id DESC LIMIT 40`;
       const devices =
         (await db.$queryRaw`SELECT 1 FROM ot_devices WHERE recipient=${me} AND enabled`) as unknown[];
       return {
@@ -134,7 +141,7 @@ export async function flushInbox(dispatch = send, now = new Date()) {
     jobs.map(async (j) => {
       const visible = await db.$queryRaw<
         unknown[]
-      >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND n.seen IS NULL`;
+      >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND n.seen IS NULL AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))`;
       let sent = false,
         retry = false;
       if (visible.length && pushHost(j.endpoint))

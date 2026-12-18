@@ -34,6 +34,7 @@ import { identityRoutes } from "./routes/identity.js";
 import { submissionsRoutes } from "./routes/submissions.js";
 import { ticketRoutes } from "./routes/tickets.js";
 import {discoveryRoutes} from "./routes/discovery.js";
+import { orbitStudioRoutes } from "./routes/orbit-studio.js";
 import { qaRoutes } from "./routes/qa.js";
 import { resultsRoutes } from "./routes/results.js";
 import { worldRoutes } from "./routes/world.js";
@@ -381,6 +382,7 @@ export async function buildServer(
   await app.register(submissionsRoutes);
   await app.register(resultsRoutes);
   await app.register(discoveryRoutes);
+  await app.register(orbitStudioRoutes);
   await app.register(ticketRoutes);
   await app.register(inboxRoutes);
   await app.register(studioRoutes);
