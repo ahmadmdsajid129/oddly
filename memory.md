@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
 
+## 2026-12-18 - Illustrated Twin Archive
+
+History uses the desk design, seven-Drop calendar, overall progress stickers, dated journal entries, illustrated lane filters, pagination, expandable Discovery activities and an accessible archived card dialog. The API distinguishes locked, closest, waiting and unmatched states, provides actual weighted similarity, actual answer count, identifies available oddness, resolves signed-in accounts first, counts distinct Drop days for streaks and serves existing cards via the API. Failed queries show retry rather than an empty archive. Tested 180 web unit tests, 19 API tests including signed-in and blocked results, six desktop/mobile browser tests with fixtures and populated-page accessibility scans. No migration.
+
 ## 2026-12-18 - Paper atlas and no-code scene workshop
 
 Production checks after 282fe70. Verified new public globe artwork in desktop Chrome and Pixel 5 emulation, no horizontal overflow or page errors. Selected India, opened all five questions in Answer Map and Predict, confirmed Passport sign-in gate, completed Hunt on both. No eligible public regions, so predictions, rankings, live flights and personal trails remain fixture-tested only. Verified Studio bundle and solved a delayed action in the deployed unranked player. No signed production Studio edit or private two-user run.
