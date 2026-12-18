@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeskSketch } from "../ui/DeskSketch";
+import { ocean, PaperSky } from "./PaperSky";
+import { colors as c } from "@oddly/ui-tokens";
 import Globe, { type GlobeMethods } from "react-globe.gl";
 import { feature } from "topojson-client";
 import {
@@ -15,8 +17,6 @@ import {
   BufferGeometry,
   DirectionalLight,
   MeshPhongMaterial,
-  Points,
-  PointsMaterial,
 } from "three";
 import landTopology from "world-atlas/countries-110m.json";
 import { countries } from "@oddly/shared/atlas";
@@ -405,15 +405,24 @@ export default function TwinGlobeCanvas({
     [tools?.hidden, labeledPins]
   );
   /* ---- Globe material ---- */
-  const globeMaterial = useMemo(
-    () =>
-      new MeshPhongMaterial({
-        color: GLOBE_COLORS.lavender,
-        emissive: GLOBE_COLORS.lilac,
-        emissiveIntensity: 0.1,
-        shininess: 0.5,
-      }),
-    []
+  const globeMaterial = useMemo(() => new MeshPhongMaterial({ map: ocean(), shininess: 0 }), []);
+  const paper = useMemo(() => new Map<string, MeshBasicMaterial>(), []);
+  const land = useCallback(
+    (p: object) => {
+      const color = tools?.paint.get(countryCode(p) ?? "") ?? c.cream;
+      if (!paper.has(color)) paper.set(color, new MeshBasicMaterial({ color }));
+      return paper.get(color)!;
+    },
+    [tools?.paint, paper]
+  );
+  useEffect(
+    () => () => {
+      globeMaterial.map?.dispose();
+      globeMaterial.dispose();
+      paper.forEach((m) => m.dispose());
+      paper.clear();
+    },
+    [paper, globeMaterial]
   );
 
   /* ---- Globe ready: controls ---- */
@@ -471,75 +480,6 @@ export default function TwinGlobeCanvas({
     });
     return () => cancelAnimationFrame(raf);
   }, [globeReady, size]);
-
-  /* ---- 4.1 Star-field (THREE.Points on radius ~900, 1200 desktop / 500 mobile) ---- */
-  const hasSize = Boolean(size);
-  const isNarrowScreen = (size?.w ?? 0) < 640;
-  useEffect(() => {
-    if (!globeReady || !hasSize) return;
-    const g = globeRef.current;
-    if (!g) return;
-
-    const scene = g.scene();
-    const starCount = isNarrowScreen ? 500 : 1200;
-    const positions = new Float32Array(starCount * 3);
-    const colors = new Float32Array(starCount * 3);
-    const tints = [
-      [1, 0.97, 0.94], // cream/white
-      [0.8, 0.75, 1], // lilac
-      [1, 0.82, 0.25], // sun
-    ];
-
-    for (let i = 0; i < starCount; i++) {
-      const u = Math.random();
-      const v = Math.random();
-      const theta = 2 * Math.PI * u;
-      const phi = Math.acos(2 * v - 1);
-      const r = 880 + Math.random() * 60;
-      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.cos(phi);
-      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
-
-      const t = tints[i % tints.length]!;
-      colors[i * 3] = t[0];
-      colors[i * 3 + 1] = t[1];
-      colors[i * 3 + 2] = t[2];
-    }
-
-    const geom = new BufferGeometry();
-    geom.setAttribute("position", new BufferAttribute(positions, 3));
-    geom.setAttribute("color", new BufferAttribute(colors, 3));
-
-    const mat = new PointsMaterial({
-      size: 2.2,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.85,
-      sizeAttenuation: true,
-    });
-
-    const stars = new Points(geom, mat);
-    scene.add(stars);
-
-    let rafId = 0;
-    const animate = (time: number) => {
-      if (!document.hidden && !reducedRef.current) {
-        mat.opacity = 0.72 + 0.18 * Math.sin(time * 0.0014);
-        stars.rotation.y = time * 0.000015;
-      }
-      rafId = requestAnimationFrame(animate);
-    };
-    if (!reducedRef.current) {
-      rafId = requestAnimationFrame(animate);
-    }
-
-    return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      scene.remove(stars);
-      geom.dispose();
-      mat.dispose();
-    };
-  }, [globeReady, hasSize, isNarrowScreen]);
 
   /* ---- 4.2 Day & Night real-time subsolar directional lighting (night >= 60% readable) ---- */
   useEffect(() => {
@@ -775,6 +715,7 @@ export default function TwinGlobeCanvas({
 
   return (
     <>
+      <PaperSky stars={constellation} />
       <div
         ref={wrapRef}
         className="absolute inset-x-0 top-0 bottom-16 cursor-grab active:cursor-grabbing"
@@ -790,12 +731,10 @@ export default function TwinGlobeCanvas({
             globeMaterial={globeMaterial}
             showGlobe={!constellation}
             /* Atmosphere */
-            showAtmosphere={!constellation}
-            atmosphereColor={skin.accent}
-            atmosphereAltitude={0.2}
+            showAtmosphere={false}
             /* Land as filled polygons (hidden in Constellation mode GL-14) */
             polygonsData={constellation ? [] : LAND}
-            polygonCapColor={(p) => tools?.paint.get(countryCode(p) ?? "") ?? skin.landCap}
+            polygonCapMaterial={land}
             polygonLabel={(p) =>
               escapeHtml((p as { properties: { name: string } }).properties.name)
             }
@@ -804,9 +743,9 @@ export default function TwinGlobeCanvas({
               if (code && tools) tools.select(code);
             }}
             polygonsTransitionDuration={0}
-            polygonSideColor={() => skin.landSide}
+            polygonSideColor={() => GLOBE_COLORS.ink}
             polygonStrokeColor={() => GLOBE_COLORS.ink}
-            polygonAltitude={0.012}
+            polygonAltitude={0.007}
             /* Twin arcs + comets + orbits + keeps + super twin + anti twin + reveal + tour */
             arcsData={arcData}
             arcStartLat="startLat"
