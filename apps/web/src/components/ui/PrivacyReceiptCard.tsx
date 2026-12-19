@@ -1,93 +1,103 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Shield, Download, Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, Download, Trash2 } from "lucide-react";
+import { DeskSketch, deskAction } from "./DeskSketch";
 
 interface ReceiptItem {
   category: string;
   count: number;
   note: string;
 }
-
 export function PrivacyReceiptCard({
-  isAuthenticated,
+  owner,
   onExport,
   onDelete,
+  busy,
 }: {
-  isAuthenticated: boolean;
-  onExport?: () => void;
-  onDelete?: () => void;
+  owner: string;
+  onExport: () => void;
+  onDelete: () => void;
+  busy: boolean;
 }) {
-  const [items, setItems] = useState<ReceiptItem[] | null>(null);
-
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let active = true;
-    fetch("/v1/me/privacy-receipt", { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data?.ok && Array.isArray(data.items)) {
-          setItems(data.items);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [isAuthenticated]);
-
+  const receipt = useQuery({
+    queryKey: ["me-receipt", owner],
+    queryFn: async () => {
+      const response = await fetch("/v1/me/privacy-receipt", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (response.status === 401) return null;
+      if (!response.ok) throw Error("Could not load receipt");
+      const data = await response.json();
+      if (!data.ok || !Array.isArray(data.items)) throw Error("Invalid receipt");
+      return data.items as ReceiptItem[];
+    },
+    retry: false,
+    gcTime: 0,
+  });
   return (
     <section
+      aria-label="Your data"
       data-testid="privacy-receipt-card"
-      className="p-5 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-3"
+      className="min-w-0 rounded-l border-[2.5px] border-ink bg-paper shadow-sticker p-4 sm:p-5 space-y-3"
     >
-      <div className="flex items-center gap-2">
-        <Shield className="w-5 h-5 text-violet" />
-        <h3 className="font-display text-base font-extrabold text-ink">
-          Privacy Receipt (What We Store)
-        </h3>
-      </div>
-
-      {!isAuthenticated ? (
-        <p className="font-body text-xs text-muted">
-          Guest picks stay on this device until you sign in. No name, phone number, or IP address is stored.
-        </p>
-      ) : !items ? (
-        <p className="font-body text-xs text-muted">Loading your server receipt...</p>
-      ) : (
-        <ul className="divide-y divide-ink/10 text-xs">
-          {items.map((item) => (
-            <li key={item.category} className="py-2 flex items-center justify-between gap-2">
-              <div>
-                <div className="font-display font-bold text-ink">{item.category}</div>
-                <div className="font-body text-muted">{item.note}</div>
-              </div>
-              <span className="font-display font-extrabold text-ink tabular-nums px-2.5 py-0.5 rounded-pill bg-lavender/70">
-                {item.count}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {(onExport || onDelete) && (
-        <div className="flex flex-wrap gap-2 pt-1">
-          {onExport && (
-            <Button variant="secondary" size="sm" onClick={onExport}>
-              <Download className="w-3.5 h-3.5" />
-              <span>Export JSON</span>
-            </Button>
-          )}
-          {onDelete && (
-            <Button variant="danger" size="sm" onClick={onDelete}>
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Erase All</span>
-            </Button>
-          )}
+      <header className="flex gap-3 items-center">
+        <DeskSketch kind="history" className="size-10 -rotate-3" />
+        <div>
+          <h2 className="font-display font-extrabold text-lg">Your data receipt</h2>
+          <p className="text-xs text-muted">See what we store and manage your information.</p>
         </div>
+      </header>
+      {receipt.isPending ? (
+        <p role="status" className="text-sm text-muted">
+          Checking your data…
+        </p>
+      ) : receipt.isError ? (
+        <button type="button" className={deskAction} onClick={() => void receipt.refetch()}>
+          Retry data receipt
+        </button>
+      ) : receipt.data === null ? (
+        <p className="text-sm text-muted">
+          Play your first Drop or sign in to view and manage your stored data.
+        </p>
+      ) : (
+        receipt.data && (
+          <>
+            <details className="border-2 border-dashed border-ink rounded-m bg-cream p-3">
+              <summary className="min-h-11 flex items-center justify-between gap-2 cursor-pointer font-display font-bold text-sm">
+                View stored records <ChevronDown size={16} />
+              </summary>
+              <ul className="divide-y divide-ink/20">
+                {receipt.data.map((item) => (
+                  <li key={item.category} className="flex items-start justify-between gap-2 py-2">
+                    <div className="min-w-0">
+                      <span className="font-display font-bold text-sm">{item.category}</span>
+                      <p className="text-xs text-muted">{item.note}</p>
+                    </div>
+                    <strong className="shrink-0 rounded-m bg-lavender border border-ink px-2 py-1 font-display text-sm">
+                      {item.count}
+                    </strong>
+                  </li>
+                ))}
+              </ul>
+            </details>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button className={deskAction} type="button" disabled={busy} onClick={onExport}>
+                <Download size={18} className="shrink-0" /> Export my data
+              </button>
+              <button
+                type="button"
+                className={deskAction + " !bg-coral/20"}
+                disabled={busy}
+                onClick={onDelete}
+              >
+                <Trash2 size={18} className="shrink-0" /> Erase my data
+              </button>
+            </div>
+          </>
+        )
       )}
     </section>
   );
 }
-

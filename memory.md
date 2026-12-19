@@ -2,6 +2,14 @@
 
 Project: Oddly v1 | Last updated: 2026-12-19 | Owner: Founder + AI agent
 
+## 2026-12-19 - Illustrated Me desk
+
+Me now uses the cream paper desk with personal account sticker, server-backed day streaks, archive/Orbit/streak/badge shortcuts, private region stamps, and personal missions. Preferences jump link on narrow screens; responsive two-column desktop and stacked mobile layout. Long aliases wrap. Removed duplicate badge links and numerical privacy-threshold copy. The alert control uses the existing durable account inbox subscription; fixed 10 PM to 7 AM IST quiet hours are displayed as the actual dispatch policy. Consent changes wait for server acknowledgement, failures surface clearly, and account switches isolate query state. Data receipt handles signed guests and accounts, with export, accessible erase confirmation, cached play reset and report dialog labels.
+
+API passport counts only confirmed mutual non-synthetic, unblocked matches in eligible real Drop regions; quest progress deduplicates played Drops. Streak counts deduplicate days across linked account devices using the 7 AM IST boundary. History, passport, streaks, export, receipt and erasure resolve signed account or guest identities using the same helper. No schema migration. Existing browser push quiet-hours policy is fixed rather than an unsaved switch.
+
+Verification: production web build, API type check, 180 web unit tests, 17 PostgreSQL API regression tests, and four desktop/mobile browser tests passed. Browser tests exercise real page interactions with controlled responses (signed and guest layouts, preference failures and persistence, alerts, export, confirmed mock erasure, report dialog, no serious/critical accessibility findings and widths 320-1908px). API tests independently cover signed guest identity, region eligibility, provisional/non-mutual pairs, linked-device blocks, account day deduplication and erasure. No live account was erased during testing.
+
 ## 2026-12-19 - OmeTwin O/T monogram and short entrance
 
 Founder selected the violet/coral O/T mark. A single 100-unit geometry in ui-tokens drives the transparent T, shared SVG component, generated favicon and app icons, ticket-half cutouts, unlock medallion, and exported share-card badges. Updated sidebar, mobile header, login, results, share previews, default social artwork, PWA manifest and notification icons. The existing hand-drawn wordmark now uses a mint dot. Service worker cache version and icon URLs were bumped to refresh the old artwork. Share card content hashes incorporate the current SVG artwork, and new client requests carry the brand version so cached legacy render results are replaced by fresh requests. Existing immutable image URLs remain valid.

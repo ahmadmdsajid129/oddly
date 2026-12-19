@@ -1,534 +1,553 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/Button";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Bell, Check, Flag, LogOut, Moon, Trash2 } from "lucide-react";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/ui/Toast";
 import { ReportModal } from "@/components/ui/ReportModal";
+import { ResponsiveDialog } from "@/components/ui/Dialogs";
 import { ProceduralAvatar } from "@/components/orbit/ProceduralAvatar";
 import { MeNxSection } from "@/components/me/MeNxSection";
-import { TopBar, Page } from "@/components/ui/AppShell";
-import { StatusDotLink } from "@/components/ui/StatusDotLink";
 import { PrivacyReceiptCard } from "@/components/ui/PrivacyReceiptCard";
+import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
+import { Page } from "@/components/ui/AppShell";
 import { api } from "@/lib/api";
-import { isAnalyticsConsented, setAnalyticsConsentLocal } from "@/lib/signals";
-import {
-  ArrowLeft,
-  Bell,
-  Moon,
-  Shield,
-  Download,
-  Trash2,
-  Flag,
-  FileText,
-  Info,
-  LogOut,
-  User,
-  CheckCircle2,
-  Activity,
-  Sparkles,
-  Flame,
-} from "lucide-react";
+import { browserSubscription } from "@/lib/push";
+import { setAnalyticsConsentLocal } from "@/lib/signals";
+import { usePlayStore } from "@/lib/play-store";
+
+const paper = "min-w-0 rounded-l border-[2.5px] border-ink shadow-sticker bg-paper";
+const links = [
+  { href: "/history", art: "history", label: "My archive", caption: "Your past Drops" },
+  { href: "/orbit", art: "orbit", label: "My Orbits", caption: "Shared moments" },
+  { href: "/me/streaks", art: "streak", label: "Streaks", caption: "Your own rhythm" },
+  { href: "/me/badges", art: "starChart", label: "Badges", caption: "Your collection" },
+] as const;
+const helpLinks = [
+  { href: "/about", label: "About OmeTwin" },
+  { href: "/terms", label: "Terms of service" },
+  { href: "/changelog", label: "What's new" },
+  { href: "/status", label: "System status" },
+];
+
+function SectionTitle({
+  kind,
+  children,
+}: {
+  kind: React.ComponentProps<typeof DeskSketch>["kind"];
+  children: React.ReactNode;
+}) {
+  return (
+    <h2 className="flex items-center gap-2 font-display font-extrabold text-lg">
+      <DeskSketch kind={kind} className="size-8" />
+      {children}
+    </h2>
+  );
+}
+
+function SettingToggle({
+  title,
+  detail,
+  checked,
+  disabled,
+  onChange,
+}: {
+  title: string;
+  detail: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-[60px] items-center justify-between gap-3 cursor-pointer">
+      <span className="min-w-0 flex-1">
+        <span className="block font-display font-bold text-sm">{title}</span>
+        <span className="block text-xs text-muted mt-1">{detail}</span>
+      </span>
+      <span className="relative flex shrink-0 items-center justify-center min-h-11 min-w-14">
+        <input
+          type="checkbox"
+          aria-label={title}
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.checked)}
+          className="peer absolute inset-0 cursor-pointer opacity-0 disabled:cursor-not-allowed"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none relative w-14 h-8 rounded-pill border-2 border-ink bg-lavender shadow-sticker peer-checked:bg-mint peer-focus-visible:ring-2 peer-focus-visible:ring-violet peer-focus-visible:ring-offset-2 peer-disabled:opacity-60"
+        >
+          <span
+            className={
+              "absolute top-0.5 left-0.5 size-6 rounded-pill bg-paper border-2 border-ink grid place-items-center transition-transform motion-reduce:transition-none " +
+              (checked ? "translate-x-6" : "")
+            }
+          >
+            {checked && <Check size={14} strokeWidth={3} />}
+          </span>
+        </span>
+      </span>
+    </label>
+  );
+}
+
+type AlertStatus = { enabled: boolean; key: string | null };
+async function alertStatus(body?: object): Promise<AlertStatus> {
+  const response = await fetch("/v1/inbox", {
+    cache: "no-store",
+    credentials: "include",
+    ...(body
+      ? {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }
+      : {}),
+  });
+  if (!response.ok) throw Error("Could not update alerts");
+  const data = await response.json();
+  if (typeof data.enabled !== "boolean") throw Error("Invalid alert response");
+  return data;
+}
 
 export default function MePage() {
+  const auth = useAuth();
+  if (auth.isLoading)
+    return (
+      <main className="p-6" role="status">
+        Opening your corner...
+      </main>
+    );
+  return <MeDesk key={auth.account?.id ?? "guest"} />;
+}
+
+function MeDesk() {
   const router = useRouter();
   const auth = useAuth();
   const { toast } = useToast();
-
-  const [notifications, setNotifications] = useState(true);
-  const [quietHours, setQuietHours] = useState(true);
-  const [isExporting, setIsExporting] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [showReportModal, setShowReportModal] = useState(false);
-  const [analyticsConsent, setAnalyticsConsent] = useState(false);
-  const [personalisationConsent, setPersonalisationConsent] = useState(false);
+  const cache = useQueryClient();
+  const owner = auth.account?.id ?? "guest";
+  const [busy, setBusy] = useState<"consent" | "alerts" | "export" | "delete" | "logout" | null>(
+    null
+  );
+  const [showDelete, setShowDelete] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const consentKey = ["me-consents", owner];
+  const alertKey = ["me-alerts", owner];
+  const consents = useQuery({
+    queryKey: consentKey,
+    queryFn: async () => {
+      const result = await api.consents.get();
+      if (!result.ok) throw Error("Could not read consent");
+      return result;
+    },
+    retry: false,
+    gcTime: 0,
+  });
+  const alerts = useQuery({
+    queryKey: alertKey,
+    queryFn: () => alertStatus(),
+    enabled: auth.isAuthenticated,
+    retry: false,
+    gcTime: 0,
+  });
+  const streaks = useQuery({
+    queryKey: ["me-streaks", owner],
+    queryFn: async () => {
+      const result = await api.me.getStreaks();
+      if (!result.ok) throw Error("Could not read streaks");
+      return result;
+    },
+    retry: false,
+    gcTime: 0,
+  });
 
   useEffect(() => {
-    setAnalyticsConsent(isAnalyticsConsented());
-    api.consents
-      .get()
-      .then((res) => {
-        if (res.ok) {
-          setAnalyticsConsent(res.analytics);
-          setPersonalisationConsent(res.personalisation);
-          setAnalyticsConsentLocal(res.analytics);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
-  const handleToggleConsent = async (
-    purpose: "analytics" | "personalisation",
-    granted: boolean
-  ) => {
-    if (purpose === "analytics") {
-      setAnalyticsConsent(granted);
-      setAnalyticsConsentLocal(granted);
-    } else {
-      setPersonalisationConsent(granted);
-    }
-
     try {
-      await api.consents.update(purpose, granted);
-      toast(
-        granted
-          ? `${purpose === "analytics" ? "Quality Telemetry" : "Personalisation"} consent granted`
-          : `${purpose === "analytics" ? "Quality Telemetry" : "Personalisation"} consent withdrawn`,
-        "info"
-      );
-    } catch {
-      toast("Failed to update consent preferences", "error");
-    }
-  };
+      setAnalyticsConsentLocal(consents.data?.analytics === true);
+    } catch {}
+  }, [consents.data]);
 
-  const handleExport = async () => {
-    setIsExporting(true);
+  async function changeConsent(purpose: "analytics" | "personalisation", granted: boolean) {
+    setBusy("consent");
+    try {
+      if (purpose === "analytics" && !granted) {
+        try {
+          setAnalyticsConsentLocal(false);
+        } catch {}
+      }
+      const result = await api.consents.update(purpose, granted);
+      if (!result.ok) throw Error("Consent not saved");
+      cache.setQueryData(consentKey, (previous: typeof consents.data) =>
+        previous ? { ...previous, [purpose]: granted } : previous
+      );
+      if (purpose === "analytics") {
+        try {
+          setAnalyticsConsentLocal(granted);
+        } catch {}
+      }
+      toast(granted ? "Preference saved" : "Consent withdrawn", "success");
+    } catch {
+      toast("Could not save your preference. Please try again.", "error");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function changeAlerts() {
+    if (!alerts.data) return;
+    setBusy("alerts");
+    try {
+      const next = alerts.data.enabled
+        ? await alertStatus({ action: "off" })
+        : await alertStatus({
+            ...(await browserSubscription(alerts.data.key!)).toJSON(),
+            action: "enable",
+          });
+      cache.setQueryData(alertKey, next);
+      toast(next.enabled ? "Twin alerts enabled" : "Twin alerts turned off", "success");
+    } catch {
+      toast("Could not update alerts. Check browser permissions and try again.", "error");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function exportData() {
+    setBusy("export");
     try {
       const data = await api.me.exportData();
-      const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `oddly-data-export-${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast("Your data archive has been downloaded", "success");
+      if (!data.ok) throw Error("Export failed");
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "ometwin-data-" + new Date().toISOString().slice(0, 10) + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast("Your data archive is ready", "success");
     } catch {
-      toast("Failed to export data. Please try again.", "error");
+      toast("Could not export data. Please try again.", "error");
     } finally {
-      setIsExporting(false);
+      setBusy(null);
     }
-  };
+  }
 
-  const handleDeleteAccount = async () => {
-    setIsDeleting(true);
+  async function eraseData() {
+    setBusy("delete");
     try {
-      await api.me.deleteAccount();
+      const result = await api.me.deleteAccount();
+      if (!result.ok) throw Error("Erasure failed");
+      try {
+        setAnalyticsConsentLocal(false);
+        usePlayStore.setState({ drafts: {}, pendingSubmissions: {}, completedResults: {}, adultConfirmed: false, lastPlayedLaneSlug: undefined });
+        for (const storage of [localStorage, sessionStorage]) {
+          for (const key of Object.keys(storage)) {
+            if (/^(oddly[_-]|ot:)/.test(key)) storage.removeItem(key);
+          }
+        }
+      } catch {}
+      cache.clear();
       await auth.logout();
-      setShowDeleteConfirm(false);
-      toast("Your account and data have been erased", "info");
+      setShowDelete(false);
+      toast("Your data has been erased", "success");
       router.push("/");
     } catch {
-      toast("Failed to erase account. Please contact privacy@oddly.app", "error");
+      toast("Could not erase your data. Please try again.", "error");
     } finally {
-      setIsDeleting(false);
+      setBusy(null);
     }
-  };
+  }
+
+  const stats = streaks.data?.overall;
 
   return (
-    <main className="min-h-screen text-ink flex flex-col">
-      <TopBar />
-      <Page variant="fluid" className="flex-1">
-      {/* Header */}
-      <header className="flex items-center justify-between py-2 mb-6">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => router.push("/")}
-        >
-          <ArrowLeft className="w-4 h-4 stroke-[2.2]" />
-          <span>Home</span>
-        </Button>
-
-        <h1 className="font-display text-display-m font-extrabold text-ink">
-          Me &amp; Settings
-        </h1>
-
-        <div className="w-12" />
-      </header>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-        {/* Account Profile Card */}
-        <div className="p-6 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              {/* NX-12: Deterministic Sticker Avatar from Alias (No Photo) */}
-              <ProceduralAvatar
-                seed={
-                  auth.isAuthenticated && auth.account?.displayName
-                    ? auth.account.displayName
-                    : "oddly-guest"
-                }
-                size={48}
-              />
-              <div>
-                <h3 className="font-display text-base font-extrabold text-ink">
-                  {auth.isAuthenticated
-                    ? auth.account?.displayName
-                    : "Guest Player"}
-                </h3>
-                <p className="font-body text-caption text-muted">
-                  {auth.isAuthenticated
-                    ? "Signed in with Google"
-                    : "Picks stored on this device"}
-                </p>
-              </div>
-            </div>
-
-            {auth.isAuthenticated ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => auth.logout()}
-                className="text-xs text-error"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Sign out</span>
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => auth.openLoginModal()}
-                className="text-xs"
-              >
-                <User className="w-3.5 h-3.5" />
-                <span>Sign in</span>
-              </Button>
-            )}
-          </div>
-
-          {auth.isAuthenticated && (
-            <div className="pt-3 border-t-[1.5px] border-ink/20 flex items-center justify-between text-caption font-display font-bold text-muted">
-              <span>DPDP Identity Protection</span>
-              <span className="text-[11px] text-ink bg-mint px-2 py-0.5 rounded-pill border border-ink flex items-center gap-1 font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Zero Plaintext Email</span>
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* NX-10, NX-11, NX-12: Badges Preview, Twin Passport & Personal Quests */}
-        <MeNxSection />
-
-        {/* Streaks & Milestones Link Card */}
-        <div
-          onClick={() => router.push("/me/streaks")}
-          className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all cursor-pointer flex items-center justify-between"
-        >
+    <main className="min-h-screen text-ink">
+      <Page variant="fluid" className="max-w-6xl space-y-6 pb-8">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-pill bg-coral/20 border-[1.5px] border-ink flex items-center justify-center text-coral">
-              <Flame className="w-5 h-5 stroke-[2.5] text-coral fill-coral/30" />
-            </div>
+            <DeskSketch kind="account" className="size-12 -rotate-6" />
             <div>
-              <h3 className="font-display text-sm font-extrabold text-ink">
-                Streaks &amp; Milestones
-              </h3>
-              <p className="font-body text-caption text-muted">
-                View per-lane momentum, best records, and badge targets
-              </p>
+              <h1 className="font-display text-3xl sm:text-4xl font-extrabold">
+                Your little corner.
+              </h1>
+              <p className="text-sm text-muted">Your discoveries, milestones and preferences.</p>
             </div>
           </div>
-          <Button variant="secondary" size="sm" className="text-xs">
-            View
-          </Button>
-        </div>
+        <a href="#my-settings" className={deskAction + " xl:hidden"}>
+          <DeskSketch kind="settings" /> Preferences <ArrowRight size={16} />
+        </a>
+        </header>
 
-        {/* Collector Badges & Super Twin Link Card */}
-        <div
-          onClick={() => router.push("/me/badges")}
-          className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker hover:-translate-x-0.5 hover:-translate-y-0.5 transition-all cursor-pointer flex items-center justify-between"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-pill bg-lavender border-[1.5px] border-ink flex items-center justify-center text-violet">
-              <Sparkles className="w-5 h-5 stroke-[2.5]" />
-            </div>
-            <div>
-              <h3 className="font-display text-sm font-extrabold text-ink">
-                Collector Badges &amp; Super Twin
-              </h3>
-              <p className="font-body text-caption text-muted">
-                Private milestones with opt-in sharing and cross-lane alignment
-              </p>
-            </div>
-          </div>
-          <Button variant="secondary" size="sm" className="text-xs">
-            View
-          </Button>
-        </div>
-
-        {/* Rituals & Notification Preferences */}
-        <div className="space-y-2">
-          <h2 className="font-display text-caption font-bold uppercase tracking-wider text-muted px-1">
-            Rituals &amp; Reminders
-          </h2>
-
-          <div className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="font-display text-sm font-bold text-ink flex items-center gap-2">
-                  <Bell className="w-4 h-4 text-violet stroke-[2.5]" />
-                  <span>Daily Drop at 07:00 IST</span>
-                </div>
-                <p className="font-body text-caption text-muted">
-                  Get notified when the daily five picks open
-                </p>
-              </div>
-              <input
-                type="checkbox"
-                aria-label="Daily Drop at 07:00 IST notifications"
-                checked={notifications}
-                onChange={(e) => setNotifications(e.target.checked)}
-                className="w-5 h-5 rounded border-[2px] border-ink accent-violet cursor-pointer"
+        <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] items-start">
+          <div className="space-y-5 min-w-0">
+            <section aria-label="Your account" className={paper + " p-4 sm:p-5 relative"}>
+              <div
+                aria-hidden="true"
+                className="absolute -top-2 right-6 h-4 w-16 -rotate-6 border border-ink bg-sun"
               />
-            </div>
-
-            <div className="pt-3 border-t-[1.5px] border-ink/20 flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="font-display text-sm font-bold text-ink flex items-center gap-2">
-                  <Moon className="w-4 h-4 text-violet stroke-[2.5]" />
-                  <span>Quiet Hours (22:00 – 07:00 IST)</span>
+              <div className="flex items-start gap-4">
+                <ProceduralAvatar
+                  size={66}
+                  seed={auth.account?.displayName || "ometwin-guest"}
+                  className="-rotate-3"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-xs font-bold text-muted uppercase tracking-wide">
+                    {auth.isAuthenticated ? "Your account" : "Guest player"}
+                  </p>
+                  <h2 className="font-display text-xl sm:text-2xl font-extrabold break-words">
+                    {auth.account?.displayName || "Hey, stranger!"}
+                  </h2>
+                  <p className="text-xs text-muted mt-1">
+                    {auth.isAuthenticated
+                      ? "Signed in with Google. Your activity is private."
+                      : "Sign in to keep your discoveries across devices."}
+                  </p>
                 </div>
-                <p className="font-body text-caption text-muted">
-                  Mute all game alerts during sleeping hours
-                </p>
               </div>
-              <input
-                type="checkbox"
-                aria-label="Quiet Hours (22:00 to 07:00 IST)"
-                checked={quietHours}
-                onChange={(e) => setQuietHours(e.target.checked)}
-                className="w-5 h-5 rounded border-[2px] border-ink accent-violet cursor-pointer"
-              />
-            </div>
+              <div className="grid grid-cols-3 gap-2 my-5 border-t-2 border-dashed border-ink pt-4">
+                {[
+                  { label: "Day streak", value: stats?.current },
+                  { label: "Best streak", value: stats?.longest },
+                  { label: "Days played", value: stats?.total_played },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="min-w-0 p-2 rounded-m bg-cream border border-ink text-center"
+                  >
+                    <strong className="block font-display text-xl sm:text-2xl font-extrabold tabular-nums">
+                      {item.value ?? "—"}
+                    </strong>
+                    <span className="block font-display text-[11px] font-bold">{item.label}</span>
+                  </div>
+                ))}
+              </div>
+              {streaks.isError && (
+                <button
+                  type="button"
+                  className={deskAction + " mb-3"}
+                  onClick={() => void streaks.refetch()}
+                >
+                  Retry activity totals
+                </button>
+              )}
+              {auth.isAuthenticated ? (
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  className={deskAction + " w-full justify-center"}
+                  onClick={async () => {
+                    setBusy("logout");
+                    await auth.logout();
+                    setBusy(null);
+                  }}
+                >
+                  <LogOut size={17} /> Sign out
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={deskAction + " w-full !bg-mint justify-center"}
+                  onClick={auth.openLoginModal}
+                >
+                  <DeskSketch kind="account" /> Sign in to OmeTwin
+                </button>
+              )}
+            </section>
+
+            <nav aria-label="Your collection" className="grid grid-cols-2 gap-3">
+              {links.map(({ href, art, label, caption }, index) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className={
+                    deskAction +
+                    " min-w-0 flex-col items-start gap-1 p-3 sm:p-4 " +
+                    (index % 2 ? "!bg-lavender" : "!bg-paper")
+                  }
+                >
+                  <div className="flex w-full items-center justify-between">
+                    <DeskSketch kind={art} className="size-10 -rotate-3" />
+                    <ArrowRight size={18} />
+                  </div>
+                  <span className="font-display font-extrabold text-sm sm:text-base break-words">
+                    {label}
+                  </span>
+                  <span className="text-xs font-normal text-muted">{caption}</span>
+                </Link>
+              ))}
+            </nav>
+            <MeNxSection />
           </div>
-        </div>
 
-        {/* Display Theme */}
-        <div className="space-y-2">
-          <h2 className="font-display text-caption font-bold uppercase tracking-wider text-muted px-1">
-            Appearance
-          </h2>
-
-          <div className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker flex items-center justify-between">
-            <div className="space-y-0.5">
-              <div className="font-display text-sm font-bold text-ink flex items-center gap-2">
-                <span className="w-4 h-4 rounded-pill bg-cream border border-ink inline-block" />
-                <span>Visual Theme</span>
-              </div>
-              <p className="font-body text-caption text-muted">
-                Sticker Pop (Cream Desk, v1 single source of truth)
-              </p>
-            </div>
-
-            <span className="font-display text-xs font-bold text-ink bg-sun px-3 py-1 rounded-pill border-[1.5px] border-ink">
-              Default
-            </span>
-          </div>
-        </div>
-
-        {/* DPDP Granular Data Consents (P10F.04) */}
-        <div className="space-y-2">
-          <h2 className="font-display text-caption font-bold uppercase tracking-wider text-muted px-1">
-            Data Consents (DPDP Act)
-          </h2>
-
-          <div className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5 max-w-[280px]">
-                <div className="font-display text-sm font-bold text-ink flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-violet stroke-[2.5]" />
-                  <span>Anonymous Quality Telemetry</span>
+          <div id="my-settings" className="space-y-5 min-w-0 scroll-mt-4">
+            <section className={paper + " p-4 sm:p-5 space-y-4"} aria-label="Notifications">
+              <SectionTitle kind="settings">My reminders</SectionTitle>
+              <div className="flex items-start gap-3">
+                <Bell className="size-5 shrink-0 mt-1" />
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-display font-bold text-sm">Twin &amp; ticket alerts</h3>
+                  <p className="text-xs text-muted mt-1">
+                    Get a note when a match, Keep or shared activity is ready.
+                  </p>
                 </div>
-                <p className="font-body text-caption text-muted">
-                  Measures dwell and question balance. Zero PII, severed pseudonymous ID, default OFF.
-                </p>
               </div>
-              <input
-                type="checkbox"
-                aria-label="Anonymous Quality Telemetry consent"
-                checked={analyticsConsent}
-                onChange={(e) => handleToggleConsent("analytics", e.target.checked)}
-                className="w-5 h-5 rounded border-[2px] border-ink accent-violet cursor-pointer"
-              />
-            </div>
-
-            <div className="pt-3 border-t-[1.5px] border-ink/20 flex items-center justify-between">
-              <div className="space-y-0.5 max-w-[280px]">
-                <div className="font-display text-sm font-bold text-ink flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-violet stroke-[2.5]" />
-                  <span>Taste &amp; Theme Personalisation</span>
+              {!auth.isAuthenticated ? (
+                <button className={deskAction + " w-full"} onClick={auth.openLoginModal}>
+                  Sign in to manage alerts <ArrowRight size={16} />
+                </button>
+              ) : alerts.isError ? (
+                <button className={deskAction} onClick={() => void alerts.refetch()}>
+                  Retry alert status
+                </button>
+              ) : alerts.isPending ? (
+                <p role="status" className="text-sm text-muted">
+                  Checking alerts…
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  className={
+                    deskAction +
+                    " w-full justify-between " +
+                    (alerts.data?.enabled ? "!bg-mint" : "")
+                  }
+                  disabled={busy !== null || (!alerts.data?.enabled && !alerts.data?.key)}
+                  onClick={changeAlerts}
+                >
+                  <span>
+                    {alerts.data?.enabled
+                      ? "Turn off alerts"
+                      : alerts.data?.key
+                        ? "Enable browser alerts"
+                        : "Alerts currently unavailable"}
+                  </span>
+                  {alerts.data?.enabled && <Check size={18} />}
+                </button>
+              )}
+              <div className="border-t-2 border-dashed border-ink pt-3 flex items-start gap-3">
+                <Moon size={20} className="shrink-0" />
+                <div>
+                  <h3 className="font-display font-bold text-sm">Quiet hours</h3>
+                  <p className="text-xs text-muted mt-1">Alerts pause from 10 PM to 7 AM IST.</p>
                 </div>
-                <p className="font-body text-caption text-muted">
-                  Customizes non-Drop themes and Meme Corner. Never personalises Daily Drop questions.
-                </p>
               </div>
-              <input
-                type="checkbox"
-                aria-label="Taste and Theme Personalisation consent"
-                checked={personalisationConsent}
-                onChange={(e) => handleToggleConsent("personalisation", e.target.checked)}
-                className="w-5 h-5 rounded border-[2px] border-ink accent-violet cursor-pointer"
-              />
-            </div>
-          </div>
-        </div>
+              {auth.isAuthenticated && (
+                <Link href="/?inbox=1" className={deskAction + " justify-between"}>
+                  Open my inbox <ArrowRight size={16} />
+                </Link>
+              )}
+            </section>
 
-        {/* DPDP Privacy & Legal Rights */}
-        <div className="space-y-2">
-          <h2 className="font-display text-caption font-bold uppercase tracking-wider text-muted px-1">
-            Privacy &amp; Data Rights (DPDP)
-          </h2>
-
-          <div className="p-4 rounded-m bg-paper border-[2.5px] border-ink shadow-sticker space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="font-display text-sm font-bold text-ink flex items-center gap-2">
-                  <Download className="w-4 h-4 text-violet stroke-[2.5]" />
-                  <span>Download My Data (Portability)</span>
-                </div>
-                <p className="font-body text-caption text-muted">
-                  Export all picks, sealed twins, and streaks as JSON
+            <section
+              className={paper + " p-4 sm:p-5 space-y-3"}
+              aria-label="Your consent preferences"
+            >
+              <SectionTitle kind="help">My privacy choices</SectionTitle>
+              {consents.isPending ? (
+                <p role="status" className="text-sm text-muted">
+                  Checking preferences…
                 </p>
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleExport}
-                isLoading={isExporting}
+              ) : consents.isError ? (
+                <button className={deskAction} onClick={() => void consents.refetch()}>
+                  Retry preferences
+                </button>
+              ) : (
+                consents.data && (
+                  <>
+                    <SettingToggle
+                      title="Anonymous quality analytics"
+                      detail="Help improve the game using optional usage signals."
+                      checked={consents.data.analytics}
+                      disabled={busy !== null}
+                      onChange={(v) => void changeConsent("analytics", v)}
+                    />
+                    <div className="border-t border-dashed border-ink" />
+                    <SettingToggle
+                      title="Taste and theme personalisation"
+                      detail="Allow optional customisation outside the daily questions."
+                      checked={consents.data.personalisation}
+                      disabled={busy !== null}
+                      onChange={(v) => void changeConsent("personalisation", v)}
+                    />
+                  </>
+                )
+              )}
+              <Link
+                href="/privacy"
+                className="inline-flex min-h-11 items-center gap-2 font-bold text-sm underline underline-offset-4"
               >
-                Export
-              </Button>
-            </div>
+                Read our privacy notice <ArrowRight size={14} />
+              </Link>
+            </section>
 
-            <div className="pt-3 border-t-[1.5px] border-ink/20 flex items-center justify-between">
-              <div className="space-y-0.5">
-                <div className="font-display text-sm font-bold text-error flex items-center gap-2">
-                  <Trash2 className="w-4 h-4 text-error stroke-[2.5]" />
-                  <span>Erase Account (Right to Erasure)</span>
-                </div>
-                <p className="font-body text-caption text-muted">
-                  Permanently disassociate all history and remove account
-                </p>
+            <PrivacyReceiptCard
+              owner={owner}
+              onExport={exportData}
+              onDelete={() => setShowDelete(true)}
+              busy={busy !== null}
+            />
+
+            <section className={paper + " p-4 sm:p-5 space-y-3"}>
+              <SectionTitle kind="help">Help &amp; information</SectionTitle>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {helpLinks.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={deskAction + " justify-between min-w-0"}
+                  >
+                    <span>{item.label}</span>
+                    <ArrowRight size={15} className="shrink-0" />
+                  </Link>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowReport(true)}
+                  className={deskAction + " !bg-coral/20"}
+                >
+                  <Flag size={16} className="shrink-0" /> Report an issue
+                </button>
               </div>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => setShowDeleteConfirm(true)}
-              >
-                Erase
-              </Button>
-            </div>
+            </section>
           </div>
         </div>
-
-        {/* Transparency & Community Guidelines */}
-        <div className="space-y-2">
-          <h2 className="font-display text-caption font-bold uppercase tracking-wider text-muted px-1">
-            About &amp; Safety
-          </h2>
-
-          <div className="grid grid-cols-2 gap-2.5">
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => router.push("/about")}
-              className="flex items-center justify-start gap-2 text-xs"
-            >
-              <Info className="w-4 h-4 text-muted stroke-[2]" />
-              <span>About OmeTwin</span>
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => router.push("/privacy")}
-              className="flex items-center justify-start gap-2 text-xs"
-            >
-              <Shield className="w-4 h-4 text-muted stroke-[2]" />
-              <span>Privacy Notice</span>
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => router.push("/terms")}
-              className="flex items-center justify-start gap-2 text-xs"
-            >
-              <FileText className="w-4 h-4 text-muted stroke-[2]" />
-              <span>Terms of Service</span>
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => setShowReportModal(true)}
-              className="flex items-center justify-start gap-2 text-xs"
-            >
-              <Flag className="w-4 h-4 text-coral stroke-[2]" />
-              <span>Report an Issue</span>
-            </Button>
-
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => router.push("/changelog")}
-              className="flex items-center justify-start gap-2 text-xs"
-            >
-              <Sparkles className="w-4 h-4 text-violet stroke-[2]" />
-              <span>What&apos;s New</span>
-            </Button>
-
-            <StatusDotLink className="justify-start" />
-          </div>
-
-          <PrivacyReceiptCard
-            isAuthenticated={auth.isAuthenticated}
-            onExport={handleExport}
-          />
-        </div>
-      </div>
       </Page>
-
-      {/* Delete Confirmation Sheet */}
-      {showDeleteConfirm && (
-        <div className="fixed inset-0 z-50 bg-ink/40 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-l bg-paper p-6 border-[2.5px] border-ink shadow-card space-y-4 text-center animate-in zoom-in-95 duration-200">
-            <div className="w-12 h-12 rounded-pill bg-coral/20 border-[2px] border-ink mx-auto flex items-center justify-center text-error">
-              <Trash2 className="w-6 h-6 stroke-[2.5]" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="font-display text-display-m font-extrabold text-ink">
-                Permanently erase your account?
-              </h3>
-              <p className="font-body text-caption text-muted leading-relaxed">
-                This will disassociate all your daily picks, twin pairings, and streaks under the DPDP Right to Erasure. This action cannot be undone.
-              </p>
-            </div>
-            <div className="flex gap-2 pt-2">
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => setShowDeleteConfirm(false)}
-                className="w-1/2"
-              >
-                Keep Account
-              </Button>
-              <Button
-                variant="danger"
-                size="md"
-                onClick={handleDeleteAccount}
-                isLoading={isDeleting}
-                className="w-1/2"
-              >
-                Yes, Erase All
-              </Button>
-            </div>
-          </div>
+      <ResponsiveDialog
+        open={showDelete}
+        onOpenChange={(open) => {
+          if (busy !== "delete") setShowDelete(open);
+        }}
+        title="Erase your data?"
+        description="This permanently removes your saved activity and account, if you have one. This action cannot be undone."
+        showCloseButton={busy !== "delete"}
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={busy === "delete"}
+            className={deskAction + " justify-center"}
+            onClick={() => setShowDelete(false)}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={busy === "delete"}
+            className={deskAction + " !bg-coral justify-center"}
+            onClick={eraseData}
+          >
+            <Trash2 size={17} />
+            {busy === "delete" ? "Erasing…" : "Erase my data"}
+          </button>
         </div>
-      )}
-
-      {/* Report Modal */}
-      <ReportModal
-        open={showReportModal}
-        onOpenChange={setShowReportModal}
-        targetType="other"
-      />
+      </ResponsiveDialog>
+      <ReportModal open={showReport} onOpenChange={setShowReport} targetType="other" />
     </main>
   );
 }

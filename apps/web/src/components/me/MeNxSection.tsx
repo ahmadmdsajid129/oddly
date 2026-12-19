@@ -1,120 +1,146 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Award, Compass, Target, ArrowRight } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Check } from "lucide-react";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 
 interface PassportData {
-  regions: Array<{ region: string; count: number }>;
-  quests: Array<{
-    id: string;
-    title: string;
-    progress: number;
-    target: number;
-    completed: boolean;
-  }>;
+  ok: boolean;
+  regions: { region: string; count: number }[];
+  quests: { id: string; title: string; progress: number; target: number; completed: boolean }[];
 }
-
+const questNames: Record<string, string> = {
+  q_3_drops: "Play 3 Drops",
+  q_3_regions: "Meet Twins from 3 regions",
+  q_first_keep: "Send your first Keep",
+};
+function regionName(code: string) {
+  try {
+    return /^[A-Z]{2}$/.test(code)
+      ? new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code
+      : code;
+  } catch {
+    return code;
+  }
+}
+const paper =
+  "rounded-l border-[2.5px] border-ink shadow-sticker bg-paper p-4 sm:p-5 space-y-3 min-w-0";
 export function MeNxSection() {
-  const [passport, setPassport] = useState<PassportData | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    fetch("/v1/me/passport", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (active && d?.ok) {
-          setPassport({ regions: d.regions || [], quests: d.quests || [] });
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
+  const auth = useAuth();
+  const query = useQuery({
+    queryKey: ["me-passport", auth.account?.id ?? "guest"],
+    queryFn: async () => {
+      const response = await fetch("/v1/me/passport", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!response.ok) throw Error("Could not load passport");
+      const data: PassportData = await response.json();
+      if (!data.ok || !Array.isArray(data.regions) || !Array.isArray(data.quests))
+        throw Error("Invalid passport");
+      return data;
+    },
+    retry: false,
+    gcTime: 0,
+  });
   return (
-    <div className="space-y-4">
-      {/* NX-12: Badge Preview Strip */}
-      <div className="p-4 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-pill bg-sun border-[2px] border-ink flex items-center justify-center">
-            <Award className="w-5 h-5 text-ink stroke-[2.5]" />
+    <div className="space-y-5">
+      <section aria-label="Twin passport" className={paper}>
+        <header className="flex items-center gap-3">
+          <DeskSketch kind="passport" className="size-11 -rotate-6" />
+          <div className="min-w-0">
+            <h2 className="font-display text-lg font-extrabold">Twin passport</h2>
+            <p className="text-xs text-muted">A private map of your confirmed connections.</p>
           </div>
-          <div>
-            <h3 className="font-display text-sm font-extrabold text-ink">Collector Badges</h3>
-            <p className="font-body text-xs text-muted">Earned from streaks &amp; rare drops</p>
-          </div>
-        </div>
-        <Link
-          href="/me/badges"
-          className="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 rounded-pill bg-lavender border-[1.5px] border-ink font-display text-xs font-bold text-ink"
-        >
-          <span>View</span>
-          <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
-        </Link>
-      </div>
-
-      {/* NX-10: Private Twin Passport (k >= 20 regions only) */}
-      <section className="p-4 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker space-y-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Compass className="w-4 h-4 text-violet stroke-[2.5]" />
-            <h3 className="font-display text-sm font-extrabold text-ink">Twin Passport</h3>
-          </div>
-          <span className="text-[10px] font-display font-bold uppercase text-muted">
-            Private • k &ge; 20 only
-          </span>
-        </div>
-        {passport && passport.regions.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            {passport.regions.map((r) => (
-              <span
-                key={r.region}
-                className="px-3 py-1 rounded-pill bg-mint/30 border-[1.5px] border-ink font-display text-xs font-bold text-ink"
-              >
-                {r.region} ({r.count})
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className="font-body text-xs text-muted">
-            Regions you twin with (meeting k &ge; 20 anonymity) appear here privately.
+        </header>
+        {query.isPending ? (
+          <p role="status" className="text-sm text-muted">
+            Opening your passport…
           </p>
-        )}
-      </section>
-
-      {/* NX-11: Personal Quests (Zero Leaderboards) */}
-      {passport && passport.quests.length > 0 && (
-        <section className="p-4 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker space-y-3">
-          <div className="flex items-center gap-2">
-            <Target className="w-4 h-4 text-coral stroke-[2.5]" />
-            <h3 className="font-display text-sm font-extrabold text-ink">Personal Quests</h3>
+        ) : query.isError ? (
+          <button type="button" className={deskAction} onClick={() => void query.refetch()}>
+            Retry passport
+          </button>
+        ) : query.data.regions.length ? (
+          <ul className="grid grid-cols-2 gap-3">
+            {query.data.regions.map((region, i) => (
+              <li
+                key={region.region}
+                className={
+                  "p-3 rounded-m border-2 border-dashed border-ink min-w-0 " +
+                  (i % 2 ? "bg-lavender" : "bg-cream")
+                }
+              >
+                <span className="block font-display text-xs font-bold tracking-wide">
+                  {region.region}
+                </span>
+                <strong className="block font-display text-lg font-extrabold break-words">
+                  {regionName(region.region)}
+                </strong>
+                <p className="text-xs">
+                  {region.count} {region.count === 1 ? "connection" : "connections"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="rounded-m bg-cream border-2 border-dashed border-ink p-3 flex gap-3 items-center">
+            <DeskSketch kind="foldedMap" className="size-10" />
+            <p className="text-sm">
+              Your first eligible region will become a stamp once your Twin is confirmed.
+            </p>
           </div>
-          <div className="space-y-2.5">
-            {passport.quests.map((q) => {
-              const pct = Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100));
+        )}
+        <Link href="/globe" className={deskAction + " justify-between"}>
+          Explore Twin Globe <ArrowRight size={16} />
+        </Link>
+      </section>
+      {query.data && query.data.quests.length > 0 && (
+        <section aria-label="Personal quests" className={paper}>
+          <header className="flex items-center gap-3">
+            <DeskSketch kind="ticketHunt" className="size-10 -rotate-3" />
+            <div>
+              <h2 className="font-display text-lg font-extrabold">Little missions</h2>
+              <p className="text-xs text-muted">Go at your own pace.</p>
+            </div>
+          </header>
+          <ul className="space-y-3">
+            {query.data.quests.map((quest) => {
+              const pct = Math.max(
+                0,
+                Math.min(100, Math.round((100 * quest.progress) / Math.max(1, quest.target)))
+              );
+              const title = questNames[quest.id] || quest.title;
               return (
-                <div key={q.id} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs font-display font-bold">
-                    <span className="text-ink">{q.title}</span>
-                    <span className={q.completed ? "text-mint" : "text-muted"}>
-                      {q.progress}/{q.target}
+                <li key={quest.id} className="p-3 rounded-m border-2 border-ink bg-cream space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-display font-bold text-sm">{title}</span>
+                    <span className="flex shrink-0 items-center gap-1 text-xs font-bold">
+                      {quest.completed && <Check size={15} aria-label="Complete" />}
+                      {quest.progress}/{quest.target}
                     </span>
                   </div>
-                  <div className="h-2.5 rounded-pill bg-cream border-[1.5px] border-ink overflow-hidden">
+                  <div
+                    role="progressbar"
+                    aria-label={title}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={pct}
+                    className="h-3 rounded-pill border border-ink bg-paper overflow-hidden"
+                  >
                     <div
-                      className={`h-full ${q.completed ? "bg-mint" : "bg-violet"}`}
-                      style={{ width: `${pct}%` }}
+                      className={"h-full " + (quest.completed ? "bg-mint" : "bg-violet")}
+                      style={{ width: pct + "%" }}
                     />
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </section>
       )}
     </div>
   );
 }
-

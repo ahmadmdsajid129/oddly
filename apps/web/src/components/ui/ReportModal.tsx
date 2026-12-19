@@ -5,7 +5,7 @@ import { ResponsiveDialog } from "@/components/ui/Dialogs";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { api } from "@/lib/api";
-import { Flag, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 interface ReportModalProps {
   open: boolean;
@@ -53,7 +53,7 @@ export function ReportModal({
   };
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange} title="Report an issue" description="Help us maintain a respectful community of stranger Twins.">
       <div className="flex flex-col text-left px-2 py-3">
         {submitted ? (
           <div className="text-center py-6 space-y-3">
@@ -67,18 +67,10 @@ export function ReportModal({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="flex items-center gap-2 text-text font-heading font-bold text-lg mb-1">
-              <Flag className="w-5 h-5 text-flame" />
-              <span>Report an Issue</span>
-            </div>
-
-            <p className="text-xs text-text-muted leading-relaxed">
-              Help us maintain an authentic, respectful community of stranger twins.
-            </p>
-
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-text">Reason</label>
+              <label htmlFor="report-reason" className="text-xs font-semibold text-text">Reason</label>
               <select
+                id="report-reason"
                 value={reason}
                 onChange={(e) => setReason(e.target.value as any)}
                 className="w-full px-3 py-2 rounded-xl bg-surface-2 border border-border text-text text-sm focus:outline-none focus:border-violet cursor-pointer"
@@ -93,10 +85,11 @@ export function ReportModal({
 
             <div className="space-y-1.5">
               <div className="flex justify-between items-center text-xs">
-                <label className="font-semibold text-text">Details (optional)</label>
+                <label htmlFor="report-details" className="font-semibold text-text">Details (optional)</label>
                 <span className="text-text-muted">{140 - note.length} chars left</span>
               </div>
               <textarea
+                id="report-details"
                 value={note}
                 onChange={(e) => setNote(e.target.value.slice(0, 140))}
                 rows={3}
