@@ -6,7 +6,6 @@
  * Returns past sealed twins, scores, oddness percentiles, and streak summary.
  */
 
-import type { FastifyRequest } from "fastify";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { HistoryRepository } from "../db/history.repo.js";
@@ -21,7 +20,7 @@ import {
   answerJournal,
 } from "../db/journal.repo.js";
 import { todayDropDate } from "@oddly/shared";
-import { prisma } from "../db/client.js";
+import { resolvePrivatePlayerIds as journalIdentity } from "../auth/player-auth.js";
 import { isReplicaConfigured } from "../db/client.js";
 
 const dateSchema = z
@@ -32,33 +31,6 @@ const dateSchema = z
     return Number.isFinite(+d) && d.toISOString().slice(0, 10) === v;
   });
 const monthSchema = z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/);
-async function journalIdentity(req: FastifyRequest) {
-  const auth = await getAuthAccount(req);
-  if (auth) {
-    const active = await prisma.account.findFirst({
-      where: { id: auth.accountId, deleted_at: null },
-      select: { id: true },
-    });
-    if (!active) return { account: null, ids: [] as string[] };
-    const players = await prisma.player.findMany({
-      where: { account_id: active.id },
-      select: { id: true },
-    });
-    return { account: active.id, ids: players.map((p) => p.id) };
-  }
-  let playerId: string | undefined;
-  if (req.cookies.oddly_at) {
-    const p = req.unsignCookie(req.cookies.oddly_at);
-    if (p.valid && p.value) playerId = p.value;
-  }
-  if (!playerId && req.cookies.oddly_did) {
-    const p = req.unsignCookie(req.cookies.oddly_did);
-    if (p.valid && p.value) {
-      playerId = (await PlayersRepository.findByDid(p.value))?.id;
-    }
-  }
-  return { account: null, ids: playerId ? [playerId] : [] };
-}
 export const historyRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get<{ Querystring: { month?: string } }>(
     "/v1/history/journal",

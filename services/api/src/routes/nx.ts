@@ -13,7 +13,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { todayDropDate, getSafeRedisClient } from "@oddly/shared";
 import { prisma } from "../db/client.js";
-import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
+import { resolveAuthenticatedPlayer, resolvePrivatePlayerIds } from "../auth/player-auth.js";
 
 const K_ANON_FLOOR = 20;
 
@@ -402,8 +402,9 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const player = await resolveAuthenticatedPlayer(req);
-      if (!player) {
+      reply.header("Cache-Control", "private, no-store");
+      const { ids } = await resolvePrivatePlayerIds(req);
+      if (!ids.length) {
         return reply.send({
           ok: true,
           regions: [],
@@ -411,7 +412,7 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
             { id: "q_3_drops", title: "Play 3 Drops", progress: 0, target: 3, completed: false },
             {
               id: "q_3_regions",
-              title: "Twin 3 k>=20 regions",
+              title: "Meet Twins from 3 regions",
               progress: 0,
               target: 3,
               completed: false,
@@ -427,48 +428,27 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      const [matches, keepsSent, globalRegionCounts] = await Promise.all([
-        prisma.match.findMany({
-          where: {
-            OR: [{ player_a_id: player.id }, { player_b_id: player.id }],
-          },
-          select: {
-            player_a_id: true,
-            player_b_id: true,
-            player_a: { select: { region: true } },
-            player_b: { select: { region: true } },
-          },
-          take: 100,
-        }),
-        prisma.twinKeep.count({ where: { from_player_id: player.id } }),
-        prisma.player.groupBy({
-          by: ["region"],
-          _count: { id: true },
-        }),
+      const [regions, keepsSent, played] = await Promise.all([
+        prisma.$queryRaw<{ region: string; count: number }[]>`
+          SELECT p.region, count(*)::int AS count FROM matches m
+          JOIN players p ON p.id=CASE WHEN m.player_a_id=ANY(${ids}::text[]) THEN m.player_b_id ELSE m.player_a_id END
+          LEFT JOIN accounts a ON a.id=p.account_id
+          WHERE (m.player_a_id=ANY(${ids}::text[]) OR m.player_b_id=ANY(${ids}::text[]))
+            AND NOT (p.id=ANY(${ids}::text[])) AND a.deleted_at IS NULL
+            AND m.is_mutual AND NOT m.is_provisional AND m.is_synthetic IS NOT TRUE
+            AND p.is_synthetic IS NOT TRUE AND p.region NOT IN ('UNKNOWN','')
+            AND NOT EXISTS (SELECT 1 FROM blocks b JOIN players x ON x.id=b.blocker_id JOIN players y ON y.id=b.blocked_id
+              WHERE (x.id=ANY(${ids}::text[]) AND (y.id=p.id OR y.account_id=p.account_id))
+                OR (y.id=ANY(${ids}::text[]) AND (x.id=p.id OR x.account_id=p.account_id)))
+            AND EXISTS (SELECT 1 FROM submissions s JOIN players r ON r.id=s.player_id
+              WHERE s.drop_date=m.drop_date AND s.drop_id=m.drop_id AND r.region=p.region
+                AND NOT s.is_bot_flagged AND s.is_synthetic IS NOT TRUE AND r.is_synthetic IS NOT TRUE
+              GROUP BY s.drop_id HAVING count(DISTINCT s.player_id)>=${K_ANON_FLOOR})
+          GROUP BY p.region ORDER BY count(*) DESC,p.region`,
+        prisma.twinKeep.count({ where: { from_player_id: { in: ids } } }),
+        prisma.submission.findMany({ where: { player_id: { in: ids }, is_bot_flagged: false, OR: [{ is_synthetic: false }, { is_synthetic: null }] }, distinct: ["drop_id"], select: { drop_id: true } }),
       ]);
-
-      const eligibleRegions = new Set(
-        globalRegionCounts
-          .filter((r) => r._count.id >= K_ANON_FLOOR && r.region)
-          .map((r) => r.region)
-      );
-
-      const regionMap = new Map<string, number>();
-      for (const m of matches) {
-        const partnerRegion = m.player_a_id === player.id ? m.player_b?.region : m.player_a?.region;
-        if (partnerRegion && eligibleRegions.has(partnerRegion)) {
-          regionMap.set(partnerRegion, (regionMap.get(partnerRegion) ?? 0) + 1);
-        }
-      }
-
-      const regions = Array.from(regionMap.entries()).map(([region, count]) => ({
-        region,
-        count,
-      }));
-
-      const playsCount = await prisma.submission.count({
-        where: { player_id: player.id },
-      });
+      const playsCount = played.length;
 
       return reply.send({
         ok: true,
@@ -483,7 +463,7 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
           },
           {
             id: "q_3_regions",
-            title: "Twin 3 k>=20 regions",
+            title: "Meet Twins from 3 regions",
             progress: Math.min(regions.length, 3),
             target: 3,
             completed: regions.length >= 3,

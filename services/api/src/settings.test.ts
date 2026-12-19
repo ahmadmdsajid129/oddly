@@ -13,6 +13,7 @@ import { signAccessToken } from "./auth/tokens.js";
 import { StreaksRepository, STREAK_MILESTONES } from "./db/streaks.repo.js";
 import { HistoryRepository } from "./db/history.repo.js";
 import { getTwinDay, PrismaClient } from "@oddly/shared";
+import { prisma } from "./db/client.js";
 
 describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () => {
   let app: Awaited<ReturnType<typeof buildServer>>;
@@ -111,8 +112,11 @@ describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () =
 
   describe("P8.05: DPDP Data Portability (/v1/me/export)", () => {
     it("exports downloadable user data containing zero plaintext email", async () => {
+      const accountId = randomUUID();
+      await prisma.account.create({ data: { id: accountId, google_sub: accountId, email_hash: "hash_p805", display_name: "ExportTester" } });
+      try {
       const token = await signAccessToken({
-        accountId: randomUUID(),
+        accountId,
         emailHash: "hash_p805",
         displayName: "ExportTester",
       });
@@ -132,13 +136,17 @@ describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () =
       const jsonStr = JSON.stringify(data);
       expect(jsonStr).not.toContain("@oddly.app");
       expect(jsonStr).not.toContain("@gmail.com");
+      } finally { await prisma.account.deleteMany({ where: { id: accountId } }); }
     });
   });
 
   describe("P8.06: DPDP Right to Erasure (DELETE /v1/me)", () => {
     it("erases account and clears session cookies", async () => {
+      const accountId = randomUUID();
+      await prisma.account.create({ data: { id: accountId, google_sub: accountId, email_hash: "hash_p806", display_name: "EraseTester" } });
+      try {
       const token = await signAccessToken({
-        accountId: randomUUID(),
+        accountId,
         emailHash: "hash_p806",
         displayName: "EraseTester",
       });
@@ -158,6 +166,7 @@ describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () =
       expect(setCookies).toBeDefined();
       const clearAccess = setCookies.find((c) => c.includes("oddly_at="));
       expect(clearAccess).toMatch(/Max-Age=0|expires=/i);
+      } finally { await prisma.account.deleteMany({ where: { id: accountId } }); }
     });
   });
 
@@ -306,6 +315,17 @@ describe("Stage 8: Streaks, History, Settings & Privacy (P8.01 – P8.10)", () =
         expect(streaksBody.ok).toBe(true);
         expect(streaksBody.lanes.everyday.total_played).toBe(1);
         expect(streaksBody.overall.total_played).toBe(1);
+
+        const receipt = await app.inject({ url: "/v1/me/privacy-receipt", headers: { cookie: signedCookie } });
+        expect(receipt.statusCode, receipt.body).toBe(200);
+        expect(receipt.json().items).toContainEqual(expect.objectContaining({ category: "Daily submissions", count: 1 }));
+        const exported = await app.inject({ method: "POST", url: "/v1/me/export", headers: { cookie: signedCookie } });
+        expect(exported.statusCode, exported.body).toBe(200);
+        expect(exported.json().submissions).toHaveLength(1);
+        const consent = await app.inject({ method: "PUT", url: "/v1/consents", headers: { cookie: signedCookie }, payload: { purpose: "personalisation", granted: true } });
+        expect(consent.statusCode, consent.body).toBe(200);
+        const preferences = await app.inject({ url: "/v1/consents", headers: { cookie: signedCookie } });
+        expect(preferences.json().personalisation).toBe(true);
 
         const historyRes = await app.inject({
           method: "GET",

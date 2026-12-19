@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { buildServer } from "./server.js";
+import { randomUUID } from "node:crypto";
+import { prisma } from "./db/client.js";
+import { signAccessToken } from "./auth/tokens.js";
+import { todayDropDate } from "@oddly/shared";
 
 describe("Phase NX API Integration Tests (NX-10, NX-11, NX-15b, NX-16b, NX-17b)", () => {
   let app: Awaited<ReturnType<typeof buildServer>>;
@@ -61,5 +65,112 @@ describe("Phase NX API Integration Tests (NX-10, NX-11, NX-15b, NX-16b, NX-17b)"
     });
     expect(unauthRes.statusCode).toBe(401);
   });
-});
 
+  it("keeps passport stamps limited to eligible mutual pairs and counts signed-in days across devices", async () => {
+    const account = randomUUID(),
+      lane = randomUUID(),
+      drop = randomUUID();
+    const playerIds = Array.from({ length: 22 }, () => randomUUID());
+    const [me, otherDevice, partner, filler] = playerIds;
+    const day = new Date(todayDropDate());
+    try {
+      await prisma.account.create({
+        data: {
+          id: account,
+          google_sub: account,
+          email_hash: account,
+          display_name: "Passport QA",
+        },
+      });
+      await prisma.lane.create({
+        data: {
+          id: lane,
+          slug: "passport-" + lane,
+          name_key: "passport.test",
+          description_key: "passport.test",
+          status: "open",
+          accent_token: "violet",
+          icon_key: "sparkles",
+          sort_order: 900,
+        },
+      });
+      await prisma.drop.create({
+        data: {
+          id: drop,
+          drop_date: day,
+          lane_id: lane,
+          opens_at: new Date(Date.now() - 60000),
+          closes_at: new Date(Date.now() + 3600000),
+          status: "live",
+        },
+      });
+      await prisma.player.createMany({
+        data: playerIds.map((id, i) => ({
+          id,
+          did: "passport-" + id,
+          account_id: i < 2 ? account : null,
+          region: i < 2 ? "US" : "IN",
+          age_band: "25-34",
+        })),
+      });
+      await prisma.submission.createMany({
+        data: playerIds.map((id) => ({
+          player_id: id,
+          drop_id: drop,
+          drop_date: day,
+          lane_id: lane,
+          request_id: randomUUID(),
+          answers: [],
+        })),
+      });
+      await prisma.match.create({
+        data: {
+          drop_id: drop,
+          drop_date: day,
+          lane_id: lane,
+          player_a_id: me!,
+          player_b_id: partner!,
+          similarity_score: 0.8,
+          is_mutual: true,
+          is_provisional: true,
+        },
+      });
+      const token = await signAccessToken({
+        accountId: account,
+        emailHash: account,
+        displayName: "Passport QA",
+      });
+      const headers = { authorization: "Bearer " + token };
+      const passport = async () => {
+        const result = await app.inject({ url: "/v1/me/passport", headers });
+        expect(result.statusCode, result.body).toBe(200);
+        expect(result.headers["cache-control"]).toBe("private, no-store");
+        return result.json();
+      };
+      expect((await passport()).regions).toEqual([]);
+      await prisma.match.updateMany({
+        where: { drop_id: drop },
+        data: { is_provisional: false, is_mutual: false },
+      });
+      expect((await passport()).regions).toEqual([]);
+      await prisma.match.updateMany({ where: { drop_id: drop }, data: { is_mutual: true } });
+      expect((await passport()).regions).toEqual([{ region: "IN", count: 1 }]);
+      await prisma.block.create({ data: { blocker_id: otherDevice!, blocked_id: partner! } });
+      expect((await passport()).regions).toEqual([]);
+      await prisma.block.deleteMany({ where: { blocker_id: otherDevice } });
+      await prisma.submission.deleteMany({ where: { drop_id: drop, player_id: filler } });
+      expect((await passport()).regions).toEqual([]);
+      const streak = await app.inject({ url: "/v1/me/streaks", headers });
+      expect(streak.statusCode, streak.body).toBe(200);
+      expect(streak.json().overall).toMatchObject({ current: 1, longest: 1, total_played: 1 });
+    } finally {
+      await prisma.block.deleteMany({ where: { blocker_id: { in: playerIds } } });
+      await prisma.match.deleteMany({ where: { drop_id: drop } });
+      await prisma.submission.deleteMany({ where: { drop_id: drop } });
+      await prisma.drop.deleteMany({ where: { id: drop } });
+      await prisma.player.deleteMany({ where: { id: { in: playerIds } } });
+      await prisma.lane.deleteMany({ where: { id: lane } });
+      await prisma.account.deleteMany({ where: { id: account } });
+    }
+  });
+});

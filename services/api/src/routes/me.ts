@@ -9,9 +9,9 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
 import { getAuthAccount, clearAuthCookies } from "../auth/tokens.js";
-import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
+import { resolvePrivatePlayerIds } from "../auth/player-auth.js";
 import { StreaksRepository } from "../db/streaks.repo.js";
-import { calculateStreak, calculateLongestStreak, getTwinDay } from "@oddly/shared";
+import { calculateStreak, calculateLongestStreak, todayDropDate } from "@oddly/shared";
 
 // In-memory fallback preferences
 const inMemoryPrefs = new Map<
@@ -102,75 +102,31 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const auth = await getAuthAccount(req);
-      let playerId: string | undefined;
-      if (req.cookies.oddly_at) {
-        const unsignedAt = req.unsignCookie(req.cookies.oddly_at);
-        if (unsignedAt.valid && unsignedAt.value) {
-          playerId = unsignedAt.value;
-        }
-      }
-      if (!playerId && auth?.accountId) {
-        const linked = await prisma.player.findFirst({
-          where: { account_id: auth.accountId },
-        });
-        if (linked) playerId = linked.id;
-      }
-      if (!playerId && req.cookies.oddly_did) {
-        const unsignedDid = req.unsignCookie(req.cookies.oddly_did);
-        const didVal = unsignedDid.valid && unsignedDid.value ? unsignedDid.value : undefined;
-        if (didVal) {
-          const guest = await prisma.player.findFirst({
-            where: { did: didVal },
-          });
-          if (guest) playerId = guest.id;
-        }
-      }
-
-      const today = getTwinDay(new Date());
+      reply.header("Cache-Control", "private, no-store");
+      const { ids } = await resolvePrivatePlayerIds(req);
+      const today = todayDropDate();
       const lanes: Record<string, { current: number; longest: number; total_played: number; next_milestone: number }> = {};
-
-      const dbLanes = await prisma.lane.findMany({
-        where: { status: { in: ["open", "resting"] } },
-      });
-
+      const [dbLanes, submissions] = await Promise.all([
+        prisma.lane.findMany({ where: { status: { in: ["open", "resting"] } }, select: { id: true, slug: true } }),
+        ids.length ? prisma.submission.findMany({
+          where: { player_id: { in: ids }, is_bot_flagged: false, OR: [{ is_synthetic: false }, { is_synthetic: null }] },
+          select: { lane_id: true, drop_date: true },
+        }) : [],
+      ]);
       const allDates = new Set<string>();
-
-      if (playerId) {
-        for (const lane of dbLanes) {
-          try {
-            const subs = await prisma.submission.findMany({
-              where: {
-                player_id: playerId,
-                lane_id: lane.id,
-              },
-              include: { drop: true },
-            });
-            const laneDates = new Set<string>();
-            for (const s of subs) {
-              if (s.drop?.drop_date) {
-                const dateStr = s.drop.drop_date.toISOString().slice(0, 10);
-                laneDates.add(dateStr);
-                allDates.add(dateStr);
-              }
-            }
-            const laneDatesArr = Array.from(laneDates);
-            const cur = calculateStreak(laneDatesArr, today);
-            const lng = calculateLongestStreak(laneDatesArr);
-            lanes[lane.slug] = {
-              current: cur,
-              longest: lng,
-              total_played: laneDatesArr.length,
-              next_milestone: [7, 30, 100, 365].find((m) => m > cur) ?? 7,
-            };
-          } catch {
-            lanes[lane.slug] = { current: 0, longest: 0, total_played: 0, next_milestone: 7 };
-          }
-        }
-      } else {
-        for (const lane of dbLanes) {
-          lanes[lane.slug] = { current: 0, longest: 0, total_played: 0, next_milestone: 7 };
-        }
+      const datesByLane = new Map<string, Set<string>>();
+      for (const sub of submissions) {
+        const date = sub.drop_date.toISOString().slice(0, 10);
+        allDates.add(date);
+        if (!sub.lane_id) continue;
+        const dates = datesByLane.get(sub.lane_id) ?? new Set<string>();
+        dates.add(date);
+        datesByLane.set(sub.lane_id, dates);
+      }
+      for (const lane of dbLanes) {
+        const dates = Array.from(datesByLane.get(lane.id) ?? []);
+        const current = calculateStreak(dates, today);
+        lanes[lane.slug] = { current, longest: calculateLongestStreak(dates), total_played: dates.length, next_milestone: [7, 30, 100, 365].find((m) => m > current) ?? 7 };
       }
 
       // If dbLanes was empty or default lanes missing, ensure everyday & memes keys exist
@@ -182,8 +138,8 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const allDatesArr = Array.from(allDates);
-      const overallCurrent = playerId ? calculateStreak(allDatesArr, today) : 0;
-      const overallLongest = playerId ? calculateLongestStreak(allDatesArr) : 0;
+      const overallCurrent = calculateStreak(allDatesArr, today);
+      const overallLongest = calculateLongestStreak(allDatesArr);
       const overallTotal = allDatesArr.length;
       const overallNextMilestone = [7, 30, 100, 365].find((m) => m > overallCurrent) ?? 7;
       const overallDaysToNext = Math.max(0, overallNextMilestone - overallCurrent);
@@ -306,14 +262,13 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const auth = await getAuthAccount(req);
-      const resolvedPlayer = await resolveAuthenticatedPlayer(req);
-      if (!auth?.accountId && !resolvedPlayer?.id) {
+      reply.header("Cache-Control", "private, no-store");
+      const { account: accountId, ids } = await resolvePrivatePlayerIds(req);
+      if (!accountId && !ids.length) {
         return reply.status(401).send({ ok: false, error: "UNAUTHORIZED" });
       }
 
-      const playerIdSet = new Set<string>();
-      if (resolvedPlayer?.id) playerIdSet.add(resolvedPlayer.id);
+      const playerIdSet = new Set(ids);
 
       let accountData: {
         id: string;
@@ -337,9 +292,9 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         daysToNextMilestone: 7,
       };
 
-      if (auth?.accountId) {
+      if (accountId) {
         const acc = await prisma.account.findUnique({
-          where: { id: auth.accountId },
+          where: { id: accountId },
           include: {
             players: {
               include: {
@@ -373,9 +328,9 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
             }
           }
         }
-      } else if (resolvedPlayer?.id) {
+      } else if (ids.length) {
         const subs = await prisma.submission.findMany({
-          where: { player_id: resolvedPlayer.id },
+          where: { player_id: { in: ids } },
           include: { drop: true, oddnessScore: true },
         });
         for (const sub of subs) {
@@ -429,8 +384,8 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         ok: true,
         export_date: new Date().toISOString(),
         account: accountData,
-        tickets:auth?.accountId ? await prisma.$queryRaw<unknown[]>`SELECT day,route,moves,seeking FROM hidden_tickets WHERE account=${auth.accountId}` : [],
-        scrapbook:auth?.accountId ? await prisma.$queryRaw<unknown[]>`SELECT submission_id,drop_date::text,stamp,saved_at::text FROM twin_scrapbook WHERE account_id=${auth.accountId}` : [],
+        tickets:accountId ? await prisma.$queryRaw<unknown[]>`SELECT day,route,moves,seeking FROM hidden_tickets WHERE account=${accountId}` : [],
+        scrapbook:accountId ? await prisma.$queryRaw<unknown[]>`SELECT submission_id,drop_date::text,stamp,saved_at::text FROM twin_scrapbook WHERE account_id=${accountId}` : [],
         discovery:await prisma.discoveryPlay.findMany({where:{player_id:{in:playerIds}}}),
         rhythm:await prisma.submission.findMany({where:{player_id:{in:playerIds}},select:{drop_id:true,rhythm:true}}),
         submissions_count: submissions.length,
@@ -472,23 +427,13 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const auth = await getAuthAccount(req);
-      const resolvedPlayer = await resolveAuthenticatedPlayer(req);
-      if (!auth?.accountId && !resolvedPlayer?.id) {
+      reply.header("Cache-Control", "private, no-store");
+      const { account: accountId, ids } = await resolvePrivatePlayerIds(req);
+      if (!accountId && !ids.length) {
         return reply.status(401).send({ ok: false, error: "UNAUTHORIZED" });
       }
 
-      const playerIdSet = new Set<string>();
-      if (resolvedPlayer?.id) playerIdSet.add(resolvedPlayer.id);
-      if (auth?.accountId) {
-        const linkedPlayers = await prisma.player.findMany({
-          where: { account_id: auth.accountId },
-          select: { id: true },
-        });
-        for (const p of linkedPlayers) playerIdSet.add(p.id);
-      }
-
-      const playerIds = Array.from(playerIdSet);
+      const playerIds = ids;
 
       if (playerIds.length > 0) {
         // 1. Orbits, Trials, Expressions, Telepathy, Keeps
@@ -583,20 +528,22 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      if (auth?.accountId) {
-        await prisma.$executeRaw`DELETE FROM twin_scrapbook WHERE account_id=${auth.accountId}`;
-        await prisma.$executeRaw`DELETE FROM hidden_tickets WHERE account=${auth.accountId}`;
+      if (accountId) {
+        await prisma.$executeRaw`DELETE FROM twin_scrapbook WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM hidden_tickets WHERE account=${accountId}`;
         await prisma.account.updateMany({
-          where: { id: auth.accountId },
+          where: { id: accountId },
           data: {
             deleted_at: new Date(),
             display_name: "Erased Player",
-            google_sub: `erased_${Date.now()}_${auth.accountId.slice(0, 8)}`,
+            google_sub: `erased_${Date.now()}_${accountId.slice(0, 8)}`,
           },
         });
       }
 
       clearAuthCookies(reply);
+      reply.clearCookie("oddly_did", { path: "/" });
+      reply.clearCookie("oddly_session", { path: "/" });
 
       return reply.send({
         ok: true,
@@ -632,23 +579,13 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const auth = await getAuthAccount(req);
-      const resolvedPlayer = await resolveAuthenticatedPlayer(req);
-      if (!auth?.accountId && !resolvedPlayer?.id) {
+      reply.header("Cache-Control", "private, no-store");
+      const { account: accountId, ids } = await resolvePrivatePlayerIds(req);
+      if (!accountId && !ids.length) {
         return reply.status(401).send({ ok: false, error: "UNAUTHORIZED" });
       }
 
-      const playerIds: string[] = [];
-      if (resolvedPlayer?.id) playerIds.push(resolvedPlayer.id);
-      if (auth?.accountId) {
-        const linked = await prisma.player.findMany({
-          where: { account_id: auth.accountId },
-          select: { id: true },
-        });
-        for (const p of linked) {
-          if (!playerIds.includes(p.id)) playerIds.push(p.id);
-        }
-      }
+      const playerIds = ids;
 
       const [submissions, matches, orbits, blocks, reports] = await Promise.all([
         prisma.submission.count({ where: { player_id: { in: playerIds } } }),
@@ -665,7 +602,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
       return {
         ok: true as const,
         items: [
-          { category: "Account profile", count: auth?.accountId ? 1 : 0, note: "Alias & hashed Google ID only" },
+          { category: "Account profile", count: accountId ? 1 : 0, note: "Alias & hashed Google ID only" },
           { category: "Daily submissions", count: submissions, note: "Structured picks (no raw PII)" },
           { category: "Twin pairings", count: matches, note: "Pseudonymous twin matches" },
           { category: "Active & past Orbits", count: orbits, note: "Mutual keep connections" },

@@ -20,6 +20,29 @@ export interface AuthenticatedPlayerResult {
   isGoogleAuthenticated: boolean;
 }
 
+/** Private history reads use account membership or the signed guest identity. */
+export async function resolvePrivatePlayerIds(req: FastifyRequest) {
+  const auth = await getAuthAccount(req);
+  if (auth) {
+    const active = await prisma.account.findFirst({ where: { id: auth.accountId, deleted_at: null }, select: { id: true } });
+    if (!active) return { account: null, ids: [] as string[] };
+    const players = await prisma.player.findMany({ where: { account_id: active.id }, select: { id: true } });
+    return { account: active.id, ids: players.map((p) => p.id) };
+  }
+  let playerId: string | undefined;
+  if (req.cookies.oddly_at) {
+    const identity = req.unsignCookie(req.cookies.oddly_at);
+    if (identity.valid && identity.value) playerId = identity.value;
+  }
+  if (!playerId && req.cookies.oddly_did) {
+    const identity = req.unsignCookie(req.cookies.oddly_did);
+    if (identity.valid && identity.value) {
+      playerId = (await prisma.player.findUnique({ where: { did: identity.value }, select: { id: true } }))?.id;
+    }
+  }
+  return { account: null, ids: playerId ? [playerId] : [] };
+}
+
 export async function resolveAuthenticatedPlayer(
   req: FastifyRequest
 ): Promise<AuthenticatedPlayerResult | null> {
@@ -59,7 +82,14 @@ export async function resolveAuthenticatedPlayer(
     }
   }
 
-  // 3. Fall back to guest session cookie
+  // 3. The current guest registration issues signed identity cookies.
+  const signedGuest = await resolvePrivatePlayerIds(req);
+  if (!signedGuest.account && signedGuest.ids[0]) {
+    const p = await prisma.player.findUnique({ where: { id: signedGuest.ids[0] } });
+    if (p) return { id: p.id, accountId: null, region: p.region, ageBand: p.age_band, isGoogleAuthenticated: false };
+  }
+
+  // Fall back to the legacy guest session cookie.
   const sessionPlayerId = req.cookies.oddly_session;
   if (sessionPlayerId) {
     const p = await prisma.player.findUnique({
