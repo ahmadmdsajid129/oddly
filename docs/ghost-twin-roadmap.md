@@ -74,8 +74,134 @@ Public leaderboards, paid lives, advertising and stranger skill-based matching a
 - Track consent-based first-run completion, voluntary second-run rate, median session length, asynchronous challenges, next-day and 30-day retention. Set rollout targets from actual prototype data.
 - Test 320px mobile through wide desktop, keyboard/pointer access, reduced motion, throttled CPU, 30/60/120Hz displays, offline interruption, reload, malicious replay commands, repeated submissions, same-account concurrency, full-course ties and impossible seeds. Independently test database isolation, deletion, notification deduplication and server replay. Test production privately with two distinct signed accounts.
 
+## 7. Expanded social and game roadmap — founder discussion
+
+**Status:** Proposed. The founder requested a roadmap for the complete PDF, with individual game selection deferred. The current product already documents the Three Doors, Keep, Orbit, Wave/sticker chat, subject Sync and co-streaks. Recent code also includes asynchronous Orbit Studio, private workshops, Hidden Twin games and inbox notifications. Reuse those foundations and audit existing endpoints before building each extension. Friend Compare, full chat, new game modes, private parties and competitive boards require their own release decisions and acceptance tests.
+
+### Product placement
+
+| Surface | Social and game experience |
+| --- | --- |
+| Today | Daily Drop, Twin result, After the Five, Crowd Guess and the day's featured game. |
+| My Orbits | Private conversations, trust progress, co-streak, joint record, asynchronous games, rematch and party invitation. |
+| Games (/games) | Daily solo and duo games, unranked practice, friend challenges, private personal records and future opt-in competition. |
+| History | Prior comparisons, past game rounds, jointly earned memories and shareable spoiler-free results. |
+| Me | Invitations, privacy controls, personal achievements, season cosmetics, inbox and block management. |
+| Party room | Invite-only lobby, secret rounds, collective reveals and host controls. |
+| Mission Control | Game authoring, schedule/revision management, moderation, abuse reviews, safety flags, participation analytics and private QA. |
+
+Guest players can try short games after the existing 18+ gate and receive local practice progress. Signed accounts are required for persistent online records, friend invitations, Orbit interactions and parties. Preserve age confirmation before play, the 7 AM IST Drop boundary, mutual Keep, lane isolation and the canonical weighted matching formula. All game interfaces use the existing hand-drawn paper design and work at 320px mobile width as well as desktop.
+
+## 8. Chat trust ladder and social connections
+
+### Chat levels
+
+The PDF proposes three levels. Implement these as a separate, server-authoritative capability policy over the existing Orbit state and Three Doors. Evaluate both accounts, consent, blocks, safety status and feature gates on every send and read. Keep the incumbent Three Doors available. The proposed requirement for typed chat is stricter than chat_ready alone and needs founder approval before altering the current product contract.
+
+| Level | Proposed eligibility | Experience |
+| --- | --- | --- |
+| 0 — First contact | A final mutual Twin for that Drop. | Limited preset reactions and stickers. Signing in is required to send persistent interactions; both can still choose Keep. |
+| 1 — Familiar | Mutual Keep, active Orbit, and one verified shared Duo game completed by both. | Private preset phrases, reactions, context-aware icebreakers, visible trust progress, game invitations and rematches. |
+| 2 — Conversation | Level 1, both independently consent, existing chat_ready, plus either three qualifying shared active days or five eligible rounds meeting the configured Sync threshold (initially 0.60). | Rate-limited one-to-one text, subject to Gate G4 and a distinct chat release flag. |
+
+- Show the next unmet requirement in a short illustrated checklist. A completed shared game is a server-verified two-person result, so repeated submissions and unranked solo practice cannot advance trust. Show authentic pending states and permit one nudge per Orbit per day under existing notification preferences.
+- At Level 1 create preset icebreakers only from genuinely shared answers or verified game results, using allowlisted templates. For example, “You both chose a quiet evening. What surprised you about your Twin?” Restrict the available choices and never expose sealed, unshared or private answers.
+- Store messages in an Orbit-scoped conversation with server sequence IDs, immutable sender identity, delivery status, client idempotency keys, cursor pagination and read position. Start with efficient incremental polling, reuse the existing inbox for offline alerts and adopt real-time transport if measured need warrants it. Provide accessible composer, block, report and end-Orbit controls. Mobile conversation should remain usable while the keyboard is open.
+- At Level 2 apply server-side content screening and configured rate limits. Prevent delivery of abusive or prohibited content, URLs, phone numbers, contact handles and personal-information requests. Allow an edit/confirm step for low-risk ambiguous wording only. The proposed sanctions are warning, 24-hour conversation cooldown and chat ban; severe abuse can receive immediate restriction. Moderators review flagged items with reasons, audit history and an appeal path.
+- Reports should attach the flagged message and up to 20 relevant recent messages to a permissioned case, with explicit retention and access controls. Block or revoke consent immediately to stop sends, reads, invitations and pending notification delivery. Account deletion/export and case retention must reflect the applicable privacy policy. Gate G4 and the new conversation flag stay off until moderation tooling, independent safety testing, founder approval and legal review are complete. Voice, images, links and contact exchange remain deferred.
+
+### Friend Compare, co-streak and Sync history
+
+- Create a private comparison link for the same pinned Drop or game edition. Use a cryptographically random, hashed, expiring and revocable invite token. Bind each accepted invitation to the intended account or signed guest; exclude self-acceptance and blocked users, rate-limit creation and prohibit silent public discovery. Reveal the same canonical format-weighted answer similarity after both finish. Friend comparisons are a distinct relationship/result, not additional stranger-pair assignments. A permanent friend connection requires mutual consent and the applicable Orbit capacity and safety rules.
+- Track shared streak days once per eligible pair and day, using the existing Drop boundary and server evidence. Each participant can contribute asynchronously. Show individual completion marks, current and best streaks, milestone stickers and a joint calendar. No paid lives or backdated wins.
+- Extend pair Sync history with subject-wise sample counts, chance-adjusted existing Telepathy results, separate perception similarity, past differences and weekly shared discoveries. Only reveal what both submitted and are permitted to see. Insufficient observations show a waiting state. Do not mix recreational game scores into the canonical stranger matchmaking formula.
+- Offer one-tap private feedback after meaningful interaction (good connection, neutral, uncomfortable) and immediate report/block access. With consent, aggregate feedback to evaluate matching and retention. Any change to canonical matching weights or tie-breakers needs an explicit, tested product decision; there are no public ratings of people.
+
+## 9. Candidate game catalogue — selection deferred
+
+The following are original game specifications for evaluation. Start with two or three prototypes before committing to the game portfolio. Scores and course versions are server-checked wherever persistent comparisons are offered.
+
+### Twin Perception (five short tests, asynchronous)
+
+Each player completes the same five daily seeded tasks in approximately two minutes. Measure individual accuracy against a known target and similarity between the two answers independently. Seal the second player's answers until both finish. Offer unlimited unranked practice with separate seeds.
+
+| Test | Original mechanic |
+| --- | --- |
+| Paper Balance | Slide a counterweight to balance a crooked pencil on a marked fulcrum. The server calculates the actual torque-balance position. |
+| Missing Fold | Inspect a paper silhouette and place the missing crease where the halves would align. Score line position and orientation error. |
+| Echo Steps | Reconstruct a brief irregular sequence of illustrated footprints by tapping the remembered order. Measure edit distance and rhythm separately. |
+| Thread Measure | Inspect a winding thread and choose a straightened length using a movable ruler. The server knows the path length. |
+| Shadow Shift | Place the predicted endpoint of an animated shadow after a short scene is hidden. Score against the deterministic scene geometry. |
+
+For numeric test i, define Truth_i = 100 × max(0, 1 − dist(answer, target) / tolerance_i) and Sync_i = 100 × max(0, 1 − dist(A, B) / syncTolerance_i). Use a test-specific distance (absolute error, normalized circular distance, edit distance or 2D position). Publish tolerances before play and average the five valid tests equally. Display both scores and their difference. Proposed S/A/B/C/D/F Sync cutoffs are 90/80/70/60/50, with F below 50. Hard Friday can use a separately published tighter tolerance or harder seeded tasks. Neither timing nor perception scores estimate IQ. Keep this new perception score distinct from the existing chance-adjusted Telepathy chat-door Sync unless explicitly approved.
+
+### Solo games and daily asynchronous Duo Challenge
+
+| Game | Core loop and outcome |
+| --- | --- |
+| Crowd Guess | Predict the real distribution of answers to one sealed Drop question. Score = 100 × (1 − 0.5 × sum of absolute differences between predicted and actual proportions). Actual distribution and privacy floors come from the settled server cohort. |
+| Odd Pick | Select which answer will be chosen least often. Award the relevant calibrated rarity using observed settled counts, with ties treated equally and early-pool states for insufficient data. |
+| Paper Circuit | Each Twin sees a different half of a circuit grid. Independently route their half around numbered obstacles. The server joins the two sections and checks the completed path. |
+| Mirror Message | A sees a miniature target arrangement, B receives different spatial clues. Each places a few paper pieces independently; joining the halves reveals a coherent pattern when solved. |
+| One Missing Rule | Both receive complementary clues to a small logic sequence. Submit one deduction each. A synchronized reveal shows the answer and shared reasoning after both finish. |
+| Twin Word Relay | Five sealed rounds. Both independently submit one word or choose from a curated vocabulary. Matching normalized words earn a point; when different, the revealed words seed the next round. Use Unicode normalization, case folding and exact comparison. Typed submissions pass the configured text gate and moderation before becoming revealable. Offer a curated-word version first. |
+| Ghost Twin | The saved-replay precision game defined in sections 1–6. |
+
+Daily Duo Challenge aims for a 60-second contribution per player and a shared result when both complete their independent parts. Asynchronous puzzle seeds remain pinned until the challenge deadline, with an archive mode afterward. Store each participant's immutable input, validate the combined solution on the server, compute a shared score and reveal a spoiler-free grid. Add rematch invitations (deduplicated, expiring, mutual opt-in), while fresh ranked rounds use the published daily seed. Existing Crowd Guess/Predictions and Telepathy should be extended through their live entry points instead of duplicating their logic.
+
+### Live split-control games (later)
+
+| Game | Experience |
+| --- | --- |
+| Axis Duo / Crossed Pencils | A controls horizontal motion and B controls vertical motion of a shared ink marker. Collect stamps by passing through gates. Score gate completion, collision count and elapsed authoritative simulation ticks. |
+| Blind Pilot / Paper Navigator | A sees the obstacle map and can send preset pings. B steers the cursor with a restricted view. Score objective completion and verified control performance. Offer an accessible partial-visibility mode. |
+| Chord / Echo Beat | A taps the beat and B taps syncopated off-beats. The shared server/room timeline judges timing offsets with bounded latency compensation and separate practice mode. |
+
+Prototype Axis Duo with private invite links first. Use an authoritative server room with numbered input events, bounded simulation ticks, snapshots, reconnect grace period, cancellation on disconnect and per-round result validation. Render locally with interpolation to keep interaction smooth. Shared communication uses the eight-emote wheel, preset directions and ping marks. Free text is available only to pairs with the eligible Level 2 capability and never in group rooms. Match players only when both opt into live play; the daily co-op games remain playable asynchronously.
+
+These concepts preserve the general inspiration of short perception challenges and pair comparison while creating an original OmeTwin game catalogue and visual language.
+
+## 10. Private parties and Party Hour
+
+- Twin Party: host invites up to three eligible members of their existing Orbit circle (up to four including host). Friends Room: host creates a scoped private invitation link with configured capacity, expiry, revocation and join approval. Both require age-confirmed signed accounts and room-level membership checks. Any bilateral block among participants prevents a conflicting join; blocking during play immediately separates the blocked members.
+- Room lifecycle: lobby, locked question, submission window, reveal, next question and finished. Participants submit once per round, answers stay sealed until the scheduled reveal or all are ready. Host can start, skip with an unscored round or end, with automatic expiry, reconnect grace and a host-transfer rule on disconnect. Enforce transitions, roster and timers on the server. Only stickers and allowlisted phrases are used in rooms.
+- Reveal authentic question overlap with a small animated connection card. For n eligible submissions, group cohesion is the mean of the n(n−1)/2 pair similarities, using the canonical per-format scoring for that prompt. Show each player's lawful comparison and score; a party comparison never assigns an official daily stranger Twin. Hide unrevealed answers on reconnect and invalidate canceled rounds.
+- Party Hour: configurable scheduled slot (proposed 9 PM IST), countdown and opt-in reminder. Participants start the scheduled edition inside their own private room. Public stranger rooms, open chat and voice remain deferred. Use the existing scheduler, inbox deduplication and notification preferences. Rooms expire automatically and have a participant cap and rate limits.
+- Save private room results and a spoiler-free share card. Participants opt in individually before their alias or score appears on a shared artifact. Host cannot inspect unrevealed picks or override ranking/rewards.
+
+## 11. Competition, seasons and sharing — separate approval
+
+The PDF proposes Top 50, weekly leagues, duo boards and four-week Seasons. The current product definition defers public rankings, so the roadmap records these as gated future work, not a change to current v1 policy.
+
+- Top 50 daily and weekly boards display only real eligible opt-in game scores. A board with fewer players displays the actual count; tied scores receive equal competition ranks with a transparent boundary policy. Show the player's own position privately. Use one verified official attempt per game/day for fair comparison, with unlimited practice excluded. Choose game-specific ordering before publishing and avoid ranking personality, rarity or social popularity.
+- Weekly leagues can form cohorts of approximately 30 from prior verified game skill/performance bands, with a separate placement pool for newcomers. Use deterministic assignment from published rules and stable weekly resets. Combine smaller cohorts or wait for enough players. Pair-only duo boards use both players' consent and the best verified shared score of the week. Provide opt-out and abuse review. Country/world boards activate only after configured population and privacy floors; college leagues are later work.
+- Seasons last four weeks and award cosmetic stamps for participation, improvements, shared games and optional competition. Pin edition and scoring versions, close the season with audited aggregate jobs and retain private earned badges. No paid-life advantage or variable difficulty in ranked tasks.
+- Share cards display game, date, score, grade, personal-best difference and approved alias where applicable; omit exact answers and puzzle solutions. Friend challenge links let recipients play the same pinned edition privately. One-screen instructions, tips and optional one-tap game ratings support every game.
+
+## 12. Engineering delivery order for PDF features
+
+| Phase | Proposed delivery | Acceptance gate |
+| --- | --- | --- |
+| S1 — Connection foundation | Audit signed Google entry, mutual Keep, Orbit permissions, blocks, Three Doors, notification preferences and existing stickers. Reliable session and production QA setup. | Two signed QA accounts pass final pairing, Keep and chat_ready without waiting for the 7 AM schedule. Existing history remains intact. |
+| S2 — Familiar interactions | Preset chat Level 0/1, shared trust progress, icebreaker templates, verified Duo completion event, nudge/rematch, unread inbox and co-streak/sync history. | Both accounts progress independently, receive one eligible event and cannot bypass trust or read a blocked/ended conversation. |
+| S3 — Friends and invitations | Private Friend Compare, per-game friend links, consent, invitation lifecycle, comparison UI and share cards. | Valid links reveal only mutually eligible completed results; expired, revoked, reused, self and blocked invites fail safely. |
+| S4 — Daily games foundation | Games hub, versioned deterministic run API, first attempt and personal records, practice, game catalogue and weekly Studio publishing. Integrate chosen solo/duo prototypes only after founder selection. | Two real browser sessions on desktop/mobile complete the selected games in their own time, with identical seeded content and server-checked outcomes. |
+| S5 — Private parties | Invite room state machine, secret rounds, host controls, reconnect, group reveal and scheduled Party Hour. | Four-account QA verifies admission, block conflicts, secrecy, host departure, timeout, duplicate inputs and spoiler-free recap. |
+| S6 — Free-text conversation | Moderation queue, reports, sanctions/appeals, text composer, retention/export/deletion, Level 2 trust checks, G4 and conversation release flags. | Independent safety, permission, load and two-account production QA pass; founder and legal review approve activation. |
+| S7 — Live co-op | Prototype selected split-control game, authoritative room transport, command wheel and latency/reconnect handling. | Both participants can coordinate on mobile/desktop; fabricated inputs, disconnects and repeated terminal events cannot earn false scores. |
+| S8 — Competition and seasons | Optional gated launch of daily/weekly boards, leagues, season cosmetics and duo boards. | Real unique-account counts, coarse/opt-in privacy floors, fair tie/reset rules, abuse review and founder approval. |
+| S9 — Launch readiness | Production deployment and migrations, private QA, accessibility, 200 simultaneous users across active rooms and games, latency/error monitoring, retention measurement and rollback. | Real reachable flows pass; no unresolved critical security, privacy or blocking defects. |
+
+Phase S1 and S2 can progress independently of the final game selection by using existing verified Duo/Orbit activities. Production Google sign-in currently reports an unconfigured handler, so fix that entry point and verify two distinct signed accounts before live social QA. S3 and text-safety foundations can proceed next. S4 and S7 need game selection before implementation. Suggested first social release scope is S1–S3 (rough planning range 5–9 working days); S4–S9 require separate estimates once game choices, transport, review capacity and release approvals are settled.
+
+### Common storage, performance and QA
+
+Plan account/Orbit-scoped conversation threads and idempotent messages, moderation cases and sanctions, private invites and acceptances, immutable game editions/attempts/results, shared progress, room members/rounds/submissions and aggregated ranking/season records. Reuse existing entities and services where possible. Pin editions and policy revisions, index membership/account/creation keys, cap result page sizes and payloads, and serialize finalization in transactions. Use the worker queue for scheduled rollover, recap, nudge, room expiry and aggregate computation. Cache published content and aggregates, keep private data out of shared caches, render animations locally and avoid continuous database queries for live physics.
+
+Acceptance must cover two distinct age-confirmed signed accounts, separate private QA fixtures, multiple devices for one account, bilateral blocks, unauthorized access, concurrent completion, reconnect, closed Orbit, moderation and consent withdrawal, 7 AM IST rollover, notification deduplication, retries, account export/erasure, mobile Safari/Chrome and desktop Chrome, keyboard access and reduced motion. Measure throughput and latency against 200 simultaneous participants with mixed activity types. Analytics require consent and should measure voluntary replay, meaningful shared completions, retention and ratings without fabricated activity. Record exact test and deployed reachability status before marking a feature Working.
+
 ## Sources and integration context
 
 - Founder-supplied Ghost Twin prototype discussion: 30-second obstacle course, one-finger steering, own best ghost, daily seeded courses and quick retries.
-- Founder-supplied *Oddly — Features to Keep: Chat, Games, Party* PDF: short solo and duo activities, skill comparison, seeded co-op challenges, a mini-games hub and optional practice. The supplied six-page PDF predates Ghost Twin.
-- [Current product definition](../product.md), [project memory](../memory.md), [Playground Studio mechanics](playground-nodes.md), and [design system](../design.md).
+- Founder-supplied *Oddly — Features to Keep: Chat, Games, Party* PDF: chat trust ladder, Friend Compare, shared streaks, perception comparisons, Telepathy, solo and duo activities, split-control co-op, private parties, leaderboards, seasons, sharing and optional practice. The supplied six-page PDF predates Ghost Twin.
+- [Current product definition](../product.md), [project memory](../memory.md), [Playground Studio mechanics](playground-nodes.md), [Mission Control specification](admin-panel-spec.md), and [design system](../design.md).
