@@ -14,6 +14,8 @@ Verification: 180 web unit tests, 14 desktop/mobile browser regressions, API/web
 
 Production after 74aaed1: Render health HTTP 200 and the new conversation route HTTP 401 for anonymous requests. The OAuth configuration endpoint returns HTTP 200 with neither Google nor Turnstile configured. Vercel desktop (1366px) and mobile (390px) both open the new sign-in dialog and fetch that endpoint successfully. Actual Google authentication and real two-account production QA remain blocked by provider setup and a second test account.
 
+Google Cloud setup subsequently created a dedicated OmeTwin project and OAuth web client with the Vercel origin authorised. Its audience is in Testing mode with the founder-approved two accounts. The unrelated AIOS project was left untouched by the agent. The founder authenticated to Cloudflare and approved creating an OmeTwin managed Turnstile widget limited to oddly-snowy.vercel.app with pre-clearance disabled. Render received the three provider variables and redeployed. Live /v1/auth/google/config returns both public provider values. Actual Google Identity Services button frames were verified on Vercel at widths 1366 and 390. The founder declined rotation of the newly created Turnstile secret after it appeared in a tool result; no secret values are recorded here. Google OAuth remains Testing with the two approved accounts. Two-account production QA awaits a renewed Mission Control admin session and real user sign-ins.
+
 
 ## 2026-12-19 - Illustrated sign-in and adult entry
 
