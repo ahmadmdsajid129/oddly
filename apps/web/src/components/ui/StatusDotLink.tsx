@@ -29,7 +29,7 @@ export function StatusDotLink({ className = "" }: { className?: string }) {
     <Link
       href="/status"
       data-testid="status-dot-link"
-      className={`min-h-[44px] inline-flex items-center gap-2 px-3 py-1.5 rounded-pill border border-ink/12 bg-paper/80 hover:bg-cream text-xs font-display font-bold text-ink transition-colors ${className}`}
+      className={`min-h-[44px] inline-flex items-center gap-2 px-3 py-1.5 rounded-m border-2 border-ink bg-paper hover:bg-cream shadow-sticker sticker-press text-xs font-display font-bold text-ink transition-colors ${className}`}
     >
       <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${dotClass}`} aria-hidden="true" />
       <span>{label}</span>

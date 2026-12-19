@@ -13,6 +13,7 @@ import React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { BrandMark } from "@/components/icons";
+import { OmeTwinWordmark } from "@/components/icons/OmeTwinWordmark";
 import { WifiOff, RotateCcw } from "lucide-react";
 
 export default function OfflinePage() {
@@ -32,12 +33,12 @@ export default function OfflinePage() {
       <header className="flex items-center justify-between w-full max-w-xl mx-auto pt-2">
         <div className="flex items-center gap-2">
           <BrandMark size={32} />
-          <span className="font-display text-xl font-extrabold tracking-tight text-ink">OmeTwin</span>
+          <OmeTwinWordmark className="w-24 text-ink"/>
         </div>
       </header>
 
       {/* Main card */}
-      <div className="w-full max-w-md mx-auto my-auto text-center space-y-6 py-6 p-8 rounded-[28px] bg-paper/90 backdrop-blur-sm border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)]">
+      <div className="w-full max-w-md mx-auto my-auto text-center space-y-6 py-6 p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker">
         <div className="w-16 h-16 rounded-pill bg-coral/20 border-[1.5px] border-coral/35 mx-auto flex items-center justify-center text-ink">
           <WifiOff className="w-8 h-8 stroke-[2] text-coral" />
         </div>

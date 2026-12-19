@@ -1,42 +1,27 @@
 "use client";
 
 import React from "react";
-import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/Button";
-import { ArrowLeft, Shield, AlertTriangle } from "lucide-react";
+import { InfoHeader } from "@/components/ui/InfoHeader";
+import { Shield, AlertTriangle } from "lucide-react";
 
 export default function PrivacyPage() {
-  const router = useRouter();
-
   return (
-    <main className="min-h-screen text-ink flex flex-col p-4 sm:p-6 max-w-[720px] mx-auto pb-16">
+    <main className="min-h-screen text-ink flex flex-col p-4 sm:p-6 max-w-3xl mx-auto pb-16">
       {/* Header */}
-      <header className="flex items-center justify-between py-2 mb-6">
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => router.back()}
-        >
-          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-          <span>Back</span>
-        </Button>
-
-        <h1 className="font-display text-display-m font-extrabold text-ink">
-          Privacy Notice
-        </h1>
-
-        <div className="w-12" />
-      </header>
+      <InfoHeader title="Privacy Notice" kind="help" />
 
       <div className="space-y-6">
         {/* Lawyer Review Required Notice */}
-        <div className="p-3.5 rounded-m bg-sun/40 border-[2px] border-ink flex items-center gap-3 text-ink text-xs font-display font-bold shadow-xs">
+        <div className="p-3.5 rounded-m bg-sun border-2 border-ink flex items-center gap-3 text-ink text-xs font-display font-bold shadow-sticker">
           <AlertTriangle className="w-5 h-5 flex-shrink-0 text-coral stroke-[2.5]" />
-          <span>Notice: Draft policy for platform launch — lawyer review required before commercial scale.</span>
+          <span>
+            Notice: Draft policy for platform launch — lawyer review required before commercial
+            scale.
+          </span>
         </div>
 
-        <div className="p-6 sm:p-8 rounded-[28px] bg-paper border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] space-y-6 leading-relaxed">
-          <div className="space-y-2 border-b-[1.5px] border-ink/20 pb-4">
+        <div className="p-6 sm:p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker space-y-6 leading-relaxed">
+          <div className="space-y-2 border-b-2 border-dashed border-ink pb-4">
             <div className="flex items-center gap-2 text-ink font-display font-bold text-xs uppercase tracking-wider">
               <Shield className="w-4 h-4 text-violet stroke-[2.5]" />
               <span>Digital Personal Data Protection (DPDP) Act 2023 Compliant</span>
@@ -44,7 +29,9 @@ export default function PrivacyPage() {
             <h2 className="font-display text-2xl font-extrabold text-ink">
               OmeTwin Privacy Notice &amp; Data Principles
             </h2>
-            <p className="text-caption font-display font-bold text-muted">Last updated: December 2026</p>
+            <p className="text-caption font-display font-bold text-muted">
+              Last updated: December 2026
+            </p>
           </div>
 
           <section className="space-y-3">
@@ -52,7 +39,10 @@ export default function PrivacyPage() {
               1. Zero Plaintext Email Storage
             </h3>
             <p className="font-body text-sm text-muted leading-relaxed">
-              When you sign in using Google OAuth, OmeTwin generates a one-way cryptographic SHA-256 hash of your email. Your actual email address is discarded immediately from memory and is <strong>never stored</strong> in our databases. We have no way to spam, email, sell, or disclose your contact information.
+              When you sign in using Google OAuth, OmeTwin generates a one-way cryptographic SHA-256
+              hash of your email. Your actual email address is discarded immediately from memory and
+              is <strong>never stored</strong> in our databases. We have no way to spam, email,
+              sell, or disclose your contact information.
             </p>
           </section>
 
@@ -65,7 +55,14 @@ export default function PrivacyPage() {
             </p>
             <ul className="list-disc pl-5 font-body text-sm text-muted space-y-1">
               <li>Your daily 5 question picks.</li>
-              <li>Your approximate geographic region (coarse city level, never fine GPS or lat/long coordinates).</li>
+              <li>
+                Optional personal workshop choices, past-answer guesses and private time capsule
+                notes. They are available in your data export and are removed with account erasure.
+              </li>
+              <li>
+                Your approximate geographic region (coarse city level, never fine GPS or lat/long
+                coordinates).
+              </li>
               <li>An ephemeral device session token stored on your device.</li>
             </ul>
           </section>
@@ -75,7 +72,8 @@ export default function PrivacyPage() {
               3. Data Retention &amp; Auto-Purging
             </h3>
             <p className="font-body text-sm text-muted leading-relaxed">
-              Guest submissions are anonymised and disassociated after 30 days. Daily pairing candidate sets are purged automatically upon drop closure at 07:00 IST.
+              Guest submissions are anonymised and disassociated after 30 days. Daily pairing
+              candidate sets are purged automatically upon drop closure at 07:00 IST.
             </p>
           </section>
 
@@ -84,12 +82,23 @@ export default function PrivacyPage() {
               4. Your DPDP Data Rights
             </h3>
             <p className="font-body text-sm text-muted leading-relaxed">
-              Under India&apos;s DPDP Act 2023 and global privacy frameworks, you have full ownership of your data:
+              Under India&apos;s DPDP Act 2023 and global privacy frameworks, you have full
+              ownership of your data:
             </p>
             <ul className="list-disc pl-5 font-body text-sm text-muted space-y-1">
-              <li><strong>Right to Access &amp; Portability:</strong> Export a machine-readable JSON archive of all your picks and twin history directly from the Me &amp; Settings screen.</li>
-              <li><strong>Right to Erasure:</strong> Permanently erase your account and all associated submissions with one click.</li>
-              <li><strong>Right to Grievance Redressal:</strong> Contact our designated DPDP Grievance Officer (details below).</li>
+              <li>
+                <strong>Right to Access &amp; Portability:</strong> Export a machine-readable JSON
+                archive of all your picks and twin history directly from the Me &amp; Settings
+                screen.
+              </li>
+              <li>
+                <strong>Right to Erasure:</strong> Permanently erase your account and all associated
+                submissions with one click.
+              </li>
+              <li>
+                <strong>Right to Grievance Redressal:</strong> Contact our designated DPDP Grievance
+                Officer (details below).
+              </li>
             </ul>
           </section>
 
@@ -98,13 +107,24 @@ export default function PrivacyPage() {
               5. DPDP Grievance Officer
             </h3>
             <p className="font-body text-sm text-muted leading-relaxed">
-              In accordance with the Digital Personal Data Protection (DPDP) Act, 2023 and Information Technology Rules, you may contact our Grievance Officer for any data privacy, consent withdrawal, or erasure requests:
+              In accordance with the Digital Personal Data Protection (DPDP) Act, 2023 and
+              Information Technology Rules, you may contact our Grievance Officer for any data
+              privacy, consent withdrawal, or erasure requests:
             </p>
             <div className="p-3.5 rounded-m bg-cream border-[1.5px] border-ink text-xs font-body text-ink space-y-1">
-              <div><strong>Designation:</strong> Data Protection &amp; Grievance Officer, OmeTwin</div>
-              <div><strong>Email:</strong> grievance@oddly.app (CC: privacy@oddly.app)</div>
-              <div><strong>Response SLA:</strong> Acknowledgement within 24 hours; resolution within 7 working days</div>
-              <div><strong>Location:</strong> Bengaluru, Karnataka, India</div>
+              <div>
+                <strong>Designation:</strong> Data Protection &amp; Grievance Officer, OmeTwin
+              </div>
+              <div>
+                <strong>Email:</strong> grievance@oddly.app (CC: privacy@oddly.app)
+              </div>
+              <div>
+                <strong>Response SLA:</strong> Acknowledgement within 24 hours; resolution within 7
+                working days
+              </div>
+              <div>
+                <strong>Location:</strong> Bengaluru, Karnataka, India
+              </div>
             </div>
           </section>
         </div>

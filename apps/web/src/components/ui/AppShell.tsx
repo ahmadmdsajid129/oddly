@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Clock } from "lucide-react";
 import { TicketPaper } from "./TicketPaper";
 import { BrandMark } from "@/components/icons";
+import { OmeTwinWordmark } from "@/components/icons/OmeTwinWordmark";
 import { StreakFlame } from "@/components/ui/StreakFlame";
 import { AppNav, formatNextDropCountdown, shouldShowAppNav } from "@/components/ui/AppNav";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -41,13 +42,14 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-cream border-b border-ink/10 flex items-center justify-between gap-1 px-2 sm:px-6">
+    <header className="sticky top-0 z-30 h-16 bg-cream border-b border-ink/10 flex items-center justify-between gap-1 px-1.5 sm:px-6">
       <Link
         href="/"
         className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center shrink-0"
         aria-label="OmeTwin home" data-brand-home
       >
-        <BrandMark size={32} />
+        <BrandMark size={28} className="shrink-0" />
+        <OmeTwinWordmark className="w-[65px] min-[390px]:w-[86px] sm:w-[112px] text-ink ml-1" />
       </Link>
 
       {/* Countdown moved into Top Bar (replaces old Next Drop strip) */}
@@ -58,10 +60,10 @@ export function TopBar({
         </div>
       )}
 
-      <div className="flex items-center gap-2 shrink-0">
-        <ReconnectingChip visible={isReconnecting} />
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        <span className="absolute right-2 top-full mt-1 sm:static sm:mt-0"><ReconnectingChip visible={isReconnecting} /></span>
         {countdown && (
-          <div aria-label={"Next Drop in "+countdown} className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-lavender/80 text-ink font-display text-[11px] font-bold tabular-nums">
+          <div aria-label={"Next Drop in "+countdown} className="sm:hidden inline-flex items-center gap-1 px-1.5 py-1 rounded-pill bg-lavender/80 text-ink font-display text-[11px] font-bold tabular-nums">
             <Clock className="w-3 h-3 text-violet shrink-0" />
             <span>{countdown}</span>
           </div>

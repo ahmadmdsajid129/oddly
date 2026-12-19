@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { InfoHeader } from "@/components/ui/InfoHeader";
 
 interface HealthPayload {
   ok: boolean;
@@ -15,9 +15,9 @@ export default function StatusPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/v1/game-health", {cache:"no-store"})
+    fetch("/v1/game-health", { cache: "no-store" })
       .then(async (res) => {
-        if (res.ok || res.status===503) {
+        if (res.ok || res.status === 503) {
           return (await res.json()) as HealthPayload;
         }
         return { ok: false };
@@ -31,31 +31,14 @@ export default function StatusPage() {
 
   return (
     <main className="min-h-screen bg-cream text-ink p-6 md:p-10 max-w-2xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-muted">
-            OmeTwin Service Status
-          </p>
-          <h1 className="text-2xl font-extrabold">System Status</h1>
-        </div>
-        <Link
-          href="/"
-          className="min-h-[44px] px-4 py-2 rounded-lg border-2 border-ink bg-lavender text-ink text-xs font-bold flex items-center"
-        >
-          Back to OmeTwin
-        </Link>
-      </div>
+      <InfoHeader title="System Status" kind="settings" />
 
-      <section className="rounded-[28px] border-[1.5px] border-ink/12 bg-paper shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] p-6 space-y-4">
+      <section className="rounded-l bg-paper border-[2.5px] border-ink shadow-sticker p-6 space-y-4">
         <div className="flex items-center justify-between">
           <span className="font-bold">Core API &amp; Daily Drop</span>
           <span
             className={`px-3 py-1 rounded-full border-2 border-ink text-xs font-extrabold ${
-              loading
-                ? "bg-sun text-ink"
-                : isHealthy
-                  ? "bg-mint text-ink"
-                  : "bg-coral text-cream"
+              loading ? "bg-sun text-ink" : isHealthy ? "bg-mint text-ink" : "bg-coral text-ink"
             }`}
           >
             {loading ? "Checking..." : isHealthy ? "Operational" : "Degraded"}
@@ -74,4 +57,3 @@ export default function StatusPage() {
     </main>
   );
 }
-

@@ -2,6 +2,14 @@
 
 Project: Oddly v1 | Last updated: 2026-12-19 | Owner: Founder + AI agent
 
+## 2026-12-19 - Personal workshop and mobile paper navigation
+
+Me workshop adds a private, server-saved sticker avatar with five palettes, three expressions and six accessories. Six secret achievements unlock rewards from confirmed server activity. Weekly Past Self chooses an actual earlier pick once per week and seals the original answer until the user's single guess; repeated requests preserve the result. Personal time capsules accept a short private note and a feeling, one per Drop, open after 30 Drop days and can be removed individually. No profile details or note text is shared with other players. Guest users can sign in to start the workshop. Mobile inherits the avatar in Me and the current compact wordmark in the top bar; the dock uses illustrated sticker icons, retains scroll collapse and expansion, and opens as the Globe capsule on that route.
+
+Migration 031 creates account-scoped personal_workshop records, applied idempotently by the existing Render startup migration runner. Account-row locking serializes submissions, rewards and avatar changes; no early capsule opening or pre-guess answer is returned. Export, receipt and account erasure include workshop records. Public About, Privacy, Terms, Changelog, Status, Numbers, Offline and Login views use the tactile desk styling; legal copy retained with a factual private-workshop data disclosure. About replay resets the intro flag only on explicit interaction.
+
+Verification: API type check, production web build, 180 web unit tests, 13 isolated PostgreSQL API tests and 14 desktop/mobile browser regressions passed; four workshop/public-page browser tests passed again on the final build. Covered migration rerun, cross-account isolation, locked accessory rejection, immutable weekly answers, capsule early-open rejection, export and erasure, all four workshop interactions, mobile scroll-collapse, Globe capsule, accessibility and viewport widths 320-1908px. Browser interactions use controlled API fixtures; actual database tests use signed local accounts. Visual mobile and desktop screenshots inspected.
+
 ## 2026-12-19 - Illustrated Me desk
 
 Me now uses the cream paper desk with personal account sticker, server-backed day streaks, archive/Orbit/streak/badge shortcuts, private region stamps, and personal missions. Preferences jump link on narrow screens; responsive two-column desktop and stacked mobile layout. Long aliases wrap. Removed duplicate badge links and numerical privacy-threshold copy. The alert control uses the existing durable account inbox subscription; fixed 10 PM to 7 AM IST quiet hours are displayed as the actual dispatch policy. Consent changes wait for server acknowledgement, failures surface clearly, and account switches isolate query state. Data receipt handles signed guests and accounts, with export, accessible erase confirmation, cached play reset and report dialog labels.

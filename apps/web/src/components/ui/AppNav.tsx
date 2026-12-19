@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useHomeHistory } from "@/lib/use-home-history";
 import { StreakFlame } from "./StreakFlame";
-import { Orbit, Sparkles, Globe, History, User, ChevronUp, Clock } from "lucide-react";
+import { ChevronUp, Clock } from "lucide-react";
 import { OmeTwinWordmark } from "@/components/icons/OmeTwinWordmark";
 import { BrandMark } from "@/components/icons";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -21,16 +21,15 @@ function cn(...inputs: (string | undefined | null | false)[]) {
 export interface NavItem {
   href: string;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  art: React.ComponentProps<typeof DeskSketch>["kind"];
 }
 
-const sketches = ["match", "globe", "history", "orbit", "account"] as const;
 const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Today", icon: Sparkles },
-  { href: "/globe", label: "Globe", icon: Globe },
-  { href: "/history", label: "History", icon: History },
-  { href: "/orbit", label: "My Orbits", icon: Orbit },
-  { href: "/me", label: "Me", icon: User },
+  { href: "/", label: "Today", art: "match" },
+  { href: "/globe", label: "Globe", art: "globe" },
+  { href: "/history", label: "History", art: "history" },
+  { href: "/orbit", label: "My Orbits", art: "orbit" },
+  { href: "/me", label: "Me", art: "account" },
 ];
 
 export function formatNextDropCountdown(nowMs: number): string {
@@ -71,6 +70,11 @@ export function AppNav() {
   const visible = shouldShowAppNav(pathname);
 
   useEffect(() => {
+    setCollapsed(pathname.startsWith("/globe"));
+    lastScrollY.current = window.scrollY;
+  }, [pathname]);
+
+  useEffect(() => {
     void syncServerClock().then(() => setCountdown(formatNextDropCountdown(getSyncedNowMs())));
     const update = () => setCountdown(formatNextDropCountdown(getSyncedNowMs()));
     update();
@@ -98,7 +102,6 @@ export function AppNav() {
     NAV_ITEMS.find((item) =>
       item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
     ) || NAV_ITEMS[0];
-  const ActiveIcon = activeItem.icon;
 
   return (
     <>
@@ -132,7 +135,7 @@ export function AppNav() {
 
           {/* Navigation destinations */}
           <nav aria-label="Main" className="space-y-3">
-            {NAV_ITEMS.map((item, i) => {
+            {NAV_ITEMS.map((item) => {
               const isActive =
                 item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
 
@@ -149,7 +152,7 @@ export function AppNav() {
                   )}
                 >
                   <DeskSketch
-                    kind={sketches[i]!}
+                    kind={item.art}
                     className="size-8 motion-safe:transition-transform motion-safe:group-hover:-rotate-6"
                   />
                   <span className="hidden xl:inline relative">
@@ -211,18 +214,17 @@ export function AppNav() {
             aria-expanded={false}
             aria-label={`Expand navigation (${activeItem.label})`}
             onClick={() => setCollapsed(false)}
-            className="pointer-events-auto min-h-[44px] min-w-[44px] h-11 px-4 rounded-pill bg-ink text-cream shadow-sticker flex items-center gap-2 font-display text-xs font-bold cursor-pointer"
+            className="pointer-events-auto min-h-[48px] min-w-[44px] px-3 rounded-pill border-[2.5px] border-ink bg-sun text-ink shadow-sticker sticker-press flex items-center gap-2 font-display text-xs font-bold cursor-pointer"
           >
-            <ActiveIcon className="w-4 h-4 stroke-[2.3]" />
+            <DeskSketch kind={activeItem.art} className="size-7" />
             <span>{activeItem.label}</span>
             <ChevronUp className="w-4 h-4 opacity-80" />
           </button>
         ) : (
-          <div className="pointer-events-auto w-full max-w-md h-16 px-1 rounded-pill bg-ink text-cream shadow-sticker flex items-center justify-around gap-0">
+          <div className="pointer-events-auto w-full max-w-md min-h-16 px-1 py-1 rounded-l bg-paper border-[2.5px] border-ink shadow-sticker flex items-center justify-around gap-1">
             {NAV_ITEMS.map((item) => {
               const isActive =
                 item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-              const Icon = item.icon;
               return (
                 <Link
                   key={item.href}
@@ -231,12 +233,12 @@ export function AppNav() {
                   aria-current={isActive ? "page" : undefined}
                   aria-label={item.label}
                   className={cn(
-                    "relative min-w-[44px] min-h-[44px] px-1 sm:px-3 py-1.5 rounded-pill flex items-center justify-center gap-1.5 font-display text-xs font-bold transition-all duration-[140ms]",
-                    isActive ? "bg-paper/15 text-cream" : "text-cream/70 hover:text-cream"
+                    "relative min-w-[44px] min-h-[48px] px-1 py-1 rounded-m flex flex-col items-center justify-center border-[2px] font-display font-bold sticker-press",
+                    isActive ? "bg-sun border-ink shadow-sticker" : "bg-cream border-ink/30 hover:bg-lavender"
                   )}
                 >
-                  <Icon className="relative z-10 w-5 h-5 stroke-[2.2]" />
-                  {isActive && <span className="relative z-10 hidden sm:inline">{item.label}</span>}
+                  <DeskSketch kind={item.art} className="size-7" />
+                  <span className="text-[9px] leading-tight whitespace-nowrap">{item.href === "/orbit" ? "Orbits" : item.label}</span>
                 </Link>
               );
             })}
@@ -245,7 +247,7 @@ export function AppNav() {
               aria-expanded={true}
               aria-label="Collapse navigation"
               onClick={() => setCollapsed(true)}
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center text-cream/70 hover:text-cream rounded-pill cursor-pointer"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-m border-2 border-ink bg-lavender shadow-sticker sticker-press cursor-pointer"
             >
               <ChevronUp className="w-4 h-4 rotate-180" />
             </button>

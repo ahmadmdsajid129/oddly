@@ -9,7 +9,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { useToast } from "@/components/ui/Toast";
 import { ReportModal } from "@/components/ui/ReportModal";
 import { ResponsiveDialog } from "@/components/ui/Dialogs";
-import { ProceduralAvatar } from "@/components/orbit/ProceduralAvatar";
+import { MeWorkshop, WorkshopProfileAvatar } from "@/components/me/MeWorkshop";
 import { MeNxSection } from "@/components/me/MeNxSection";
 import { PrivacyReceiptCard } from "@/components/ui/PrivacyReceiptCard";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
@@ -291,11 +291,7 @@ function MeDesk() {
                 className="absolute -top-2 right-6 h-4 w-16 -rotate-6 border border-ink bg-sun"
               />
               <div className="flex items-start gap-4">
-                <ProceduralAvatar
-                  size={66}
-                  seed={auth.account?.displayName || "ometwin-guest"}
-                  className="-rotate-3"
-                />
+                <WorkshopProfileAvatar />
                 <div className="min-w-0 flex-1">
                   <p className="font-display text-xs font-bold text-muted uppercase tracking-wide">
                     {auth.isAuthenticated ? "Your account" : "Guest player"}
@@ -382,6 +378,7 @@ function MeDesk() {
                 </Link>
               ))}
             </nav>
+            <MeWorkshop />
             <MeNxSection />
           </div>
 

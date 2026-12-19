@@ -42,8 +42,8 @@ export default function LoginPage() {
 
   return (
     <main className="min-h-screen text-ink flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-[28px] bg-paper p-8 border-[1.5px] border-ink/12 shadow-[0_24px_48px_-28px_rgba(20,18,58,0.28)] flex flex-col items-center text-center">
-        <div className="w-16 h-16 rounded-pill bg-cream border border-ink/12 shadow-[0_12px_24px_-14px_rgba(20,18,58,0.22)] mx-auto flex items-center justify-center mb-6">
+      <div className="w-full max-w-md rounded-l bg-paper p-5 sm:p-8 border-[2.5px] border-ink shadow-sticker flex flex-col items-center text-center">
+        <div className="w-16 h-16 rounded-pill bg-cream border-2 border-ink shadow-sticker mx-auto flex items-center justify-center mb-6">
           <BrandMark size={36} />
         </div>
 

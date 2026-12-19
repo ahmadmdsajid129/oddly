@@ -19,7 +19,7 @@ export default function ErrorPage({
   return (
     <main className="min-h-screen bg-cream text-ink flex flex-col items-center justify-center p-6 text-center select-none">
       <div className="w-full max-w-md p-8 rounded-l bg-paper border-[2.5px] border-ink shadow-card space-y-6">
-        <div className="w-16 h-16 rounded-pill bg-coral border-[2.5px] border-ink shadow-sticker mx-auto flex items-center justify-center text-ink">
+        <div className="w-16 h-16 rounded-pill bg-cream border-[2.5px] border-ink shadow-sticker mx-auto flex items-center justify-center text-ink">
           <BrandMark size={36} />
         </div>
 
