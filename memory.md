@@ -10,6 +10,8 @@ The new 1.7-second entrance brings in five mint marks and joins the two coloured
 
 Verification: production web build, API/shared/client type checks, 180 web unit tests, 24 shared card and rendering regressions, 17 design-token checks, two worker card tests, and 12 desktop/mobile Playwright checks passed. Browser checks cover first-visit timing, refresh and navigation, reduced motion, favicon geometry, generated Twin Trail PNG, all five question formats and 18+ gate, 17 guest ticket puzzles and asynchronous Orbit Studio. The older play-flow test now uses controlled API responses for the actual lane-first experience. Visual entrance screenshots inspected on both viewport classes.
 
+Production after 82189c4: Vercel serves the new pre-paint session flag, favicon SVG, versioned PWA manifest and icon, and valid Twin Trail PNG responses (HTTP 200). Local share generator and cache-key behavior are verified; signed production share-card regeneration was not exercised.
+
 ## 2026-12-18 - Asynchronous Orbit creative studio
 
 - Four paired activities plus Memory Book. Daily postcards combine a chosen destination and message; Secret Handshake compares three ordered marks; two-frame comic strips combine a setup and ending; Weekly Mystery gives each Twin a different logical clue and unlocks a joint treasure. Started pages remain available after their daily or weekly rollover. All five use the paper-sticker design and illustrated outcomes, with a shortcut from Orbit details and responsive touch targets.
