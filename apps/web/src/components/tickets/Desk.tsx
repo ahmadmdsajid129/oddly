@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import { automatic, deckPair, monday, ticketDay, type Point, type Game } from "@oddly/shared";
 import { getSyncedNowMs } from "@/lib/server-clock";
-import { profile, recognition, colors } from "@oddly/ui-tokens";
+import { BrandMark } from "../icons";
 import { Drag } from "./Drag";
 import { button, CardArt, save, restore } from "./PuzzleBoard";
 import s from "./game.module.css";
@@ -147,8 +147,8 @@ export function Desk({
               (i + 1) +
               (pair?.includes(i)
                 ? i === pair[0]
-                  ? ", left profile cutout"
-                  : ", right profile cutout"
+                  ? ", left logo cutout"
+                  : ", right logo cutout"
                 : ", plain edge") +
               (picked === i ? ", selected" : "")
             }
@@ -182,11 +182,7 @@ export function Desk({
         ))}
         {joining && (
           <div className={s.medallion}>
-            <svg viewBox="0 0 100 100" className="size-20 mx-auto" aria-hidden="true">
-              <path d={profile} fill={colors.violet} />
-              <path d={profile} transform="translate(100 0) scale(-1 1)" fill={colors.coral} />
-              <path d={recognition} fill={colors.mint} />
-            </svg>
+            <BrandMark size={80} className="mx-auto" />
             <div className={s.win + " flex gap-2 justify-center"}>
               {[0, 1, 2, 3, 4].map((i) => (
                 <i

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { brandSvg } from "@oddly/ui-tokens";
 
 export interface CardStorageClient {
   putCard(key: string, buffer: Buffer, contentType?: string): Promise<string>;
@@ -71,7 +72,8 @@ export class LocalCardStorage implements CardStorageClient {
  */
 export function computeCardContentHash(payload: Record<string, unknown>): string {
   const json = JSON.stringify(payload);
-  return crypto.createHash("sha256").update(json).digest("hex");
+  // Artwork changes get a new immutable storage key in the API and the render worker.
+  return crypto.createHash("sha256").update(brandSvg()).update("\0").update(json).digest("hex");
 }
 
 /**

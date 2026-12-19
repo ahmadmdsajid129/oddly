@@ -8,7 +8,7 @@
  * Explicitly bypasses caching for any personalized API responses.
  */
 
-const BUILD_VERSION = "oddly-v1.0.1-20261217";
+const BUILD_VERSION = "oddly-v1.0.2-20261218";
 const CACHE_NAME = `oddly-static-${BUILD_VERSION}`;
 const PRECACHE_ASSETS = ["/", "/offline", "/manifest.webmanifest"];
 
@@ -117,8 +117,8 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: data.body,
-    icon: "/icon-192.png",
-    badge: "/icon-192.png",
+    icon: "/icon-192.png?v=2",
+    badge: "/icon-192.png?v=2",
     tag: data.tag || "oddly-notification",
     data: {
       url: data.url || "/",

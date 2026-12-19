@@ -1,5 +1,5 @@
 .launch {
-  display: flex;
+  display: none;
   position: fixed;
   inset: 0;
   z-index: 9999;
@@ -9,179 +9,125 @@
   justify-content: center;
   overflow: hidden;
   text-align: center;
-  animation: leave 4100ms linear forwards;
+  border: 0;
+  padding: 0;
 }
+
+:global(html[data-ometwin-intro="play"]) .launch {
+  display: flex;
+  animation: leave 1700ms linear both;
+}
+
 .stage {
-  position: relative;
-  width: 140px;
-  height: 140px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 2px;
+  width: clamp(132px, 42vw, 184px);
+  animation: settle 1700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+
 .art {
+  width: 100%;
   display: block;
   overflow: visible;
 }
+
 .left,
 .right {
-  transform-origin: 16px 50px;
-  animation: align 2220ms both;
-}
-.right {
-  animation-name: alignRight;
-}
-.scrap {
+  transform-box: view-box;
   transform-origin: 50px 50px;
-  animation: tear 760ms 2480ms cubic-bezier(0.42, 0, 0.38, 1) both;
+  animation: meet-left 710ms 200ms cubic-bezier(0.22, 0.82, 0.27, 1) both;
 }
-.hole {
-  animation: punch 215ms var(--hit) both;
+
+.right {
+  animation-name: meet-right;
 }
-.chip {
-  animation: scatter 340ms var(--hit) both;
+
+.dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: confirm 420ms var(--hit) cubic-bezier(0.2, 0.7, 0.25, 1) both;
 }
-.cut {
-  animation: trace 730ms 2060ms both;
-}
-.eye {
-  animation: blink 540ms 2720ms both;
-}
-.spark {
-  transform-origin: 50px 27px;
-  animation: spark 470ms 2960ms both;
-}
+
 .name {
-  position: absolute;
-  left: 15px;
-  width: 110px;
-  top: 104%;
-  text-align: center;
-  animation: sign 790ms 3050ms both;
+  width: 68%;
+  animation: sign 330ms 680ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
 }
-@keyframes align {
-  0% {
-    opacity: 0;
-    transform: translate(-25px, 27px) rotate(-18deg);
-  }
-  15%,
-  78% {
-    opacity: 1;
-    transform: translate(-21px, 6px) rotate(-7deg);
-  }
-  96% {
-    transform: translate(0.3px, 0) rotate(0.25deg);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes alignRight {
-  0% {
-    opacity: 0;
-    transform: translate(-25px, -27px) rotate(-18deg);
-  }
-  15%,
-  78% {
-    opacity: 1;
-    transform: translate(-21px, -6px) rotate(-7deg);
-  }
-  96% {
-    transform: translate(0.3px, 0) rotate(0.25deg);
-  }
-  100% {
-    transform: none;
-  }
-}
-@keyframes punch {
+
+@keyframes meet-left {
   from {
-    transform: scale(0);
+    opacity: 0;
+    transform: translate(-32px, 14px) rotate(-14deg);
   }
-  60% {
-    transform: scale(1.24);
+  35% {
+    opacity: 1;
+  }
+  83% {
+    transform: translate(1px, 0) rotate(0deg);
   }
   to {
-    transform: scale(1);
-  }
-}
-@keyframes scatter {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0);
-  }
-  18% {
-    opacity: 1;
-  }
-  65% {
-    opacity: 1;
-    transform: translate(12px, -8px) rotate(95deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(17px, 6px) rotate(185deg);
-  }
-}
-@keyframes trace {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-@keyframes tear {
-  0% {
     opacity: 1;
     transform: none;
   }
-  36% {
-    opacity: 0.94;
-    transform: translate(-12px, 3px) rotate(-7deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-60px, 47px) rotate(-30deg);
-  }
 }
-@keyframes blink {
-  0% {
-    transform: scale(0);
-  }
-  32% {
-    transform: scale(1);
-  }
-  62% {
-    transform: scaleY(0.12);
-  }
-  90%,
-  100% {
-    transform: scale(1);
-  }
-}
-@keyframes spark {
+
+@keyframes meet-right {
   from {
-    transform: scale(0) rotate(-45deg);
+    opacity: 0;
+    transform: translate(32px, -14px) rotate(14deg);
   }
-  70% {
-    transform: scale(1.23);
+  35% {
+    opacity: 1;
+  }
+  83% {
+    transform: translate(-1px, 0) rotate(0deg);
   }
   to {
-    transform: scale(1);
+    opacity: 1;
+    transform: none;
   }
 }
+
+@keyframes confirm {
+  from {
+    opacity: 0;
+    transform: translateY(-9px) scale(0.3);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(0) scale(1.18);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes sign {
-  0%,
-  100% {
+  from {
     opacity: 0;
-    transform: translateY(7px);
+    transform: translateY(6px);
   }
-  24%,
-  73% {
+  to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
+
+@keyframes settle {
+  0%,
+  79% {
+    transform: none;
+  }
+  100% {
+    transform: scale(0.96);
+  }
+}
+
 @keyframes leave {
   0%,
-  88% {
+  78% {
     opacity: 1;
   }
   100% {
@@ -189,8 +135,10 @@
     visibility: hidden;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .launch {
+  :global(html[data-ometwin-intro="play"]) .launch {
     display: none;
+    animation: none;
   }
 }

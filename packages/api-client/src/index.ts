@@ -872,7 +872,7 @@ export class OddlyApiClient {
     theme: "dark" | "light" | "mythic" = "dark"
   ): Promise<CardResponse> {
     return this.request<CardResponse>(
-      `/v1/results/${dropId}/card?format=${format}&theme=${theme}`
+      `/v1/results/${dropId}/card?format=${format}&theme=${theme}&brand=2`
     );
   }
 

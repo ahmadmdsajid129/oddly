@@ -1,6 +1,6 @@
 import React from "react";
 
-// Drawn on a 28-unit baseline. The spark echoes the gap between the profiles.
+// Drawn on a 28-unit baseline. The mint dot echoes the five picks in the introduction.
 export function OmeTwinWordmark({ className = "" }: { className?: string }) {
   return (
     <svg viewBox="0 0 157 34" className={className} aria-hidden="true" fill="none">
@@ -12,9 +12,13 @@ export function OmeTwinWordmark({ className = "" }: { className?: string }) {
         <path d="M101 12L106.5 28L113 13.5L119.5 28L125 12" />
         <path d="M132 14V28M140 28V12M140 20C140 9 154 9 154 18V28" />
       </g>
-      <path
+      <circle
+        cx="132"
+        cy="5"
+        r="3.2"
         className="fill-mint"
-        d="M131 1Q132 -1 133 1Q133.5 4 136.5 4.5Q138 5.5 136.5 6.5Q133.5 7 133 10Q132 12 131 10Q130.5 7 127.5 6.5Q126 5.5 127.5 4.5Q130.5 4 131 1Z"
+        stroke="currentColor"
+        strokeWidth="1.2"
       />
     </svg>
   );

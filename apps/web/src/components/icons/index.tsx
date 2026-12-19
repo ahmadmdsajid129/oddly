@@ -1,16 +1,48 @@
 "use client";
 
 import React from "react";
-import { colors, profile, smallProfile, recognition } from "@oddly/ui-tokens";
+import { colors, brandShape, brandClips } from "@oddly/ui-tokens";
 
-export function BrandMark({ size=32, className="" }:{size?:number;className?:string}){
- return <svg width={size} height={size} viewBox="0 0 100 100" className={className} role="img" aria-label="OmeTwin">
- {[colors.violet,colors.coral].map((fill,i)=><g key={fill} transform={i?"translate(100 0) scale(-1 1)":undefined}>
- <path d={size<24?smallProfile:profile} fill={fill}/>
- <circle cx="27" cy="42" r={size<24?5:3.8} fill={colors.ink}/>
- </g>)}
- <path d={recognition} fill={colors.mint}/>
- </svg>;
+export function BrandArtwork({
+  half,
+  stencil = false,
+  classes,
+}: {
+  half?: number;
+  stencil?: boolean;
+  classes?: readonly [string, string];
+}) {
+  const id = React.useId().replaceAll(":", "");
+  return (
+    <>
+      <defs>
+        {brandClips.map((d, i) => (
+          <clipPath key={d} id={`${id}-half-${i}`}>
+            <path d={d} />
+          </clipPath>
+        ))}
+      </defs>
+      {[colors.violet, colors.coral].map((fill, i) => (half === undefined || half === i) && (
+        <g key={fill} className={classes?.[i]}>
+          <path
+            d={brandShape}
+            fill={stencil ? colors.ink : fill}
+            stroke="none"
+            fillRule="evenodd"
+            clipPath={`url(#${id}-half-${i})`}
+          />
+        </g>
+      ))}
+    </>
+  );
+}
+
+export function BrandMark({ size = 32, className = "" }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" className={className} role="img" aria-label="OmeTwin">
+      <BrandArtwork />
+    </svg>
+  );
 }
 
 /**

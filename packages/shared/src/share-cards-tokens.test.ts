@@ -10,6 +10,8 @@ import {
 } from "./share-cards.js";
 import fs from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
+import { computeCardContentHash } from "./storage.js";
 
 describe("D1.5 Share Cards Token Alignment & Unit Tests", () => {
   const allowedHexes = new Set<string>();
@@ -22,6 +24,13 @@ describe("D1.5 Share Cards Token Alignment & Unit Tests", () => {
     allowedHexes.add(p.hex.toLowerCase());
   }
   allowedHexes.add("#00000000"); // transparent QR background
+
+  it("uses a new deterministic storage key for updated brand artwork", () => {
+    const payload = { submissionId: "sample", format: "story", score: 4 };
+    const legacy = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    expect(computeCardContentHash(payload)).not.toBe(legacy);
+    expect(computeCardContentHash(payload)).toBe(computeCardContentHash({ ...payload }));
+  });
 
   it("proves getThemePalette returns only colours present in @oddly/ui-tokens", () => {
     const tiers = ["Common", "Uncommon", "Rare", "Mythic"] as const;

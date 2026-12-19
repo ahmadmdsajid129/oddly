@@ -1,7 +1,26 @@
-// OmeTwin artwork in a 100-unit square. The second profile mirrors the first.
-export const profile =
-  "M44 6C20 5 1 25 1 50S22 95 47 94Q36 90 40 82Q42 77 41 67C34 68 28 65 28 61Q28 58 31 60Q36 62 40 61L39 56Q49 56 45 50L40 45C37 42 38 36 33 28Q25 15 44 6Z";
-export const smallProfile =
-  "M44 6C20 5 1 25 1 50S22 95 46 94Q38 87 40 66Q29 68 26 59Q33 62 39 60V55Q51 55 41 46L33 30Q26 16 44 6Z";
+import { colors } from "./tokens";
+
+// Two interlocking coloured halves around a transparent T, on a 100-unit square.
+export const brandShape =
+  "M50 5C76 5 94 25 94 50S76 95 50 95 6 75 6 50 24 5 50 5ZM27 30H73V43H57V72H43V43H27Z";
+export const brandClips = [
+  "M0 0H58L47 26 72 50 43 76 49 100H0Z",
+  "M58 0H100V100H49L43 76 72 50 47 26Z",
+] as const;
+
+export function brandSvg() {
+  const clips = brandClips
+    .map((d, i) => `<clipPath id="half${i}"><path d="${d}"/></clipPath>`)
+    .join("");
+  const artwork = [colors.violet, colors.coral]
+    .map(
+      (fill, i) =>
+        `<path d="${brandShape}" fill="${fill}" fill-rule="evenodd" clip-path="url(#half${i})"/>`
+    )
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>${clips}</defs>${artwork}</svg>`;
+}
+
+// The mint spark remains a decorative recognition motif on the handwritten desk.
 export const recognition =
   "M48 18Q50 12 52 18Q53 24 59 25Q65 27 59 29Q53 30 52 36Q50 42 48 36Q47 30 41 29Q35 27 41 25Q47 24 48 18Z";

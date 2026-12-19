@@ -28,8 +28,8 @@ test("opens the cutout pair and finishes all 17 guest games without a ranked wri
   });
   await open.click({ timeout: 7000 });
   await expect(page.getByRole("button", { name: /Ticket \d+,/ })).toHaveCount(isMobile ? 5 : 8);
-  await page.getByRole("button", { name: /left profile cutout/ }).click({ timeout: 5000 });
-  await page.getByRole("button", { name: /right profile cutout/ }).click({ timeout: 5000 });
+  await page.getByRole("button", { name: /left logo cutout/ }).click({ timeout: 5000 });
+  await page.getByRole("button", { name: /right logo cutout/ }).click({ timeout: 5000 });
   const dialog = page.getByRole("dialog", { name: "Hidden Twin" });
   const press = async (name: string | RegExp) => {
     const b = dialog.getByRole("button", { name, exact: typeof name === "string" });

@@ -1,13 +1,21 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2026-12-18 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2026-12-19 | Owner: Founder + AI agent
+
+## 2026-12-19 - OmeTwin O/T monogram and short entrance
+
+Founder selected the violet/coral O/T mark. A single 100-unit geometry in ui-tokens drives the transparent T, shared SVG component, generated favicon and app icons, ticket-half cutouts, unlock medallion, and exported share-card badges. Updated sidebar, mobile header, login, results, share previews, default social artwork, PWA manifest and notification icons. The existing hand-drawn wordmark now uses a mint dot. Service worker cache version and icon URLs were bumped to refresh the old artwork. Share card content hashes incorporate the current SVG artwork, and new client requests carry the brand version so cached legacy render results are replaced by fresh requests. Existing immutable image URLs remain valid.
+
+The new 1.7-second entrance brings in five mint marks and joins the two coloured halves, then fades into the player interface. A pre-paint sessionStorage flag plays it on the first eligible visit in a tab session, skips refreshes, route changes and reduced-motion users, and allows immediate dismissal by touch, click, Escape or Tab. If storage is unavailable the page opens directly. No database change.
+
+Verification: production web build, API/shared/client type checks, 180 web unit tests, 24 shared card and rendering regressions, 17 design-token checks, two worker card tests, and 12 desktop/mobile Playwright checks passed. Browser checks cover first-visit timing, refresh and navigation, reduced motion, favicon geometry, generated Twin Trail PNG, all five question formats and 18+ gate, 17 guest ticket puzzles and asynchronous Orbit Studio. The older play-flow test now uses controlled API responses for the actual lane-first experience. Visual entrance screenshots inspected on both viewport classes.
 
 ## 2026-12-18 - Asynchronous Orbit creative studio
 
 - Four paired activities plus Memory Book. Daily postcards combine a chosen destination and message; Secret Handshake compares three ordered marks; two-frame comic strips combine a setup and ending; Weekly Mystery gives each Twin a different logical clue and unlocks a joint treasure. Started pages remain available after their daily or weekly rollover. All five use the paper-sticker design and illustrated outcomes, with a shortcut from Orbit details and responsive touch targets.
 - Server-authoritative choices, signed active Orbit membership, bilateral account-wide block checks, immutable submissions and transactional notification deduplication. Partner choices stay sealed until both finish. Completed artifacts use the existing discovery-play table, with private per-player pins and paginated memory book; no migration. Inbox alerts link directly into Studio and respect Orbit closure and the existing notification privacy settings. Daily rollover uses the 7 AM IST Drop boundary; weekly rollover is Monday.
 - Verification: API type check, production web build, 180 web unit tests, 23 API regression tests against isolated PostgreSQL including two signed QA accounts and six Playwright tests on desktop and mobile passed. The browser flow uses controlled fixtures with two independent contexts, tests widths 320-1908px and has no serious or critical accessibility violations. Final visual screenshots inspected on both desktop and mobile. Production after 304f82a: Vercel serves the new Orbit Studio and Play studio shortcut (HTTP 200), and the deployed Render API returns SIGN_IN_REQUIRED (HTTP 401) to unauthenticated visitors. Production signed-account testing remains unverified.
-- New brand proposal: compact violet/coral O with a negative-space T, and five mint confirmation marks leading into the monogram. Interactive opening-animation prototype was provided to the founder; production logo replacement awaits selection.
+- New brand proposal: compact violet/coral O with a negative-space T, and five mint confirmation marks leading into the monogram. Interactive opening-animation prototype was provided to the founder and subsequently approved. See the brand update above.
 
 ## 2026-12-18 - Illustrated My Orbits
 

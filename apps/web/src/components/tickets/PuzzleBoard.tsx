@@ -1,5 +1,6 @@
 import React from "react";
-import { colors as c, recognition, smallProfile } from "@oddly/ui-tokens";
+import { colors as c, recognition } from "@oddly/ui-tokens";
+import { BrandArtwork } from "../icons";
 import { type Puzzle, type Point } from "@oddly/shared";
 import { clamp } from "./Drag";
 
@@ -24,14 +25,9 @@ export function CardArt({ index, board, half }: { half?: number; index: number; 
         <mask id={cut}>
           <rect width="80" height="108" fill={c.paper} stroke="none" />
           {half != null && half >= 0 && (
-            <path
-              d={smallProfile}
-              fill={c.ink}
-              stroke="none"
-              transform={
-                "translate(" + (half ? 45 : 23) + " 75) scale(" + (half ? -0.23 : 0.23) + " .23)"
-              }
-            />
+            <svg x={23} y={75} width={23} height={23} viewBox="0 0 100 100">
+              <BrandArtwork half={half} stencil />
+            </svg>
           )}
         </mask>
       </defs>

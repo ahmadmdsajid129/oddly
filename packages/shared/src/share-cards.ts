@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import satori from "satori";
 import { Resvg } from "@resvg/resvg-js";
-import { colors, tiers } from "@oddly/ui-tokens";
+import { brandSvg, colors, tiers } from "@oddly/ui-tokens";
 import { generateQrCodeDataUrl } from "./qrcode.js";
 import type { ShareFormat, Tier } from "./types.js";
 
@@ -41,6 +41,12 @@ export const CARD_DIMENSIONS: Record<string, CardDimensions> = {
   front: { width: 1080, height: 1490 },
   back: { width: 1080, height: 1490 },
 };
+
+let cachedBrandImage: string | undefined;
+function brandImage(size: number) {
+  cachedBrandImage ??= `data:image/png;base64,${new Resvg(brandSvg(), { fitTo: { mode: "width", value: 128 } }).render().asPng().toString("base64")}`;
+  return { type: "img", props: { src: cachedBrandImage, width: size, height: size } };
+}
 
 // Cached font buffer
 let cachedFontBuffer: Buffer | null = null;
@@ -154,18 +160,7 @@ function buildStoryTree(
                     gap: "16px",
                   },
                   children: [
-                    {
-                      type: "div",
-                      props: {
-                        style: {
-                          width: "36px",
-                          height: "36px",
-                          borderRadius: "18px",
-                          backgroundColor: palette.violet,
-                          border: `4px solid ${palette.border}`,
-                        },
-                      },
-                    },
+                    brandImage(36),
                     {
                       type: "div",
                       props: {
@@ -175,7 +170,7 @@ function buildStoryTree(
                           letterSpacing: "-0.03em",
                           color: palette.text,
                         },
-                        children: "oddly",
+                        children: "OmeTwin",
                       },
                     },
                   ],
@@ -328,7 +323,7 @@ function buildStoryTree(
                                 fontWeight: 800,
                                 color: palette.text,
                               },
-                              children: "oddly",
+                              children: "OmeTwin",
                             },
                           },
                         ],
@@ -578,18 +573,7 @@ function buildSquareTree(
                           gap: "14px",
                         },
                         children: [
-                          {
-                            type: "div",
-                            props: {
-                              style: {
-                                width: "32px",
-                                height: "32px",
-                                borderRadius: "16px",
-                                backgroundColor: palette.violet,
-                                border: `3.5px solid ${palette.border}`,
-                              },
-                            },
-                          },
+                          brandImage(32),
                           {
                             type: "div",
                             props: {
@@ -598,7 +582,7 @@ function buildSquareTree(
                                 fontWeight: 800,
                                 color: palette.text,
                               },
-                              children: "oddly",
+                              children: "OmeTwin",
                             },
                           },
                         ],
@@ -860,7 +844,7 @@ function buildLinkTree(
                           fontWeight: 800,
                           color: palette.text,
                         },
-                        children: "oddly",
+                        children: "OmeTwin",
                       },
                     },
                   ],
@@ -1134,22 +1118,11 @@ export function buildFrontTree(
                           color: palette.text,
                         },
                         children: [
+                          brandImage(32),
                           {
                             type: "div",
                             props: {
-                              style: {
-                                width: "32px",
-                                height: "32px",
-                                borderRadius: "16px",
-                                backgroundColor: palette.violet,
-                                border: `4px solid ${palette.border}`,
-                              },
-                            },
-                          },
-                          {
-                            type: "div",
-                            props: {
-                              children: "oddly",
+                              children: "OmeTwin",
                             },
                           },
                         ],
@@ -1442,7 +1415,7 @@ export function buildBackTree(
                           fontWeight: 700,
                           color: palette.violet,
                         },
-                        children: "oddly",
+                        children: "OmeTwin",
                       },
                     },
                   ],
@@ -1650,21 +1623,10 @@ export function buildAntiTwinFrontTree(
                           color: colors.ink,
                         },
                         children: [
+                          brandImage(32),
                           {
                             type: "div",
-                            props: {
-                              style: {
-                                width: "32px",
-                                height: "32px",
-                                borderRadius: "16px",
-                                backgroundColor: colors.coral,
-                                border: `4px solid ${colors.ink}`,
-                              },
-                            },
-                          },
-                          {
-                            type: "div",
-                            props: { children: "oddly" },
+                            props: { children: "OmeTwin" },
                           },
                         ],
                       },
@@ -1927,7 +1889,7 @@ export function buildAntiTwinBackTree(
                           fontWeight: 800,
                           color: colors.ink,
                         },
-                        children: "oddly opposite",
+                        children: "OmeTwin opposite",
                       },
                     },
                     {
@@ -2047,21 +2009,10 @@ export function buildOrbitFrontTree(
                           color: colors.ink,
                         },
                         children: [
+                          brandImage(32),
                           {
                             type: "div",
-                            props: {
-                              style: {
-                                width: "32px",
-                                height: "32px",
-                                borderRadius: "16px",
-                                backgroundColor: badgeColor,
-                                border: `4px solid ${colors.ink}`,
-                              },
-                            },
-                          },
-                          {
-                            type: "div",
-                            props: { children: "oddly" },
+                            props: { children: "OmeTwin" },
                           },
                         ],
                       },
@@ -2311,7 +2262,7 @@ export function buildOrbitBackTree(
                           fontWeight: 800,
                           color: colors.ink,
                         },
-                        children: "oddly orbit",
+                        children: "OmeTwin orbit",
                       },
                     },
                     {
@@ -3031,7 +2982,7 @@ function buildMemeCardFrontTree(data: MemeShareCardData, qrDataUrl: string) {
                                 fontWeight: "800",
                                 color: colors.ink,
                               },
-                              children: "oddly",
+                              children: "OmeTwin",
                             },
                           },
                         ],

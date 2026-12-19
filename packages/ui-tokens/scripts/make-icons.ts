@@ -1,4 +1,4 @@
-import { profile, smallProfile, recognition } from "../src/brand.js";
+import { brandSvg } from "../src/brand.js";
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
@@ -13,35 +13,7 @@ if (!fs.existsSync(OUT_DIR)) {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 }
 
-function symbol(small = false) {
-  return (
-    [colors.violet, colors.coral]
-      .map(
-        (fill, i) =>
-          '<g transform="' +
-          (i ? "translate(100 0) scale(-1 1)" : "translate(0 0)") +
-          '"><path d="' +
-          (small ? smallProfile : profile) +
-          '" fill="' +
-          fill +
-          '"/><circle cx="27" cy="42" r="' +
-          (small ? 5 : 3.8) +
-          '" fill="' +
-          colors.ink +
-          '"/></g>'
-      )
-      .join("") +
-    '<path d="' +
-    recognition +
-    '" fill="' +
-    colors.mint +
-    '"/>'
-  );
-}
-
-function getFaviconSvg() {
-  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' + symbol(true) + "</svg>";
-}
+const symbol = brandSvg().replace(/^<svg[^>]*>|<\/svg>$/g, "");
 
 function getAppIconSvg(size: number, maskable: boolean) {
   const pad = maskable ? 11 : 5;
@@ -59,7 +31,7 @@ function getAppIconSvg(size: number, maskable: boolean) {
     ") scale(" +
     (1 - pad / 50) +
     ')">' +
-    symbol() +
+    symbol +
     "</g></svg>"
   );
 }
@@ -68,7 +40,7 @@ function getOgImageSvg(): string {
   const dots = [colors.violet, colors.violet, colors.mint, colors.coral, colors.coral];
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
  <rect width="1200" height="630" fill="${colors.cream}"/>
- <g transform="translate(480 64) scale(2.4)">${symbol()}</g>
+ <g transform="translate(480 64) scale(2.4)">${symbol}</g>
  <g text-anchor="middle" fill="${colors.ink}" font-family="Arial, sans-serif">
  <text x="600" y="365" font-size="48" font-weight="bold">OmeTwin</text>
  <text x="600" y="459" font-size="40">Somewhere, someone thinks like you.</text>
@@ -88,7 +60,7 @@ async function main() {
   console.log("Generating PWA and Brand assets matching Sticker Pop design tokens...");
 
   // 1. favicon.svg
-  const faviconSvg = getFaviconSvg();
+  const faviconSvg = brandSvg();
   fs.writeFileSync(path.join(OUT_DIR, "favicon.svg"), faviconSvg);
   console.log("✓ favicon.svg");
 

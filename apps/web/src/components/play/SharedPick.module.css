@@ -11,7 +11,7 @@
   .tip {
     animation: trace var(--dur-flip) ease-in-out var(--delay) both;
   }
-  body:has([data-ometwin-launch]) :is(.line, .tip) {
+  :global(html[data-ometwin-intro="play"]) body:has([data-ometwin-launch]) :is(.line, .tip) {
     animation-play-state: paused;
   }
 }

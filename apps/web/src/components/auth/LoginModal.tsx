@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { ResponsiveDialog } from "@/components/ui/Dialogs";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { BrandMark } from "@/components/icons";
 
 interface LoginModalProps {
   open?: boolean;
@@ -60,11 +61,7 @@ export function LoginModal({ open, onOpenChange }: LoginModalProps) {
   return (
     <ResponsiveDialog open={isOpen} onOpenChange={handleOpenChange} title="Sign in to OmeTwin">
       <div className="flex flex-col items-center text-center px-2 py-4">
-        {/* Brand Rings */}
-        <div className="flex items-center justify-center -space-x-3 mb-5">
-          <div className="w-10 h-10 rounded-full bg-violet/30 border-2 border-violet backdrop-blur-sm" />
-          <div className="w-10 h-10 rounded-full bg-mint/30 border-2 border-mint backdrop-blur-sm shadow-[0_0_15px_rgba(46,234,177,0.3)]" />
-        </div>
+        <BrandMark size={54} className="mb-5" />
 
         {/* Headline */}
         <h2 className="font-heading text-2xl font-bold text-text mb-2">

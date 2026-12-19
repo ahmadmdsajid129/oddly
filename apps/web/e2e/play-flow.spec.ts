@@ -1,123 +1,162 @@
-/**
- * @file play-flow.spec.ts
- * Playwright E2E test specification verifying complete guest play flow from S1 to S4 (P4.10).
- */
+import { test, expect, type Page } from "@playwright/test";
 
-import { test, expect } from "@playwright/test";
+const dropId = "00000000-0000-4000-8000-000000000021";
+const playerId = "00000000-0000-4000-8000-000000000022";
+const questions = [
+  {
+    type: "text",
+    payload: {
+      prompt: "Choose a snack",
+      options: [
+        { label: "Always cold pizza", value: "pizza" },
+        { label: "Popcorn", value: "popcorn" },
+      ],
+    },
+  },
+  { type: "number", payload: { prompt: "Pick a number", min: 1, max: 50 } },
+  { type: "colour", payload: { prompt: "Choose a colour" } },
+  {
+    type: "image",
+    payload: {
+      prompt: "Pick a meal",
+      illustrations: [
+        { label: "Instant Ramen", value: "ramen", illustration_key: "market-sweets" },
+        { label: "Pancakes", value: "pancakes", illustration_key: "path-chai" },
+      ],
+    },
+  },
+  {
+    type: "word",
+    payload: {
+      prompt: "What matters?",
+      max_selections: 3,
+      chips: ["Loyalty", "Humour", "Honesty", "Patience"].map((label) => ({
+        label,
+        value: label.toLowerCase(),
+      })),
+    },
+  },
+].map((question, index) => ({ ...question, id: "question-" + index, order: index + 1 }));
 
-test.describe("Oddly v1: Guest Play Flow (S1 to S4)", () => {
-  test("completes daily five play flow from landing through review to submission", async ({
+const match = {
+  matched_picks: 4,
+  similarity_score: 0.8,
+  twin_region: "IN",
+  is_provisional: true,
+  total_players_today: 300,
+};
+const oddness = { percentile: 82, tier: "Rare" };
+async function fixture(page: Page) {
+  const submissions: Array<{
+    answers: Array<{ question_id: string; type: string; value: unknown }>;
+  }> = [];
+  const identities: string[] = [];
+  await page.route("**/v1/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/v1/lanes") {
+      return route.fulfill({
+        json: {
+          lanes: [
+            {
+              id: "everyday",
+              slug: "everyday",
+              name: "Everyday",
+              name_key: "lane.everyday.name",
+              description: "Daily choices",
+              description_key: "lane.everyday.description",
+              accent_token: "violet",
+              icon_key: "sparkles",
+              status: "open",
+              sort_order: 1,
+              formats_allowed: ["pick1"],
+              age_rating: "18+",
+              text_enabled: false,
+              super_twin_enabled: true,
+              players_today: 300,
+            },
+          ],
+        },
+      });
+    }
+    if (url.pathname === "/v1/drop/today") {
+      return route.fulfill({
+        json: {
+          id: dropId,
+          status: "live",
+          closes_at: new Date(Date.now() + 3600000).toISOString(),
+          questions,
+        },
+      });
+    }
+    if (url.pathname === "/v1/identity/guest") {
+      identities.push(url.pathname);
+      return route.fulfill({ json: { player_id: playerId } });
+    }
+    if (url.pathname === "/v1/submissions") {
+      submissions.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: { submission_id: "submission-1", match, oddness, is_early: false },
+      });
+    }
+    if (url.pathname === "/v1/results/" + dropId) {
+      return route.fulfill({ json: { match, oddness } });
+    }
+    if (url.pathname === "/v1/discovery/drop/" + dropId) {
+      return route.fulfill({ json: { games: [], wrapped: [], stamps: [] } });
+    }
+    return route.fulfill({ json: {} });
+  });
+  return { submissions, identities };
+}
+
+test.describe("OmeTwin guest play and age gate", () => {
+  test("completes the five formats, review and result with the new brand visible", async ({
     page,
   }) => {
-    // 1. Visit Landing Screen (S1)
+    const { submissions } = await fixture(page);
+    await page.addInitScript(() => localStorage.setItem("oddly_push_prompt_dismissed", "true"));
     await page.goto("/");
-    await expect(page.locator("h1")).toContainText(
-      "Someone out there is oddly like you"
-    );
+    await expect(page.locator("h1")).toContainText(/Wait.*you too\?/);
+    const gate = page.getByRole("dialog", { name: "Before you play" });
+    await gate.getByText(/I confirm that I am/).click();
+    await gate.getByRole("button", { name: /Continue/ }).click();
+    await page.getByRole("button", { name: /Answer today's five/ }).click();
 
-    // 2. Click Play CTA -> Age Gate bottom sheet appears
-    const playButton = page.getByRole("button", { name: /Play today's five/i });
-    await expect(playButton).toBeVisible();
-    await playButton.click();
-
-    // 3. Confirm 18+ Status in Age Gate Modal
-    const checkboxLabel = page.locator("label").filter({ hasText: "I confirm that I am 18 years of age or older" });
-    await expect(checkboxLabel).toBeVisible();
-    await checkboxLabel.click();
-
-    const continueButton = page.getByRole("button", {
-      name: /Continue to today's five/i,
-    });
-    await expect(continueButton).toBeEnabled();
-    await continueButton.click();
-
-    // 4. Question 1 (Text Pick One)
-    await expect(page.getByText("Pick One")).toBeVisible();
-    const firstOption = page.getByRole("button", {
-      name: /Always cold pizza/i,
-    });
-    await expect(firstOption).toBeVisible();
-    await firstOption.click();
-
-    // 5. Question 2 (Number Dial)
-    await expect(page.getByText("Choose a Number")).toBeVisible({ timeout: 5000 });
-    const confirmNumberBtn = page.getByRole("button", { name: /Confirm Number/i });
-    await expect(confirmNumberBtn).toBeVisible();
-    await confirmNumberBtn.click();
-
-    // 6. Question 3 (Colour Swatch)
-    await expect(page.getByText("Pick a Colour")).toBeVisible({ timeout: 5000 });
-    const mintSwatch = page.getByRole("button", { name: "Mint" });
-    await expect(mintSwatch).toBeVisible();
-    await mintSwatch.click();
-
-    // 7. Question 4 (Image Grid)
-    await expect(page.getByText("Select an Image")).toBeVisible({ timeout: 5000 });
-    const firstImage = page.getByRole("button", { name: /Instant Ramen/i });
-    await expect(firstImage).toBeVisible();
-    await firstImage.click();
-
-    // 8. Question 5 (Word Chips)
-    await expect(page.getByText("Select Three Words")).toBeVisible({ timeout: 2000 });
-    const loyaltyChip = page.getByRole("button", { name: "Loyalty" });
-    const humourChip = page.getByRole("button", { name: "Humour" });
-    const honestyChip = page.getByRole("button", { name: "Honesty" });
-
-    await loyaltyChip.click();
-    await humourChip.click();
-    await honestyChip.click();
-
-    // 9. Review Screen (S4)
-    await expect(page.getByText("Review your five picks")).toBeVisible({
-      timeout: 3000,
-    });
-
-    const findTwinButton = page.getByRole("button", {
-      name: /Find my stranger twin/i,
-    });
-    await expect(findTwinButton).toBeVisible();
-    await expect(findTwinButton).toBeEnabled();
-
-    // 10. Submit choices -> S5 Searching -> S6 Twin Reveal -> S7 Oddness
-    await findTwinButton.click();
-
-    // S5 Searching radar (tap to skip or auto-complete within 2.0s)
-    const skipBtn = page.getByText(/Tap to skip/i);
-    if (await skipBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
-      await skipBtn.click().catch(() => {});
+    await page.getByRole("button", { name: /Always cold pizza/i }).click();
+    await page.getByRole("button", { name: "Confirm Number" }).click();
+    await page.getByRole("radio", { name: /Mint swatch/ }).click();
+    await page.getByRole("button", { name: /Instant Ramen/i }).click();
+    for (const mark of ["Loyalty", "Humour", "Honesty"]) {
+      await page.getByRole("button", { name: mark, exact: true }).click();
     }
-
-    // S6 Twin Reveal Screen
-    await expect(page.getByText(/Picks Matched/i)).toBeVisible({
-      timeout: 5000,
+    await expect(page.getByText("Review your five picks", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /Find my stranger twin/i }).click();
+    await expect(page.getByRole("heading", { name: "Closest so far" })).toBeVisible({
+      timeout: 15000,
     });
-    await expect(page.getByRole("heading", { name: /Someone in Berlin, Germany/i })).toBeVisible();
-
-    // S7 Oddness Screen
-    const seeOddnessBtn = page.getByRole("button", {
-      name: /See how odd you are/i,
-    });
-    await expect(seeOddnessBtn).toBeVisible();
-    await seeOddnessBtn.click();
-
+    expect(submissions).toHaveLength(1);
+    expect(submissions[0]!.answers.map((answer) => answer.type)).toEqual([
+      "text",
+      "number",
+      "colour",
+      "image",
+      "word",
+    ]);
+    await expect(page.locator("svg[aria-label='OmeTwin']:visible").first()).toBeVisible();
+    await page.getByRole("button", { name: /See how odd you are/i }).click();
     await expect(page.getByText("Oddness Score", { exact: true })).toBeVisible();
-    await expect(page.locator("p").filter({ hasText: /Rarer than/i })).toBeVisible();
+    await expect(page.locator("p").filter({ hasText: /Rarer than.*82/ })).toBeVisible();
   });
 
-  test("courteously excludes users under 18 with zero data collected", async ({
-    page,
-  }) => {
+  test("under-18 gate blocks guest creation", async ({ page }) => {
+    const { identities } = await fixture(page);
     await page.goto("/");
-    const playButton = page.getByRole("button", { name: /Play today's five/i });
-    await playButton.click();
-
-    const under18Btn = page.getByRole("button", { name: /I am under 18/i });
-    await expect(under18Btn).toBeVisible();
-    await under18Btn.click();
-
-    await expect(page.getByText("Thanks for visiting Oddly")).toBeVisible();
-    await expect(
-      page.getByText("Zero data was collected")
-    ).toBeVisible();
+    await page
+      .getByRole("dialog", { name: "Before you play" })
+      .getByRole("button", { name: /I am under 18/i })
+      .click();
+    await expect(page.getByText("Thanks for visiting OmeTwin")).toBeVisible();
+    await expect(page.getByText(/Zero data was collected/)).toBeVisible();
+    expect(identities).toEqual([]);
   });
 });
