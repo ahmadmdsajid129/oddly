@@ -12,6 +12,8 @@ Messages use idempotent request keys, row-serialized writes and server-side minu
 
 Verification: 180 web unit tests, 14 desktop/mobile browser regressions, API/web/admin type checks and web/admin production builds passed. 44 API tests across the wider auth, Orbit, QA, Studio and privacy suites passed, then 42 targeted API tests including one new pre-Keep sticker test. The last account-isolation change passed 24 API checks and web/API type checks, and eight focused desktop/mobile browser regressions passed on the final conversation build. Migration 032 reruns against isolated PostgreSQL. Two distinct signed fixture accounts exercised the actual private QA backend through desktop Chrome and 390px mobile Chrome, reached Level 2 after three simulated days, exchanged messages both ways, rejected contact text, and revoked consent. Public Google sign-in and two real production accounts remain pending provider configuration and the second invited email.
 
+Production after 74aaed1: Render health HTTP 200 and the new conversation route HTTP 401 for anonymous requests. The OAuth configuration endpoint returns HTTP 200 with neither Google nor Turnstile configured. Vercel desktop (1366px) and mobile (390px) both open the new sign-in dialog and fetch that endpoint successfully. Actual Google authentication and real two-account production QA remain blocked by provider setup and a second test account.
+
 
 ## 2026-12-19 - Illustrated sign-in and adult entry
 
