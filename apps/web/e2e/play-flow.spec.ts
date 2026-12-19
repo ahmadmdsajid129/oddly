@@ -156,7 +156,7 @@ test.describe("OmeTwin guest play and age gate", () => {
       .getByRole("button", { name: /I am under 18/i })
       .click();
     await expect(page.getByText("Thanks for visiting OmeTwin")).toBeVisible();
-    await expect(page.getByText(/Zero data was collected/)).toBeVisible();
+    await expect(page.getByText(/No age confirmation or game answers were submitted/)).toBeVisible();
     expect(identities).toEqual([]);
   });
 });

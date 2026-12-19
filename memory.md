@@ -2,6 +2,13 @@
 
 Project: Oddly v1 | Last updated: 2026-12-19 | Owner: Founder + AI agent
 
+## 2026-12-19 - Illustrated sign-in and adult entry
+
+Sign-in and age confirmation now share the paper-sticker dialog style, with ink outlines, hard shadows, illustrated account/Keep/streak stamps, compact actionable copy and 44px controls. Desktop dialogs scroll on short screens; mobile bottom sheets fit the dynamic viewport and safe area. Sign-in provides a guest exit and accessible error feedback. The age checkbox controls the adult confirmation button and resets on close; underage visitors see a matching screen with accurate submission information. Auth and age policies remain as before; the existing production Google button handler reports that Google Sign-In is not configured.
+
+Verification: production web build, 180 web unit tests and 12 desktop/mobile browser tests passed with controlled API fixtures. Covered 320px and 390px mobile widths, short desktop, dialog accessibility, guest exit/error recovery, checkbox toggling, adult guest registration, underage blocking, all five question formats, Me and guest ticket games. Four desktop/mobile modal screenshots inspected.
+
+
 ## 2026-12-19 - Personal workshop and mobile paper navigation
 
 Me workshop adds a private, server-saved sticker avatar with five palettes, three expressions and six accessories. Six secret achievements unlock rewards from confirmed server activity. Weekly Past Self chooses an actual earlier pick once per week and seals the original answer until the user's single guess; repeated requests preserve the result. Personal time capsules accept a short private note and a feeling, one per Drop, open after 30 Drop days and can be removed individually. No profile details or note text is shared with other players. Guest users can sign in to start the workshop. Mobile inherits the avatar in Me and the current compact wordmark in the top bar; the dock uses illustrated sticker icons, retains scroll collapse and expansion, and opens as the Globe capsule on that route.

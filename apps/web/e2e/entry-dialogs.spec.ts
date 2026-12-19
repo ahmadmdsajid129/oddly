@@ -1,0 +1,121 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+test("illustrated login and age confirmation remain accessible at narrow and short viewports", async ({
+  page,
+  isMobile,
+}) => {
+  const errors: string[] = [];
+  const identities: unknown[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => localStorage.setItem("oddly_push_prompt_dismissed", "true"));
+  await page.route("**/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/v1/auth/session") return route.fulfill({ json: { authenticated: false } });
+    if (path === "/v1/me/streaks")
+      return route.fulfill({
+        json: { ok: true, overall: { current: 0, longest: 0, total_played: 0 }, lanes: {} },
+      });
+    if (path === "/v1/me/passport")
+      return route.fulfill({ json: { ok: true, regions: [], quests: [] } });
+    if (path === "/v1/consents")
+      return route.fulfill({ json: { ok: true, analytics: false, personalisation: false } });
+    if (path === "/v1/me/privacy-receipt") return route.fulfill({ status: 401, json: {} });
+    if (path === "/v1/lanes") return route.fulfill({ json: { ok: true, lanes: [] } });
+    if (path === "/v1/identity/guest") {
+      identities.push(route.request().postDataJSON());
+      return route.fulfill({ json: { player_id: "guest-test" } });
+    }
+    return route.fulfill({ status: 503, json: {} });
+  });
+  const sizes = isMobile
+    ? [
+        { width: 320, height: 568 },
+        { width: 390, height: 740 },
+      ]
+    : [
+        { width: 768, height: 460 },
+        { width: 1366, height: 768 },
+      ];
+  async function audit() {
+    const a = await new AxeBuilder({ page })
+      .include("[role='dialog']")
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(a.violations.filter((v) => v.impact === "critical" || v.impact === "serious")).toEqual(
+      []
+    );
+  }
+  async function fit(
+    dialog: ReturnType<typeof page.getByRole>,
+    primary: ReturnType<typeof page.getByRole>
+  ) {
+    for (const size of sizes) {
+      await page.setViewportSize(size);
+      await expect(dialog).toBeVisible();
+      await primary.scrollIntoViewIfNeeded();
+      expect(
+        await primary.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.width >= 44 &&
+            r.height >= 44 &&
+            r.left >= 0 &&
+            r.right <= innerWidth + 1 &&
+            r.top >= -1 &&
+            r.bottom <= innerHeight + 1
+          );
+        })
+      ).toBe(true);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        .toBe(true);
+    }
+  }
+  await page.goto("/me");
+  await page.getByRole("button", { name: "Sign in to OmeTwin" }).click();
+  const login = page.getByRole("dialog", { name: "Sign in to OmeTwin" });
+  const google = login.getByRole("button", { name: "Continue with Google" });
+  await expect(login.getByText("Keep your discoveries.")).toBeVisible();
+  await fit(login, google);
+  await audit();
+  await page.screenshot({
+    path: "test-results/login-dialog-" + (isMobile ? "mobile" : "desktop") + ".png",
+    scale: "css",
+  });
+  await google.click();
+  await expect(login.getByRole("alert")).toContainText(/Google Sign-In is not configured/);
+  await login.getByRole("button", { name: "Continue as a guest" }).click();
+  await expect(login).toBeHidden();
+  await page.getByRole("button", { name: "Sign in to OmeTwin" }).click();
+  await expect(login.getByRole("alert")).toHaveCount(0);
+  await login.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(login).toBeHidden();
+
+  await page.goto("/");
+  const gate = page.getByRole("dialog", { name: "Before you play" });
+  const continueButton = gate.getByRole("button", { name: /Continue to today's five/i });
+  const checkbox = gate.getByRole("checkbox");
+  await expect(gate).toBeVisible();
+  await expect(checkbox).not.toBeChecked();
+  await expect(continueButton).toBeDisabled();
+  // Disabled buttons still have a measurable, reachable touch target.
+  await fit(gate, continueButton);
+  await audit();
+  await page.screenshot({
+    path: "test-results/age-dialog-" + (isMobile ? "mobile" : "desktop") + ".png",
+    scale: "css",
+  });
+  await gate.getByText(/I confirm that I am/).click();
+  await expect(checkbox).toBeChecked();
+  await expect(continueButton).toBeEnabled();
+  await gate.getByText(/I confirm that I am/).click();
+  await expect(continueButton).toBeDisabled();
+  expect(identities).toEqual([]);
+  await gate.getByText(/I confirm that I am/).click();
+  await continueButton.click();
+  await expect(gate).toBeHidden();
+  await expect.poll(() => identities.length).toBeGreaterThan(0);
+  expect(identities[0]).toMatchObject({ age_confirmed: true });
+  expect(errors).toEqual([]);
+});

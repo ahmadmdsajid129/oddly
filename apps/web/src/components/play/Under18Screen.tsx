@@ -2,9 +2,7 @@
 
 import React from "react";
 import { BrandMark } from "@/components/icons";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { HeartHandshake } from "lucide-react";
+import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 
 interface Under18ScreenProps {
   onBack: () => void;
@@ -13,32 +11,32 @@ interface Under18ScreenProps {
 export function Under18Screen({ onBack }: Under18ScreenProps) {
   return (
     <main className="min-h-screen flex flex-col items-center justify-center p-4 relative z-10">
-      <Card variant="elevated" className="max-w-md w-full p-8 text-center space-y-6">
+      <div className="max-w-md w-full p-5 sm:p-8 text-center space-y-4 rounded-l border-[2.5px] border-ink bg-paper shadow-sticker">
         <div className="flex justify-center">
           <BrandMark size={48} />
         </div>
 
-        <div className="w-12 h-12 rounded-full bg-violet/10 text-violet flex items-center justify-center mx-auto">
-          <HeartHandshake className="w-6 h-6" />
-        </div>
+        <DeskSketch kind="account" className="size-12 mx-auto -rotate-6" />
 
         <div className="space-y-2">
-          <h1 className="text-2xl font-bold font-heading text-text">
+          <h1 className="text-2xl font-extrabold font-display text-ink">
             Thanks for visiting OmeTwin
           </h1>
-          <p className="text-sm text-text-secondary leading-relaxed">
-            Because of privacy regulations (including India&apos;s Digital Personal Data Protection Act) and our commitment to user safety, OmeTwin is strictly restricted to adults aged 18 and older.
+          <p className="text-sm text-muted leading-relaxed">
+            Because of privacy regulations (including India&apos;s Digital Personal Data Protection
+            Act) and our commitment to user safety, OmeTwin is strictly restricted to adults aged 18
+            and older.
           </p>
         </div>
 
-        <div className="p-4 rounded-xl bg-card border border-border text-xs text-text-muted leading-relaxed">
-          Zero data was collected. No cookies, account tokens, or device identifiers have been saved on this device.
+        <div className="p-3 rounded-m bg-cream border-2 border-dashed border-ink text-sm text-ink leading-relaxed">
+          No age confirmation or game answers were submitted.
         </div>
 
-        <Button variant="secondary" size="lg" className="w-full" onClick={onBack}>
+        <button type="button" className={deskAction + " w-full justify-center"} onClick={onBack}>
           Back to Homepage
-        </Button>
-      </Card>
+        </button>
+      </div>
     </main>
   );
 }
