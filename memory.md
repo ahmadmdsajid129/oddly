@@ -6,7 +6,7 @@ Project: Oddly v1 | Last updated: 2026-12-19 | Owner: Founder + AI agent
 
 Sign-in and age confirmation now share the paper-sticker dialog style, with ink outlines, hard shadows, illustrated account/Keep/streak stamps, compact actionable copy and 44px controls. Desktop dialogs scroll on short screens; mobile bottom sheets fit the dynamic viewport and safe area. Sign-in provides a guest exit and accessible error feedback. The age checkbox controls the adult confirmation button and resets on close; underage visitors see a matching screen with accurate submission information. Auth and age policies remain as before; the existing production Google button handler reports that Google Sign-In is not configured.
 
-Verification: production web build, 180 web unit tests and 12 desktop/mobile browser tests passed with controlled API fixtures. Covered 320px and 390px mobile widths, short desktop, dialog accessibility, guest exit/error recovery, checkbox toggling, adult guest registration, underage blocking, all five question formats, Me and guest ticket games. Four desktop/mobile modal screenshots inspected.
+Verification: production web build, 180 web unit tests and 12 desktop/mobile browser tests passed with controlled API fixtures. Covered 320px and 390px mobile widths, short desktop, dialog accessibility, guest exit/error recovery, checkbox toggling, adult guest registration, underage blocking, all five question formats, Me and guest ticket games. Four desktop/mobile modal screenshots inspected. Production Vercel browser checks after 010d270 confirmed both new dialogs at 1366px and 390px without submitting personal data.
 
 
 ## 2026-12-19 - Personal workshop and mobile paper navigation
