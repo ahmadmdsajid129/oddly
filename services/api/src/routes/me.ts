@@ -241,6 +241,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
             submissions: z.array(z.any()),
             tickets:z.array(z.any()),
             scrapbook:z.array(z.any()),
+            personal_workshop:z.array(z.any()),
             discovery:z.array(z.any()),
             rhythm:z.array(z.any()),
             streaks: z.object({
@@ -386,6 +387,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         account: accountData,
         tickets:accountId ? await prisma.$queryRaw<unknown[]>`SELECT day,route,moves,seeking FROM hidden_tickets WHERE account=${accountId}` : [],
         scrapbook:accountId ? await prisma.$queryRaw<unknown[]>`SELECT submission_id,drop_date::text,stamp,saved_at::text FROM twin_scrapbook WHERE account_id=${accountId}` : [],
+        personal_workshop:accountId ? await prisma.$queryRaw<unknown[]>`SELECT kind,scope,data,created_at FROM personal_workshop WHERE account_id=${accountId}` : [],
         discovery:await prisma.discoveryPlay.findMany({where:{player_id:{in:playerIds}}}),
         rhythm:await prisma.submission.findMany({where:{player_id:{in:playerIds}},select:{drop_id:true,rhythm:true}}),
         submissions_count: submissions.length,
@@ -539,6 +541,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
             google_sub: `erased_${Date.now()}_${accountId.slice(0, 8)}`,
           },
         });
+        await prisma.$executeRaw`DELETE FROM personal_workshop WHERE account_id=${accountId}`;
       }
 
       clearAuthCookies(reply);
@@ -598,6 +601,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         prisma.block.count({ where: { blocker_id: { in: playerIds } } }),
         prisma.report.count({ where: { reporter_id: { in: playerIds } } }),
       ]);
+      const workshop = accountId ? await prisma.$queryRaw<{ count: number }[]>`SELECT count(*)::int AS count FROM personal_workshop WHERE account_id=${accountId}` : [];
 
       return {
         ok: true as const,
@@ -607,6 +611,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
           { category: "Twin pairings", count: matches, note: "Pseudonymous twin matches" },
           { category: "Active & past Orbits", count: orbits, note: "Mutual keep connections" },
           { category: "Blocks & reports", count: blocks + reports, note: "Safety preferences" },
+          { category: "Personal workshop", count: workshop[0]?.count ?? 0, note: "Private avatar, memories, quests and capsules" },
         ],
         generated_at: new Date().toISOString(),
       };
