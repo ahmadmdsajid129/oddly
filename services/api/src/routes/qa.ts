@@ -1,4 +1,4 @@
-import {publicGame} from "@oddly/shared";
+import { publicGame } from "@oddly/shared";
 import { pushHost, ready, send, type Device } from "./inbox.js";
 import { schedule } from "./studio.js";
 import { ticketInput } from "./tickets.js";
@@ -32,6 +32,7 @@ import { prisma } from "../db/client.js";
 import { getAuthAccount } from "../auth/tokens.js";
 import { getUnlockThresholds } from "./orbits.js";
 import { APPROVED_STICKER_KEYS } from "./nx.js";
+import { CHAT_PHRASES, safeChatText, trustLevel } from "./conversation.js";
 import { correctedSync, puzzles, sixth } from "./discovery.js";
 
 const ttl = 86400;
@@ -64,6 +65,8 @@ const play = z.object({
     "trial",
     "confirm",
     "chat",
+    "message",
+    "textConsent",
     "sixth",
     "capsule",
     "garden",
@@ -80,6 +83,9 @@ const play = z.object({
   answers: z.array(AnswerPayloadSchema).length(5).optional(),
   choices: z.array(z.number().int().min(0).max(1)).length(8).optional(),
   sticker: z.string().optional(),
+  messageKind: z.enum(["sticker", "phrase", "text"]).optional(),
+  messageValue: z.string().max(80).optional(),
+  consentEnabled: z.boolean().optional(),
   choice: z.number().int().min(0).max(5).optional(),
 });
 type Person = {
@@ -119,7 +125,8 @@ type Bond = {
   attempts: number;
   state: string;
   consent: string | null;
-  chat: { from: number; key: string }[];
+  chat: { from: number; key: string; body?: string }[];
+  textConsent?: number[];
   garden: Record<string, number>;
   capsules: Record<string, number>;
   guesses: Record<string, number>;
@@ -356,7 +363,7 @@ function privateTickets(
     });
   }
   return {
-    puzzle: {...board,game:publicGame(game)},
+    puzzle: { ...board, game: publicGame(game) },
     insights:
       mine.point && mine.peer != null && visible(mine.peer)
         ? {
@@ -370,7 +377,7 @@ function privateTickets(
             percentile: null,
           }
         : undefined,
-    pages: pages.map(p=>p.game?{...p,game:publicGame(p.game)}:p),
+    pages: pages.map((p) => (p.game ? { ...p, game: publicGame(p.game) } : p)),
     efficiency: null,
     cooldown,
     seeking: mine.seek,
@@ -548,6 +555,57 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
     b.chat.push({ from: i, key: cmd.sticker });
     b.chat = b.chat.slice(-100);
   }
+  const shared =
+    !!b.passed ||
+    b.attempts > 0 ||
+    r.rounds.some(
+      (x) => b.garden[x.day + ":" + i] != null && b.garden[x.day + ":" + other] != null
+    );
+  const pairSync = [i, other].every((n) => {
+    const peer = n === i ? other : i,
+      games = r.rounds.filter((x) => b.guesses[x.day + ":" + n] != null && x.sixth[peer] != null);
+    const score = correctedSync(
+      games.filter((x) => b.guesses[x.day + ":" + n] === x.sixth[peer]).length,
+      games.length / 2,
+      games.length
+    );
+    return (
+      games.length >= limits.door3Rounds && score !== null && score / 100 >= limits.door3SyncMin
+    );
+  });
+  const qualifying = streak >= limits.door2Days || pairSync;
+  b.textConsent ??= [];
+  if (cmd?.action === "textConsent") {
+    if (cmd.consentEnabled && (!shared || !qualifying || b.state !== "chat_ready")) return null;
+    b.textConsent = b.textConsent.filter((n) => n !== i);
+    if (cmd.consentEnabled) b.textConsent.push(i);
+  }
+  const level = trustLevel(
+    shared,
+    b.state === "chat_ready",
+    qualifying,
+    b.textConsent.length === 2,
+    true
+  );
+  if (cmd?.action === "message") {
+    const kind = cmd.messageKind,
+      value = cmd.messageValue;
+    if (!kind || !value) return null;
+    if (kind === "sticker" && APPROVED_STICKER_KEYS.has(value))
+      b.chat.push({ from: i, key: value });
+    else if (kind === "phrase" && level >= 1 && Object.hasOwn(CHAT_PHRASES, value))
+      b.chat.push({
+        from: i,
+        key: "phrase",
+        body: CHAT_PHRASES[value as keyof typeof CHAT_PHRASES],
+      });
+    else if (kind === "text" && level === 2) {
+      const text = safeChatText(value);
+      if (!text) return null;
+      b.chat.push({ from: i, key: "text", body: text });
+    } else return null;
+    b.chat = b.chat.slice(-100);
+  }
   return {
     ...kept,
     streak,
@@ -560,7 +618,13 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
     mark,
     confirmed: b.consent === String(i),
     ready: b.state === "chat_ready",
-    messages: b.chat.map((m) => ({ from: slot(m.from), key: m.key })),
+    trustLevel: level,
+    shared,
+    qualifying,
+    textConsent: b.textConsent.includes(i),
+    peerTextConsent: b.textConsent.includes(other),
+    phrases: CHAT_PHRASES,
+    messages: b.chat.map((m) => ({ from: slot(m.from), key: m.key, body: m.body })),
     puzzle,
     played: b.garden[tag] != null,
     guessed: b.guesses[tag] != null,
@@ -845,12 +909,10 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
             body: "Private QA - test notification",
           });
         } catch {
-          return reply
-            .code(502)
-            .send({
-              message:
-                "Push service rejected the test. Check browser permissions and retry in 15 seconds.",
-            });
+          return reply.code(502).send({
+            message:
+              "Push service rejected the test. Check browser permissions and retry in 15 seconds.",
+          });
         }
       }
       return (

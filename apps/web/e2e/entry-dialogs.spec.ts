@@ -88,7 +88,7 @@ test("illustrated login and age confirmation remain accessible at narrow and sho
   await login.getByRole("button", { name: "Continue as a guest" }).click();
   await expect(login).toBeHidden();
   await page.getByRole("button", { name: "Sign in to OmeTwin" }).click();
-  await expect(login.getByRole("alert")).toHaveCount(0);
+  await expect(login.getByText("Keep your discoveries.")).toBeVisible();
   await login.getByRole("button", { name: "Close", exact: true }).click();
   await expect(login).toBeHidden();
 
@@ -118,4 +118,58 @@ test("illustrated login and age confirmation remain accessible at narrow and sho
   await expect.poll(() => identities.length).toBeGreaterThan(0);
   expect(identities[0]).toMatchObject({ age_confirmed: true });
   expect(errors).toEqual([]);
+});
+
+test("Google credential and Turnstile proof reach the same-origin sign-in endpoint", async ({
+  page,
+}) => {
+  let signed = false;
+  const attempts: unknown[] = [];
+  const account = {
+    id: "00000000-0000-4000-8000-000000000123",
+    displayName: "QA",
+    emailHash: "fixture",
+  };
+  await page.route("https://accounts.google.com/gsi/client", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `window.google={accounts:{id:{initialize(o){this.cb=o.callback},renderButton(el){const b=document.createElement('button');b.textContent='Continue with Google';b.dataset.provider='google';b.style.height='44px';b.onclick=()=>this.cb({credential:'test-credential'});el.append(b)}}}};`,
+    })
+  );
+  await page.route(
+    "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
+    (route) =>
+      route.fulfill({
+        contentType: "application/javascript",
+        body: `window.turnstile={render(el,o){setTimeout(()=>o.callback('test-proof'),20);return 'fixture'},remove(){}};`,
+      })
+  );
+  await page.route("**/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/v1/auth/google/config")
+      return route.fulfill({
+        json: { clientId: "1234-fixture.apps.googleusercontent.com", siteKey: "fixture-site" },
+      });
+    if (path === "/v1/auth/session")
+      return route.fulfill({ json: { authenticated: signed, account: signed ? account : null } });
+    if (path === "/v1/auth/oauth") {
+      attempts.push(route.request().postDataJSON());
+      signed = true;
+      return route.fulfill({
+        json: {
+          ok: true,
+          account,
+          mergedHistory: { merged: false, submissionsCount: 0, currentStreak: 0 },
+        },
+      });
+    }
+    return route.fulfill({ status: 503, json: {} });
+  });
+  await page.goto("/me");
+  await page.getByRole("button", { name: "Sign in to OmeTwin" }).click();
+  await page.locator("[data-provider='google']").click();
+  await expect
+    .poll(() => attempts)
+    .toEqual([{ provider: "google", id_token: "test-credential", turnstile_token: "test-proof" }]);
+  await expect(page.getByRole("dialog", { name: "Sign in to OmeTwin" })).toBeHidden();
 });

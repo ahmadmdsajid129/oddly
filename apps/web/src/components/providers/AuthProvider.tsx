@@ -33,7 +33,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     try {
-      const res = await api.auth.getSession();
+      let res = await api.auth.getSession();
+      if (!res?.authenticated) {
+        try {
+          const refreshed = await api.auth.refresh();
+          if (refreshed?.ok) res = await api.auth.getSession();
+        } catch { /* An anonymous session needs no refresh. */ }
+      }
       if (res && res.authenticated && res.account) {
         setIsAuthenticated(true);
         setAccount({
@@ -57,6 +63,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     refreshSession();
   }, [refreshSession]);
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const refresh = () => { if (!document.hidden) void api.auth.refresh().catch(() => undefined); };
+    const timer = window.setInterval(refresh, 10 * 60 * 1000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [isAuthenticated]);
+
   const openLoginModal = useCallback(() => setIsLoginModalOpen(true), []);
   const closeLoginModal = useCallback(() => setIsLoginModalOpen(false), []);
 
@@ -71,22 +85,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             displayName: res.account.displayName,
             emailHash: res.account.emailHash,
           });
-
-          // Attempt to merge guest history if DID exists
-          let guestDid = "";
-          try {
-            guestDid = localStorage.getItem("oddly_did") || "";
-          } catch {
-            // ignore
-          }
-
-          if (guestDid) {
-            try {
-              await api.auth.merge({ guest_did: guestDid });
-            } catch {
-              // Non-blocking merge error
-            }
-          }
 
           success(`Welcome, ${res.account.displayName}! Your streaks are synced.`);
           closeLoginModal();
@@ -110,6 +108,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsAuthenticated(false);
       setAccount(null);
+      try { localStorage.removeItem("oddly_did"); localStorage.removeItem("oddly_player_id"); } catch { /* Storage may be unavailable. */ }
       info("Signed out. You are playing as a guest.");
     }
   }, [info]);

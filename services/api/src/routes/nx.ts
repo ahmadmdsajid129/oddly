@@ -220,7 +220,7 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req, reply) => {
       const player = await resolveAuthenticatedPlayer(req);
-      if (!player) {
+      if (!player?.isGoogleAuthenticated || !player.accountId) {
         return reply.status(401).send({ ok: false, error: "UNAUTHORIZED" });
       }
 
@@ -240,11 +240,13 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const partnerId = orbit.player_a_id === player.id ? orbit.player_b_id : orbit.player_a_id;
+      const partner = await prisma.player.findUnique({where:{id:partnerId},select:{account_id:true}});
       const blocked = await prisma.block.findFirst({
         where: {
           OR: [
             { blocker_id: player.id, blocked_id: partnerId },
             { blocker_id: partnerId, blocked_id: player.id },
+            ...(partner?.account_id ? [{ blocker: { account_id: player.accountId }, blocked: { account_id: partner.account_id } }, { blocker: { account_id: partner.account_id }, blocked: { account_id: player.accountId } }] : []),
           ],
         },
         select: { id: true },
@@ -303,7 +305,7 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (req, reply) => {
       const player = await resolveAuthenticatedPlayer(req);
-      if (!player) {
+      if (!player?.isGoogleAuthenticated || !player.accountId) {
         return reply.status(401).send({ ok: false, error: "UNAUTHORIZED" });
       }
 
@@ -332,11 +334,13 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const partnerId = orbit.player_a_id === player.id ? orbit.player_b_id : orbit.player_a_id;
+      const partner = await prisma.player.findUnique({where:{id:partnerId},select:{account_id:true}});
       const blocked = await prisma.block.findFirst({
         where: {
           OR: [
             { blocker_id: player.id, blocked_id: partnerId },
             { blocker_id: partnerId, blocked_id: player.id },
+            ...(partner?.account_id ? [{ blocker: { account_id: player.accountId }, blocked: { account_id: partner.account_id } }, { blocker: { account_id: partner.account_id }, blocked: { account_id: player.accountId } }] : []),
           ],
         },
         select: { id: true },
@@ -353,6 +357,8 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
+      const restricted=await prisma.$queryRaw<unknown[]>`SELECT 1 FROM orbit_chat_preferences WHERE orbit_id=${orbit.id} AND account_id=${player.accountId} AND (banned OR muted_until>now())`;
+      if(restricted.length)return reply.code(403).send({ok:false,error:"CHAT_RESTRICTED"});
       // Per-minute rate limit (max 10 stickers / 60s)
       try {
         const redis = getSafeRedisClient("counters");

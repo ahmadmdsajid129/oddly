@@ -46,6 +46,17 @@ test("My Orbits handles incoming Keeps, partial failure, real chat state and dai
   const orbits = [{ ...base, chat_state: "chat_ready", co_streak_current: 4, co_streak_best: 5 }];
   let failed = true,
     sent = false;
+  const messages: Array<{
+    id: string;
+    sequence: string;
+    from_me: boolean;
+    expression_key: string;
+    kind: string;
+    body: string | null;
+    created_at: string;
+    read: boolean;
+  }> = [];
+  let level = 0;
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/v1/**", (route) => {
@@ -94,6 +105,43 @@ test("My Orbits handles incoming Keeps, partial failure, real chat state and dai
       return route.fulfill({ json: { ok: true } });
     }
     if (path.endsWith("/doors")) return route.fulfill({ status: 503, json: {} });
+    if (path.endsWith("/conversation")) {
+      if (route.request().method() === "POST") {
+        const c = route.request().postDataJSON();
+        if (c.action === "send")
+          messages.push({
+            id: "msg-" + messages.length,
+            sequence: String(messages.length + 1),
+            from_me: true,
+            expression_key: c.value,
+            kind: c.kind,
+            body: c.kind === "phrase" ? "Glad we found each other!" : null,
+            created_at: day + "T05:00:00Z",
+            read: false,
+          });
+        if (c.action === "nudge") level = 1;
+      }
+      return route.fulfill({
+        json: {
+          ok: true,
+          level,
+          shared: level > 0,
+          qualifying: false,
+          chatReady: false,
+          released: false,
+          consent: false,
+          peerConsent: false,
+          coStreak: 0,
+          bestStreak: 0,
+          targetDays: 3,
+          restricted: false,
+          phrases: { hello: "Glad we found each other!" },
+          unread: 0,
+          hasMore: false,
+          messages,
+        },
+      });
+    }
     if (path.includes("/discovery/"))
       return route.fulfill({ json: { games: [], wrapped: [], stamps: [] } });
     return route.fulfill({ json: {} });
@@ -132,16 +180,43 @@ test("My Orbits handles incoming Keeps, partial failure, real chat state and dai
     scale: "css",
   });
   await page.locator('a[href="/orbit/' + q + '"]').click();
+  const conversation = page.locator("#conversation");
+  await expect(conversation.getByText("First hello")).toBeVisible();
+  await conversation.getByRole("button", { name: /wave/i }).first().click();
+  await expect(conversation.getByText("You", { exact: true })).toBeVisible();
+  await conversation.getByRole("button", { name: "Invite Twin back" }).click();
+  await expect(conversation.getByText("Familiar")).toBeVisible();
+  await conversation.getByRole("button", { name: "Glad we found each other!" }).click();
+  await expect(conversation.getByLabel("Conversation messages")).toContainText(
+    "Glad we found each other!"
+  );
+  await expect(conversation.getByText("Free text is awaiting safety release.")).toBeVisible();
+  await page.screenshot({
+    path: "test-results/conversation-" + (isMobile ? "mobile" : "desktop") + ".png",
+    scale: "css",
+  });
   await expect(page.getByRole("button", { name: "Send Wave" })).toBeVisible();
-  if(isMobile)await page.setViewportSize({width:320,height:720});
-  const waves=page.getByRole("button",{name:/^Send (Wave|Sparkle|Nod|Coffee|High five|Eyes)$/});
+  if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
+  const waves = page.getByRole("button", {
+    name: /^Send (Wave|Sparkle|Nod|Coffee|High five|Eyes)$/,
+  });
   await expect(waves).toHaveCount(6);
-  expect(await waves.evaluateAll(nodes=>nodes.every(el=>el.getBoundingClientRect().width>=44&&el.getBoundingClientRect().height>=44))).toBe(true);
+  expect(
+    await waves.evaluateAll((nodes) =>
+      nodes.every(
+        (el) => el.getBoundingClientRect().width >= 44 && el.getBoundingClientRect().height >= 44
+      )
+    )
+  ).toBe(true);
   await expect(page.getByText("Could not load your chat progress.")).toBeVisible();
   await page.getByRole("button", { name: "Send Wave" }).click();
   await expect(page.getByText("Expressed today!")).toBeVisible();
   await expect(page.getByText(/You expressed Wave/)).toBeVisible();
-  await page.screenshot({path:"test-results/orbit-detail-"+(isMobile?"mobile":"desktop")+".png",scale:"css",fullPage:true});
+  await page.screenshot({
+    path: "test-results/orbit-detail-" + (isMobile ? "mobile" : "desktop") + ".png",
+    scale: "css",
+    fullPage: true,
+  });
   if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

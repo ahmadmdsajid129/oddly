@@ -14,6 +14,7 @@ import { StagedUnlocks } from "@/components/orbit/StagedUnlocks";
 import { TelepathyGameCard } from "@/components/orbit/TelepathyGameCard";
 import { SubjectSyncCard } from "@/components/orbit/SubjectSyncCard";
 import { ChatUnlockDoorsCard } from "@/components/orbit/ChatUnlockDoorsCard";
+import { StickerChatCard } from "@/components/orbit/StickerChatCard";
 import { ExpressionTray, APPROVED_EXPRESSIONS } from "@/components/orbit/ExpressionTray";
 import { ResponsiveDialog } from "@/components/ui/Dialogs";
 import { useToast } from "@/components/ui/Toast";
@@ -207,6 +208,7 @@ export default function OrbitDetailPage() {
 
             {/* Three Doors Chat Unlock Engine (Stage B0 Slice A12 / P10V.15) */}
             <div id="chat" className="scroll-mt-20" />
+            {!isEnded && <StickerChatCard key={orbitId} orbitId={orbitId} />}
             {!isEnded && (
               <ChatUnlockDoorsCard
                 key={orbitId}

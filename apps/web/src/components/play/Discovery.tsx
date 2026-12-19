@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { KeepButton } from "@/components/orbit/KeepButton";
+import { TwinHello } from "@/components/orbit/TwinHello";
 import { ArrowRight, Check, Sprout, Ticket, Globe2 } from "lucide-react";
 
 type Round = {
@@ -155,7 +156,7 @@ export function Discovery({ id, orbit = false, onRefresh, passportOnly=false }: 
                 ? "Final pair"
                 : "Daily pairing at 7 AM IST"}
           </span>
-          {board.locked && <KeepButton dropId={id} className="min-h-[44px]" />}
+          {board.locked && <><KeepButton dropId={id} className="min-h-[44px]" /><TwinHello dropId={id} /></>}
         </div>
       )}
       <div className="flex flex-wrap gap-2" aria-label="Activities">

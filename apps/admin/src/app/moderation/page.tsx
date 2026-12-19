@@ -7,8 +7,48 @@ export default function TextSafetyQueuePage() {
   const [loading, setLoading] = useState(true);
   const [held, setHeld] = useState<Array<{ id: string; status: string; created_at: string }>>([]);
   const [g4Enabled, setG4Enabled] = useState(false);
+  const [chatCases, setChatCases] = useState<{ id: string; reason: string; created_at: string }[]>(
+    []
+  );
+  const [selected, setSelected] = useState<string | null>(null);
+  const [reviewReason, setReviewReason] = useState("");
+  const [evidence, setEvidence] = useState<unknown>(null);
+  const [chatError, setChatError] = useState("");
+
+  const loadChatCases = async () => {
+    try {
+      const response = await fetch("/v1/admin/ops/chat-reports", { cache: "no-store" });
+      if (!response.ok) throw Error();
+      setChatCases((await response.json()).cases);
+    } catch {
+      setChatError("Conversation reports are unavailable.");
+    }
+  };
+  async function review(action: string) {
+    if (!selected || reviewReason.trim().length < 5) return;
+    setChatError("");
+    try {
+      const response = await fetch("/v1/admin/ops/chat-reports/" + selected, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, reason: reviewReason }),
+      });
+      if (!response.ok) throw Error();
+      const result = await response.json();
+      if (action === "reveal") setEvidence(result.evidence);
+      else {
+        setSelected(null);
+        setEvidence(null);
+        setReviewReason("");
+        await loadChatCases();
+      }
+    } catch {
+      setChatError("Review could not be saved.");
+    }
+  }
 
   useEffect(() => {
+    void loadChatCases();
     Promise.all([
       fetch("/v1/admin/ops/held-texts").then((r) => (r.ok ? r.json() : null)),
       fetch("/v1/admin/ops/text-safety").then((r) => (r.ok ? r.json() : null)),
@@ -26,10 +66,81 @@ export default function TextSafetyQueuePage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-tx">Text Safety Queue</h1>
-          <p className="text-xs text-tx2">Held Say It answers, purge backlog, and Gate G4 prerequisites</p>
+          <p className="text-xs text-tx2">
+            Held Say It answers, purge backlog, and Gate G4 prerequisites
+          </p>
         </div>
-        <StatusChip status={g4Enabled ? "warn" : "neutral"} label={g4Enabled ? "Gate G4 ON" : "Gate G4 OFF"} />
+        <StatusChip
+          status={g4Enabled ? "warn" : "neutral"}
+          label={g4Enabled ? "Gate G4 ON" : "Gate G4 OFF"}
+        />
       </header>
+
+      <Card>
+        <h2 className="font-display text-lg font-bold text-tx mb-3">Orbit conversation reports</h2>
+        {chatError && (
+          <p role="alert" className="text-xs text-tx2">
+            {chatError}
+          </p>
+        )}
+        {chatCases.length === 0 ? (
+          <p className="text-xs text-tx2">No open conversation cases.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {chatCases.map((c) => (
+              <li
+                key={c.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"
+              >
+                <span>
+                  {c.reason} · {new Date(c.created_at).toLocaleString()}
+                </span>
+                <button
+                  className="px-3 min-h-11 border border-line rounded-m"
+                  onClick={() => {
+                    setSelected(c.id);
+                    setEvidence(null);
+                    setReviewReason("");
+                  }}
+                >
+                  Review case {c.id}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {selected && (
+          <div className="border-t border-line pt-3 space-y-3">
+            <label className="block text-xs" htmlFor="chat-review-reason">
+              Audited review reason
+            </label>
+            <textarea
+              id="chat-review-reason"
+              className="w-full min-h-20 rounded-m border border-line p-2 bg-transparent"
+              value={reviewReason}
+              onChange={(e) => setReviewReason(e.target.value)}
+              maxLength={300}
+            />
+            <div className="flex flex-wrap gap-2">
+              {["reveal", "dismiss", "warn", "cooldown", "ban"].map((action) => (
+                <button
+                  key={action}
+                  disabled={reviewReason.trim().length < 5}
+                  className="min-h-11 border border-line rounded-m px-3 capitalize disabled:opacity-50"
+                  onClick={() => void review(action)}
+                >
+                  {action}
+                </button>
+              ))}
+            </div>
+            {evidence != null && (
+              <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words p-3 text-xs border border-line rounded-m">
+                {JSON.stringify(evidence, null, 2)}
+              </pre>
+            )}
+          </div>
+        )}
+      </Card>
 
       {loading ? (
         <Skeleton className="h-48" />

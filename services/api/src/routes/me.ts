@@ -242,6 +242,8 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
             tickets:z.array(z.any()),
             scrapbook:z.array(z.any()),
             personal_workshop:z.array(z.any()),
+            orbit_conversation:z.array(z.any()),
+            orbit_chat_preferences:z.array(z.any()),
             discovery:z.array(z.any()),
             rhythm:z.array(z.any()),
             streaks: z.object({
@@ -385,6 +387,8 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         ok: true,
         export_date: new Date().toISOString(),
         account: accountData,
+        orbit_conversation: accountId ? await prisma.$queryRaw<unknown[]>`SELECT s.id,s.orbit_id,s.message_kind,s.expression_key,s.body,s.created_at,s.read_at FROM orbit_stickers s JOIN players p ON p.id=s.from_player_id WHERE p.account_id=${accountId} ORDER BY s.created_at`:[],
+        orbit_chat_preferences: accountId ? await prisma.$queryRaw<unknown[]>`SELECT orbit_id,text_consent,nudge_day,strikes,muted_until,banned FROM orbit_chat_preferences WHERE account_id=${accountId}`:[],
         tickets:accountId ? await prisma.$queryRaw<unknown[]>`SELECT day,route,moves,seeking FROM hidden_tickets WHERE account=${accountId}` : [],
         scrapbook:accountId ? await prisma.$queryRaw<unknown[]>`SELECT submission_id,drop_date::text,stamp,saved_at::text FROM twin_scrapbook WHERE account_id=${accountId}` : [],
         personal_workshop:accountId ? await prisma.$queryRaw<unknown[]>`SELECT kind,scope,data,created_at FROM personal_workshop WHERE account_id=${accountId}` : [],
@@ -542,6 +546,10 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
           },
         });
         await prisma.$executeRaw`DELETE FROM personal_workshop WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM orbit_chat_reports WHERE reporter=${accountId} OR subject=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM orbit_chat_preferences WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM orbit_stickers WHERE from_player_id IN (SELECT id FROM players WHERE account_id=${accountId})`;
+        await prisma.$executeRaw`DELETE FROM ot_news WHERE (recipient=${accountId} OR peer=${accountId}) AND kind IN ('chat_message','chat_nudge')`;
       }
 
       clearAuthCookies(reply);

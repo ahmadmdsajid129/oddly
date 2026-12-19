@@ -2,6 +2,8 @@ import * as push from "./routes/inbox.js";
 import { ticketProof } from "./ticket-fixture.js";
 import { expect, it, vi } from "vitest";
 import { randomUUID, createHash } from "node:crypto";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { buildServer } from "./server.js";
 import { prisma as db } from "./db/client.js";
 import { signAccessToken } from "./auth/tokens.js";
@@ -216,6 +218,8 @@ it.each([false, true])(
       expect((await act(1, "join")).result.partner).toBe("Player 1");
       expect((await act(0, "keep")).orbit).toBe(false);
       expect((await act(1, "keep")).orbit).toBe(true);
+      expect((await act(0,"message",{messageKind:"sticker",messageValue:"wave"})).trustLevel).toBe(0);
+      await act(0,"message",{messageKind:"phrase",messageValue:"hello"},409);
       const paired = await ticket(0, "open");
       expect(paired.pages[0]!.coincidence).toBe(true);
       const half = { day: td, orbit: paired.coop[0]!.id };
@@ -237,6 +241,8 @@ it.each([false, true])(
       const choices = Array(8).fill(0);
       await act(0, "trial", { choices });
       await act(1, "trial", { choices });
+      expect((await act(0,"message",{messageKind:"phrase",messageValue:"hello"})).trustLevel).toBe(1);
+      await act(0,"message",{messageKind:"text",messageValue:"Hello"},409);
       await act(0, "confirm");
       await act(0, "chat", { sticker: "wave" }, 409);
       expect((await act(1, "confirm")).ready).toBe(true);
@@ -263,7 +269,48 @@ it.each([false, true])(
         )
       ).toBe(2);
       await solve(1, 2);
-      await admin("advance", { days: 6 });
+      for(const day of [2,3]){
+        if(day===3)await admin("advance");
+        await act(0,"submit",{answers,day});await act(1,"submit",{answers,day});await admin("lock");
+      }
+      expect((await act(0,"join")).qualifying).toBe(true);
+      await act(0,"textConsent",{day:3,consentEnabled:true});
+      await act(0,"message",{day:3,messageKind:"text",messageValue:"Hello"},409);
+      expect((await act(1,"textConsent",{day:3,consentEnabled:true})).trustLevel).toBe(2);
+      await act(0,"message",{day:3,messageKind:"text",messageValue:"We did it!"});
+      expect((await act(1,"join")).messages.some((m:{body?:string})=>m.body==="We did it!")).toBe(true);
+      if(process.env.ODDLY_QA_BROWSER_URL&&!custom){
+        const requireWeb=createRequire(resolve(process.cwd(),"../../apps/web/package.json"));
+        const {chromium}=requireWeb("@playwright/test");
+        const browser=await chromium.launch({channel:"chrome",headless:true});
+        try{
+          const pages=await Promise.all([0,1].map(async i=>{
+            const context=await browser.newContext(i===0?{viewport:{width:1366,height:768}}:{viewport:{width:390,height:740},isMobile:true,hasTouch:true});
+            const page=await context.newPage();
+            await page.route("**/v1/**",async(route:any)=>{
+              const request=route.request(),target=new URL(request.url());
+              const response=await app.inject({url:target.pathname+target.search,method:request.method(),cookies:cookies[i],...(request.method()==="POST"?{payload:request.postDataJSON()}:{} )});
+              await route.fulfill({status:response.statusCode,contentType:"application/json",body:response.body});
+            });
+            await page.goto(process.env.ODDLY_QA_BROWSER_URL+url.replace("/v1/qa/","/qa/"));
+            await page.getByText("Private trust ladder · Level 2").waitFor({timeout:15000});
+            expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+            return page;
+          }));
+          for(const [index,page] of pages.entries()){
+            const note=index===0?"Desktop says hello!":"Mobile says hello!";
+            await page.getByLabel("QA message").fill(note);
+            await page.getByRole("button",{name:"Send QA message"}).click();
+            await page.getByText(note,{exact:false}).last().waitFor({timeout:10000});
+            await pages[1-index].reload();
+            await pages[1-index].getByText(note,{exact:false}).last().waitFor({timeout:15000});
+          }
+        }finally{await browser.close()}
+      }
+      await act(1,"message",{day:3,messageKind:"text",messageValue:"Email me a@example.com"},409);
+      await act(1,"textConsent",{day:3,consentEnabled:false});
+      await act(0,"message",{day:3,messageKind:"text",messageValue:"Hello"},409);
+      await admin("advance", { days: 5 });
       const gap = await solve(0, 8);
       expect(
         streak(
@@ -295,5 +342,5 @@ it.each([false, true])(
       await app.close();
     }
   },
-  60000
+  120000
 );

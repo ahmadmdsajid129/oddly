@@ -83,6 +83,14 @@ const start = async () => {
       if(!isShuttingDown)setTimeout(deliver,30000).unref()
     }
     void deliver();
+    const pruneConversation = async () => {
+      try {
+        await prisma.$executeRaw`DELETE FROM orbit_stickers WHERE message_kind='text' AND created_at < now()-interval '30 days'`;
+        await prisma.$executeRaw`DELETE FROM orbit_chat_reports WHERE created_at < now()-interval '90 days'`;
+      } catch { console.error("Conversation retention will retry"); }
+      if (!isShuttingDown) setTimeout(pruneConversation, 24 * 60 * 60 * 1000).unref();
+    };
+    void pruneConversation();
   }
   const server = await buildServer({
     isShuttingDown: () => isShuttingDown,

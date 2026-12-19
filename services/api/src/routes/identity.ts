@@ -10,9 +10,11 @@ import { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { calculateStreak, getTwinDay } from "@oddly/shared";
 import { PlayersRepository } from "../db/players.repo.js";
+import { getAuthAccount } from "../auth/tokens.js";
+import { prisma } from "../db/client.js";
+import { randomUUID } from "node:crypto";
 
 export const identityRoutes: FastifyPluginAsyncZod = async (app) => {
-
   // POST /v1/identity/guest — initialize or refresh guest identity
   app.post<{ Body: { did: string; region: string; age_band: string; age_confirmed?: boolean } }>(
     "/v1/identity/guest",
@@ -38,9 +40,24 @@ export const identityRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const { did, region, age_band, age_confirmed } = req.body;
+      const { region, age_band, age_confirmed } = req.body;
+      let did = req.body.did;
 
+      const auth = await getAuthAccount(req);
+      let previous = auth || process.env.NODE_ENV === "production"
+        ? await prisma.player.findUnique({ where: { did }, select: { id: true, account_id: true } })
+        : null;
+      if(previous?.account_id && previous.account_id!==auth?.accountId){did="did_"+randomUUID();previous=null;}
       const player = await PlayersRepository.upsertGuest(did, region, age_band, age_confirmed);
+      if (auth && age_confirmed) {
+        const signed = req.cookies.oddly_did && req.unsignCookie(req.cookies.oddly_did);
+        if (!previous || (signed && signed.valid && signed.value === did)) {
+          await prisma.player.updateMany({
+            where: { id: player.id, account_id: null },
+            data: { account_id: auth.accountId },
+          });
+        }
+      }
       const submissionDates = await PlayersRepository.getPlayerSubmissionDates(player.id);
       const streak = calculateStreak(submissionDates, getTwinDay(new Date()));
 
@@ -204,4 +221,3 @@ export const identityRoutes: FastifyPluginAsyncZod = async (app) => {
     }
   );
 };
-

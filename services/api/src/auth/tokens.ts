@@ -90,7 +90,7 @@ export function setAuthCookies(
 ): void {
   const isProd = process.env.NODE_ENV === "production";
 
-  reply.setCookie("oddly_at", accessToken, {
+  reply.setCookie("oddly_auth_at", accessToken, {
     httpOnly: true,
     secure: isProd,
     sameSite: "lax",
@@ -129,6 +129,9 @@ export function clearAuthCookies(reply: FastifyReply): void {
     secure: isProd,
     sameSite: "lax",
   });
+  reply.clearCookie("oddly_auth_at", { path:"/",httpOnly:true,secure:isProd,sameSite:"lax" });
+  reply.clearCookie("oddly_did", {path:"/",httpOnly:true,secure:isProd,sameSite:"lax"});
+  reply.clearCookie("oddly_session", {path:"/",httpOnly:true,secure:isProd,sameSite:"lax"});
 
   reply.clearCookie("oddly_rt", {
     path: "/",
@@ -143,7 +146,7 @@ export function clearAuthCookies(reply: FastifyReply): void {
  */
 export async function getAuthAccount(req: FastifyRequest): Promise<AccessTokenPayload | null> {
   // 1. Try oddly_at cookie
-  const cookieToken = req.cookies.oddly_at;
+  const cookieToken = req.cookies.oddly_auth_at || req.cookies.oddly_at;
   if (cookieToken) {
     const verified = await verifyAccessToken(cookieToken);
     if (verified) return verified;

@@ -249,6 +249,19 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
     expect(body.error).toBe("DROP_NOT_LOCKED");
   });
 
+  it("opens one preset hello only for a final mutual age-confirmed Twin",async()=>{
+    await prisma.player.updateMany({where:{id:{in:[playerAId,playerBId]}},data:{age_confirmed_at:new Date()}});
+    const headersA={authorization:"Bearer "+await signAccessToken({accountId:accountAId,emailHash:"hash_a",displayName:"Player A"})};
+    const headersB={authorization:"Bearer "+await signAccessToken({accountId:accountBId,emailHash:"hash_b",displayName:"Player B"})};
+    const finalUrl="/v1/matches/"+testDropId+"/hello";
+    const provisionalUrl="/v1/matches/"+testProvisionalDropId+"/hello";
+    expect((await server.inject({url:provisionalUrl,headers:headersA})).statusCode).toBe(404);
+    expect((await server.inject({url:finalUrl})).statusCode).toBe(401);
+    expect((await server.inject({url:finalUrl,headers:headersA,method:"POST",payload:{sticker:"wave"}})).json().mine).toBe("wave");
+    expect((await server.inject({url:finalUrl,headers:headersA,method:"POST",payload:{sticker:"coffee"}})).json().mine).toBe("wave");
+    expect((await server.inject({url:finalUrl,headers:headersB})).json().theirs).toBe("wave");
+  });
+
   it("P10A.04 Success: sends Keep to locked final twin successfully", async () => {
     const res = await server.inject({
       method: "POST",

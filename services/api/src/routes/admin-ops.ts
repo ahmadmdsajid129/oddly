@@ -73,6 +73,32 @@ async function requireAdmin(req: FastifyRequest, reply: FastifyReply): Promise<s
 }
 
 export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get("/v1/admin/ops/chat-reports", async (req, reply) => {
+    const actor = await requireAdmin(req, reply);
+    if (!actor) return;
+    if (!["owner", "admin", "moderator"].includes(String(req.headers["x-admin-role"]))) return reply.code(403).send({error:"FORBIDDEN"});
+    reply.header("Cache-Control","private, no-store");
+    const cases = await prisma.$queryRaw`SELECT id::text,reason,status,created_at FROM orbit_chat_reports WHERE status='pending' ORDER BY created_at ASC LIMIT 50`;
+    return { cases };
+  });
+  app.post("/v1/admin/ops/chat-reports/:id", { schema: { params: z.object({id:z.string().regex(/^\d{1,18}$/)}), body:z.object({action:z.enum(["reveal","dismiss","warn","cooldown","ban"]),reason:z.string().trim().min(5).max(300)}) } }, async (req, reply) => {
+    const actor = await requireAdmin(req,reply);
+    if (!actor) return;
+    if (!["owner","admin","moderator"].includes(String(req.headers["x-admin-role"]))) return reply.code(403).send({error:"FORBIDDEN"});
+    const {id}=req.params as {id:string};
+    const {action,reason}=req.body as {action:string;reason:string};
+    const result=await prisma.$transaction(async tx=>{
+      const [entry]=await tx.$queryRaw<{orbit_id:string;subject:string;status:string;evidence:unknown}[]>`SELECT orbit_id,subject,status,evidence FROM orbit_chat_reports WHERE id=${id}::bigint FOR UPDATE`;
+      if(!entry || entry.status!=="pending")return null;
+      await tx.auditLog.create({data:{action:"orbit_chat_"+action,target_type:"chat_report",target_id:id,actor,after_data:{reason}}});
+      if(action==="reveal")return {evidence:entry.evidence};
+      if(action!=="dismiss")await tx.$executeRaw`INSERT INTO orbit_chat_preferences(orbit_id,account_id,strikes,muted_until,banned) VALUES(${entry.orbit_id},${entry.subject},1,CASE WHEN ${action}='cooldown' THEN now()+interval '24 hours' END,${action}='ban') ON CONFLICT(orbit_id,account_id) DO UPDATE SET strikes=orbit_chat_preferences.strikes+1,muted_until=CASE WHEN ${action}='cooldown' THEN now()+interval '24 hours' ELSE orbit_chat_preferences.muted_until END,banned=orbit_chat_preferences.banned OR ${action}='ban'`;
+      await tx.$executeRaw`UPDATE orbit_chat_reports SET status=${action},reviewed_at=now() WHERE id=${id}::bigint`;
+      return {ok:true};
+    });
+    reply.header("Cache-Control","private, no-store");
+    return result ?? reply.code(404).send({error:"CASE_UNAVAILABLE"});
+  });
   app.get(
     "/v1/admin/ops/overview",
     {

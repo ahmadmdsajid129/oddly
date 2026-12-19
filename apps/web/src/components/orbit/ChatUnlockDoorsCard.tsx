@@ -1,6 +1,5 @@
 "use client";
 
-import { StickerChatCard } from "./StickerChatCard";
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Lock,
@@ -403,7 +402,6 @@ export function ChatUnlockDoorsCard({
           )}
         </div>
       )}
-      {chatState === "chat_ready" && <StickerChatCard orbitId={orbitId} />}
     </div>
   );
 }

@@ -14,6 +14,19 @@ import {
   getAuthAccount,
 } from "../auth/tokens.js";
 import { verifyTurnstileToken } from "../auth/turnstile.js";
+import { prisma } from "../db/client.js";
+
+async function signedGuestId(req: import("fastify").FastifyRequest) {
+  const signed = req.cookies.oddly_did && req.unsignCookie(req.cookies.oddly_did);
+  if (signed && signed.valid && signed.value) {
+    const player = await prisma.player.findUnique({
+      where: { did: signed.value },
+      select: { id: true, account_id: true },
+    });
+    if (player && !player.account_id) return player.id;
+  }
+  return process.env.NODE_ENV !== "production" ? req.cookies.oddly_session : undefined;
+}
 
 // Rate limiter map for refresh storms: accountId -> { count: number, resetAt: number }
 const refreshRateLimits = new Map<string, { count: number; resetAt: number }>();
@@ -34,6 +47,21 @@ const googleClient = new OAuth2Client(
 );
 
 export const authRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get("/v1/auth/google/config", async (_req, reply) => {
+    reply.header("Cache-Control", "no-store");
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const siteKey = process.env.TURNSTILE_SITE_KEY;
+    const configured = !!clientId && /^\d+-[\w-]+\.apps\.googleusercontent\.com$/.test(clientId);
+    const botConfigured =
+      !!siteKey &&
+      !!process.env.TURNSTILE_SECRET_KEY &&
+      !/^(1x000|mock|your)/i.test(process.env.TURNSTILE_SECRET_KEY);
+    return {
+      clientId:
+        configured && (botConfigured || process.env.NODE_ENV !== "production") ? clientId : null,
+      siteKey: botConfigured ? siteKey : null,
+    };
+  });
   /**
    * POST /v1/auth/oauth
    * Google Sign-In with ID token verification, email hashing, and guest auto-merge.
@@ -95,6 +123,14 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const { id_token, turnstile_token } = req.body;
+      if (process.env.NODE_ENV === "production" && id_token.startsWith("mock-google-token-"))
+        return reply
+          .status(401)
+          .send({
+            ok: false,
+            error: "INVALID_GOOGLE_TOKEN",
+            message: "Mock Google tokens are rejected in production",
+          });
 
       // 1. Bot defense check via Cloudflare Turnstile with fail-closed policy for sign-ups (P7.11)
       const turnstile = await verifyTurnstileToken(turnstile_token, req.ip, {
@@ -129,6 +165,18 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         displayName = parts[1] || "Test Player";
       } else {
         try {
+          if (
+            !process.env.GOOGLE_CLIENT_ID ||
+            !/^\d+-[\w-]+\.apps\.googleusercontent\.com$/.test(process.env.GOOGLE_CLIENT_ID)
+          ) {
+            return reply
+              .status(401)
+              .send({
+                ok: false,
+                error: "GOOGLE_UNAVAILABLE",
+                message: "Google sign-in is temporarily unavailable.",
+              });
+          }
           const verifyPromise = googleClient.verifyIdToken({
             idToken: id_token,
             audience: process.env.GOOGLE_CLIENT_ID,
@@ -138,7 +186,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
           );
           const ticket = await Promise.race([verifyPromise, timeoutPromise]);
           const payload = ticket.getPayload();
-          if (!payload || !payload.sub || !payload.email) {
+          if (!payload || !payload.sub || !payload.email || payload.email_verified !== true) {
             return reply.status(401).send({
               ok: false,
               error: "INVALID_GOOGLE_TOKEN",
@@ -164,7 +212,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         .digest("hex");
 
       // 4. Anti-abuse duplicate account detection (P7.07)
-      const guestPlayerId = req.cookies.oddly_session;
+      const guestPlayerId = await signedGuestId(req);
       const antiAbuse = await AccountsRepository.detectDuplicateAccount(emailHash);
       if (antiAbuse.isSuspicious) {
         req.log.warn({ emailHash, reason: antiAbuse.reason }, "Suspicious account linking flagged");
@@ -271,7 +319,8 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.status(503).send({
           ok: false,
           error: "SERVICE_DEGRADED",
-          message: "Guest history merging is paused during peak load. Your guest progress is safely stored on your device.",
+          message:
+            "Guest history merging is paused during peak load. Your guest progress is safely stored on your device.",
         });
       }
 
@@ -284,8 +333,11 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      const guestPlayerId = req.body.guest_player_id || req.cookies.oddly_session;
-      const guestDid = req.body.guest_did;
+      const guestPlayerId =
+        process.env.NODE_ENV !== "production"
+          ? req.body.guest_player_id || req.cookies.oddly_session
+          : await signedGuestId(req);
+      const guestDid = process.env.NODE_ENV !== "production" ? req.body.guest_did : undefined;
 
       const result = await AccountsRepository.mergeGuestHistory({
         guestPlayerId,
@@ -403,7 +455,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
       // 2. Degradation Ladder L3 Guard: If access token is still valid, avoid unnecessary re-signing
       const degradationLevel = await DegradationManager.getLevel();
       if (degradationLevel >= 3) {
-        const existingAccessToken = req.cookies.oddly_at;
+        const existingAccessToken = req.cookies.oddly_auth_at || req.cookies.oddly_at;
         if (existingAccessToken) {
           const validAccess = await verifyAccessToken(existingAccessToken);
           if (validAccess) {
@@ -560,4 +612,3 @@ export const authRoutes: FastifyPluginAsyncZod = async (app) => {
     }
   );
 };
-

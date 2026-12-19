@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { useHomeHistory } from "@/lib/use-home-history";
 import { extractValidYesterdayTwin } from "@/lib/yesterday-twin";
 import { KeepButton } from "@/components/orbit/KeepButton";
+import { TwinHello } from "@/components/orbit/TwinHello";
 import { Discovery } from "./Discovery";
 import { DeskSketch, deskAction } from "../ui/DeskSketch";
 import { useState } from "react";
@@ -53,6 +54,7 @@ function Yesterday({
           void cache.invalidateQueries({ queryKey: ["home-incoming", owner] });
         }}
       />
+      <TwinHello dropId={id} />
     </article>
   );
 }

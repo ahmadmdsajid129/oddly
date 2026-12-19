@@ -122,7 +122,7 @@ describe("Stage 7: Authentication & Login Integration Tests (P7.01 – P7.09)", 
         ? setCookieHeaders
         : [setCookieHeaders as string];
 
-      const accessCookie = authCookies.find((c) => c.includes("oddly_at="));
+      const accessCookie = authCookies.find((c) => c.includes("oddly_auth_at="));
       const refreshCookie = authCookies.find((c) => c.includes("oddly_rt="));
       expect(accessCookie).toBeDefined();
       expect(refreshCookie).toBeDefined();
@@ -265,7 +265,7 @@ describe("Stage 7: Authentication & Login Integration Tests (P7.01 – P7.09)", 
       const setCookies = logoutRes.headers["set-cookie"] as string[];
       expect(setCookies).toBeDefined();
 
-      const clearAccess = setCookies.find((c) => c.includes("oddly_at="));
+      const clearAccess = setCookies.find((c) => c.includes("oddly_auth_at="));
       expect(clearAccess).toMatch(/Max-Age=0|expires=/i);
     });
   });
@@ -299,7 +299,7 @@ describe("Stage 7: Authentication & Login Integration Tests (P7.01 – P7.09)", 
 
       // Verify fresh cookies attached
       const setCookies = refreshRes.headers["set-cookie"] as string[];
-      expect(setCookies.some((c) => c.includes("oddly_at="))).toBe(true);
+      expect(setCookies.some((c) => c.includes("oddly_auth_at="))).toBe(true);
       expect(setCookies.some((c) => c.includes("oddly_rt="))).toBe(true);
     });
 

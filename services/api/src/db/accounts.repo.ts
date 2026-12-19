@@ -75,6 +75,7 @@ export class AccountsRepository {
         },
       });
     } catch {
+      if (process.env.NODE_ENV === "production") throw new Error("Account lookup unavailable");
       for (const acc of inMemoryAccounts.values()) {
         if (acc.google_sub === googleSub) return acc;
       }
@@ -94,6 +95,7 @@ export class AccountsRepository {
         },
       });
     } catch {
+      if (process.env.NODE_ENV === "production") throw new Error("Account lookup unavailable");
       return inMemoryAccounts.get(id) || null;
     }
   }
@@ -119,16 +121,19 @@ export class AccountsRepository {
    */
   static async createAccount(data: CreateAccountInput) {
     try {
-      const created = await prisma.account.create({
-        data: {
+      const created = await prisma.account.upsert({
+        where:{google_sub:data.googleSub},
+        update:{},
+        create: {
           google_sub: data.googleSub,
           email_hash: data.emailHash,
-          display_name: data.displayName,
+          display_name: data.displayName.slice(0,50),
         },
       });
       inMemoryAccounts.set(created.id, created);
       return created;
     } catch {
+      if (process.env.NODE_ENV === "production") throw new Error("Account storage unavailable");
       const record: InMemoryAccountRecord = {
         id: "acc_" + Math.random().toString(36).slice(2) + Date.now().toString(36),
         google_sub: data.googleSub,
@@ -209,11 +214,16 @@ export class AccountsRepository {
 
     // 2. Link player device to the account
     try {
-      await prisma.player.update({
-        where: { id: guestPlayer.id },
+      const linked = await prisma.player.updateMany({
+        where: { id: guestPlayer.id, OR: [{ account_id: null }, { account_id: accountId }] },
         data: { account_id: accountId },
       });
+      if (!linked.count) {
+        if (process.env.NODE_ENV === "production") return { merged: false, mergedSubmissionsCount: 0, currentStreak: 0, playerId: guestPlayer.id };
+        guestPlayer.account_id = accountId;
+      }
     } catch {
+      if(process.env.NODE_ENV === "production")throw new Error("Guest history link unavailable");
       guestPlayer.account_id = accountId;
     }
 

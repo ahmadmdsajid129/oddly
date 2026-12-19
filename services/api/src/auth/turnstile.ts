@@ -34,9 +34,10 @@ export async function verifyTurnstileToken(
   options?: VerifyTurnstileOptions
 ): Promise<TurnstileVerificationResult> {
   const isSignUp = options?.isSignUp ?? false;
-  const secretKey =
-    process.env.TURNSTILE_SECRET_KEY || "1x0000000000000000000000000000000AA";
+  const secretKey = process.env.TURNSTILE_SECRET_KEY || "1x0000000000000000000000000000000AA";
 
+  if (isSignUp && process.env.NODE_ENV === "production" && /^(1x000|mock|your)/i.test(secretKey))
+    return { success: false, message: "Sign-up security check is not configured." };
   // Development / Test pass-through
   if (
     process.env.NODE_ENV !== "production" ||
@@ -82,25 +83,23 @@ export async function verifyTurnstileToken(
       formData.append("remoteip", remoteIp);
     }
 
-    const res = await fetch(
-      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-      {
-        method: "POST",
-        body: formData,
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        signal: AbortSignal.timeout(3000), // 3-second timeout on Turnstile outbound call (R1.3)
-      }
-    );
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: formData,
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      signal: AbortSignal.timeout(3000), // 3-second timeout on Turnstile outbound call (R1.3)
+    });
 
     const data = (await res.json()) as {
       success: boolean;
       "error-codes"?: string[];
+      action?: string;
     };
 
     return {
-      success: data.success,
+      success: data.success && (!options?.action || data.action === options.action),
       errorCodes: data["error-codes"],
     };
   } catch (err) {

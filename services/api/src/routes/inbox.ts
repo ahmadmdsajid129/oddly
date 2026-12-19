@@ -14,6 +14,9 @@ const messages = {
   half: ["Your Orbit partner sent half a puzzle.", "/?tickets=1"],
   studio_half: ["Your Twin left half a new activity.", "/orbit"],
   studio_complete: ["A shared Orbit memory is ready.", "/orbit"],
+  chat_message: ["Your Twin left a message.", "/orbit"],
+  chat_nudge: ["Your Twin invited you back to your Orbit.", "/orbit"],
+  twin_hello: ["A mutual Twin sent you a sticker.", "/recap"],
 };
 type News = {
   id: string;
@@ -30,7 +33,9 @@ function present(n: News) {
     url:
       n.kind === "orbit"
         ? "/orbit/" + n.ref
-        : n.kind === "studio_half" || n.kind === "studio_complete"
+        : n.kind === "chat_message" || n.kind === "chat_nudge"
+          ? "/orbit/" + n.ref.split(":")[0] + "#conversation"
+          : n.kind === "studio_half" || n.kind === "studio_complete"
           ? "/orbit/" + n.ref.split(":")[0] + "#studio"
           : url,
     seen: !!n.seen,
@@ -93,7 +98,7 @@ export const inboxRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const items = await db.$queryRaw<
         News[]
-      >`SELECT n.id::text,n.kind,n.created,n.seen,n.ref FROM ot_visible n WHERE n.recipient=${me} AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active')) ORDER BY n.created DESC,n.id DESC LIMIT 40`;
+      >`SELECT n.id::text,n.kind,n.created,n.seen,n.ref FROM ot_visible n WHERE n.recipient=${me} AND (n.kind NOT IN ('studio_half','studio_complete','chat_message','chat_nudge') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active')) ORDER BY n.created DESC,n.id DESC LIMIT 40`;
       const devices =
         (await db.$queryRaw`SELECT 1 FROM ot_devices WHERE recipient=${me} AND enabled`) as unknown[];
       return {
@@ -141,7 +146,7 @@ export async function flushInbox(dispatch = send, now = new Date()) {
     jobs.map(async (j) => {
       const visible = await db.$queryRaw<
         unknown[]
-      >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND n.seen IS NULL AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))`;
+      >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND n.seen IS NULL AND (n.kind NOT IN ('studio_half','studio_complete','chat_message','chat_nudge') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))`;
       let sent = false,
         retry = false;
       if (visible.length && pushHost(j.endpoint))

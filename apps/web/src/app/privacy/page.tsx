@@ -55,6 +55,7 @@ export default function PrivacyPage() {
             </p>
             <ul className="list-disc pl-5 font-body text-sm text-muted space-y-1">
               <li>Your daily 5 question picks.</li>
+              <li>Private Orbit stickers, preset messages, read status, text consent and safety reports. When free-text conversation is enabled, messages are checked on the server before delivery. Reports include up to 20 relevant recent messages for authorized moderation.</li>
               <li>
                 Optional personal workshop choices, past-answer guesses and private time capsule
                 notes. They are available in your data export and are removed with account erasure.
@@ -74,6 +75,7 @@ export default function PrivacyPage() {
             <p className="font-body text-sm text-muted leading-relaxed">
               Guest submissions are anonymised and disassociated after 30 days. Daily pairing
               candidate sets are purged automatically upon drop closure at 07:00 IST.
+              Free-text conversation messages expire after 30 days and reported conversation evidence expires after 90 days through scheduled cleanup. Preset interactions are retained with your Orbit history and can be removed through account erasure.
             </p>
           </section>
 

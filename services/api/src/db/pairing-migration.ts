@@ -19,6 +19,7 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
   const playground = (await readFile(resolve(__dirname, "../../../../packages/shared/prisma/migrations/029_playground.sql"), "utf8")).split(/^-- next\s*$/m);
   const scrapbook=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/030_twin_scrapbook.sql"),"utf8")).split(/^-- next\s*$/m);
   const workshop=await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/031_personal_workshop.sql"),"utf8");
+  const conversation=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/032_orbit_conversation.sql"),"utf8")).split(/^-- next\s*$/m);
   return db.$transaction(async tx => {
     const [target] = await tx.$queryRaw<{name:string}[]>`SELECT current_database() AS name`;
     if (target?.name !== expectedDatabase) throw Error("Unexpected database");
@@ -45,6 +46,9 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if(scrapbookClaim)for(const sql of scrapbook)await tx.$executeRawUnsafe(sql);
     const workshopClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('031') ON CONFLICT DO NOTHING");
     if(workshopClaim)await tx.$executeRawUnsafe(workshop);
+    const conversationClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('032') ON CONFLICT DO NOTHING");
+    if(conversationClaim)for(const sql of conversation)await tx.$executeRawUnsafe(sql);
+    await tx.$queryRawUnsafe("SELECT sequence,message_kind FROM orbit_stickers LIMIT 0");
     await tx.$queryRawUnsafe("SELECT data FROM personal_workshop LIMIT 0");
     await tx.$queryRawUnsafe("SELECT stamp FROM twin_scrapbook LIMIT 0");
     await tx.$queryRawUnsafe("SELECT h.elapsed,h.edition,t.sketch_counts,h.route,t.counts,c.answered FROM hidden_tickets h,ticket_totals t,ticket_halves c LIMIT 0");

@@ -39,7 +39,7 @@ export const api = {
         try {
           did = localStorage.getItem("oddly_did") || "";
           if (!did) {
-            did = "did_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+            did = "did_" + crypto.randomUUID();
             localStorage.setItem("oddly_did", did);
           }
         } catch {
@@ -50,6 +50,7 @@ export const api = {
       if (typeof window !== "undefined" && res?.player_id) {
         try {
           localStorage.setItem("oddly_player_id", res.player_id);
+          if(res.did)localStorage.setItem("oddly_did",res.did);
         } catch {
           // ignore
         }

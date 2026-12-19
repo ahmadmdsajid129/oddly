@@ -32,7 +32,13 @@ type Board = {
   unlocked: boolean;
   confirmed: boolean;
   ready: boolean;
-  messages: { from: string; key: string }[];
+  messages: { from: string; key: string; body?: string }[];
+  trustLevel?: number;
+  shared?: boolean;
+  qualifying?: boolean;
+  textConsent?: boolean;
+  peerTextConsent?: boolean;
+  phrases?: Record<string, string>;
   wrapped: { days: number; plays: number; pairs: number }[];
   puzzle: string[];
   played: boolean;
@@ -57,6 +63,7 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
     [idx, jump] = useState(-1);
   const [answers, answer] = useState<AnswerPayload[]>([]),
     [picks, pick] = useState<number[]>([]);
+  const [chatText, setChatText] = useState("");
   const writing = useRef(false),
     seq = useRef(0),
     day = useRef(0);
@@ -348,6 +355,83 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
         {b.orbit && (
           <>
             <section className={paper}>
+              <h2 className={title}>Private trust ladder · Level {b.trustLevel ?? 0}</h2>
+              <p className="text-sm">
+                {b.shared ? "Shared activity complete" : "Complete a shared activity"} ·{" "}
+                {b.qualifying
+                  ? "Shared-day or Sync milestone reached"
+                  : "Shared-day or Sync milestone pending"}
+              </p>
+              {!b.ready && (
+                <div className="flex flex-wrap gap-2">
+                  {CHAT_STICKERS.map((s) => (
+                    <Button
+                      key={s.key}
+                      aria-label={"Send " + s.label}
+                      disabled={busy}
+                      onClick={() =>
+                        call("message", { messageKind: "sticker", messageValue: s.key })
+                      }
+                    >
+                      {s.emoji}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {(b.trustLevel ?? 0) >= 1 && (
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(b.phrases ?? {}).map(([key, label]) => (
+                    <Button
+                      className="h-auto min-h-11 whitespace-normal"
+                      key={key}
+                      disabled={busy}
+                      onClick={() => call("message", { messageKind: "phrase", messageValue: key })}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {b.shared && b.qualifying && b.ready && (
+                <Button
+                  disabled={busy}
+                  onClick={() => call("textConsent", { consentEnabled: !b.textConsent })}
+                >
+                  {b.textConsent ? "Withdraw QA text consent" : "Agree to QA text"}
+                </Button>
+              )}
+              {b.trustLevel === 2 && (
+                <form
+                  className="flex flex-wrap gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (chatText.trim()) {
+                      void call("message", { messageKind: "text", messageValue: chatText.trim() });
+                      setChatText("");
+                    }
+                  }}
+                >
+                  <label htmlFor="qa-chat" className="sr-only">
+                    QA message
+                  </label>
+                  <input
+                    id="qa-chat"
+                    value={chatText}
+                    onChange={(e) => setChatText(e.target.value)}
+                    maxLength={80}
+                    className="min-h-11 border-2 border-ink rounded-m px-3 flex-1 min-w-0 bg-paper"
+                  />
+                  <Button disabled={busy || !chatText.trim()}>Send QA message</Button>
+                </form>
+              )}
+              {!b.ready &&
+                b.messages.map((m, i) => (
+                  <p key={i}>
+                    {m.from} · {m.body || CHAT_STICKERS.find((s) => s.key === m.key)?.emoji}
+                  </p>
+                ))}
+            </section>
+            <section className={paper}>
               <h2 className={title}>
                 {b.ready ? "Sticker chat" : b.unlocked ? "One last yes" : "Duo Trial"}
               </h2>
@@ -356,7 +440,7 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
                   <div role="log" className="max-h-64 overflow-auto">
                     {b.messages.map((m, i) => (
                       <p key={i}>
-                        {m.from} · {CHAT_STICKERS.find((s) => s.key === m.key)?.emoji}
+                        {m.from} · {m.body || CHAT_STICKERS.find((s) => s.key === m.key)?.emoji}
                       </p>
                     ))}
                   </div>
