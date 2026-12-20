@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CHAT_STICKERS } from "./ExpressionTray";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 import { Flag, ShieldCheck, Send, MapPin, MoreHorizontal, Smile, CheckCheck } from "lucide-react";
 import { ResponsiveDialog } from "@/components/ui/Dialogs";
 import { ProceduralAvatar } from "./ProceduralAvatar";
 import { FinalCoincidenceCard } from "./FinalCoincidenceCard";
+import { useChatLive } from "@/components/providers/ChatLiveProvider";
 import type { FinalCoincidence } from "@oddly/shared";
 
 type Message = {
@@ -73,10 +74,20 @@ export function StickerChatCard({
   const readThrough = useRef("");
   const endpoint = "/v1/orbits/" + encodeURIComponent(orbitId) + "/conversation";
   const pending = useRef(false);
+  const reading = useRef(false);
+  const needsLoad = useRef(false);
+  const mounted = useRef(true);
+  const { connected, subscribe } = useChatLive();
   const generation = useRef(0);
   const retrySend = useRef<{ kind: string; value: string; requestId: string } | null>(null);
-  const load = useCallback(async () => {
-    if (pending.current) return;
+  const load = useCallback(async (): Promise<void> => {
+    if (!mounted.current) return;
+    if (pending.current || reading.current) {
+      needsLoad.current = true;
+      return;
+    }
+    reading.current = true;
+    needsLoad.current = false;
     const seq = ++generation.current;
     try {
       const response = await fetch(endpoint, { cache: "no-store" });
@@ -100,18 +111,51 @@ export function StickerChatCard({
       setError("");
     } catch {
       if (seq === generation.current) setError("Could not load the conversation. Retry shortly.");
+    } finally {
+      reading.current = false;
+      if (needsLoad.current && !pending.current) void load();
     }
   }, [endpoint]);
   useEffect(() => {
+    mounted.current = true;
     setData(null);
     setOlder([]);
     setHasOlder(true);
     setClosed(false);
     retrySend.current = null;
     void load();
-    const timer = setInterval(() => {
-      if (!document.hidden) void load();
-    }, 5000);
+    return () => {
+      mounted.current = false;
+      generation.current++;
+    };
+  }, [load]);
+  useEffect(() => {
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = subscribe((event) => {
+      if (
+        event.kind !== "qa" &&
+        (event.kind === "connected" || event.orbitId === null || event.orbitId === orbitId)
+      ) {
+        if (!debounce)
+          debounce = setTimeout(() => {
+            debounce = undefined;
+            void load();
+          }, 60);
+      }
+    });
+    return () => {
+      clearTimeout(debounce);
+      unsubscribe();
+    };
+  }, [load, subscribe, orbitId]);
+  useEffect(() => {
+    if (connected) void load();
+    const timer = setInterval(
+      () => {
+        if (!document.hidden) void load();
+      },
+      connected ? 60_000 : 12_000
+    );
     const resume = () => {
       if (!document.hidden) void load();
     };
@@ -120,46 +164,50 @@ export function StickerChatCard({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", resume);
     };
-  }, [load]);
-  const act = useCallback(async (command: Record<string, unknown>) => {
-    if (pending.current) return false;
-    generation.current++;
-    pending.current = true;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(command),
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        setError(errorLabels[result.error] || "That action could not be completed.");
-        if (res.status === 404) {
+  }, [load, connected]);
+  const act = useCallback(
+    async (command: Record<string, unknown>) => {
+      if (pending.current) return false;
+      generation.current++;
+      pending.current = true;
+      setBusy(true);
+      setError("");
+      setNotice("");
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(command),
+        });
+        const result = await res.json();
+        if (!res.ok) {
+          setError(errorLabels[result.error] || "That action could not be completed.");
+          if (res.status === 404) {
+            setData(null);
+            setOlder([]);
+            setClosed(true);
+          }
+          return false;
+        }
+        if (result.blocked) {
           setData(null);
           setOlder([]);
           setClosed(true);
+          return true;
         }
-        return false;
-      }
-      if (result.blocked) {
-        setData(null);
-        setOlder([]);
-        setClosed(true);
+        setData(result);
         return true;
+      } catch {
+        setError("Connection interrupted. Please try again.");
+        return false;
+      } finally {
+        pending.current = false;
+        setBusy(false);
+        if (needsLoad.current) void load();
       }
-      setData(result);
-      return true;
-    } catch {
-      setError("Connection interrupted. Please try again.");
-      return false;
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
-  }, [endpoint]);
+    },
+    [endpoint, load]
+  );
   async function send(kind: string, value: string) {
     if (pending.current) return;
     if (retrySend.current?.kind !== kind || retrySend.current.value !== value)
@@ -194,11 +242,14 @@ export function StickerChatCard({
     } finally {
       setBusy(false);
       pending.current = false;
+      if (needsLoad.current) void load();
     }
   }
-  const all = [...older, ...(data?.messages ?? [])].filter(
-    (message, index, items) => items.findIndex((m) => m.id === message.id) === index
-  );
+  const all = useMemo(() => {
+    const unique = new Map(older.map((message) => [message.id, message]));
+    for (const message of data?.messages ?? []) unique.set(message.id, message);
+    return Array.from(unique.values());
+  }, [older, data?.messages]);
   const latest = all[all.length - 1]?.sequence;
   useEffect(() => {
     if (log.current && data?.chatReady && !wasReady.current) log.current.scrollTop = 0;
@@ -237,6 +288,17 @@ export function StickerChatCard({
             <MapPin size={14} className="shrink-0" /> {region || "Region unavailable"}
           </p>
         </div>
+        <span
+          className="text-[11px] font-bold flex items-center gap-1"
+          aria-label={connected ? "Live updates connected" : "Messages syncing"}
+        >
+          <span
+            className={
+              "size-2 rounded-pill border border-ink " + (connected ? "bg-mint" : "bg-sun")
+            }
+          />
+          {connected ? "Live" : "Syncing"}
+        </span>
         <button
           type="button"
           aria-label="Conversation options"

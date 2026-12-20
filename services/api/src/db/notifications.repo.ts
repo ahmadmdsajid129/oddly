@@ -98,6 +98,9 @@ export class NotificationsRepository {
           keys: r.keys as { p256dh: string; auth: string },
         }));
       }
+      // A deliberately disabled database subscription must not be revived from a stale in-memory copy.
+      const optedOut = await prisma.pushSubscription.findFirst({ where: { player_id: playerId }, select: { id: true } });
+      if (optedOut) return [];
     } catch {
       // fallback to memory
     }

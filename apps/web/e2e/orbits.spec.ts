@@ -58,10 +58,30 @@ test("My Orbits handles incoming Keeps, partial failure, real chat state and dai
   }> = [];
   let level = 0;
   let picks: { answer: number; guess: number } | null = null;
+  let releaseLive!: () => void;
+  let releaseSecond!: () => void;
+  const liveFrame = new Promise<void>((resolve) => {
+    releaseLive = resolve;
+  });
+  const secondFrame = new Promise<void>((resolve) => {
+    releaseSecond = resolve;
+  });
+  let liveRequests = 0;
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path === "/v1/chat/live-token")
+      return route.fulfill({ json: { token: "fixture", url: "/v1/chat/live" } });
+    if (path === "/v1/chat/live") {
+      if (++liveRequests > 2) return route.fulfill({ status: 503, json: {} });
+      return (liveRequests === 1 ? liveFrame : secondFrame).then(() =>
+        route.fulfill({
+          contentType: "text/event-stream",
+          body: `data: {"kind":"connected"}\n\ndata: ${JSON.stringify({ kind: "message", orbitId: q })}\n\n`,
+        })
+      );
+    }
     if (path === "/v1/auth/session")
       return route.fulfill({
         json: { authenticated: true, account: { id: p, displayName: "QA" } },
@@ -214,11 +234,34 @@ test("My Orbits handles incoming Keeps, partial failure, real chat state and dai
   await expect(conversation.getByLabel("Conversation messages")).toContainText(
     "Hello from the chat!"
   );
+  messages.push({
+    id: "incoming-live",
+    sequence: String(messages.length + 1),
+    from_me: false,
+    expression_key: "text",
+    kind: "text",
+    body: "Instant note from Twin",
+    created_at: day + "T05:01:00Z",
+    read: false,
+  });
+  releaseLive();
+  // The recovery poll is twelve seconds; this must arrive via the live event.
+  await expect(conversation.getByLabel("Conversation messages")).toContainText(
+    "Instant note from Twin",
+    { timeout: 5000 }
+  );
   await page.screenshot({
     path: "test-results/conversation-" + (isMobile ? "mobile" : "desktop") + ".png",
     scale: "css",
   });
   await page.getByRole("button", { name: "Play together" }).click();
+  releaseSecond();
+  await expect(page.getByText("A note from your Twin")).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole("link", { name: /Open conversation/ })).toHaveAttribute(
+    "href",
+    `/orbit/${q}#conversation`
+  );
+  await page.getByRole("button", { name: "Dismiss chat notification" }).click();
   await expect(page.getByRole("button", { name: "Send Wave" })).toBeVisible();
   if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
   const waves = page.getByRole("button", {

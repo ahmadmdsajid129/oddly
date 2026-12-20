@@ -10,6 +10,7 @@ import {inboxRoutes} from "./routes/inbox.js";
 
 import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
+import { chatLiveRoutes } from "./realtime/chat-live.js";
 import helmet from "@fastify/helmet";
 import cookie from "@fastify/cookie";
 import rateLimit from "@fastify/rate-limit";
@@ -404,6 +405,7 @@ export async function buildServer(
   await app.register(atlasRoutes);
   await app.register(nxRoutes);
   await app.register(conversationRoutes);
+  await app.register(chatLiveRoutes);
   await app.register(telepathyRoutes);
   await app.register(antiTwinRoutes);
   await app.register(eventsRoutes);

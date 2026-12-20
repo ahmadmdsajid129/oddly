@@ -29,17 +29,24 @@ type News = {
 };
 function present(n: News) {
   const [body, url] = messages[n.kind]!;
+  const chat = ["chat_message", "chat_nudge", "coincidence_waiting", "chat_unlocked"].includes(
+    n.kind
+  );
   return {
     id: n.id,
     body,
+    channel: chat ? "chat" : "drop",
     url:
       n.kind === "orbit"
         ? "/orbit/" + n.ref
-        : n.kind === "chat_message" || n.kind === "chat_nudge" || n.kind === "coincidence_waiting" || n.kind === "chat_unlocked"
+        : n.kind === "chat_message" ||
+            n.kind === "chat_nudge" ||
+            n.kind === "coincidence_waiting" ||
+            n.kind === "chat_unlocked"
           ? "/orbit/" + n.ref.split(":")[0] + "#conversation"
           : n.kind === "studio_half" || n.kind === "studio_complete"
-          ? "/orbit/" + n.ref.split(":")[0] + "#studio"
-          : url,
+            ? "/orbit/" + n.ref.split(":")[0] + "#studio"
+            : url,
     seen: !!n.seen,
     created: n.created,
   };
@@ -62,9 +69,10 @@ export function pushHost(endpoint: string) {
 }
 const cmd = z.discriminatedUnion("action", [
   z.object({ action: z.literal("read"), id: z.string().regex(/^\d{1,18}$/) }),
-  z.object({ action: z.literal("off") }),
+  z.object({ action: z.literal("off"), channel: z.enum(["drop", "chat"]).default("drop") }),
   z.object({
     action: z.literal("enable"),
+    channel: z.enum(["drop", "chat"]).default("drop"),
     endpoint: z.string().max(2048).refine(pushHost),
     keys: z.object({ p256dh: z.string().min(40).max(150), auth: z.string().min(12).max(80) }),
   }),
@@ -89,38 +97,73 @@ export const inboxRoutes: FastifyPluginAsyncZod = async (app) => {
         const c = parsed.data;
         if (c.action === "read")
           await db.$executeRaw`UPDATE ot_news SET seen=now(),due=null WHERE id=${c.id}::bigint AND recipient=${me}`;
-        if (c.action === "off") await db.$executeRaw`DELETE FROM ot_devices WHERE recipient=${me}`;
+        if (c.action === "off") {
+          await db.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM accounts WHERE id=${me} FOR UPDATE`;
+            if (c.channel === "chat")
+              await tx.$executeRaw`UPDATE ot_devices SET chat_enabled=false WHERE recipient=${me}`;
+            else {
+              await tx.$executeRaw`UPDATE ot_devices SET drop_enabled=false WHERE recipient=${me}`;
+              await tx.pushSubscription.updateMany({
+                where: { player: { account_id: me }, is_active: true },
+                data: { is_active: false },
+              });
+            }
+            await tx.$executeRaw`DELETE FROM ot_devices WHERE recipient=${me} AND NOT chat_enabled AND NOT drop_enabled`;
+          });
+        }
         if (c.action === "enable") {
           if (!ready()) return reply.code(503).send();
           await db.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM accounts WHERE id=${me} FOR UPDATE`;
+            const [prior] = await tx.$queryRaw<
+              { chat: boolean | null; drop_on: boolean | null }[]
+            >`SELECT bool_or(chat_enabled) AS chat, bool_or(drop_enabled) AS drop_on FROM ot_devices WHERE recipient=${me} AND enabled`;
+            const chat = c.channel === "chat" || !!prior?.chat;
+            const drop = c.channel === "drop" || !!prior?.drop_on;
             await tx.$executeRaw`DELETE FROM ot_devices WHERE recipient=${me}`;
-            await tx.$executeRaw`INSERT INTO ot_devices(endpoint,recipient,keys) VALUES (${c.endpoint},${me},${JSON.stringify(c.keys)}::jsonb) ON CONFLICT(endpoint) DO UPDATE SET recipient=excluded.recipient,keys=excluded.keys,enabled=true`;
+            await tx.$executeRaw`INSERT INTO ot_devices(endpoint,recipient,keys,chat_enabled,drop_enabled) VALUES (${c.endpoint},${me},${JSON.stringify(c.keys)}::jsonb,${chat},${drop}) ON CONFLICT(endpoint) DO UPDATE SET recipient=excluded.recipient,keys=excluded.keys,enabled=true,chat_enabled=excluded.chat_enabled,drop_enabled=excluded.drop_enabled`;
+            if (c.channel === "chat" && !prior?.chat)
+              await tx.$executeRaw`UPDATE ot_news SET due=null WHERE recipient=${me} AND kind IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked')`;
           });
         }
       }
       const items = await db.$queryRaw<
         News[]
       >`SELECT n.id::text,n.kind,n.created,n.seen,n.ref FROM ot_visible n WHERE n.recipient=${me} AND (n.kind NOT IN ('studio_half','studio_complete','chat_message','chat_nudge','coincidence_waiting','chat_unlocked') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active')) ORDER BY n.created DESC,n.id DESC LIMIT 40`;
-      const devices =
-        (await db.$queryRaw`SELECT 1 FROM ot_devices WHERE recipient=${me} AND enabled`) as unknown[];
+      const [devices] = await db.$queryRaw<
+        { chat: boolean | null; drop_on: boolean | null }[]
+      >`SELECT bool_or(chat_enabled) AS chat,bool_or(drop_enabled) AS drop_on FROM ot_devices WHERE recipient=${me} AND enabled`;
+      const dropEnabled =
+        !!devices?.drop_on ||
+        !!(await db.pushSubscription.findFirst({
+          where: { player: { account_id: me }, is_active: true },
+          select: { id: true },
+        }));
       return {
         items: items.map(present),
-        enabled: devices.length > 0,
+        enabled: dropEnabled,
+        dropEnabled,
+        chatEnabled: !!devices?.chat,
         key: ready() ? process.env.VAPID_PUBLIC_KEY : null,
       };
     },
   });
 };
 export type Device = { endpoint: string; keys: { auth: string; p256dh: string } };
-export async function send(subscription: Device, id: string, qa?: { room: string; body: string }) {
+type PushContext = { room: string; body: string } | { orbit: string; body: string };
+export async function send(subscription: Device, id: string, context?: PushContext) {
   const { webpush } = require("@oddly/worker/src/push/vapid.ts");
+  const qa = context && "room" in context ? context : undefined;
+  const chat = context && "orbit" in context ? context : undefined;
   await webpush.sendNotification(
     subscription,
     JSON.stringify({
-      title: "OmeTwin",
-      body: qa?.body ?? "A new note is waiting in your inbox.",
-      tag: "ot-" + id,
-      url: qa ? "/qa/" + qa.room : "/?inbox=1",
+      title: chat ? "OmeTwin · Chat" : "OmeTwin",
+      body: context?.body ?? "A new note is waiting in your inbox.",
+      tag: chat ? `ot-chat-${chat.orbit}` : "ot-" + id,
+      url: qa ? "/qa/" + qa.room : chat ? `/orbit/${chat.orbit}#conversation` : "/?inbox=1",
+      channel: chat ? "chat" : "drop_live",
     }),
     {
       timeout: 5000,
@@ -137,10 +180,11 @@ export async function flushInbox(dispatch = send, now = new Date()) {
   if ((dispatch === send && !ready()) || isQuietHours(now)) return;
   const jobs = await db.$queryRaw<(Device & { recipient: string; id: string; attempts: number })[]>`
  WITH batch AS (
- SELECT n.id,d.endpoint,d.keys FROM ot_news n JOIN ot_devices d ON d.recipient=n.recipient AND d.enabled
+ SELECT n.id,d.endpoint,d.keys FROM ot_news n JOIN ot_devices d ON d.recipient=n.recipient AND d.enabled AND d.drop_enabled
  WHERE n.due<=now() AND n.created>now()-interval '24 hours' AND n.seen IS NULL AND n.attempts<5
- AND NOT EXISTS(SELECT 1 FROM ot_news o WHERE o.recipient=n.recipient AND o.id<n.id AND o.attempts<5 AND o.due IS NOT NULL AND o.created>now()-interval '24 hours')
- AND (SELECT count(*) FROM ot_news x WHERE x.recipient=n.recipient AND x.delivered>now()-interval '24 hours')<2
+ AND n.kind NOT IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked')
+ AND NOT EXISTS(SELECT 1 FROM ot_news o WHERE o.recipient=n.recipient AND o.id<n.id AND o.attempts<5 AND o.due IS NOT NULL AND o.created>now()-interval '24 hours' AND o.kind NOT IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked'))
+ AND (SELECT count(*) FROM ot_news x WHERE x.recipient=n.recipient AND x.delivered>now()-interval '24 hours' AND x.kind NOT IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked'))<2
  ORDER BY n.id LIMIT 12 FOR UPDATE OF n SKIP LOCKED)
  UPDATE ot_news SET due=now()+interval '2 minutes',attempts=attempts+1 FROM batch WHERE ot_news.id=batch.id
  RETURNING ot_news.id::text,recipient,attempts,batch.endpoint,batch.keys`;
@@ -148,7 +192,7 @@ export async function flushInbox(dispatch = send, now = new Date()) {
     jobs.map(async (j) => {
       const visible = await db.$queryRaw<
         unknown[]
-      >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND n.seen IS NULL AND (n.kind NOT IN ('studio_half','studio_complete','chat_message','chat_nudge','coincidence_waiting','chat_unlocked') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))`;
+      >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND d.drop_enabled AND n.seen IS NULL AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))`;
       let sent = false,
         retry = false;
       if (visible.length && pushHost(j.endpoint))
@@ -163,4 +207,67 @@ export async function flushInbox(dispatch = send, now = new Date()) {
       await db.$executeRaw`UPDATE ot_news SET due=CASE WHEN ${retry} THEN now()+${2 ** j.attempts}::int*interval '1 minute' END, delivered=CASE WHEN ${sent} THEN now() END WHERE id=${j.id}::bigint`;
     })
   );
+}
+
+/** One bounded, coalesced chat push per active conversation, independent of the Drop budget. */
+export async function flushChatInbox(dispatch = send) {
+  if (dispatch === send && !ready()) return;
+  const jobs = await db.$queryRaw<
+    (Device & { recipient: string; id: string; orbit: string; attempts: number })[]
+  >`
+    WITH batch AS (
+      SELECT n.id,d.endpoint,d.keys,split_part(n.ref,':',1) AS orbit
+      FROM ot_news n JOIN ot_devices d ON d.recipient=n.recipient AND d.enabled AND d.chat_enabled
+      WHERE n.due<=now()-interval '2 seconds' AND n.created>now()-interval '24 hours' AND n.seen IS NULL AND n.attempts<5
+      AND n.kind IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked')
+      AND NOT EXISTS(SELECT 1 FROM ot_news o WHERE o.recipient=n.recipient AND split_part(o.ref,':',1)=split_part(n.ref,':',1) AND o.id<n.id AND o.seen IS NULL AND o.attempts<5 AND o.due IS NOT NULL AND o.created>now()-interval '24 hours' AND o.kind IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked'))
+      AND NOT EXISTS(SELECT 1 FROM ot_news o WHERE o.recipient=n.recipient AND split_part(o.ref,':',1)=split_part(n.ref,':',1) AND o.delivered>now()-interval '20 seconds' AND o.kind IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked'))
+      ORDER BY n.id LIMIT 12 FOR UPDATE OF n SKIP LOCKED
+    ) UPDATE ot_news SET due=now()+interval '2 minutes',attempts=attempts+1 FROM batch WHERE ot_news.id=batch.id
+    RETURNING ot_news.id::text,recipient,attempts,batch.endpoint,batch.keys,batch.orbit`;
+  await Promise.all(
+    jobs.map(async (job) => {
+      const [latest] = await db.$queryRaw<
+        { id: string; kind: keyof typeof messages; total: number }[]
+      >`
+      SELECT n.id::text,n.kind,count(*) OVER()::int AS total FROM ot_visible n
+      JOIN ot_devices d ON d.recipient=n.recipient AND d.enabled AND d.chat_enabled AND d.endpoint=${job.endpoint}
+      JOIN orbits o ON o.id=${job.orbit} AND o.status='active'
+      WHERE n.recipient=${job.recipient} AND split_part(n.ref,':',1)=${job.orbit} AND n.seen IS NULL AND n.due IS NOT NULL
+      AND n.created>now()-interval '24 hours' AND n.kind IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked')
+      ORDER BY n.id DESC LIMIT 1`;
+      if (!latest || !pushHost(job.endpoint)) {
+        await db.$executeRaw`UPDATE ot_news SET due=null WHERE id=${job.id}::bigint`;
+        return;
+      }
+      try {
+        const body =
+          latest.total > 1
+            ? `${latest.total} new updates from your Twin.`
+            : messages[latest.kind][0];
+        await dispatch({ endpoint: job.endpoint, keys: job.keys }, latest.id, {
+          orbit: job.orbit,
+          body,
+        });
+        await db.$executeRaw`UPDATE ot_news SET due=null,delivered=now() WHERE recipient=${job.recipient} AND split_part(ref,':',1)=${job.orbit} AND id<=${latest.id}::bigint AND due IS NOT NULL AND kind IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked')`;
+      } catch (error) {
+        if ([404, 410].includes((error as { statusCode?: number }).statusCode ?? 0)) {
+          await db.$executeRaw`DELETE FROM ot_devices WHERE recipient=${job.recipient} AND endpoint=${job.endpoint}`;
+          await db.$executeRaw`UPDATE ot_news SET due=null WHERE id=${job.id}::bigint`;
+        } else {
+          await db.$executeRaw`UPDATE ot_news SET due=CASE WHEN attempts<5 THEN now()+${2 ** job.attempts}::int*interval '1 minute' END WHERE id=${job.id}::bigint`;
+        }
+      }
+    })
+  );
+}
+
+let chatWake: ReturnType<typeof setTimeout> | undefined;
+export function wakeChatPush() {
+  if (chatWake || !ready() || process.env.NODE_ENV === "test") return;
+  chatWake = setTimeout(() => {
+    chatWake = undefined;
+    void flushChatInbox().catch(() => undefined);
+  }, 2200);
+  chatWake.unref();
 }

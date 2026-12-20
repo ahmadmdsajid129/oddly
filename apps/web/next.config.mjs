@@ -1,3 +1,4 @@
+const chatStreamOrigin = new URL(process.env.API_URL || "http://localhost:4000").origin;
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -57,7 +58,7 @@ const nextConfig = {
         {
           key: "Content-Security-Policy",
           value:
-            "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://accounts.google.com/gsi/ https://challenges.cloudflare.com https://app.posthog.com https://*.ingest.sentry.io; frame-src https://accounts.google.com/gsi/ https://challenges.cloudflare.com; object-src 'none'; frame-ancestors " +
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.googleusercontent.com; connect-src 'self' https://accounts.google.com/gsi/ https://challenges.cloudflare.com https://app.posthog.com https://*.ingest.sentry.io https://oddly-api.onrender.com " + chatStreamOrigin + "; frame-src https://accounts.google.com/gsi/ https://challenges.cloudflare.com; object-src 'none'; frame-ancestors " +
             (preview ? "https://oddly-ky1a.vercel.app" : "'none'") +
             "; base-uri 'self'; form-action 'self'",
         },

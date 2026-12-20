@@ -12,6 +12,8 @@ import {
 import { getAuthAccount } from "../auth/tokens.js";
 import { prisma } from "../db/client.js";
 import { APPROVED_STICKER_KEYS } from "./nx.js";
+import { publishChatEvents, type ChatEvent } from "../realtime/chat-live.js";
+import { wakeChatPush } from "./inbox.js";
 
 export const CHAT_PHRASES = {
   hello: "Glad we found each other!",
@@ -278,11 +280,15 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
       if (req.method === "POST" && !parsed.success)
         return reply.code(400).send({ error: "INVALID_ACTION" });
       const cmd = req.method === "POST" && parsed.success ? parsed.data : null;
+      let changed: { account: string; event: ChatEvent }[] = [];
       const result = await prisma.$transaction(async (db) => {
         if (cmd) await db.$queryRaw`SELECT id FROM orbits WHERE id=${id} FOR UPDATE`;
         const m = await membership(db, id, account);
         if (!m) return { status: 404, data: { error: "ORBIT_UNAVAILABLE" } };
         const { orbit, mine, other, peer } = m;
+        const notify = (kind: ChatEvent["kind"], target: string | null = id) => {
+          changed = [{ account: peer, event: { orbitId: target, kind } }, { account, event: { orbitId: target, kind: "change" } }];
+        };
         const scope = finalCoincidenceScope(id);
         const [picks, flag, preferences, icebreaker] = await Promise.all([
           db.discoveryPlay.findMany({ where: { scope, kind: FINAL_COINCIDENCE_KIND, player_id: { in: [mine.id, other.id] } } }),
@@ -325,6 +331,7 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
             }
             ready = coincidence.complete || legacy;
             level = trustLevel(ready, consent && peerConsent, released);
+            notify("challenge");
           }
         }
         if (cmd?.action === "block") {
@@ -347,6 +354,7 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
               ended_by: mine.id,
             },
           });
+          notify("change", null);
           return { status: 200, data: { ok: true, blocked: true } };
         }
         if (cmd?.action === "consent") {
@@ -357,10 +365,12 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
           await db.$executeRaw`INSERT INTO orbit_chat_preferences(orbit_id,account_id,text_consent) VALUES(${id},${account},${cmd.enabled}) ON CONFLICT(orbit_id,account_id) DO UPDATE SET text_consent=excluded.text_consent`;
           consent = cmd.enabled;
           level = trustLevel(ready, consent && peerConsent, released);
+          notify("change");
         }
         if (cmd?.action === "read") {
-          await db.$executeRaw`UPDATE orbit_stickers SET read_at=now() WHERE orbit_id=${id} AND from_player_id=${other.id} AND sequence<=${cmd.through}::bigint AND read_at IS NULL`;
+          const read = await db.$executeRaw`UPDATE orbit_stickers SET read_at=now() WHERE orbit_id=${id} AND from_player_id=${other.id} AND sequence<=${cmd.through}::bigint AND read_at IS NULL`;
           await db.$executeRaw`UPDATE ot_news SET seen=now(),due=null WHERE recipient=${account} AND kind='chat_message' AND ref IN (SELECT ${id}||':'||sequence::text FROM orbit_stickers WHERE orbit_id=${id} AND sequence<=${cmd.through}::bigint)`;
+          if (read) notify("change");
         }
         if (cmd?.action === "nudge") {
           const day = todayDropDate(new Date());
@@ -404,8 +414,10 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
             const [created] = await db.$queryRaw<
               { sequence: string }[]
             >`INSERT INTO orbit_stickers(id,orbit_id,from_player_id,expression_key,message_kind,body,client_key) VALUES(${randomUUID()},${id},${mine.id},${cmd.kind === "sticker" ? cmd.value : cmd.kind},${cmd.kind},${body},${cmd.requestId}) RETURNING sequence::text`;
-            if (created)
+            if (created) {
               await db.$executeRaw`INSERT INTO ot_news(recipient,peer,kind,ref) VALUES(${peer},${account},'chat_message',${id + ":" + created.sequence}) ON CONFLICT DO NOTHING`;
+              notify("message");
+            }
           }
         }
         const rows = await db.$queryRaw<
@@ -450,6 +462,11 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
           },
         };
       });
+      if (result.status === 200 && changed.length) {
+        publishChatEvents(changed);
+        if (cmd?.action === "send" || cmd?.action === "coincidence") wakeChatPush();
+      }
+      if (result.status === 200 && cmd?.action === "nudge") wakeChatPush();
       return reply.code(result.status).send(result.data);
     },
   });

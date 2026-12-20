@@ -8,7 +8,7 @@
  * Explicitly bypasses caching for any personalized API responses.
  */
 
-const BUILD_VERSION = "oddly-v1.0.3-20261220";
+const BUILD_VERSION = "oddly-v1.0.4-20261220";
 const CACHE_NAME = `oddly-static-${BUILD_VERSION}`;
 const PRECACHE_ASSETS = ["/", "/offline", "/manifest.webmanifest"];
 
@@ -124,8 +124,9 @@ self.addEventListener("push", (event) => {
     tag: data.tag || "oddly-notification",
     data: {
       url: data.url || "/",
+      channel: data.channel || "drop_live",
     },
-    vibrate: [20, 40, 20],
+    vibrate: data.channel === "chat" ? [80] : [20, 40, 20],
   };
 
   event.waitUntil(
@@ -146,7 +147,7 @@ self.addEventListener("notificationclick", (event) => {
 
   // Track notification open telemetry (P10.09)
   try {
-    if (!targetUrl.startsWith("/qa/"))
+    if (!targetUrl.startsWith("/qa/") && channel !== "chat")
       fetch("/v1/push/track", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -157,11 +158,17 @@ self.addEventListener("notificationclick", (event) => {
   }
 
   event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clientList) => {
+      const target = new URL(targetUrl, self.location.origin);
+      if (target.origin !== self.location.origin) return;
+      clientList.sort((a,b) => Number(new URL(b.url).pathname === target.pathname) - Number(new URL(a.url).pathname === target.pathname));
       for (const client of clientList) {
         if (targetUrl.startsWith("/qa/") && new URL(client.url).pathname !== targetUrl) continue;
         if (new URL(client.url).origin === self.location.origin && "focus" in client) {
-          if (!targetUrl.startsWith("/qa/")) client.navigate(targetUrl);
+          if (!targetUrl.startsWith("/qa/") && client.url !== target.href) {
+            const opened = await client.navigate(target.href);
+            if (opened) return opened.focus();
+          }
           return client.focus();
         }
       }

@@ -6,6 +6,7 @@ async function mockMe(page: Page, signed: boolean) {
     personalisation = true,
     failConsent = false,
     enabled = true,
+    chatEnabled = false,
     erased = false;
   let signedIn = signed;
   const writes: string[] = [];
@@ -89,10 +90,17 @@ async function mockMe(page: Page, signed: boolean) {
     if (path === "/v1/inbox") {
       if (method === "POST") {
         const body = route.request().postDataJSON();
-        enabled = body.action === "enable";
-        writes.push(body.action);
+        if (body.channel === "chat") {
+          chatEnabled = body.action === "enable";
+          writes.push(`chat:${body.action}`);
+        } else {
+          enabled = body.action === "enable";
+          writes.push(body.action);
+        }
       }
-      return route.fulfill({ json: { enabled, key: "AAAA", items: [] } });
+      return route.fulfill({
+        json: { enabled, dropEnabled: enabled, chatEnabled, key: "AAAA", items: [] },
+      });
     }
     if (path === "/v1/me/privacy-receipt")
       return signedIn
@@ -159,11 +167,14 @@ test("Me shows real account progress, responsive drawings and working privacy co
   await analytics.click();
   await expect(analytics).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem("oddly_consent_analytics"))).toBe("true");
-  await me.getByRole("button", { name: "Turn off alerts" }).click();
-  await expect(me.getByRole("button", { name: "Enable browser alerts" })).toBeVisible();
-  await me.getByRole("button", { name: "Enable browser alerts" }).click();
-  await expect(me.getByRole("button", { name: "Turn off alerts" })).toBeVisible();
-  expect(fixture.writes).toEqual(["analytics", "off", "enable"]);
+  await me.getByRole("button", { name: "Turn off drop alerts" }).click();
+  await expect(me.getByRole("button", { name: "Enable drop alerts" })).toBeVisible();
+  await me.getByRole("button", { name: "Enable chat alerts" }).click();
+  await expect(me.getByRole("button", { name: "Turn off chat alerts" })).toBeVisible();
+  await expect(me.getByRole("button", { name: "Enable drop alerts" })).toBeVisible();
+  await me.getByRole("button", { name: "Enable drop alerts" }).click();
+  await expect(me.getByRole("button", { name: "Turn off drop alerts" })).toBeVisible();
+  expect(fixture.writes).toEqual(["analytics", "off", "chat:enable", "enable"]);
   await page.reload();
   await expect(analytics).toBeChecked();
   await me.getByText("View stored records").click();
@@ -195,7 +206,10 @@ test("Me shows real account progress, responsive drawings and working privacy co
   expect(errors).toEqual([]);
   await page.evaluate(() => localStorage.setItem("oddly_completed_qa", "{}"));
   await me.getByRole("button", { name: "Erase my data" }).click();
-  await page.getByRole("dialog", { name: "Erase your data?" }).getByRole("button", { name: "Erase my data" }).click();
+  await page
+    .getByRole("dialog", { name: "Erase your data?" })
+    .getByRole("button", { name: "Erase my data" })
+    .click();
   await expect.poll(fixture.erased).toBe(true);
   await expect(page).toHaveURL(/\/$/);
   expect(await page.evaluate(() => localStorage.getItem("oddly_completed_qa"))).toBeNull();

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { ToastProvider } from "@/components/ui/Toast";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { AuthProvider } from "@/components/providers/AuthProvider";
+import { ChatLiveProvider } from "@/components/providers/ChatLiveProvider";
 import { PwaProvider } from "@/components/providers/PwaProvider";
 import { MotionProvider } from "@/components/providers/MotionProvider";
 import { WebVitals } from "@/components/analytics/WebVitals";
@@ -22,14 +23,16 @@ export function PlayerSurface({ children }: { children: React.ReactNode }) {
       <QueryProvider>
         <ToastProvider>
           <AuthProvider>
-            <PwaProvider>
-              <MotionProvider>
-                <DemoBanner />
-                <WebVitals />
-                <AppShell>{children}</AppShell>
-                <LoginModal />
-              </MotionProvider>
-            </PwaProvider>
+            <ChatLiveProvider>
+              <PwaProvider>
+                <MotionProvider>
+                  <DemoBanner />
+                  <WebVitals />
+                  <AppShell>{children}</AppShell>
+                  <LoginModal />
+                </MotionProvider>
+              </PwaProvider>
+            </ChatLiveProvider>
           </AuthProvider>
         </ToastProvider>
       </QueryProvider>

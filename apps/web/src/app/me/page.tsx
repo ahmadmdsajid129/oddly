@@ -94,7 +94,12 @@ function SettingToggle({
   );
 }
 
-type AlertStatus = { enabled: boolean; key: string | null };
+type AlertStatus = {
+  enabled: boolean;
+  chatEnabled?: boolean;
+  dropEnabled?: boolean;
+  key: string | null;
+};
 async function alertStatus(body?: object): Promise<AlertStatus> {
   const response = await fetch("/v1/inbox", {
     cache: "no-store",
@@ -197,18 +202,26 @@ function MeDesk() {
     }
   }
 
-  async function changeAlerts() {
+  async function changeAlerts(channel: "drop" | "chat") {
     if (!alerts.data) return;
     setBusy("alerts");
     try {
-      const next = alerts.data.enabled
-        ? await alertStatus({ action: "off" })
+      const enabled =
+        channel === "chat"
+          ? !!alerts.data.chatEnabled
+          : (alerts.data.dropEnabled ?? alerts.data.enabled);
+      const next = enabled
+        ? await alertStatus({ action: "off", channel })
         : await alertStatus({
             ...(await browserSubscription(alerts.data.key!)).toJSON(),
             action: "enable",
+            channel,
           });
       cache.setQueryData(alertKey, next);
-      toast(next.enabled ? "Twin alerts enabled" : "Twin alerts turned off", "success");
+      toast(
+        `${channel === "chat" ? "Chat" : "Drop and Twin"} alerts ${enabled ? "turned off" : "enabled"}`,
+        "success"
+      );
     } catch {
       toast("Could not update alerts. Check browser permissions and try again.", "error");
     } finally {
@@ -244,7 +257,13 @@ function MeDesk() {
       if (!result.ok) throw Error("Erasure failed");
       try {
         setAnalyticsConsentLocal(false);
-        usePlayStore.setState({ drafts: {}, pendingSubmissions: {}, completedResults: {}, adultConfirmed: false, lastPlayedLaneSlug: undefined });
+        usePlayStore.setState({
+          drafts: {},
+          pendingSubmissions: {},
+          completedResults: {},
+          adultConfirmed: false,
+          lastPlayedLaneSlug: undefined,
+        });
         for (const storage of [localStorage, sessionStorage]) {
           for (const key of Object.keys(storage)) {
             if (/^(oddly[_-]|ot:)/.test(key)) storage.removeItem(key);
@@ -278,9 +297,9 @@ function MeDesk() {
               <p className="text-sm text-muted">Your discoveries, milestones and preferences.</p>
             </div>
           </div>
-        <a href="#my-settings" className={deskAction + " xl:hidden"}>
-          <DeskSketch kind="settings" /> Preferences <ArrowRight size={16} />
-        </a>
+          <a href="#my-settings" className={deskAction + " xl:hidden"}>
+            <DeskSketch kind="settings" /> Preferences <ArrowRight size={16} />
+          </a>
         </header>
 
         <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] items-start">
@@ -388,9 +407,9 @@ function MeDesk() {
               <div className="flex items-start gap-3">
                 <Bell className="size-5 shrink-0 mt-1" />
                 <div className="flex-1 min-w-0">
-                  <h3 className="font-display font-bold text-sm">Twin &amp; ticket alerts</h3>
+                  <h3 className="font-display font-bold text-sm">Browser notifications</h3>
                   <p className="text-xs text-muted mt-1">
-                    Get a note when a match, Keep or shared activity is ready.
+                    Choose which notes reach you when OmeTwin is closed.
                   </p>
                 </div>
               </div>
@@ -407,31 +426,64 @@ function MeDesk() {
                   Checking alerts…
                 </p>
               ) : (
-                <button
-                  type="button"
-                  className={
-                    deskAction +
-                    " w-full justify-between " +
-                    (alerts.data?.enabled ? "!bg-mint" : "")
-                  }
-                  disabled={busy !== null || (!alerts.data?.enabled && !alerts.data?.key)}
-                  onClick={changeAlerts}
-                >
-                  <span>
-                    {alerts.data?.enabled
-                      ? "Turn off alerts"
-                      : alerts.data?.key
-                        ? "Enable browser alerts"
-                        : "Alerts currently unavailable"}
-                  </span>
-                  {alerts.data?.enabled && <Check size={18} />}
-                </button>
+                <div className="space-y-3">
+                  {(
+                    [
+                      {
+                        channel: "chat",
+                        title: "Chat messages",
+                        info: "New notes and chat invitations from your Twins, any time.",
+                        enabled: !!alerts.data?.chatEnabled,
+                        art: "account",
+                      },
+                      {
+                        channel: "drop",
+                        title: "Drops & Twin updates",
+                        info: "Daily games, matches, tickets and shared activities.",
+                        enabled: alerts.data?.dropEnabled ?? alerts.data?.enabled,
+                        art: "match",
+                      },
+                    ] as const
+                  ).map((item) => (
+                    <div
+                      key={item.channel}
+                      className="rounded-m border-2 border-ink bg-cream p-3 space-y-2"
+                    >
+                      <div className="flex gap-2 items-center">
+                        <DeskSketch kind={item.art} className="size-9 shrink-0" />
+                        <div className="min-w-0">
+                          <h3 className="font-display font-extrabold text-sm">{item.title}</h3>
+                          <p className="text-xs text-muted">{item.info}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        aria-pressed={!!item.enabled}
+                        className={
+                          deskAction + " w-full justify-between " + (item.enabled ? "!bg-mint" : "")
+                        }
+                        disabled={busy !== null || (!item.enabled && !alerts.data?.key)}
+                        onClick={() => void changeAlerts(item.channel)}
+                      >
+                        <span>
+                          {item.enabled
+                            ? `Turn off ${item.channel} alerts`
+                            : `Enable ${item.channel} alerts`}
+                        </span>
+                        {item.enabled && <Check size={18} />}
+                      </button>
+                    </div>
+                  ))}
+                </div>
               )}
               <div className="border-t-2 border-dashed border-ink pt-3 flex items-start gap-3">
                 <Moon size={20} className="shrink-0" />
                 <div>
                   <h3 className="font-display font-bold text-sm">Quiet hours</h3>
-                  <p className="text-xs text-muted mt-1">Alerts pause from 10 PM to 7 AM IST.</p>
+                  <p className="text-xs text-muted mt-1">
+                    Drop and Twin updates pause from 10 PM to 7 AM IST. Chat alerts follow your
+                    separate preference.
+                  </p>
                 </div>
               </div>
               {auth.isAuthenticated && (

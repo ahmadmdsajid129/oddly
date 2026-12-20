@@ -7,6 +7,7 @@ import type { TicketState, AnswerPayload } from "@oddly/shared";
 import { QuestionScreen, type QuestionData } from "@/components/play/QuestionScreen";
 import { ReviewScreen } from "@/components/play/ReviewScreen";
 import { useAuth } from "@/components/providers/AuthProvider";
+import { useChatLive } from "@/components/providers/ChatLiveProvider";
 import { CHAT_STICKERS } from "@/components/orbit/ExpressionTray";
 import { Button } from "@/components/ui/Button";
 import { FinalCoincidenceCard } from "@/components/orbit/FinalCoincidenceCard";
@@ -74,12 +75,18 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
   const [ageOpen, setAgeOpen] = useState(false);
   const [under18, setUnder18] = useState(false);
   const writing = useRef(false),
+    refreshPending = useRef(false),
     seq = useRef(0),
     day = useRef(0);
   const account = auth.account?.id;
+  const { connected, subscribe } = useChatLive();
   const call = useCallback(
-    async (action = "join", extra = {}) => {
-      if (writing.current || !account) return;
+    async (action = "join", extra = {}): Promise<void> => {
+      if (!account) return;
+      if (writing.current) {
+        if (action === "join") refreshPending.current = true;
+        return;
+      }
       const v = ++seq.current;
       if (action !== "join") {
         writing.current = true;
@@ -118,6 +125,10 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
         if (action !== "join") {
           writing.current = false;
           setBusy(false);
+          if (refreshPending.current) {
+            refreshPending.current = false;
+            void call();
+          }
         }
       }
     },
@@ -133,14 +144,40 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
     day.current = 0;
     if (!account) return;
     void call();
-    const timer = setInterval(() => {
-      if (!document.hidden) void call();
-    }, 7000);
     return () => {
       ++seq.current;
-      clearInterval(timer);
     };
   }, [call, account]);
+  useEffect(() => {
+    if (!account) return;
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    const stop = subscribe((event) => {
+      if (event.kind === "connected" || (event.kind === "qa" && event.roomId === params.id)) {
+        if (!debounce)
+          debounce = setTimeout(() => {
+            debounce = undefined;
+            void call();
+          }, 60);
+      }
+    });
+    return () => {
+      stop();
+      clearTimeout(debounce);
+    };
+  }, [call, account, subscribe, params.id]);
+  useEffect(() => {
+    if (!account) return;
+    if (connected) void call();
+    const timer = setInterval(
+      () => {
+        if (!document.hidden) void call();
+      },
+      connected ? 60_000 : 12_000
+    );
+    return () => {
+      clearInterval(timer);
+    };
+  }, [call, account, connected]);
   const [testNote, setNote] = useState("");
   useEffect(() => {
     const receive = (e: MessageEvent) => {

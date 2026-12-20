@@ -50,6 +50,19 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenPaylo
   }
 }
 
+export function signChatStreamToken(accountId: string) {
+  return new SignJWT({ type: "chat-stream" })
+    .setProtectedHeader({ alg: "HS256" }).setSubject(accountId).setAudience("ometwin-live")
+    .setIssuedAt().setExpirationTime("1m").sign(JWT_ACCESS_SECRET);
+}
+
+export async function verifyChatStreamToken(token: string) {
+  try {
+    const { payload } = await jwtVerify(token, JWT_ACCESS_SECRET, { audience: "ometwin-live" });
+    return payload.type === "chat-stream" && typeof payload.sub === "string" ? payload.sub : null;
+  } catch { return null; }
+}
+
 /**
  * Signs a 30-day rotating Refresh JWT.
  */

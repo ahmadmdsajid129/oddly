@@ -33,6 +33,7 @@ import { getAuthAccount } from "../auth/tokens.js";
 import { getUnlockThresholds } from "./orbits.js";
 import { APPROVED_STICKER_KEYS } from "./nx.js";
 import { CHAT_PHRASES, safeChatText, trustLevel } from "./conversation.js";
+import { publishChatEvents } from "../realtime/chat-live.js";
 import { correctedSync, puzzles, sixth } from "./discovery.js";
 
 const ttl = 86400;
@@ -656,6 +657,8 @@ async function notifyChanges(before: Room, room: Room) {
         )
           body = "Cooperative ticket complete";
         if (bond.state === "chat_ready" && old?.state !== bond.state) body = "Chat unlocked";
+        const last = bond.chat[bond.chat.length - 1];
+        if (last?.from === j && JSON.stringify(bond.chat) !== JSON.stringify(old?.chat ?? [])) body = "Your Twin sent a chat message";
       }
       if (body) await send(m.device, randomUUID(), { room: room.id, body: "Private QA - " + body });
     })
@@ -683,6 +686,7 @@ async function change<T>(roomId: string, mutate: (room: Room) => Promise<T | nul
         updated
       )
     ) {
+      publishChatEvents(room.members.flatMap(member => member.account ? [{ account: member.account, event: { orbitId: null, kind: "qa" as const, roomId } }] : []));
       if (room.members.some((m) => m.device))
         await notifyChanges(JSON.parse(raw), room).catch(() =>
           console.warn("Private QA push was unavailable")
