@@ -16,6 +16,7 @@ import {
   replayGhost,
   perceptionScores,
   PERCEPTION_NAMES,
+  type DailyLevel,
   type GhostCommand,
   type PerceptionAnswer,
 } from "@oddly/shared/daily-games";
@@ -32,6 +33,8 @@ type Data = {
   today: number;
   seed: number;
   hard: boolean;
+  level?: DailyLevel;
+  levelId?: string | null;
   signed: boolean;
   ageRequired?: boolean;
   mine: Saved | null;
@@ -53,6 +56,8 @@ type Run = {
   id?: string;
   seed: number;
   hard: boolean;
+  level?: DailyLevel;
+  levelId?: string | null;
   ghost?: GhostCommand[];
   practice: boolean;
   serial: number;
@@ -82,6 +87,7 @@ export function DailyGame({ game }: { game: Game }) {
       answers?: PerceptionAnswer[];
       seed: number;
       hard: boolean;
+      level?: DailyLevel;
     } | null>(null),
     [error, setError] = useState(""),
     [pending, setPending] = useState<{
@@ -130,9 +136,19 @@ export function DailyGame({ game }: { game: Game }) {
     if (!data || data.signed || game !== "ghost") return;
     try {
       const saved = JSON.parse(
-        localStorage.getItem(`ometwin-ghost-${data.day}-${data.seed}`) ?? "null"
+        localStorage.getItem(
+          `ometwin-ghost-${data.day}-${data.seed}${data.levelId ? `-${data.levelId}` : ""}`
+        ) ?? "null"
       );
-      if (saved && replayGhost(data.seed, saved.trace) === saved.score) setLocalBest(saved);
+      if (
+        saved &&
+        replayGhost(
+          data.seed,
+          saved.trace,
+          data.level?.game === "ghost" ? data.level : undefined
+        ) === saved.score
+      )
+        setLocalBest(saved);
     } catch {
       /* A malformed local record can be ignored. */
     }
@@ -158,6 +174,8 @@ export function DailyGame({ game }: { game: Game }) {
         ? {
             seed: archive ? data.seed : crypto.getRandomValues(new Uint32Array(1))[0]!,
             hard: archive ? data.hard : false,
+            level: archive ? data.level : undefined,
+            levelId: archive ? data.levelId : null,
           }
         : await send({ action: "start" });
       const ghost =
@@ -186,6 +204,7 @@ export function DailyGame({ game }: { game: Game }) {
         practice: false,
         seed: item.run.seed,
         hard: item.run.hard,
+        level: item.run.level,
         answers: item.answers,
       });
       setPending(null);
@@ -218,17 +237,28 @@ export function DailyGame({ game }: { game: Game }) {
         data &&
         !data.signed &&
         completed.seed === data.seed &&
+        (completed.levelId ?? null) === (data.levelId ?? null) &&
         (!localBest || score > localBest.score)
       ) {
         const saved = { score, trace };
         setLocalBest(saved);
         try {
-          localStorage.setItem(`ometwin-ghost-${data.day}-${data.seed}`, JSON.stringify(saved));
+          localStorage.setItem(
+            `ometwin-ghost-${data.day}-${data.seed}${data.levelId ? `-${data.levelId}` : ""}`,
+            JSON.stringify(saved)
+          );
         } catch {
           /* Local storage unavailable. */
         }
       }
-      setResult({ score, practice: true, seed: completed.seed, hard: completed.hard, answers });
+      setResult({
+        score,
+        practice: true,
+        seed: completed.seed,
+        hard: completed.hard,
+        level: completed.level,
+        answers,
+      });
       return;
     }
     const body = trace
@@ -242,13 +272,22 @@ export function DailyGame({ game }: { game: Game }) {
     (data?.mine && game === "perception"
       ? (data.mine.best_input as PerceptionAnswer[])
       : undefined);
+  const currentLevel = result ? result.level : data?.level;
   const targetBoard = data
-    ? perceptionBoard(result?.seed ?? data.seed, result?.hard ?? data.hard)
+    ? perceptionBoard(
+        result?.seed ?? data.seed,
+        result?.hard ?? data.hard,
+        currentLevel?.game === "perception" ? currentLevel : undefined
+      )
     : null;
   const truth =
     currentAnswers && data
       ? perceptionScores(
-          perceptionBoard(result?.seed ?? data.seed, result?.hard ?? data.hard),
+          perceptionBoard(
+            result?.seed ?? data.seed,
+            result?.hard ?? data.hard,
+            currentLevel?.game === "perception" ? currentLevel : undefined
+          ),
           currentAnswers.map((a) => a.values)
         )
       : null;
@@ -296,6 +335,7 @@ export function DailyGame({ game }: { game: Game }) {
             <GhostRunner
               key={run.serial}
               seed={run.seed}
+              level={run.level?.game === "ghost" ? run.level : undefined}
               ghost={run.ghost}
               onFinish={(trace, ticks) => finish(ticks, trace)}
               onInterrupt={() => {
@@ -308,10 +348,15 @@ export function DailyGame({ game }: { game: Game }) {
               key={run.serial}
               seed={run.seed}
               hard={run.hard}
+              level={run.level?.game === "perception" ? run.level : undefined}
               onFinish={(answers) =>
                 finish(
                   perceptionScores(
-                    perceptionBoard(run.seed, run.hard),
+                    perceptionBoard(
+                      run.seed,
+                      run.hard,
+                      run.level?.game === "perception" ? run.level : undefined
+                    ),
                     answers.map((a) => a.values)
                   ).score,
                   undefined,
@@ -331,7 +376,7 @@ export function DailyGame({ game }: { game: Game }) {
               <section className={gamePaper + " !bg-lavender space-y-3"}>
                 <div className="flex flex-wrap justify-between items-center gap-2">
                   <h2 className="text-xl font-display font-extrabold">
-                    {today ? "Today's challenge" : dateLabel(data.day)}
+                    {data.level?.title ?? (today ? "Today's challenge" : dateLabel(data.day))}
                   </h2>
                   <span className="rounded-pill border-2 border-ink bg-paper px-3 py-1 text-sm font-bold">
                     {data.hard ? "Hard Friday" : game === "ghost" ? "30 seconds" : "5 tests"}

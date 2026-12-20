@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { ticketDay, type Prisma } from "@oddly/shared";
@@ -15,6 +15,7 @@ import {
 import { prisma } from "../db/client.js";
 import { getAuthAccount } from "../auth/tokens.js";
 import { membership } from "./conversation.js";
+import { dailySeed, friday, publishedLevel, lockLevel } from "./daily-levels.js";
 import { publishChatEvents } from "../realtime/chat-live.js";
 
 const gameSchema = z.enum(["ghost", "perception"]);
@@ -32,6 +33,7 @@ type Attempt = {
   game: Game;
   day: number;
   version: number;
+  level_id: bigint | null;
   started_at: Date;
   score: number | null;
 };
@@ -54,15 +56,6 @@ const action = z.discriminatedUnion("action", [
   z.object({ action: z.literal("ghost"), id: z.string().uuid(), trace: commands }),
   z.object({ action: z.literal("perception"), id: z.string().uuid(), answers }),
 ]);
-export function dailySeed(game: Game, day: number) {
-  return createHash("sha256")
-    .update(`ometwin:${GAME_VERSION}:${game}:${day}`)
-    .digest()
-    .readUInt32LE(0);
-}
-function friday(day: number) {
-  return new Date(day * 86400000 + 19800000).getUTCDay() === 5;
-}
 async function isAdult(db: Db, account: string) {
   return !!(await db.player.findFirst({
     where: { account_id: account, age_confirmed_at: { not: null }, account: { deleted_at: null } },
@@ -111,8 +104,19 @@ async function rarity(db: Db, game: Game, day: number, score: number) {
 async function view(account: string | null, game: Game, day: number, orbit?: string) {
   const today = ticketDay(Date.now()),
     seed = dailySeed(game, day),
-    hard = friday(day);
-  const base = { game, day, today, seed, hard, version: GAME_VERSION };
+    edition = await publishedLevel(prisma, game, day),
+    level = edition?.level,
+    hard = level?.game === "perception" ? level.hard : friday(day);
+  const base = {
+    game,
+    day,
+    today,
+    seed,
+    hard,
+    version: GAME_VERSION,
+    level,
+    levelId: edition?.id ?? null,
+  };
   if (!account) return { ...base, signed: false };
   if (!(await isAdult(prisma, account))) return { ...base, signed: false, ageRequired: true };
   const [mine, history] = await Promise.all([
@@ -141,7 +145,11 @@ async function view(account: string | null, game: Game, day: number, orbit?: str
       if (peer && mine && game === "perception") {
         const theirs = (peer.best_input as PerceptionAnswer[]).map((a) => a.values),
           ours = (mine.best_input as PerceptionAnswer[]).map((a) => a.values);
-        const scores = perceptionScores(perceptionBoard(seed, hard), ours, theirs);
+        const scores = perceptionScores(
+          perceptionBoard(seed, hard, level?.game === "perception" ? level : undefined),
+          ours,
+          theirs
+        );
         sync = {
           ...scores,
           grade: perceptionGrade(scores.score),
@@ -229,6 +237,9 @@ export const dailyGameRoutes: FastifyPluginAsyncZod = async (app) => {
           return { ok: true };
         }
         if (cmd.action === "start") {
+          await lockLevel(db, kind, today, true);
+          if (today !== ticketDay(Date.now())) return { error: "ATTEMPT_EXPIRED" };
+          const edition = await publishedLevel(db, kind, today);
           if (kind === "perception" && (await record(db, account, kind, today)))
             return { error: "ALREADY_SEALED" };
           const [count] = await db.$queryRaw<
@@ -237,8 +248,15 @@ export const dailyGameRoutes: FastifyPluginAsyncZod = async (app) => {
           if ((count?.n ?? 0) >= 80) return { error: "PRACTICE_BREAK" };
           await db.$executeRaw`DELETE FROM daily_game_attempts WHERE account_id=${account} AND started_at<now()-interval '7 days'`;
           const id = randomUUID();
-          await db.$executeRaw`INSERT INTO daily_game_attempts(id,account_id,game,day,version) VALUES(${id},${account},${kind},${today},${GAME_VERSION})`;
-          return { id, day: today, seed: dailySeed(kind, today), hard: friday(today) };
+          await db.$executeRaw`INSERT INTO daily_game_attempts(id,account_id,game,day,version,level_id) VALUES(${id},${account},${kind},${today},${GAME_VERSION},${edition ? BigInt(edition.id) : null})`;
+          return {
+            id,
+            day: today,
+            seed: dailySeed(kind, today),
+            level: edition?.level,
+            levelId: edition?.id ?? null,
+            hard: edition?.level.game === "perception" ? edition.level.hard : friday(today),
+          };
         }
         if (cmd.action !== kind) return { error: "INVALID_GAME_INPUT" };
         const [attempt] = await db.$queryRaw<
@@ -249,19 +267,32 @@ export const dailyGameRoutes: FastifyPluginAsyncZod = async (app) => {
         if (attempt.score !== null) return { score: attempt.score };
         const elapsed = Date.now() - attempt.started_at.getTime();
         if (elapsed > 15 * 60_000) return { error: "ATTEMPT_EXPIRED" };
+        await lockLevel(db, kind, today, true);
+        if (today !== ticketDay(Date.now())) return { error: "ATTEMPT_EXPIRED" };
+        const edition = await publishedLevel(db, kind, today);
+        if ((edition?.id ?? null) !== (attempt.level_id?.toString() ?? null))
+          return { error: "ATTEMPT_EXPIRED" };
+        const level = edition?.level;
         const seed = dailySeed(kind, today);
         let score: number, input: GhostCommand[] | PerceptionAnswer[];
         if (cmd.action === "ghost") {
-          const ticks = replayGhost(seed, cmd.trace);
+          const ticks = replayGhost(seed, cmd.trace, level?.game === "ghost" ? level : undefined);
           if (ticks === null || elapsed + 350 < (ticks * 1000) / 60)
             return { error: "INVALID_REPLAY" };
           score = ticks;
           input = cmd.trace;
         } else {
-          const board = perceptionBoard(seed, friday(today));
+          const board = perceptionBoard(
+            seed,
+            friday(today),
+            level?.game === "perception" ? level : undefined
+          );
           if (
             !validPerception(board, cmd.answers) ||
-            elapsed < 3500 ||
+            elapsed + 350 <
+              (level?.game === "perception"
+                ? board.echo.length * board.echoMs + board.shadowMs
+                : 3500) ||
             cmd.answers.reduce((n, a) => n + a.ms, 0) > elapsed + 1000
           )
             return { error: "INVALID_ANSWERS" };
@@ -273,7 +304,7 @@ export const dailyGameRoutes: FastifyPluginAsyncZod = async (app) => {
           input = cmd.answers;
         }
         const old = await record(db, account, kind, today);
-        await db.$executeRaw`INSERT INTO daily_game_records(account_id,game,day,version,first_score,best_score,best_input) VALUES(${account},${kind},${today},${GAME_VERSION},${score},${score},${JSON.stringify(input)}::jsonb) ON CONFLICT(account_id,game,day,version) DO UPDATE SET best_score=excluded.best_score,best_input=excluded.best_input,updated_at=now() WHERE daily_game_records.best_score<excluded.best_score AND excluded.game='ghost'`;
+        await db.$executeRaw`INSERT INTO daily_game_records(account_id,game,day,version,first_score,best_score,best_input,level_id) VALUES(${account},${kind},${today},${GAME_VERSION},${score},${score},${JSON.stringify(input)}::jsonb,${attempt.level_id}) ON CONFLICT(account_id,game,day,version) DO UPDATE SET best_score=excluded.best_score,best_input=excluded.best_input,updated_at=now() WHERE daily_game_records.best_score<excluded.best_score AND excluded.game='ghost'`;
         await db.$executeRaw`UPDATE daily_game_attempts SET score=${score},finished_at=now() WHERE id=${cmd.id}`;
         if (!old || score > old.best_score)
           deliveries.push(...(await notify(db, account, kind, today)));

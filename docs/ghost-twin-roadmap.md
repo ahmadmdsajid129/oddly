@@ -1,6 +1,6 @@
 # Ghost Twin — implementation roadmap
 
-**Status:** Player-side daily games implemented (2026-12-20). Ghost Twin uses a 30-second deterministic paper-gate runner; Twin Perception uses all five tests. Signed daily results, practice, private archives, mutual Orbit sharing, notifications and a settled performance percentile are implemented. Studio course authoring, advanced trail collage, private QA-specific game room, limited cohort rollout and production engagement/load testing remain future work.
+**Status:** Player-side daily games implemented (2026-12-20). Ghost Twin uses a 30-second deterministic paper-gate runner; Twin Perception uses all five tests. Signed daily results, practice, private archives, mutual Orbit sharing, notifications and a settled performance percentile are implemented. Visual course authoring is implemented in Playground Studio for both games. Advanced trail collage, private QA-specific game room, limited cohort rollout and production engagement/load testing remain future work.
 
 ## 1. The experience
 
@@ -54,6 +54,10 @@ Visual direction: cream graph paper, hand-drawn track, violet player ink and cor
 | 8 — Controlled rollout | Enable private QA, then a limited production cohort, measure genuine engagement, expand behind a kill switch. | Real desktop and mobile production journeys pass and observed retention supports expansion. |
 
 **Delivery estimate:** 6–10 working days for phases 1–4, followed by another 6–10 for phases 5–8. These are planning estimates subject to engine complexity, playtesting and production QA. Validate the actual game loop before investing in Studio authoring.
+
+## Studio authoring update (2026-12-20)
+
+The daily level workshop at `/studio/daily` supports editable Ghost Twin track timelines, gap and drift controls, pace settings, an exact reachability overlay, and the five Twin Perception visual geometry/sequence inspectors. Admins can generate/edit, save drafts, validate, approve, publish or restore an earlier future-day publication. Each level is bound to a game and date, becomes immutable at the 7 AM IST boundary, and is used by the same player rendering and scoring engine. Preview runs use the existing unranked Playground preview with no data writes. Existing automatic editions remain available where no authored publication exists.
 
 ## 5. Backend, performance and privacy
 
@@ -180,7 +184,7 @@ The PDF proposes Top 50, weekly leagues, duo boards and four-week Seasons. The c
 
 ## 12. Engineering delivery order for PDF features
 
-**2026-12-20 implementation update:** S1 and the core S2/S6 conversation features now use the founder-approved Final Coincidence flow, mutual consent, screened chat, live delivery and independent chat alerts. Private QA and Orbit Studio cover the same core flows. Daily Drop Friend Compare (S3) now supports signed private invitations, asynchronous five-pick replay and a shared weighted reveal. Per-game invitations and permanent friend Orbits remain future work. Ghost Twin and Twin Perception player games are implemented, including server-side scoring and asynchronous Orbit sharing. Per-game invitations, Studio runner authoring, private parties and Party Hour, live split-control play, opt-in competition/seasons, and final production/load readiness remain pending. The three-level ladder described above is retained as the original PDF proposal; it was superseded by Final Coincidence.
+**2026-12-20 implementation update:** S1 and the core S2/S6 conversation features now use the founder-approved Final Coincidence flow, mutual consent, screened chat, live delivery and independent chat alerts. Private QA and Orbit Studio cover the same core flows. Daily Drop Friend Compare (S3) now supports signed private invitations, asynchronous five-pick replay and a shared weighted reveal. Per-game invitations and permanent friend Orbits remain future work. Ghost Twin and Twin Perception player games are implemented, including server-side scoring and asynchronous Orbit sharing. Per-game invitations, private parties and Party Hour, live split-control play, opt-in competition/seasons, and final production/load readiness remain pending. The three-level ladder described above is retained as the original PDF proposal; it was superseded by Final Coincidence.
 
 | Phase | Proposed delivery | Acceptance gate |
 | --- | --- | --- |

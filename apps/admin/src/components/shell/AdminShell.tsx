@@ -77,7 +77,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [clock, setClock] = useState(() => getDropClockState());
+  const [clock, setClock] = useState<ReturnType<typeof getDropClockState> | null>(null);
   const [healthStatus, setHealthStatus] = useState<"ok" | "danger">("ok");
   const [inboxCount, setInboxCount] = useState<number>(0);
   const gChordRef = useRef<number>(0);
@@ -101,6 +101,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
 
+    setClock(getDropClockState());
     void syncAdminServerClock().then(() => setClock(getDropClockState()));
     const clockId = setInterval(() => setClock(getDropClockState()), 1000);
 
@@ -360,10 +361,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <Kbd>⌘K</Kbd>
               </button>
 
-              <Chip className="hidden lg:inline-flex tabular-nums" title={`Local: ${clock.localLabel}`}>
+              <Chip className="hidden lg:inline-flex tabular-nums" title={clock ? `Local: ${clock.localLabel}` : "Syncing clock"}>
                 <Clock className="w-3.5 h-3.5 text-violet" />
-                <span>{clock.phase}</span>
-                <span className="font-mono text-tx">{clock.countdown}</span>
+                <span>{clock?.phase ?? "Syncing"}</span>
+                <span className="font-mono text-tx">{clock?.countdown ?? "—"}</span>
               </Chip>
 
               <Link

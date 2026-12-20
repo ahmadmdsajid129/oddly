@@ -1,7 +1,9 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import {
-  FLOW,SCENE,structuralError,
+  FLOW,
+  SCENE,
+  structuralError,
   graphError,
   puzzle,
   solve,
@@ -10,19 +12,33 @@ import {
   discovery,
   type Puzzle,
 } from "@oddly/shared";
+import { dailyLevelSchema, validateDailyLevel, type DailyLevel } from "@oddly/shared/daily-games";
+import { DailyLevelPreview } from "@/components/games/DailyLevelPreview";
 import { PuzzleBoard } from "@/components/tickets/Games";
 import { button } from "@/components/tickets/PuzzleBoard";
 export default function Preview() {
   const [p, set] = useState<Puzzle>(),
+    [daily, setDaily] = useState<DailyLevel | null>(null),
     [solved, finish] = useState(""),
     [mobile, size] = useState(false);
   const [embedded, embed] = useState(false);
   function reset(fresh = true) {
     try {
       const game = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+      if (game.game === "ghost" || game.game === "perception") {
+        const parsed = dailyLevelSchema.safeParse(game);
+        setDaily(parsed.success && !validateDailyLevel(parsed.data).length ? parsed.data : null);
+        set(undefined);
+        return;
+      }
+      setDaily(null);
       if (
         !Number.isInteger(game.kind) ||
-        (game.kind===SCENE?!!structuralError(game.scene):game.kind === FLOW ? !!graphError(game.graph) : !themes[game.kind]) ||
+        (game.kind === SCENE
+          ? !!structuralError(game.scene)
+          : game.kind === FLOW
+            ? !!graphError(game.graph)
+            : !themes[game.kind]) ||
         game.kind === 7 ||
         ![1, 2, 3].includes(game.level) ||
         ![0, 1, 2, 3, 4].includes(game.art) ||
@@ -47,6 +63,7 @@ export default function Preview() {
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
+  if (daily) return <DailyLevelPreview key={JSON.stringify(daily)} level={daily} />;
   return (
     <main className="mx-auto p-2 text-center space-y-4">
       {!embedded && (

@@ -9,16 +9,19 @@ import {
   gateCentre,
   GHOST_TICKS,
   type GhostCommand,
+  type GhostLevel,
 } from "@oddly/shared/daily-games";
 import { deskAction } from "@/components/ui/DeskSketch";
 
 export function GhostRunner({
   seed,
+  level,
   ghost,
   onFinish,
   onInterrupt,
 }: {
   seed: number;
+  level?: GhostLevel;
   ghost?: GhostCommand[];
   onFinish: (trace: GhostCommand[], ticks: number) => void;
   onInterrupt: () => void;
@@ -34,8 +37,8 @@ export function GhostRunner({
       context = el.getContext("2d");
     if (!context) return;
     const ctx = context;
-    const ghostEnd = ghost ? replayGhost(seed, ghost) : null;
-    const gates = ghostCourse(seed),
+    const ghostEnd = ghost ? replayGhost(seed, ghost, level) : null;
+    const gates = ghostCourse(seed, level),
       trace: GhostCommand[] = [[0, 500]];
     let frame = 0,
       tick = 0,
@@ -61,7 +64,9 @@ export function GhostRunner({
         ctx.lineTo(w, y);
         ctx.stroke();
       }
-      const speed = 2.0 + (tick / 1800) * 2.5;
+      const speed =
+        (level?.scrollStart ?? 2) +
+        (tick / 1800) * ((level?.scrollEnd ?? 4.5) - (level?.scrollStart ?? 2));
       gates.forEach((g) => {
         const y = playerY - (g.tick - tick) * speed;
         if (y < -25 || y > h + 25) return;
@@ -156,7 +161,7 @@ export function GhostRunner({
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [seed, ghost]);
+  }, [seed, ghost, level]);
   function move(e: React.PointerEvent<HTMLCanvasElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     target.current = Math.max(

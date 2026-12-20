@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { colors } from "@oddly/ui-tokens";
 import {
   perceptionBoard,
+  foldOutline,
+  type PerceptionLevel,
   PERCEPTION_NAMES,
   type PerceptionAnswer,
 } from "@oddly/shared/daily-games";
@@ -19,15 +21,17 @@ const defaults = [[230], [160, 0], [], [350], [160, 90]];
 export function PerceptionGame({
   seed,
   hard,
+  level,
   onFinish,
   onExit,
 }: {
   seed: number;
   hard: boolean;
+  level?: PerceptionLevel;
   onFinish: (answers: PerceptionAnswer[]) => void;
   onExit: () => void;
 }) {
-  const board = useMemo(() => perceptionBoard(seed, hard), [seed, hard]);
+  const board = useMemo(() => perceptionBoard(seed, hard, level), [seed, hard, level]);
   const [step, setStep] = useState(0),
     [values, setValues] = useState<number[]>(defaults[0]!),
     [answers, setAnswers] = useState<PerceptionAnswer[]>([]),
@@ -39,28 +43,31 @@ export function PerceptionGame({
     setPreview(true);
     setFrame(0);
     if (step === 2) {
-      const timer = setInterval(() => setFrame((f) => f + 1), 550);
+      const timer = setInterval(() => setFrame((f) => f + 1), board.echoMs);
       const end = setTimeout(() => {
         setPreview(false);
         clearInterval(timer);
-      }, board.echo.length * 550);
+      }, board.echo.length * board.echoMs);
       return () => {
         clearInterval(timer);
         clearTimeout(end);
       };
     }
     if (step === 4) {
-      const timer = setInterval(() => setFrame((f) => Math.min(20, f + 1)), 90);
+      const timer = setInterval(
+        () => setFrame((f) => Math.min(20, f + 1)),
+        Math.max(1, Math.floor(board.shadowMs / 20))
+      );
       const end = setTimeout(() => {
         setPreview(false);
         clearInterval(timer);
-      }, 2100);
+      }, board.shadowMs);
       return () => {
         clearInterval(timer);
         clearTimeout(end);
       };
     }
-  }, [step, board.echo.length]);
+  }, [step, board.echo.length, board.echoMs, board.shadowMs]);
   function next() {
     const result = [...answers, { values, ms: Math.min(600000, Date.now() - started.current) }];
     if (step === 4) onFinish(result);
@@ -150,7 +157,7 @@ export function PerceptionGame({
           <>
             <g transform={`translate(${board.foldX} 90) rotate(${board.foldAngle})`}>
               <path
-                d="M0 -68L-55 -50L-43 -20L-77 8L-35 65L0 52L35 65L77 8L43 -20L55 -50Z"
+                d={foldOutline(board.foldPoints)}
                 fill={c.lavender}
                 stroke={c.ink}
                 strokeWidth="2.5"

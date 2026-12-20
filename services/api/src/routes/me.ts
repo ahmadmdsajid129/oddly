@@ -391,7 +391,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         account: accountData,
         orbit_conversation: accountId ? await prisma.$queryRaw<unknown[]>`SELECT s.id,s.orbit_id,s.message_kind,s.expression_key,s.body,s.created_at,s.read_at FROM orbit_stickers s JOIN players p ON p.id=s.from_player_id WHERE p.account_id=${accountId} ORDER BY s.created_at`:[],
         orbit_chat_preferences: accountId ? await prisma.$queryRaw<unknown[]>`SELECT orbit_id,text_consent,nudge_day,strikes,muted_until,banned FROM orbit_chat_preferences WHERE account_id=${accountId}`:[],
-        daily_games: accountId ? await prisma.$queryRaw<unknown[]>`SELECT game,day,version,first_score,best_score,best_input FROM daily_game_records WHERE account_id=${accountId}`:[],
+        daily_games: accountId ? await prisma.$queryRaw<unknown[]>`SELECT game,day,version,level_id::text,first_score,best_score,best_input FROM daily_game_records WHERE account_id=${accountId}`:[],
         friend_comparisons: accountId ? await prisma.$queryRaw<unknown[]>`SELECT id,drop_id,drop_date,created_at,expires_at,accepted_at,completed_at,revoked_at,CASE WHEN guest_account=${accountId} THEN guest_answers END AS own_private_picks FROM friend_comparisons WHERE owner_account=${accountId} OR guest_account=${accountId}`:[],
         tickets:accountId ? await prisma.$queryRaw<unknown[]>`SELECT day,route,moves,seeking FROM hidden_tickets WHERE account=${accountId}` : [],
         scrapbook:accountId ? await prisma.$queryRaw<unknown[]>`SELECT submission_id,drop_date::text,stamp,saved_at::text FROM twin_scrapbook WHERE account_id=${accountId}` : [],

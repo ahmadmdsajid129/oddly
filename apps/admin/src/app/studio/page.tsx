@@ -48,6 +48,7 @@ import {
   graphError,
   type Graph,
 } from "@oddly/shared/tickets";
+import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import {
   week,
@@ -299,6 +300,7 @@ export default function Studio() {
             {last && "#" + last.id}
           </div>
           <h1 className="font-display text-3xl font-bold">Playground Studio</h1>
+          <Link href="/studio/daily" className={press+" mt-2 bg-s2 text-mint"}>Ghost Twin &amp; Twin Perception level workshop</Link>
         </div>
         <div className="flex items-center gap-2">
           <button
