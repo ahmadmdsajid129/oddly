@@ -47,11 +47,17 @@ export const identityRoutes: FastifyPluginAsyncZod = async (app) => {
       let previous = auth || process.env.NODE_ENV === "production"
         ? await prisma.player.findUnique({ where: { did }, select: { id: true, account_id: true } })
         : null;
-      if(previous?.account_id && previous.account_id!==auth?.accountId){did="did_"+randomUUID();previous=null;}
+      const signed = req.cookies.oddly_did && req.unsignCookie(req.cookies.oddly_did);
+      const ownsGuest = signed && signed.valid && signed.value === did;
+      if (previous && (previous.account_id
+        ? previous.account_id !== auth?.accountId
+        : auth && age_confirmed && !ownsGuest)) {
+        did = "did_" + randomUUID();
+        previous = null;
+      }
       const player = await PlayersRepository.upsertGuest(did, region, age_band, age_confirmed);
       if (auth && age_confirmed) {
-        const signed = req.cookies.oddly_did && req.unsignCookie(req.cookies.oddly_did);
-        if (!previous || (signed && signed.valid && signed.value === did)) {
+        if (!previous || ownsGuest) {
           await prisma.player.updateMany({
             where: { id: player.id, account_id: null },
             data: { account_id: auth.accountId },

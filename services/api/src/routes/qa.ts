@@ -872,7 +872,8 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       if (!player)
         return reply.code(403).send({
-          message: "Complete the age check on Today and sign in with the invited account.",
+          code: "AGE_CONFIRMATION_REQUIRED",
+          message: "Confirm your age to join this private Drop.",
         });
       const result = await change(req.params.id, async (r) => {
         const i = r.members.findIndex((m) => m.hash === auth.emailHash);

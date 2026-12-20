@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { m, AnimatePresence } from "framer-motion";
+import { m } from "framer-motion";
 import { Button } from "./Button";
 import { DeskSketch } from "./DeskSketch";
 import { X } from "lucide-react";
@@ -73,91 +73,62 @@ export function ResponsiveDialog({
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <AnimatePresence>
-        {open && (
-          <DialogPrimitive.Portal forceMount>
-            {/* Backdrop Overlay - Section 7: Backdrop ink at 40% (only translucent color allowed) */}
-            <DialogPrimitive.Overlay asChild>
-              <m.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.24 }}
-                className="fixed inset-0 z-40 bg-ink/40"
-              />
-            </DialogPrimitive.Overlay>
+      {open && (
+        <DialogPrimitive.Portal>
+          {/* Backdrop Overlay - Section 7: Backdrop ink at 40% (only translucent color allowed) */}
+          <DialogPrimitive.Overlay asChild>
+            <m.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.24 }}
+              className="fixed inset-0 z-40 bg-ink/40"
+            />
+          </DialogPrimitive.Overlay>
 
-            {/* Content Container */}
+          <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 pointer-events-none">
             <DialogPrimitive.Content
               asChild
               {...(!description ? { "aria-describedby": undefined } : {})}
             >
-              {isMobile ? (
-                // Mobile Bottom Sheet - Section 7: paper, radius-l top corners only (20px), outline (2.5px solid ink), grab handle 40 x 5 ink, slides up 240ms ease-out
-                <m.div
-                  variants={sheetVariants}
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
+              <m.div
+                variants={isMobile ? sheetVariants : modalVariants}
+                initial="hidden"
+                animate="visible"
+                className={
+                  "pointer-events-auto w-full max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-l sm:rounded-l sm:max-w-md sm:max-h-[calc(100dvh-32px)] border-t-[2.5px] border-x-[2.5px] sm:border-[2.5px] border-ink shadow-sticker focus:outline-none " +
+                  (deskArt
+                    ? "bg-cream px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] sm:p-5"
+                    : "bg-paper p-6")
+                }
+              >
+                {/* Grab Handle - 40 x 5 ink */}
+                <div
+                  onClick={deskArt ? undefined : () => onOpenChange(false)}
                   className={
                     deskArt
-                      ? "fixed bottom-0 left-0 right-0 z-50 max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-l bg-cream px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] border-t-[2.5px] border-x-[2.5px] border-ink shadow-sticker focus:outline-none"
-                      : "fixed bottom-0 left-0 right-0 z-50 max-h-[90vh] overflow-y-auto rounded-t-l bg-paper p-6 border-t-[2.5px] border-x-[2.5px] border-ink shadow-sticker focus:outline-none"
+                      ? "w-full flex sm:hidden justify-center pb-3"
+                      : "w-full flex sm:hidden justify-center pb-4 cursor-pointer"
                   }
+                  aria-hidden={deskArt ? true : undefined}
                 >
-                  {/* Grab Handle - 40 x 5 ink */}
-                  <div
-                    onClick={deskArt ? undefined : () => onOpenChange(false)}
-                    className={
-                      deskArt
-                        ? "w-full flex justify-center pb-3"
-                        : "w-full flex justify-center pb-4 cursor-pointer"
-                    }
-                    aria-hidden={deskArt ? true : undefined}
-                  >
-                    <div className="w-10 h-[5px] rounded-pill bg-ink" />
-                  </div>
-
-                  {header}
-
-                  {description && (
-                    <DialogPrimitive.Description className="text-body-s font-body text-muted mb-4">
-                      {description}
-                    </DialogPrimitive.Description>
-                  )}
-
-                  {children}
-                </m.div>
-              ) : (
-                // Desktop Centered Modal - Section 7: paper, radius-l, outline, shadow-sticker
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                  <m.div
-                    variants={modalVariants}
-                    initial="hidden"
-                    animate="visible"
-                    exit="exit"
-                    className={
-                      deskArt
-                        ? "w-full max-w-md max-h-[calc(100dvh-32px)] overflow-y-auto overscroll-contain rounded-l bg-cream p-4 sm:p-5 border-[2.5px] border-ink shadow-sticker focus:outline-none"
-                        : "w-full max-w-md rounded-l bg-paper p-6 border-[2.5px] border-ink shadow-sticker focus:outline-none"
-                    }
-                  >
-                    {header}
-
-                    {description && (
-                      <DialogPrimitive.Description className="text-body-s font-body text-muted mb-4">
-                        {description}
-                      </DialogPrimitive.Description>
-                    )}
-
-                    {children}
-                  </m.div>
+                  <div className="w-10 h-[5px] rounded-pill bg-ink" />
                 </div>
-              )}
+
+                {header}
+
+                {description && (
+                  <DialogPrimitive.Description className="text-body-s font-body text-muted mb-4">
+                    {description}
+                  </DialogPrimitive.Description>
+                )}
+
+                {children}
+              </m.div>
             </DialogPrimitive.Content>
-          </DialogPrimitive.Portal>
-        )}
-      </AnimatePresence>
+          </div>
+        </DialogPrimitive.Portal>
+      )}
     </DialogPrimitive.Root>
   );
 }

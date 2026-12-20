@@ -194,7 +194,9 @@ export const usePlayStore = create<PlayStoreState>()(
       },
 
       setAdultConfirmed: (confirmed = true) => {
-        set({ adultConfirmed: confirmed });
+        try {
+          set({ adultConfirmed: confirmed });
+        } catch { /* State updates before persistence; storage can be blocked. */ }
         try {
           if (typeof window !== "undefined") {
             localStorage.setItem("oddly_adult_confirmed", String(confirmed));

@@ -803,10 +803,11 @@ export class OddlyApiClient {
     region?: string;
     age_band?: string;
     age_confirmed?: boolean;
-  }): Promise<GuestRegistrationResponse> {
+  }, signal?: AbortSignal): Promise<GuestRegistrationResponse> {
     return this.request<GuestRegistrationResponse>("/v1/identity/guest", {
       method: "POST",
       body: JSON.stringify(data),
+      signal,
     });
   }
 

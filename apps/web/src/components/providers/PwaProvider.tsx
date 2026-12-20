@@ -12,9 +12,14 @@ import React, { useEffect, useState } from "react";
 import { registerServiceWorker, recordVisit, shouldShowPushPrompt } from "@/lib/push";
 import { PushPermissionPrompt } from "@/components/ui/PushPermissionPrompt";
 import { IosInstallBanner } from "@/components/ui/IosInstallBanner";
+import { usePathname } from "next/navigation";
+import { useAuth } from "./AuthProvider";
+import { isAdultConfirmed } from "@/lib/play-state";
 
 export function PwaProvider({ children }: { children: React.ReactNode }) {
   const [showPushPrompt, setShowPushPrompt] = useState(false);
+  const pathname = usePathname();
+  const { isLoginModalOpen } = useAuth();
 
   useEffect(() => {
     // 1. In production, register service worker at /sw.js
@@ -38,24 +43,32 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
     // 2. Track visit count
     recordVisit();
+  }, []);
+
+  useEffect(() => {
+    if (pathname.startsWith("/qa/") || isLoginModalOpen) {
+      setShowPushPrompt(false);
+      return;
+    }
 
     // 3. Check if eligible for second-visit prompt
     const timer = setTimeout(() => {
-      if (shouldShowPushPrompt()) {
+      if (
+        isAdultConfirmed() &&
+        !document.querySelector('[role="dialog"]') &&
+        shouldShowPushPrompt()
+      ) {
         setShowPushPrompt(true);
       }
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [pathname, isLoginModalOpen]);
 
   return (
     <>
       {children}
-      <PushPermissionPrompt
-        open={showPushPrompt}
-        onOpenChange={setShowPushPrompt}
-      />
+      <PushPermissionPrompt open={showPushPrompt} onOpenChange={setShowPushPrompt} />
       <IosInstallBanner />
     </>
   );

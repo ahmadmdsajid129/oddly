@@ -34,19 +34,16 @@ export const api = {
   },
   identity: {
     createGuest: async () => {
-      let did = "did_guest";
+      let did = "did_" + crypto.randomUUID();
       if (typeof window !== "undefined") {
         try {
-          did = localStorage.getItem("oddly_did") || "";
-          if (!did) {
-            did = "did_" + crypto.randomUUID();
-            localStorage.setItem("oddly_did", did);
-          }
+          did = localStorage.getItem("oddly_did") || did;
+          localStorage.setItem("oddly_did", did);
         } catch {
           // ignore
         }
       }
-      const res = await rawClient.registerGuest({ did, age_confirmed: true });
+      const res = await rawClient.registerGuest({ did, age_confirmed: true }, AbortSignal.timeout(20000));
       if (typeof window !== "undefined" && res?.player_id) {
         try {
           localStorage.setItem("oddly_player_id", res.player_id);

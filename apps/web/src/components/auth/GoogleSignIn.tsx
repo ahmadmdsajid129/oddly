@@ -7,11 +7,19 @@ import { useAuth } from "@/components/providers/AuthProvider";
 type GoogleApi = {
   initialize(options: {
     client_id: string;
+    use_fedcm_for_button?: boolean;
+    button_auto_select?: boolean;
     callback: (response: { credential?: string }) => void;
   }): void;
   renderButton(
     element: HTMLElement,
-    options: { theme: string; size: string; text: string; width: number }
+    options: {
+      theme: string;
+      size: string;
+      text: string;
+      width: number;
+      click_listener?: () => void;
+    }
   ): void;
 };
 type TurnstileApi = {
@@ -60,6 +68,7 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [chooserSlow, setChooserSlow] = useState(false);
 
   useEffect(() => {
     if (!active) return;
@@ -67,10 +76,12 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
     let widget: string | undefined;
     let observer: ResizeObserver | undefined;
     let inFlight = false;
+    let chooserTimer: number | undefined;
     const providers = window as Providers;
     setReady(false);
     setBusy(false);
     setError(null);
+    setChooserSlow(false);
     async function start() {
       try {
         const response = await fetch("/v1/auth/google/config", {
@@ -144,8 +155,12 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
         }
         google.initialize({
           client_id: config.clientId,
+          use_fedcm_for_button: retry % 2 === 0,
+          button_auto_select: false,
           callback: ({ credential }) => {
             if (cancelled || !credential || inFlight) return;
+            window.clearTimeout(chooserTimer);
+            setChooserSlow(false);
             inFlight = true;
             setError(null);
             setBusy(true);
@@ -166,6 +181,14 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
               size: "large",
               text: "continue_with",
               width,
+              click_listener: () => {
+                if (cancelled || inFlight) return;
+                window.clearTimeout(chooserTimer);
+                setChooserSlow(false);
+                chooserTimer = window.setTimeout(() => {
+                  if (!cancelled && !inFlight) setChooserSlow(true);
+                }, 10000);
+              },
             });
             setReady(true);
           } catch {
@@ -193,6 +216,7 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
     void start();
     return () => {
       cancelled = true;
+      window.clearTimeout(chooserTimer);
       observer?.disconnect();
       if (widget) providers.turnstile?.remove(widget);
     };
@@ -213,6 +237,20 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
         </button>
       )}
       <div ref={challenge} className="w-full overflow-hidden" />
+      {chooserSlow && !busy && (
+        <div className="space-y-2">
+          <p role="status" className="text-sm">
+            If the Google account chooser did not open, try the alternate sign-in method.
+          </p>
+          <button
+            type="button"
+            className={deskAction + " w-full justify-center"}
+            onClick={() => setRetry((n) => n + 1)}
+          >
+            Try alternate sign-in
+          </button>
+        </div>
+      )}
       {busy && (
         <p role="status" className="text-sm">
           Completing secure sign-in…

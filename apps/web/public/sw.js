@@ -8,7 +8,7 @@
  * Explicitly bypasses caching for any personalized API responses.
  */
 
-const BUILD_VERSION = "oddly-v1.0.2-20261218";
+const BUILD_VERSION = "oddly-v1.0.3-20261220";
 const CACHE_NAME = `oddly-static-${BUILD_VERSION}`;
 const PRECACHE_ASSETS = ["/", "/offline", "/manifest.webmanifest"];
 
@@ -41,6 +41,7 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || event.request.method !== "GET") return;
 
   // 0. Never intercept or cache on localhost during development or HMR hot-updates
   if (
@@ -60,7 +61,8 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/v1/submissions") ||
     url.pathname.startsWith("/v1/identity") ||
     url.pathname.startsWith("/v1/auth") ||
-    url.pathname.startsWith("/v1/push")
+    url.pathname.startsWith("/v1/push") ||
+    url.pathname.startsWith("/v1/qa")
   ) {
     return; // Pass through to network directly, never cache in SW
   }

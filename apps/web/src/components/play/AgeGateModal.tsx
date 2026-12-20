@@ -9,21 +9,48 @@ import { ArrowRight, ShieldCheck } from "lucide-react";
 interface AgeGateModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<void>;
   onUnder18: () => void;
+  confirmLabel?: string;
 }
 
-export function AgeGateModal({ open, onOpenChange, onConfirm, onUnder18 }: AgeGateModalProps) {
+export function AgeGateModal({
+  open,
+  onOpenChange,
+  onConfirm,
+  onUnder18,
+  confirmLabel = "Continue to today's five",
+}: AgeGateModalProps) {
   const [agreed, setAgreed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open) setAgreed(false);
+    if (!open) {
+      setAgreed(false);
+      setError("");
+    }
   }, [open]);
+
+  async function confirm() {
+    if (!agreed || saving) return;
+    setSaving(true);
+    setError("");
+    try {
+      await onConfirm();
+    } catch {
+      setError("Age confirmation could not be saved. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
     <ResponsiveDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!saving) onOpenChange(next);
+      }}
       title="Before you play"
       description="A quick age confirmation is all you need to play."
       deskArt="match"
@@ -47,6 +74,7 @@ export function AgeGateModal({ open, onOpenChange, onConfirm, onUnder18 }: AgeGa
         <div className="rounded-m border-[2.5px] border-ink bg-paper shadow-sticker">
           <Checkbox
             checked={agreed}
+            disabled={saving}
             onChange={(checked: boolean) => setAgreed(checked)}
             label={
               <span className="font-display font-bold text-sm">
@@ -59,6 +87,11 @@ export function AgeGateModal({ open, onOpenChange, onConfirm, onUnder18 }: AgeGa
             }
           />
         </div>
+        {error && (
+          <p role="alert" className="text-sm font-bold">
+            {error}
+          </p>
+        )}
         <div className="flex flex-col gap-2.5">
           <button
             type="button"
@@ -66,14 +99,10 @@ export function AgeGateModal({ open, onOpenChange, onConfirm, onUnder18 }: AgeGa
               deskAction +
               " w-full justify-center !bg-mint disabled:opacity-50 disabled:cursor-not-allowed"
             }
-            disabled={!agreed}
-            onClick={() => {
-              if (agreed) {
-                onConfirm();
-              }
-            }}
+            disabled={!agreed || saving}
+            onClick={confirm}
           >
-            Continue to today&apos;s five
+            {saving ? "Saving age confirmation…" : confirmLabel}
             <ArrowRight size={18} className="shrink-0" />
           </button>
 
@@ -81,6 +110,7 @@ export function AgeGateModal({ open, onOpenChange, onConfirm, onUnder18 }: AgeGa
             type="button"
             className={deskAction + " w-full justify-center"}
             onClick={onUnder18}
+            disabled={saving}
           >
             I am under 18
           </button>

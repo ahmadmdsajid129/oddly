@@ -9,6 +9,9 @@ import { ReviewScreen } from "@/components/play/ReviewScreen";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { CHAT_STICKERS } from "@/components/orbit/ExpressionTray";
 import { Button } from "@/components/ui/Button";
+import { AgeGateModal } from "@/components/play/AgeGateModal";
+import { api } from "@/lib/api";
+import { setAdultConfirmed } from "@/lib/play-state";
 type Board = {
   pushKey?: string;
   alerts?: boolean;
@@ -64,6 +67,9 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
   const [answers, answer] = useState<AnswerPayload[]>([]),
     [picks, pick] = useState<number[]>([]);
   const [chatText, setChatText] = useState("");
+  const [ageRequired, setAgeRequired] = useState(false);
+  const [ageOpen, setAgeOpen] = useState(false);
+  const [under18, setUnder18] = useState(false);
   const writing = useRef(false),
     seq = useRef(0),
     day = useRef(0);
@@ -83,11 +89,16 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
           body: JSON.stringify({ day: day.current, action, ...extra }),
           cache: "no-store",
           credentials: "include",
+          signal: AbortSignal.timeout(20000),
         });
         const data = await res.json();
         if (v !== seq.current) return;
         if (!res.ok) {
           if (action === "join") set(undefined);
+          setAgeRequired(
+            res.status === 403 &&
+              (data.code === "AGE_CONFIRMATION_REQUIRED" || /age check/i.test(data.message ?? ""))
+          );
           throw Error(data.message || "Refresh the private run.");
         }
         if (day.current !== data.day || action === "submit") {
@@ -97,6 +108,7 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
         }
         day.current = data.day;
         set(data);
+        setAgeRequired(false);
         fail("");
         if (action === "trial") pick([]);
       } catch (e) {
@@ -112,6 +124,8 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
   );
   useEffect(() => {
     set(undefined);
+    setAgeRequired(false);
+    setUnder18(false);
     answer([]);
     pick([]);
     jump(-1);
@@ -198,16 +212,37 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
         {heading}
         <section className={paper}>
           <h1 className={title}>Your private Drop</h1>
-          <p>Only invited Google accounts can play. Finish the age check on Today first.</p>
-          {warning}
+          <p>Only invited Google accounts aged 18 or older can play.</p>
+          {!ageRequired && warning}
           {auth.isLoading ? (
             "Checking sign-in…"
           ) : !account ? (
             <Button onClick={() => auth.openLoginModal()}>Sign in with Google</Button>
+          ) : ageRequired ? (
+            under18 ? (
+              <p role="status">OmeTwin is for adults aged 18 or older.</p>
+            ) : (
+              <Button onClick={() => setAgeOpen(true)}>Confirm your age</Button>
+            )
           ) : !error ? (
             "Checking your invitation…"
           ) : null}
         </section>
+        <AgeGateModal
+          open={ageOpen}
+          confirmLabel="Confirm and join private Drop"
+          onOpenChange={setAgeOpen}
+          onUnder18={() => {
+            setAgeOpen(false);
+            setUnder18(true);
+          }}
+          onConfirm={async () => {
+            await api.identity.createGuest();
+            setAdultConfirmed();
+            setAgeOpen(false);
+            await call();
+          }}
+        />
       </main>
     );
   if (!b.submitted && !b.locked && idx >= 0) {

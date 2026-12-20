@@ -1,6 +1,10 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2026-12-19 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2026-12-20 | Owner: Founder + AI agent
+
+## 2026-12-20 — Private QA sign-in and age recovery
+
+Founder reported Chrome's account chooser did not open and Brave signed in but stalled at age confirmation. The QA page now offers the existing age gate directly when the API reports missing age confirmation and retries entry after the server registers the age-confirmed identity. Age saving waits for success, exposes a retry on failure and has a bounded request timeout. Authenticated guest creation issues a fresh identity when an unsigned stale guest ID cannot safely be linked. Dialogs unmount when closed, use one responsive content element and release page interaction locks. The second-visit notification prompt no longer interrupts sign-in, age confirmation or private QA. The service worker cache version was bumped. Google uses the browser-mediated account chooser where supported and offers the alternate popup flow if no credential arrives after a click. No new provider credentials are required. Real Chrome/Brave account verification remains with the founder.
 
 ## Google sign-in loading recovery
 
