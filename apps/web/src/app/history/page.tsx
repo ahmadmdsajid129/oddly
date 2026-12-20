@@ -233,6 +233,7 @@ export default function HistoryPage() {
             <DeskSketch kind="globe" className="size-8" /> Twin trails
           </Link>
         </header>
+        <Link href="/games" className={deskAction + " !bg-sun/40 justify-start"}><DeskSketch kind="match" className="size-8" /> Your game records <ArrowRight size={17} /></Link>
         <Link href="/friends" className={deskAction + " !bg-lavender justify-start"}><DeskSketch kind="match" className="size-8" /> Compare a Drop with a friend <ArrowRight size={17} /></Link>
         <section
           aria-label="Your archive overview"

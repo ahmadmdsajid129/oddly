@@ -21,6 +21,7 @@ import { usePlayStore } from "@/lib/play-store";
 
 const paper = "min-w-0 rounded-l border-[2.5px] border-ink shadow-sticker bg-paper";
 const links = [
+  { href: "/games", art: "match", label: "My game records", caption: "Ghost trails & perception" },
   { href: "/history", art: "history", label: "My archive", caption: "Your past Drops" },
   { href: "/orbit", art: "orbit", label: "My Orbits", caption: "Shared moments" },
   { href: "/me/streaks", art: "streak", label: "Streaks", caption: "Your own rhythm" },

@@ -1,6 +1,6 @@
 # Ghost Twin — implementation roadmap
 
-**Status:** Not built. Proposed for OmeTwin, 2026-12-19.
+**Status:** Player-side daily games implemented (2026-12-20). Ghost Twin uses a 30-second deterministic paper-gate runner; Twin Perception uses all five tests. Signed daily results, practice, private archives, mutual Orbit sharing, notifications and a settled performance percentile are implemented. Studio course authoring, advanced trail collage, private QA-specific game room, limited cohort rollout and production engagement/load testing remain future work.
 
 ## 1. The experience
 
@@ -180,7 +180,7 @@ The PDF proposes Top 50, weekly leagues, duo boards and four-week Seasons. The c
 
 ## 12. Engineering delivery order for PDF features
 
-**2026-12-20 implementation update:** S1 and the core S2/S6 conversation features now use the founder-approved Final Coincidence flow, mutual consent, screened chat, live delivery and independent chat alerts. Private QA and Orbit Studio cover the same core flows. Daily Drop Friend Compare (S3) now supports signed private invitations, asynchronous five-pick replay and a shared weighted reveal. Per-game invitations and permanent friend Orbits remain future work. Selected daily games (including Ghost Twin and Twin Perception), private parties and Party Hour, live split-control play, opt-in competition/seasons, and final production/load readiness are still pending. The three-level ladder described above is retained as the original PDF proposal; it was superseded by Final Coincidence.
+**2026-12-20 implementation update:** S1 and the core S2/S6 conversation features now use the founder-approved Final Coincidence flow, mutual consent, screened chat, live delivery and independent chat alerts. Private QA and Orbit Studio cover the same core flows. Daily Drop Friend Compare (S3) now supports signed private invitations, asynchronous five-pick replay and a shared weighted reveal. Per-game invitations and permanent friend Orbits remain future work. Ghost Twin and Twin Perception player games are implemented, including server-side scoring and asynchronous Orbit sharing. Per-game invitations, Studio runner authoring, private parties and Party Hour, live split-control play, opt-in competition/seasons, and final production/load readiness remain pending. The three-level ladder described above is retained as the original PDF proposal; it was superseded by Final Coincidence.
 
 | Phase | Proposed delivery | Acceptance gate |
 | --- | --- | --- |

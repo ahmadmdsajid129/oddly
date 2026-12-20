@@ -6,7 +6,7 @@ import { useAuth } from "./AuthProvider";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 
 export type LiveChatEvent = {
-  kind: "message" | "change" | "challenge" | "connected" | "degraded" | "qa" | "friend";
+  kind: "message" | "change" | "challenge" | "connected" | "degraded" | "qa" | "friend" | "game";
   orbitId?: string | null;
   roomId?: string;
   comparisonId?: string;
@@ -87,7 +87,7 @@ export function ChatLiveProvider({ children }: { children: React.ReactNode }) {
             try {
               const event = JSON.parse(line.slice(6)) as LiveChatEvent;
               if (
-                ["connected", "degraded", "message", "change", "challenge", "qa", "friend"].includes(
+                ["connected", "degraded", "message", "change", "challenge", "qa", "friend", "game"].includes(
                   event.kind
                 )
               )

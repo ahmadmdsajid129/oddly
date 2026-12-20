@@ -80,7 +80,7 @@ type Message = {
   read_at: Date | null;
 };
 
-async function membership(db: Prisma.TransactionClient, orbitId: string, accountId: string) {
+export async function membership(db: Prisma.TransactionClient, orbitId: string, accountId: string) {
   const orbit = await db.orbit.findUnique({
     where: { id: orbitId },
     include: { player_a: { include: { account: true } }, player_b: { include: { account: true } } },

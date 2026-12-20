@@ -139,6 +139,7 @@ export function Discovery({ id, orbit = false, onRefresh, passportOnly=false }: 
           Refresh
         </Button>
       </header>
+      {!orbit&&<Link href="/games" className="flex items-center justify-between gap-3 min-h-11 p-3 font-bold border-2 border-ink rounded-m bg-sun/40 shadow-sticker sticker-press"><span>Ghost Twin & Twin Perception</span><ArrowRight size={18}/></Link>}
       {orbit ? (
         <div className="bg-mint/20 rounded-l p-4">
           <Garden flowers={board.flowers ?? 0} />

@@ -197,6 +197,7 @@ export default function OrbitDetailPage() {
       )}
       {current === "studio" && !isEnded && (
         <div id="studio" className="space-y-4">
+          <div className="grid sm:grid-cols-2 gap-3 mb-4"><a href={`/games/ghost-twin?orbit=${orbitId}`} className="min-h-11 border-2 border-ink rounded-m shadow-sticker bg-lavender font-bold p-3 sticker-press">Race your Ghost Twin</a><a href={`/games/twin-perception?orbit=${orbitId}`} className="min-h-11 border-2 border-ink rounded-m shadow-sticker bg-sun/40 font-bold p-3 sticker-press">Compare your perception</a></div>
           <OrbitStudio key={orbitId} orbitId={orbitId} />
           <div className="grid lg:grid-cols-2 gap-4 items-start">
             <Discovery key={orbitId} id={orbitId} orbit />
