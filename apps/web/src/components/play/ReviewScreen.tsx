@@ -12,6 +12,7 @@ interface ReviewScreenProps {
   answers: AnswerPayload[];
   isSubmitting: boolean;
   isOnline: boolean;
+  friendCompare?: boolean;
   onJumpToQuestion: (index: number) => void;
   onSubmit: () => void;
   onBack: () => void;
@@ -22,6 +23,7 @@ export function ReviewScreen({
   answers,
   isSubmitting,
   isOnline,
+  friendCompare = false,
   onJumpToQuestion,
   onSubmit,
   onBack,
@@ -117,10 +119,10 @@ export function ReviewScreen({
           {ans.value === 1
             ? q.payload.left_label || "Left"
             : ans.value === 7
-            ? q.payload.right_label || "Right"
-            : ans.value === 4 && q.payload.mid_label
-            ? q.payload.mid_label
-            : `Point ${ans.value} of 7`}
+              ? q.payload.right_label || "Right"
+              : ans.value === 4 && q.payload.mid_label
+                ? q.payload.mid_label
+                : `Point ${ans.value} of 7`}
         </span>
       );
     }
@@ -164,7 +166,9 @@ export function ReviewScreen({
             Review your five picks
           </h1>
           <p className="text-body-s font-body text-muted">
-            Make sure you are satisfied before we lock your picks and find your twin.
+            {friendCompare
+              ? "Check your picks before revealing the comparison with your friend."
+              : "Make sure you are satisfied before we lock your picks and find your twin."}
           </p>
         </div>
 
@@ -190,9 +194,7 @@ export function ReviewScreen({
                 </div>
 
                 <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right text-sm">
-                    {getAnswerDisplay(q, ans)}
-                  </div>
+                  <div className="text-right text-sm">{getAnswerDisplay(q, ans)}</div>
                   <div className="text-ink">
                     <Edit3 className="w-4 h-4 stroke-[2.5]" />
                   </div>
@@ -212,18 +214,24 @@ export function ReviewScreen({
             onClick={onSubmit}
           >
             {isSubmitting ? (
-              <span>Matching with your stranger twin...</span>
+              <span>
+                {friendCompare
+                  ? "Revealing your comparison..."
+                  : "Matching with your stranger twin..."}
+              </span>
             ) : (
               <>
                 <Sparkles className="w-5 h-5" />
-                <span>Find my stranger twin</span>
+                <span>{friendCompare ? "Reveal our comparison" : "Find my stranger twin"}</span>
               </>
             )}
           </Button>
 
           {!isOnline && (
             <p className="text-xs text-center text-coral font-bold font-display" role="alert">
-              You are offline. Connect to the internet to find your twin.
+              {friendCompare
+                ? "Reconnect to reveal your comparison."
+                : "You are offline. Connect to the internet to find your twin."}
             </p>
           )}
         </div>

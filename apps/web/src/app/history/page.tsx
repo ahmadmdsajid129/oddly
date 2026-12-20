@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { JournalShelf, type MemoryTarget } from "@/components/history/JournalShelf";
-import { ArrowLeft, ChevronDown, X, Share2, Heart } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, X, Share2, Heart } from "lucide-react";
 import { offsetDate, todayDropDate } from "@oddly/shared";
 import { getSyncedNowMs } from "@/lib/server-clock";
 import type { HistoryResponse } from "@oddly/api-client";
@@ -233,6 +233,7 @@ export default function HistoryPage() {
             <DeskSketch kind="globe" className="size-8" /> Twin trails
           </Link>
         </header>
+        <Link href="/friends" className={deskAction + " !bg-lavender justify-start"}><DeskSketch kind="match" className="size-8" /> Compare a Drop with a friend <ArrowRight size={17} /></Link>
         <section
           aria-label="Your archive overview"
           className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(250px,.75fr)] gap-4"

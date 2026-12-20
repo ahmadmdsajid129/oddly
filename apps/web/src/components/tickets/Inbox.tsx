@@ -58,7 +58,7 @@ function Letters() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = subscribe((event) => {
-      if (event.kind === "message" || event.kind === "challenge" || event.kind === "connected") {
+      if (event.kind === "message" || event.kind === "challenge" || event.kind === "connected" || event.kind === "friend") {
         if (!timer)
           timer = setTimeout(() => {
             timer = undefined;

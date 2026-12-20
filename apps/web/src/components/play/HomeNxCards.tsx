@@ -97,6 +97,10 @@ export function HomeNxCards() {
           />
         ))}
       <div className="grid sm:grid-cols-2 gap-4 sm:gap-6">
+        <Link href="/friends" className={action + " !bg-sun/40 justify-start !p-3 gap-3"}>
+          <DeskSketch kind="match" className="size-11 shrink-0 -rotate-6" />
+          <span className="min-w-0 flex-1 text-left"><span className="block font-extrabold">Friend Compare</span><span className="block text-xs font-normal">Send your five picks to a friend.</span></span><ArrowRight size={18} className="shrink-0" />
+        </Link>
         {!!requests && (
           <Link className={action} href="/orbit">
             Review Keep requests ({requests})

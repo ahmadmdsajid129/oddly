@@ -19,6 +19,7 @@ const messages = {
   coincidence_waiting: ["Your Twin sealed their Final Coincidence.", "/orbit"],
   chat_unlocked: ["Your Final Coincidence is ready. Open your chat.", "/orbit"],
   twin_hello: ["A mutual Twin sent you a sticker.", "/recap"],
+  friend_compare_ready: ["Your friend's five picks are ready to reveal.", "/friends"],
 };
 type News = {
   id: string;
@@ -37,7 +38,7 @@ function present(n: News) {
     body,
     channel: chat ? "chat" : "drop",
     url:
-      n.kind === "orbit"
+      n.kind === "friend_compare_ready" ? "/friends?id=" + n.ref : n.kind === "orbit"
         ? "/orbit/" + n.ref
         : n.kind === "chat_message" ||
             n.kind === "chat_nudge" ||
@@ -130,7 +131,7 @@ export const inboxRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const items = await db.$queryRaw<
         News[]
-      >`SELECT n.id::text,n.kind,n.created,n.seen,n.ref FROM ot_visible n WHERE n.recipient=${me} AND (n.kind NOT IN ('studio_half','studio_complete','chat_message','chat_nudge','coincidence_waiting','chat_unlocked') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active')) ORDER BY n.created DESC,n.id DESC LIMIT 40`;
+      >`SELECT n.id::text,n.kind,n.created,n.seen,n.ref FROM ot_visible n WHERE n.recipient=${me} AND (n.kind NOT IN ('studio_half','studio_complete','chat_message','chat_nudge','coincidence_waiting','chat_unlocked') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active')) AND (n.kind<>'friend_compare_ready' OR EXISTS(SELECT 1 FROM friend_comparisons f WHERE f.id=n.ref AND f.revoked_at IS NULL AND f.completed_at IS NOT NULL)) ORDER BY n.created DESC,n.id DESC LIMIT 40`;
       const [devices] = await db.$queryRaw<
         { chat: boolean | null; drop_on: boolean | null }[]
       >`SELECT bool_or(chat_enabled) AS chat,bool_or(drop_enabled) AS drop_on FROM ot_devices WHERE recipient=${me} AND enabled`;
@@ -151,18 +152,19 @@ export const inboxRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 };
 export type Device = { endpoint: string; keys: { auth: string; p256dh: string } };
-type PushContext = { room: string; body: string } | { orbit: string; body: string };
+type PushContext = { room: string; body: string } | { orbit: string; body: string } | { comparison: string; body: string };
 export async function send(subscription: Device, id: string, context?: PushContext) {
   const { webpush } = require("@oddly/worker/src/push/vapid.ts");
   const qa = context && "room" in context ? context : undefined;
   const chat = context && "orbit" in context ? context : undefined;
+  const friend = context && "comparison" in context ? context : undefined;
   await webpush.sendNotification(
     subscription,
     JSON.stringify({
       title: chat ? "OmeTwin · Chat" : "OmeTwin",
       body: context?.body ?? "A new note is waiting in your inbox.",
       tag: chat ? `ot-chat-${chat.orbit}` : "ot-" + id,
-      url: qa ? "/qa/" + qa.room : chat ? `/orbit/${chat.orbit}#conversation` : "/?inbox=1",
+      url: qa ? "/qa/" + qa.room : chat ? `/orbit/${chat.orbit}#conversation` : friend ? `/friends?id=${friend.comparison}` : "/?inbox=1",
       channel: chat ? "chat" : "drop_live",
     }),
     {
@@ -178,7 +180,7 @@ export async function send(subscription: Device, id: string, context?: PushConte
 }
 export async function flushInbox(dispatch = send, now = new Date()) {
   if ((dispatch === send && !ready()) || isQuietHours(now)) return;
-  const jobs = await db.$queryRaw<(Device & { recipient: string; id: string; attempts: number })[]>`
+  const jobs = await db.$queryRaw<(Device & { recipient: string; id: string; attempts: number; kind: string; ref: string })[]>`
  WITH batch AS (
  SELECT n.id,d.endpoint,d.keys FROM ot_news n JOIN ot_devices d ON d.recipient=n.recipient AND d.enabled AND d.drop_enabled
  WHERE n.due<=now() AND n.created>now()-interval '24 hours' AND n.seen IS NULL AND n.attempts<5
@@ -187,17 +189,17 @@ export async function flushInbox(dispatch = send, now = new Date()) {
  AND (SELECT count(*) FROM ot_news x WHERE x.recipient=n.recipient AND x.delivered>now()-interval '24 hours' AND x.kind NOT IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked'))<2
  ORDER BY n.id LIMIT 12 FOR UPDATE OF n SKIP LOCKED)
  UPDATE ot_news SET due=now()+interval '2 minutes',attempts=attempts+1 FROM batch WHERE ot_news.id=batch.id
- RETURNING ot_news.id::text,recipient,attempts,batch.endpoint,batch.keys`;
+ RETURNING ot_news.id::text,recipient,attempts,kind,ref,batch.endpoint,batch.keys`;
   await Promise.all(
     jobs.map(async (j) => {
       const visible = await db.$queryRaw<
         unknown[]
-      >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND d.drop_enabled AND n.seen IS NULL AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))`;
+        >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND d.drop_enabled AND n.seen IS NULL AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active')) AND (n.kind<>'friend_compare_ready' OR EXISTS(SELECT 1 FROM friend_comparisons f WHERE f.id=n.ref AND f.revoked_at IS NULL AND f.completed_at IS NOT NULL))`;
       let sent = false,
         retry = false;
       if (visible.length && pushHost(j.endpoint))
         try {
-          await dispatch({ endpoint: j.endpoint, keys: j.keys }, j.id);
+          await dispatch({ endpoint: j.endpoint, keys: j.keys }, j.id, j.kind === "friend_compare_ready" ? { comparison:j.ref, body:messages.friend_compare_ready[0] } : undefined);
           sent = true;
         } catch (err) {
           if ([404, 410].includes((err as { statusCode: number }).statusCode))

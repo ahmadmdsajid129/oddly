@@ -56,6 +56,7 @@ Oddly is a daily game where you answer 5 quick questions in a lane you pick, and
 - **Keep & Orbit:** One Keep per Drop (to locked twin only; Google sign-in required). Max 3 active Orbits. Alias only; 1-tap end anytime. Unanswered Keep expires after 48 hours (`orbit.request_expiry_hours` = 48). Rejected or expired request cannot be repeated for 30 days (`orbit.rerequest_block_days` = 30). Inside Orbit: one-tap sticker Expressions (the Wave), Telepathy (1 designated question/Drop; Sync baseline = mean of per-round chance probabilities), Sync by subject ($\ge 5$ shared tagged questions).
 - **Final Coincidence (founder-approved 2026-12-20):** After mutual Keep, each Twin seals one two-option answer and a prediction of their partner's answer, explicitly agreeing to chat. Answers remain private until both submit. All three prediction outcomes open chat immediately when both consent. Each prediction contributes one 50%-baseline Telepathy round. A Twin may pause text consent at any time. Duo Trials, streaks, Telepathy and cooperative games remain optional activities. The dedicated chat screen displays only the anonymous Twin nickname and recorded coarse region, supports stickers, preset messages and screened 80-character free text, and retains server-side reporting, blocking and moderation. No paid lives, ever (D7).
 - **Live conversation and alerts:** Committed messages and read receipts are delivered through an authenticated account-scoped event stream, with durable paginated conversation reads and a reconnect fallback. Chat browser alerts are opt-in independently of Drop/Twin reminders; bursts are grouped per Orbit, link directly to the conversation and omit the message content. Drop alerts keep the existing quiet hours and daily budget.
+- **Friend Compare (F11):** Signed adult players can invite one friend to privately compare the same completed Daily Drop. Links expire after seven days, are single-claim and revocable. The friend can reuse saved picks or replay the five independently. Both see the canonical weighted similarity and choice-by-choice reveal after submission. Private comparisons do not enter the stranger matching pool, unlock an Orbit or award public progress.
 - **Anti-twin:** Sampled from 2,000, hidden below 200 players, zero partner picks shown.
 - **Twin Globe:** Interactive 3D WebGL globe (`TwinGlobeCanvas.tsx`) with a flat SVG fallback (`TwinGlobeMapFlat.tsx`), delayed display, regions with $\ge 20$ players (`privacy.k_anonymity_min_size` = 20), labelled as replay of aggregate data, never invented arcs. (See `§19` for approved upgrades `GL-01`–`GL-14`.)
 - **Super twin:** Matched as twin in 2+ lanes on the same day (or mean $S \ge 0.80$ across 2+ lanes).
@@ -65,7 +66,7 @@ Oddly is a daily game where you answer 5 quick questions in a lane you pick, and
 ### 0.4 Privacy, Safety, Parked & Roadmap
 - **DPDP & Safety:** 18+ server-confirmed; $k \ge 20$; absolute bidirectional blocks; report categories reviewable by admin; `DELETE /v1/me` and `POST /v1/me/export` cover ALL tables; deletion removes account and raw answers while keeping only anonymised aggregates *(default, founder may change)*. Privacy (`/privacy`) and Terms (`/terms`) currently display a `"Draft policy ... lawyer review required"` notice (launch blocker `U0.16` / `NX-21`).
 - **Admin MVP (`/admin`):** An orphan `"Mission Control (MVP)"` page exists at `/admin` (`apps/web/src/app/admin/page.tsx`) supporting lane status toggle, lane kill-switch, and report review; it has **no** Drop calendar, question editor, or CSV/JSON import. (Full admin app is in `apps/admin`.)
-- **Parked (flag OFF, not v1):** Oddly Deck, Friend-invite Orbit, Friends Compare, Meme Lab (footer link on `/` to `/memes/new` is a known bug `U0.08`), ML ranker, Premium.
+- **Parked (flag OFF, not v1):** Oddly Deck, Friend-invite Orbit, Meme Lab (footer link on `/` to `/memes/new` is a known bug `U0.08`), ML ranker, Premium.
 - **Not in v1 (Roadmap Only):** profiles, games, party rooms, leaderboards, own AI, advertising, native apps (each requires a docs-only design stage first; see §17).
 
 ### 0.5 Open founder decisions (defaults in force)
@@ -600,8 +601,8 @@ To prevent deanonymisation of players:
 
 ### F11 & F23: Friends Compare & Friend-Invite Orbit
 
-- **In v1?** No (v1.5, documented only, schema not created).
-- **Specification:** Reuses Orbit tables with a `kind = 'friend'` column added in v1.5 (expand/contract). Allows private invite links to compare picks with close friends and establish an Orbit with a known contact.
+- **In v1?** F11 Daily Drop Friend Compare is implemented. F23 Friend-Invite Orbit remains a future feature requiring separate mutual consent.
+- **Specification:** See section 0.3 for the private invitation, replay and reveal flow. Friend comparisons use their own account-scoped storage.
 
 ### F12: Wave (Superseded by F19)
 
@@ -1442,7 +1443,7 @@ Oddly involves zero real-money stakes, zero entry fees, and zero financial payou
 - **Profiles:** When designed post-v1: alias, region, age band, badges, no photo *(default, founder may change)*.
 - **Games and party rooms:** Hotspot room codes; true offline needs a native app; default party room size 12 *(default, founder may change)*.
 - **Leaderboards:** Recommended later only as room, Orbit, or friend boards and "top X%" bands; no global ranking.
-- **v1.5 flagged features (Library-only, flags OFF):** Oddly Deck, Friend-invite Orbit, Friends Compare *(default, founder may change)*.
+- **v1.5 flagged features (Library-only, flags OFF):** Oddly Deck, Friend-invite Orbit *(default, founder may change)*.
 - **Parked backend/docs (flags OFF, not v1):** Creator Badges (F29).
 - **Parked backend/docs (flags OFF, not v1):** Meme Lab, Insights Engine, ML Ranker, Premium Groundwork, and Creator Badges (`feature.meme_lab`, `feature.insights_engine`, `feature.ml_ranker`, `feature.premium` must remain OFF in v1).
 - **Later:** Own AI, advertising, native Android/iOS apps.

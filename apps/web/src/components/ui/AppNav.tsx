@@ -54,6 +54,7 @@ export function shouldShowAppNav(pathname: string): boolean {
     pathname.startsWith("/globe") ||
     pathname.startsWith("/history") ||
     pathname.startsWith("/me") ||
+    pathname.startsWith("/friends") ||
     pathname.startsWith("/orbit")
   );
 }

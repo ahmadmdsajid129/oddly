@@ -7,8 +7,9 @@ import { redis } from "../lib/redis.js";
 
 export type ChatEvent = {
   orbitId: string | null;
-  kind: "message" | "change" | "challenge" | "qa";
+  kind: "message" | "change" | "challenge" | "qa" | "friend";
   roomId?: string;
+  comparisonId?: string;
 };
 type Delivery = { account: string; event: ChatEvent };
 type Connection = { response: ServerResponse; started: number };

@@ -180,7 +180,7 @@ The PDF proposes Top 50, weekly leagues, duo boards and four-week Seasons. The c
 
 ## 12. Engineering delivery order for PDF features
 
-**2026-12-20 implementation update:** S1 and the core S2/S6 conversation features now use the founder-approved Final Coincidence flow, mutual consent, screened chat, live delivery and independent chat alerts. Private QA and Orbit Studio cover the same core flows. Friend Compare and friend invitations (S3) are the next unimplemented social surface. Selected daily games (including Ghost Twin and Twin Perception), private parties and Party Hour, live split-control play, opt-in competition/seasons, and final production/load readiness are still pending. The three-level ladder described above is retained as the original PDF proposal; it was superseded by Final Coincidence.
+**2026-12-20 implementation update:** S1 and the core S2/S6 conversation features now use the founder-approved Final Coincidence flow, mutual consent, screened chat, live delivery and independent chat alerts. Private QA and Orbit Studio cover the same core flows. Daily Drop Friend Compare (S3) now supports signed private invitations, asynchronous five-pick replay and a shared weighted reveal. Per-game invitations and permanent friend Orbits remain future work. Selected daily games (including Ghost Twin and Twin Perception), private parties and Party Hour, live split-control play, opt-in competition/seasons, and final production/load readiness are still pending. The three-level ladder described above is retained as the original PDF proposal; it was superseded by Final Coincidence.
 
 | Phase | Proposed delivery | Acceptance gate |
 | --- | --- | --- |
