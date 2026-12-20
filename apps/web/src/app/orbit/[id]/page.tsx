@@ -197,6 +197,7 @@ export default function OrbitDetailPage() {
       )}
       {current === "studio" && !isEnded && (
         <div id="studio" className="space-y-4">
+          <a href={`/games/duo?orbit=${orbitId}`} className="flex items-center gap-3 border-[2.5px] border-ink rounded-l shadow-sticker bg-mint/30 p-4 sticker-press font-display font-extrabold text-lg"><DeskSketch kind="orbit" className="size-10"/><span className="flex-1">Daily Duo Challenge<span className="block font-normal text-sm">Seal your half whenever you like.</span></span>→</a>
           <div className="grid sm:grid-cols-2 gap-3 mb-4"><a href={`/games/ghost-twin?orbit=${orbitId}`} className="min-h-11 border-2 border-ink rounded-m shadow-sticker bg-lavender font-bold p-3 sticker-press">Race your Ghost Twin</a><a href={`/games/twin-perception?orbit=${orbitId}`} className="min-h-11 border-2 border-ink rounded-m shadow-sticker bg-sun/40 font-bold p-3 sticker-press">Compare your perception</a></div>
           <OrbitStudio key={orbitId} orbitId={orbitId} />
           <div className="grid lg:grid-cols-2 gap-4 items-start">

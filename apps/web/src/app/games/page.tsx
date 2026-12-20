@@ -10,9 +10,16 @@ export default function GamesPage() {
         </Link>
         <h1 className="font-display text-3xl font-extrabold">The game desk</h1>
       </header>
-      <p>Two daily games to play in your own time.</p>
+      <p>Daily games to play in your own time.</p>
       <div className="grid sm:grid-cols-2 gap-5">
         {[
+          {
+            id: "duo",
+            title: "Daily Duo Challenge",
+            icon: "orbit" as const,
+            desc: "Solve two parts of a daily puzzle together, whenever you are online.",
+            fill: "bg-mint/30",
+          },
           {
             id: "ghost-twin",
             title: "Ghost Twin",

@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./atlas": "./src/atlas.ts",
+    "./duo": "./src/duo.ts",
     "./daily-games": "./src/daily-games.ts",
     "./tickets": "./src/tickets.ts",
     "./chat-unlock": "./src/chat-unlock.ts",

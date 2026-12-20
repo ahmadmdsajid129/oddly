@@ -133,7 +133,7 @@ export function StickerChatCard({
     let debounce: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = subscribe((event) => {
       if (
-        event.kind !== "qa" && event.kind !== "friend" && event.kind !== "game" &&
+        event.kind !== "qa" && event.kind !== "friend" && event.kind !== "game" && event.kind !== "duo" &&
         (event.kind === "connected" || event.orbitId === null || event.orbitId === orbitId)
       ) {
         if (!debounce)

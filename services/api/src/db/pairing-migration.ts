@@ -24,6 +24,7 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
   const friendCompare=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/034_friend_compare.sql"),"utf8")).split(/^-- next\s*$/m);
   const dailyGames=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/035_daily_games.sql"),"utf8")).split(/^-- next\s*$/m);
   const dailyLevels=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/036_daily_game_levels.sql"),"utf8")).split(/^-- next\s*$/m);
+  const duo=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/037_duo_challenges.sql"),"utf8")).split(/^-- next\s*$/m);
   return db.$transaction(async tx => {
     const [target] = await tx.$queryRaw<{name:string}[]>`SELECT current_database() AS name`;
     if (target?.name !== expectedDatabase) throw Error("Unexpected database");
@@ -60,6 +61,9 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if(gamesClaim)for(const sql of dailyGames)await tx.$executeRawUnsafe(sql);
     const levelClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('036') ON CONFLICT DO NOTHING");
     if(levelClaim)for(const sql of dailyLevels)await tx.$executeRawUnsafe(sql);
+    const duoClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('037') ON CONFLICT DO NOTHING");
+    if(duoClaim)for(const sql of duo)await tx.$executeRawUnsafe(sql);
+    await tx.$queryRawUnsafe("SELECT input_a,input_b,result FROM duo_challenges LIMIT 0");
     await tx.$queryRawUnsafe("SELECT level,action FROM daily_game_levels LIMIT 0");
     await tx.$queryRawUnsafe("SELECT best_input,first_score FROM daily_game_records LIMIT 0");
     await tx.$queryRawUnsafe("SELECT token_hash,guest_account,result FROM friend_comparisons LIMIT 0");

@@ -19,6 +19,10 @@ const messages = {
   coincidence_waiting: ["Your Twin sealed their Final Coincidence.", "/orbit"],
   chat_unlocked: ["Your Final Coincidence is ready. Open your chat.", "/orbit"],
   twin_hello: ["A mutual Twin sent you a sticker.", "/recap"],
+  duo_half: ["Your Twin sealed their half of a Duo Challenge.", "/games/duo"],
+  duo_complete: ["Your Duo Challenge result is ready!", "/games/duo"],
+  duo_rematch: ["Your Twin wants another round.", "/games/duo"],
+  duo_rematch_ready: ["Your private rematch is ready.", "/games/duo"],
   daily_game_ready: ["Your Twin left a new game result.", "/games"],
   friend_compare_ready: ["Your friend's five picks are ready to reveal.", "/friends"],
 };
@@ -29,6 +33,8 @@ type News = {
   created: Date;
   ref: string;
 };
+function isDuoNews(kind:string):kind is "duo_half"|"duo_complete"|"duo_rematch"|"duo_rematch_ready" {return ["duo_half","duo_complete","duo_rematch","duo_rematch_ready"].includes(kind);}
+function duoUrl(ref:string) { const [orbit,day,round]=ref.split(":");return `/games/duo?orbit=${orbit}&day=${day}&round=${round}`; }
 function present(n: News) {
   const [body, url] = messages[n.kind]!;
   const chat = ["chat_message", "chat_nudge", "coincidence_waiting", "chat_unlocked"].includes(
@@ -39,7 +45,7 @@ function present(n: News) {
     body,
     channel: chat ? "chat" : "drop",
     url:
-      n.kind === "daily_game_ready" ? `/games/${n.ref.split(":")[1] === "ghost" ? "ghost-twin" : "twin-perception"}?orbit=${n.ref.split(":")[0]}&day=${n.ref.split(":")[2]}` : n.kind === "friend_compare_ready" ? "/friends?id=" + n.ref : n.kind === "orbit"
+      isDuoNews(n.kind) ? duoUrl(n.ref) : n.kind === "daily_game_ready" ? `/games/${n.ref.split(":")[1] === "ghost" ? "ghost-twin" : "twin-perception"}?orbit=${n.ref.split(":")[0]}&day=${n.ref.split(":")[2]}` : n.kind === "friend_compare_ready" ? "/friends?id=" + n.ref : n.kind === "orbit"
         ? "/orbit/" + n.ref
         : n.kind === "chat_message" ||
             n.kind === "chat_nudge" ||
@@ -132,7 +138,7 @@ export const inboxRoutes: FastifyPluginAsyncZod = async (app) => {
       }
       const items = await db.$queryRaw<
         News[]
-      >`SELECT n.id::text,n.kind,n.created,n.seen,n.ref FROM ot_visible n WHERE n.recipient=${me} AND (n.kind NOT IN ('studio_half','studio_complete','chat_message','chat_nudge','coincidence_waiting','chat_unlocked') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))  AND (n.kind<>'daily_game_ready' OR EXISTS(SELECT 1 FROM orbits o JOIN daily_game_sharing a ON a.orbit_id=o.id AND a.account_id=n.recipient AND a.enabled JOIN daily_game_sharing b ON b.orbit_id=o.id AND b.account_id=n.peer AND b.enabled AND b.game=a.game WHERE o.id=split_part(n.ref,':',1) AND o.status='active' AND a.game=split_part(n.ref,':',2))) AND (n.kind<>'friend_compare_ready' OR EXISTS(SELECT 1 FROM friend_comparisons f WHERE f.id=n.ref AND f.revoked_at IS NULL AND f.completed_at IS NOT NULL)) ORDER BY n.created DESC,n.id DESC LIMIT 40`;
+      >`SELECT n.id::text,n.kind,n.created,n.seen,n.ref FROM ot_visible n WHERE n.recipient=${me} AND (n.kind NOT IN ('studio_half','studio_complete','chat_message','chat_nudge','coincidence_waiting','chat_unlocked') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))  AND (n.kind<>'daily_game_ready' OR EXISTS(SELECT 1 FROM orbits o JOIN daily_game_sharing a ON a.orbit_id=o.id AND a.account_id=n.recipient AND a.enabled JOIN daily_game_sharing b ON b.orbit_id=o.id AND b.account_id=n.peer AND b.enabled AND b.game=a.game WHERE o.id=split_part(n.ref,':',1) AND o.status='active' AND a.game=split_part(n.ref,':',2)))  AND (n.kind NOT LIKE 'duo_%' OR EXISTS(SELECT 1 FROM duo_challenges d JOIN orbits o ON o.id=d.orbit_id WHERE d.orbit_id=split_part(n.ref,':',1) AND d.day::text=split_part(n.ref,':',2) AND d.round::text=split_part(n.ref,':',3) AND o.status='active' AND d.day>=floor((extract(epoch FROM clock_timestamp())-5400)/86400)::int-90 AND ((d.account_a=n.recipient AND d.account_b=n.peer) OR (d.account_b=n.recipient AND d.account_a=n.peer)) AND (n.kind<>'duo_rematch' OR (d.completed_at>now()-interval '48 hours' AND ((d.account_a=n.peer AND d.rematch_a IS NOT NULL AND d.rematch_b IS NULL) OR (d.account_b=n.peer AND d.rematch_b IS NOT NULL AND d.rematch_a IS NULL)))))) AND (n.kind<>'friend_compare_ready' OR EXISTS(SELECT 1 FROM friend_comparisons f WHERE f.id=n.ref AND f.revoked_at IS NULL AND f.completed_at IS NOT NULL)) ORDER BY n.created DESC,n.id DESC LIMIT 40`;
       const [devices] = await db.$queryRaw<
         { chat: boolean | null; drop_on: boolean | null }[]
       >`SELECT bool_or(chat_enabled) AS chat,bool_or(drop_enabled) AS drop_on FROM ot_devices WHERE recipient=${me} AND enabled`;
@@ -153,11 +159,12 @@ export const inboxRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 };
 export type Device = { endpoint: string; keys: { auth: string; p256dh: string } };
-type PushContext = { room: string; body: string } | { orbit: string; body: string } | { comparison: string; body: string } | { gameRef:string;body:string };
+type PushContext = { room: string; body: string } | { orbit: string; body: string } | { comparison: string; body: string } | { gameRef:string;body:string } | { duoRef:string;body:string };
 export async function send(subscription: Device, id: string, context?: PushContext) {
   const { webpush } = require("@oddly/worker/src/push/vapid.ts");
   const qa = context && "room" in context ? context : undefined;
   const chat = context && "orbit" in context ? context : undefined;
+  const duo = context && "duoRef" in context ? context : undefined;
   const game = context && "gameRef" in context ? context : undefined;
   const friend = context && "comparison" in context ? context : undefined;
   await webpush.sendNotification(
@@ -166,7 +173,7 @@ export async function send(subscription: Device, id: string, context?: PushConte
       title: chat ? "OmeTwin · Chat" : "OmeTwin",
       body: context?.body ?? "A new note is waiting in your inbox.",
       tag: chat ? `ot-chat-${chat.orbit}` : "ot-" + id,
-      url: qa ? "/qa/" + qa.room : chat ? `/orbit/${chat.orbit}#conversation` : friend ? `/friends?id=${friend.comparison}` : game ? `/games/${game.gameRef.split(":")[1] === "ghost" ? "ghost-twin" : "twin-perception"}?orbit=${game.gameRef.split(":")[0]}&day=${game.gameRef.split(":")[2]}` : "/?inbox=1",
+      url: duo ? duoUrl(duo.duoRef) : qa ? "/qa/" + qa.room : chat ? `/orbit/${chat.orbit}#conversation` : friend ? `/friends?id=${friend.comparison}` : game ? `/games/${game.gameRef.split(":")[1] === "ghost" ? "ghost-twin" : "twin-perception"}?orbit=${game.gameRef.split(":")[0]}&day=${game.gameRef.split(":")[2]}` : "/?inbox=1",
       channel: chat ? "chat" : "drop_live",
     }),
     {
@@ -196,12 +203,12 @@ export async function flushInbox(dispatch = send, now = new Date()) {
     jobs.map(async (j) => {
       const visible = await db.$queryRaw<
         unknown[]
-        >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND d.drop_enabled AND n.seen IS NULL AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))  AND (n.kind<>'daily_game_ready' OR EXISTS(SELECT 1 FROM orbits o JOIN daily_game_sharing a ON a.orbit_id=o.id AND a.account_id=n.recipient AND a.enabled JOIN daily_game_sharing b ON b.orbit_id=o.id AND b.account_id=n.peer AND b.enabled AND b.game=a.game WHERE o.id=split_part(n.ref,':',1) AND o.status='active' AND a.game=split_part(n.ref,':',2))) AND (n.kind<>'friend_compare_ready' OR EXISTS(SELECT 1 FROM friend_comparisons f WHERE f.id=n.ref AND f.revoked_at IS NULL AND f.completed_at IS NOT NULL))`;
+        >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND d.drop_enabled AND n.seen IS NULL AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))  AND (n.kind<>'daily_game_ready' OR EXISTS(SELECT 1 FROM orbits o JOIN daily_game_sharing a ON a.orbit_id=o.id AND a.account_id=n.recipient AND a.enabled JOIN daily_game_sharing b ON b.orbit_id=o.id AND b.account_id=n.peer AND b.enabled AND b.game=a.game WHERE o.id=split_part(n.ref,':',1) AND o.status='active' AND a.game=split_part(n.ref,':',2)))  AND (n.kind NOT LIKE 'duo_%' OR EXISTS(SELECT 1 FROM duo_challenges d JOIN orbits o ON o.id=d.orbit_id WHERE d.orbit_id=split_part(n.ref,':',1) AND d.day::text=split_part(n.ref,':',2) AND d.round::text=split_part(n.ref,':',3) AND o.status='active' AND d.day>=floor((extract(epoch FROM clock_timestamp())-5400)/86400)::int-90 AND ((d.account_a=n.recipient AND d.account_b=n.peer) OR (d.account_b=n.recipient AND d.account_a=n.peer)) AND (n.kind<>'duo_rematch' OR (d.completed_at>now()-interval '48 hours' AND ((d.account_a=n.peer AND d.rematch_a IS NOT NULL AND d.rematch_b IS NULL) OR (d.account_b=n.peer AND d.rematch_b IS NOT NULL AND d.rematch_a IS NULL)))))) AND (n.kind<>'friend_compare_ready' OR EXISTS(SELECT 1 FROM friend_comparisons f WHERE f.id=n.ref AND f.revoked_at IS NULL AND f.completed_at IS NOT NULL))`;
       let sent = false,
         retry = false;
       if (visible.length && pushHost(j.endpoint))
         try {
-          await dispatch({ endpoint: j.endpoint, keys: j.keys }, j.id, j.kind === "friend_compare_ready" ? { comparison:j.ref, body:messages.friend_compare_ready[0] } : j.kind === "daily_game_ready" ? { gameRef:j.ref, body:messages.daily_game_ready[0] } : undefined);
+          await dispatch({ endpoint: j.endpoint, keys: j.keys }, j.id, isDuoNews(j.kind) ? {duoRef:j.ref,body:messages[j.kind][0]} : j.kind === "friend_compare_ready" ? { comparison:j.ref, body:messages.friend_compare_ready[0] } : j.kind === "daily_game_ready" ? { gameRef:j.ref, body:messages.daily_game_ready[0] } : undefined);
           sent = true;
         } catch (err) {
           if ([404, 410].includes((err as { statusCode: number }).statusCode))

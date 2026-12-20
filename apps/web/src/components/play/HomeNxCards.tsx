@@ -107,6 +107,7 @@ export function HomeNxCards() {
             Review Keep requests ({requests})
           </Link>
         )}
+        {orbit && <Link href={`/games/duo?orbit=${orbit.orbit_id}`} className={action+" !bg-mint/30 gap-3 justify-start"}><DeskSketch kind="orbit" className="size-10 shrink-0"/><span className="flex-1 text-left"><span className="block font-extrabold">Daily Duo Challenge</span><span className="block text-xs font-normal">One half for you, one for your Twin.</span></span><ArrowRight size={18}/></Link>}
         {orbit && (
           <Link
             className={action + " gap-2 flex-wrap"}
