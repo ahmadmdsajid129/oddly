@@ -2,6 +2,11 @@
 
 Project: Oddly v1 | Last updated: 2026-12-19 | Owner: Founder + AI agent
 
+## Google sign-in loading recovery
+
+Founder reported the plain Continue with Google fallback did nothing on History. Both production /v1/auth/google/config endpoints returned HTTP 200 with real Google and Turnstile configuration, and the real Google iframe loaded in a fresh deployed History browser. The previous component awaited both scripts together without a timeout and exposed a retry button even while pending. Google now renders independently of the Turnstile script, which is preloaded separately and required before credential submission. Provider and configuration loads have bounded waits, visible progress and an explicit retry; blocked scripts can be loaded again. Production build and four desktop/mobile browser checks passed, including a deliberately delayed Turnstile response. No new credentials needed. Real two-account private QA still awaits founder sign-ins.
+
+
 ## 2026-12-19 - Phase 1 connection and conversation
 
 Partly working: the real Google Identity Services button now powers both login entry points, with runtime public configuration at /v1/auth/google/config, Google credential and Turnstile proof validation, separate signed guest and account access cookies, safe guest auto-linking, account session refresh and fail-closed production account persistence. Google and Turnstile CSP permissions are limited to provider endpoints. Mock OAuth tokens still fail in production. Production requires a real GOOGLE_CLIENT_ID, TURNSTILE_SITE_KEY, TURNSTILE_SECRET_KEY and the authorized Vercel origin; local environment values are placeholders. No live Google credentials were fabricated.

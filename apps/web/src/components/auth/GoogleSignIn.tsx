@@ -20,20 +20,30 @@ type TurnstileApi = {
 };
 type Providers = Window & { google?: { accounts: { id: GoogleApi } }; turnstile?: TurnstileApi };
 const scripts = new Map<string, Promise<void>>();
+const GOOGLE_SCRIPT = "https://accounts.google.com/gsi/client";
+const TURNSTILE_SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
-function loadScript(src: string) {
+function loadScript(src: string, provider: string) {
   const existing = scripts.get(src);
   if (existing) return existing;
   const promise = new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
     script.src = src;
     script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
+    const fail = () => {
+      clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
       script.remove();
       scripts.delete(src);
-      reject(new Error("Unable to load sign-in. Please try again."));
+      reject(new Error(`${provider} could not load. Please try again.`));
     };
+    const timeout = window.setTimeout(fail, 12000);
+    script.onload = () => {
+      clearTimeout(timeout);
+      resolve();
+    };
+    script.onerror = fail;
     document.head.appendChild(script);
   });
   scripts.set(src, promise);
@@ -56,27 +66,35 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
     let cancelled = false;
     let widget: string | undefined;
     let observer: ResizeObserver | undefined;
+    let inFlight = false;
     const providers = window as Providers;
     setReady(false);
     setBusy(false);
     setError(null);
     async function start() {
       try {
-        const response = await fetch("/v1/auth/google/config", { cache: "no-store" });
-        const config = response.ok
-          ? ((await response.json()) as { clientId: string | null; siteKey: string | null })
-          : null;
+        const response = await fetch("/v1/auth/google/config", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(20000),
+        });
+        if (!response.ok) throw new Error("Sign-in is temporarily unavailable. Please try again.");
+        const config = (await response.json()) as {
+          clientId: string | null;
+          siteKey: string | null;
+        };
         if (!config?.clientId)
           throw new Error(
             "Google Sign-In is not configured in this environment. You can continue playing as a guest."
           );
-        await loadScript("https://accounts.google.com/gsi/client");
-        if (config.siteKey)
-          await loadScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit");
+        if (!providers.google?.accounts.id) await loadScript(GOOGLE_SCRIPT, "Google sign-in");
         if (cancelled || !button.current) return;
         const google = providers.google?.accounts.id;
-        if (!google) throw new Error("Google sign-in could not load. Please try again.");
+        if (!google) {
+          scripts.delete(GOOGLE_SCRIPT);
+          throw new Error("Google sign-in could not load. Please try again.");
+        }
         const fail = (message: string) => {
+          inFlight = false;
           if (!cancelled) {
             setBusy(false);
             setError(message);
@@ -88,25 +106,23 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
             providers.turnstile?.remove(widget);
             widget = undefined;
           }
-          const result = await login.current(credential, token);
-          if (!cancelled) {
-            setBusy(false);
-            if (!result.ok) setError(result.error || "Sign-in failed. Please retry.");
+          try {
+            const result = await login.current(credential, token);
+            if (!result.ok) fail(result.error || "Sign-in failed. Please retry.");
+            else if (!cancelled) setBusy(false);
+          } catch {
+            fail("Sign-in failed. Please retry.");
+          } finally {
+            inFlight = false;
           }
         }
-        google.initialize({
-          client_id: config.clientId,
-          callback: ({ credential }) => {
-            if (cancelled || !credential) return;
-            setError(null);
-            setBusy(true);
-            if (!config.siteKey) {
-              void finish(credential);
-              return;
-            }
+        async function verify(credential: string, siteKey: string) {
+          try {
+            if (!providers.turnstile) await loadScript(TURNSTILE_SCRIPT, "The security check");
+            if (cancelled) return;
             if (!providers.turnstile || !challenge.current) {
-              fail("Security check unavailable. Please retry.");
-              return;
+              scripts.delete(TURNSTILE_SCRIPT);
+              throw new Error("Security check unavailable. Please retry.");
             }
             if (widget) providers.turnstile.remove(widget);
             const reset = () => {
@@ -115,13 +131,26 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
               fail("Security check expired or failed. Please try again.");
             };
             widget = providers.turnstile.render(challenge.current, {
-              sitekey: config.siteKey,
+              sitekey: siteKey,
               action: "signup",
               size: "flexible",
               callback: (token: string) => void finish(credential, token),
               "error-callback": reset,
               "expired-callback": reset,
             });
+          } catch (err) {
+            fail(err instanceof Error ? err.message : "Security check failed. Please retry.");
+          }
+        }
+        google.initialize({
+          client_id: config.clientId,
+          callback: ({ credential }) => {
+            if (cancelled || !credential || inFlight) return;
+            inFlight = true;
+            setError(null);
+            setBusy(true);
+            if (config.siteKey) void verify(credential, config.siteKey);
+            else void finish(credential);
           },
         });
         let previousWidth = 0;
@@ -131,19 +160,34 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
           if (width <= 0 || width === previousWidth) return;
           previousWidth = width;
           button.current.replaceChildren();
-          google.renderButton(button.current, {
-            theme: "outline",
-            size: "large",
-            text: "continue_with",
-            width,
-          });
+          try {
+            google.renderButton(button.current, {
+              theme: "outline",
+              size: "large",
+              text: "continue_with",
+              width,
+            });
+            setReady(true);
+          } catch {
+            setReady(false);
+            fail("Google's sign-in button could not load. Please try again.");
+          }
         };
         render();
         observer = new ResizeObserver(render);
         observer.observe(button.current);
-        setReady(true);
+        // Warm up the security provider without delaying the actual Google button.
+        if (config.siteKey && !providers.turnstile) {
+          void loadScript(TURNSTILE_SCRIPT, "The security check").catch(() => undefined);
+        }
       } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : "Sign-in failed.");
+        if (!cancelled) {
+          setError(
+            err instanceof Error && err.name !== "TimeoutError"
+              ? err.message
+              : "Sign-in is taking too long. Please try again."
+          );
+        }
       }
     }
     void start();
@@ -156,14 +200,16 @@ export function GoogleSignIn({ active = true }: { active?: boolean }) {
 
   return (
     <div className="space-y-2">
-      <div ref={button} className={ready ? "min-h-11 flex justify-center" : "hidden"} />
+      <div ref={button} className="flex justify-center" />
       {!ready && (
         <button
           type="button"
           onClick={() => setRetry((n) => n + 1)}
-          className={deskAction + " w-full justify-center"}
+          disabled={!error}
+          aria-busy={!error}
+          className={deskAction + " w-full justify-center disabled:cursor-wait"}
         >
-          Continue with Google
+          {error ? "Retry Google sign-in" : "Connecting to Google..."}
         </button>
       )}
       <div ref={challenge} className="w-full overflow-hidden" />

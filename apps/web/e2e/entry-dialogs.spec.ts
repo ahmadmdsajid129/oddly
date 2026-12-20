@@ -12,6 +12,8 @@ test("illustrated login and age confirmation remain accessible at narrow and sho
   await page.route("**/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/v1/auth/session") return route.fulfill({ json: { authenticated: false } });
+    if (path === "/v1/auth/google/config")
+      return route.fulfill({ json: { clientId: null, siteKey: null } });
     if (path === "/v1/me/streaks")
       return route.fulfill({
         json: { ok: true, overall: { current: 0, longest: 0, total_played: 0 }, lanes: {} },
@@ -75,7 +77,7 @@ test("illustrated login and age confirmation remain accessible at narrow and sho
   await page.goto("/me");
   await page.getByRole("button", { name: "Sign in to OmeTwin" }).click();
   const login = page.getByRole("dialog", { name: "Sign in to OmeTwin" });
-  const google = login.getByRole("button", { name: "Continue with Google" });
+  const google = login.getByRole("button", { name: "Retry Google sign-in" });
   await expect(login.getByText("Keep your discoveries.")).toBeVisible();
   await fit(login, google);
   await audit();
@@ -124,6 +126,10 @@ test("Google credential and Turnstile proof reach the same-origin sign-in endpoi
   page,
 }) => {
   let signed = false;
+  let allowSecurityScript!: () => void;
+  const securityScript = new Promise<void>((resolve) => {
+    allowSecurityScript = resolve;
+  });
   const attempts: unknown[] = [];
   const account = {
     id: "00000000-0000-4000-8000-000000000123",
@@ -138,11 +144,13 @@ test("Google credential and Turnstile proof reach the same-origin sign-in endpoi
   );
   await page.route(
     "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",
-    (route) =>
-      route.fulfill({
+    async (route) => {
+      await securityScript;
+      return route.fulfill({
         contentType: "application/javascript",
         body: `window.turnstile={render(el,o){setTimeout(()=>o.callback('test-proof'),20);return 'fixture'},remove(){}};`,
-      })
+      });
+    }
   );
   await page.route("**/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -167,7 +175,14 @@ test("Google credential and Turnstile proof reach the same-origin sign-in endpoi
   });
   await page.goto("/me");
   await page.getByRole("button", { name: "Sign in to OmeTwin" }).click();
+  // A slow security script must never hold the Google provider button hostage.
+  await expect(page.locator("[data-provider='google']")).toBeVisible();
   await page.locator("[data-provider='google']").click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Completing secure sign-in" })
+  ).toBeVisible();
+  expect(attempts).toEqual([]);
+  allowSecurityScript();
   await expect
     .poll(() => attempts)
     .toEqual([{ provider: "google", id_token: "test-credential", turnstile_token: "test-proof" }]);
