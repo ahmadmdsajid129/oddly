@@ -19,6 +19,7 @@ import {
   selectTelepathyQuestion,
   calculateLuckBaseline,
   calculateSyncScore,
+  coincidenceSyncRound, finalCoincidenceScope, FINAL_COINCIDENCE_KIND,
   type AnswerFrequency,
   type TelepathySyncSummary,
 } from "@oddly/shared";
@@ -90,6 +91,13 @@ export class TelepathyRepository {
       throw new Error("PARTNER_BLOCKED");
     }
 
+    const [allRounds, finalPicks] = await Promise.all([
+      prisma.telepathyGuess.findMany({ where: { orbit_id: orbitId, guesser_player_id: playerId }, select: { hit: true, baseline_p: true } }),
+      prisma.discoveryPlay.findMany({ where: { scope: finalCoincidenceScope(orbitId), kind: FINAL_COINCIDENCE_KIND, player_id: { in: [playerId, partnerId] } } }),
+    ]);
+    const finalRound = coincidenceSyncRound(finalPicks.find(p => p.player_id === playerId)?.choice, finalPicks.find(p => p.player_id === partnerId)?.choice);
+    const syncSummary = calculateSyncScore(finalRound ? [...allRounds, finalRound] : allRounds, 5);
+
     const dateStr = targetDateStr || todayDropDate(new Date());
     const dropDateObj = new Date(`${dateStr}T00:00:00.000Z`);
 
@@ -118,7 +126,7 @@ export class TelepathyRepository {
         my_guess: null,
         partner_guess_locked: false,
         reveal: null,
-        sync_summary: null,
+        sync_summary: syncSummary,
       };
     }
 
@@ -202,22 +210,6 @@ export class TelepathyRepository {
       };
     }
 
-    // 6. Compute running Sync summary across all rounds for this orbit
-    const allRounds = await prisma.telepathyGuess.findMany({
-      where: {
-        orbit_id: orbitId,
-        guesser_player_id: playerId,
-      },
-      select: {
-        hit: true,
-        baseline_p: true,
-      },
-    });
-
-    const syncSummary = calculateSyncScore(
-      allRounds.map((r) => ({ hit: r.hit, baseline_p: r.baseline_p })),
-      5
-    );
 
     // Format question details
     let formattedQuestion: TelepathyRoundState["question"] = null;

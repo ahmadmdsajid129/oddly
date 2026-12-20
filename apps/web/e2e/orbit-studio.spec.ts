@@ -122,7 +122,7 @@ test("two asynchronous Twins complete every activity and pin a shared memory", a
         return route.fulfill({ json: { games: [], wrapped: [], stamps: [] } });
       return route.fulfill({ json: {} });
     });
-    await p.goto("/orbit/" + orbit);
+    await p.goto("/orbit/" + orbit + "#studio");
     const skip = p.getByRole("button", { name: /Skip OmeTwin/ });
     if (await skip.isVisible()) await skip.click();
     await expect(p.getByRole("region", { name: "Orbit creative studio" })).toBeVisible();

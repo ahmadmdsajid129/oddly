@@ -57,6 +57,7 @@ test("My Orbits handles incoming Keeps, partial failure, real chat state and dai
     read: boolean;
   }> = [];
   let level = 0;
+  let picks: { answer: number; guess: number } | null = null;
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("**/v1/**", (route) => {
@@ -115,11 +116,20 @@ test("My Orbits handles incoming Keeps, partial failure, real chat state and dai
             from_me: true,
             expression_key: c.value,
             kind: c.kind,
-            body: c.kind === "phrase" ? "Glad we found each other!" : null,
+            body:
+              c.kind === "phrase"
+                ? "Glad we found each other!"
+                : c.kind === "text"
+                  ? c.value
+                  : null,
             created_at: day + "T05:00:00Z",
             read: false,
           });
-        if (c.action === "nudge") level = 1;
+        if (c.action === "coincidence") {
+          expect(c.consent).toBe(true);
+          picks = { answer: c.answer, guess: c.guess };
+          level = 2;
+        }
       }
       return route.fulfill({
         json: {
@@ -127,10 +137,20 @@ test("My Orbits handles incoming Keeps, partial failure, real chat state and dai
           level,
           shared: level > 0,
           qualifying: false,
-          chatReady: false,
-          released: false,
-          consent: false,
-          peerConsent: false,
+          chatReady: level === 2,
+          released: true,
+          consent: level === 2,
+          peerConsent: true,
+          partner: { nickname: "Twin #ABCD", region: "IN" },
+          coincidence: {
+            question: "Pick a sound for the journey",
+            options: ["Rain", "Train"],
+            mine: picks,
+            peerSubmitted: true,
+            theirs: picks ? { answer: 0, guess: 0 } : null,
+            complete: !!picks,
+            hits: picks ? Number(picks.guess === 0) + Number(picks.answer === 0) : null,
+          },
           coStreak: 0,
           bestStreak: 0,
           targetDays: 3,
@@ -181,20 +201,24 @@ test("My Orbits handles incoming Keeps, partial failure, real chat state and dai
   });
   await page.locator('a[href="/orbit/' + q + '"]').click();
   const conversation = page.locator("#conversation");
-  await expect(conversation.getByText("First hello")).toBeVisible();
-  await conversation.getByRole("button", { name: /wave/i }).first().click();
-  await expect(conversation.getByText("You", { exact: true })).toBeVisible();
-  await conversation.getByRole("button", { name: "Invite Twin back" }).click();
-  await expect(conversation.getByText("Familiar")).toBeVisible();
-  await conversation.getByRole("button", { name: "Glad we found each other!" }).click();
+  await expect(conversation.getByText("Twin #ABCD")).toBeVisible();
+  await expect(conversation.getByText("India", { exact: true })).toBeVisible();
+  await expect(conversation.getByText("The Final Coincidence")).toBeVisible();
+  await expect(conversation.getByLabel("Message", { exact: true })).toBeDisabled();
+  await conversation.getByRole("button", { name: "Train", exact: true }).first().click();
+  await conversation.getByRole("button", { name: "Train", exact: true }).last().click();
+  await conversation.getByRole("button", { name: /Seal picks/ }).click();
+  await expect(conversation.getByText("A Little Unexpected")).toBeVisible();
+  await conversation.getByLabel("Message", { exact: true }).fill("Hello from the chat!");
+  await conversation.getByRole("button", { name: "Send message" }).click();
   await expect(conversation.getByLabel("Conversation messages")).toContainText(
-    "Glad we found each other!"
+    "Hello from the chat!"
   );
-  await expect(conversation.getByText("Free text is awaiting safety release.")).toBeVisible();
   await page.screenshot({
     path: "test-results/conversation-" + (isMobile ? "mobile" : "desktop") + ".png",
     scale: "css",
   });
+  await page.getByRole("button", { name: "Play together" }).click();
   await expect(page.getByRole("button", { name: "Send Wave" })).toBeVisible();
   if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
   const waves = page.getByRole("button", {
@@ -208,10 +232,10 @@ test("My Orbits handles incoming Keeps, partial failure, real chat state and dai
       )
     )
   ).toBe(true);
-  await expect(page.getByText("Could not load your chat progress.")).toBeVisible();
   await page.getByRole("button", { name: "Send Wave" }).click();
   await expect(page.getByText("Expressed today!")).toBeVisible();
-  await expect(page.getByText(/You expressed Wave/)).toBeVisible();
+  await page.getByRole("button", { name: "Our story" }).click();
+  await expect(page.getByText("You · Wave")).toBeVisible();
   await page.screenshot({
     path: "test-results/orbit-detail-" + (isMobile ? "mobile" : "desktop") + ".png",
     scale: "css",

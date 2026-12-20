@@ -23,7 +23,7 @@ import {
   getRedisClient,
   laneScoring,
   scoreDuoTrial,
-  transitionChatConfirm,
+  finalCoincidence, coincidenceChoice, coincidenceSyncRound,
   todayDropDate,
   type StoredAnswer,
   type Prisma,
@@ -67,6 +67,7 @@ const play = z.object({
     "chat",
     "message",
     "textConsent",
+    "coincidence",
     "sixth",
     "capsule",
     "garden",
@@ -86,6 +87,8 @@ const play = z.object({
   messageKind: z.enum(["sticker", "phrase", "text"]).optional(),
   messageValue: z.string().max(80).optional(),
   consentEnabled: z.boolean().optional(),
+  answer: z.number().int().min(0).max(1).optional(),
+  guessChoice: z.number().int().min(0).max(1).optional(),
   choice: z.number().int().min(0).max(5).optional(),
 });
 type Person = {
@@ -127,6 +130,8 @@ type Bond = {
   consent: string | null;
   chat: { from: number; key: string; body?: string }[];
   textConsent?: number[];
+  finalPicks?: Record<string, number>;
+  legacyChat?: boolean;
   garden: Record<string, number>;
   capsules: Record<string, number>;
   guesses: Record<string, number>;
@@ -528,65 +533,40 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
     b.capsules[tag] ??= cmd.choice;
   if (cmd?.action === "guess" && cmd.choice != null && cmd.choice < 2)
     b.guesses[tag] ??= cmd.choice;
-  const hits = r.rounds.filter((x) => b.guesses[x.day + ":" + i] != null && x.sixth[other] != null);
-  const correct = hits.filter((x) => b.guesses[x.day + ":" + i] === x.sixth[other]).length;
-  const percent = correctedSync(correct, hits.length / 2, hits.length);
-  const sync = percent === null ? null : percent / 100;
-  if (
-    b.passed ||
-    streak >= limits.door2Days ||
-    (hits.length >= limits.door3Rounds && sync !== null && sync >= limits.door3SyncMin)
-  )
-    b.unlocked = true;
-  if (cmd?.action === "confirm") {
-    const next = transitionChatConfirm({
-      currentChatState: b.state,
-      callerPlayerId: String(i),
-      consentPlayerId: b.consent,
-      unlockState: b.unlocked ? "unlocked" : "locked",
-    });
-    if (!next.ok) return null;
-    b.state = next.nextChatState;
-    b.consent = next.consentPlayerId;
+  b.textConsent ??= [];
+  b.finalPicks ??= {};
+  if (b.state === "chat_ready" && b.textConsent.length === 2 && !Object.keys(b.finalPicks).length) b.legacyChat = true;
+  if (cmd?.action === "coincidence") {
+    if (cmd.answer === undefined || cmd.guessChoice === undefined || cmd.consentEnabled !== true) return null;
+    const choice = coincidenceChoice(cmd.answer, cmd.guessChoice);
+    if (b.finalPicks[i] !== undefined && b.finalPicks[i] !== choice) return null;
+    if (b.finalPicks[i] === undefined) {
+      b.finalPicks[i] = choice;
+      if (!b.textConsent.includes(i)) b.textConsent.push(i);
+    }
   }
+  const coincidence = finalCoincidence(r.id + k, b.finalPicks[i], b.finalPicks[other]);
+  const chatReady = coincidence.complete || !!b.legacyChat;
+  if (chatReady) { b.state = "chat_ready"; b.unlocked = true; }
+  if (cmd?.action === "confirm" && !chatReady) return null;
+  const hits = r.rounds.filter((x) => b.guesses[x.day + ":" + i] != null && x.sixth[other] != null);
+  const finalRound = coincidenceSyncRound(b.finalPicks[i], b.finalPicks[other]);
+  const rounds = hits.length + Number(!!finalRound);
+  const correct = hits.filter((x) => b.guesses[x.day + ":" + i] === x.sixth[other]).length + Number(finalRound?.hit ?? false);
+  const percent = correctedSync(correct, rounds / 2, rounds);
+  const sync = percent === null ? null : percent / 100;
   if (cmd?.action === "chat") {
-    if (b.state !== "chat_ready" || !cmd.sticker || !APPROVED_STICKER_KEYS.has(cmd.sticker))
+    if (!chatReady || !cmd.sticker || !APPROVED_STICKER_KEYS.has(cmd.sticker))
       return null;
     b.chat.push({ from: i, key: cmd.sticker });
     b.chat = b.chat.slice(-100);
   }
-  const shared =
-    !!b.passed ||
-    b.attempts > 0 ||
-    r.rounds.some(
-      (x) => b.garden[x.day + ":" + i] != null && b.garden[x.day + ":" + other] != null
-    );
-  const pairSync = [i, other].every((n) => {
-    const peer = n === i ? other : i,
-      games = r.rounds.filter((x) => b.guesses[x.day + ":" + n] != null && x.sixth[peer] != null);
-    const score = correctedSync(
-      games.filter((x) => b.guesses[x.day + ":" + n] === x.sixth[peer]).length,
-      games.length / 2,
-      games.length
-    );
-    return (
-      games.length >= limits.door3Rounds && score !== null && score / 100 >= limits.door3SyncMin
-    );
-  });
-  const qualifying = streak >= limits.door2Days || pairSync;
-  b.textConsent ??= [];
   if (cmd?.action === "textConsent") {
-    if (cmd.consentEnabled && (!shared || !qualifying || b.state !== "chat_ready")) return null;
+    if (cmd.consentEnabled && !chatReady) return null;
     b.textConsent = b.textConsent.filter((n) => n !== i);
     if (cmd.consentEnabled) b.textConsent.push(i);
   }
-  const level = trustLevel(
-    shared,
-    b.state === "chat_ready",
-    qualifying,
-    b.textConsent.length === 2,
-    true
-  );
+  const level = trustLevel(chatReady, b.textConsent.length === 2, true);
   if (cmd?.action === "message") {
     const kind = cmd.messageKind,
       value = cmd.messageValue;
@@ -610,17 +590,19 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
     ...kept,
     streak,
     sync,
-    rounds: hits.length,
-    unlocked: !!b.unlocked,
+    rounds,
+    unlocked: chatReady,
     trial: DEFAULT_TRIAL_PROMPTS,
     answered: !!b.trial[i],
     attempts: b.attempts,
     mark,
     confirmed: b.consent === String(i),
-    ready: b.state === "chat_ready",
+    ready: chatReady,
+    coincidence,
+    partner: { nickname: slot(other), region: r.members[other]?.region ?? "Unknown" },
     trustLevel: level,
-    shared,
-    qualifying,
+    shared: chatReady,
+    qualifying: chatReady,
     textConsent: b.textConsent.includes(i),
     peerTextConsent: b.textConsent.includes(other),
     phrases: CHAT_PHRASES,
@@ -664,6 +646,7 @@ async function notifyChanges(before: Room, room: Room) {
         if (!bond) continue;
         if (bond.keeps.includes(j) && !old?.keeps.includes(j)) body = "Keep received";
         if (bond.keeps.length === 2 && old?.keeps.length !== 2) body = "Mutual Keep confirmed";
+        if (bond.finalPicks?.[j] !== undefined && old?.finalPicks?.[j] === undefined) body = "Your Twin sealed their Final Coincidence";
         if (d.tickets?.[j]?.halves[i] && !prev.tickets?.[j]?.halves[i])
           body = "A cooperative half arrived";
         if (

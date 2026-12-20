@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
-  calculateSyncScore,
+  finalCoincidence, finalCoincidenceScope, coincidenceChoice, FINAL_COINCIDENCE_KIND,
   extractWhyYouTwo,
   screenSayItText,
   todayDropDate,
@@ -11,7 +11,6 @@ import {
 } from "@oddly/shared";
 import { getAuthAccount } from "../auth/tokens.js";
 import { prisma } from "../db/client.js";
-import { getUnlockThresholds } from "./orbits.js";
 import { APPROVED_STICKER_KEYS } from "./nx.js";
 
 export const CHAT_PHRASES = {
@@ -21,13 +20,11 @@ export const CHAT_PHRASES = {
   evening: "See you at the next Drop!",
 } as const;
 export function trustLevel(
-  shared: boolean,
   ready: boolean,
-  qualifying: boolean,
   agreed: boolean,
   released: boolean
 ) {
-  return !shared ? 0 : ready && qualifying && agreed && released ? 2 : 1;
+  return !ready ? 0 : agreed && released ? 2 : 1;
 }
 export function safeChatText(value: string) {
   const text = value
@@ -53,6 +50,7 @@ const command = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("read"), through: z.string().regex(/^\d{1,18}$/) }),
   z.object({ action: z.literal("consent"), enabled: z.boolean() }),
+  z.object({ action: z.literal("coincidence"), answer: z.number().int().min(0).max(1), guess: z.number().int().min(0).max(1), consent: z.literal(true) }),
   z.object({ action: z.literal("nudge") }),
   z.object({
     action: z.literal("report"),
@@ -280,61 +278,55 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
       if (req.method === "POST" && !parsed.success)
         return reply.code(400).send({ error: "INVALID_ACTION" });
       const cmd = req.method === "POST" && parsed.success ? parsed.data : null;
-      const limits = await getUnlockThresholds();
       const result = await prisma.$transaction(async (db) => {
         if (cmd) await db.$queryRaw`SELECT id FROM orbits WHERE id=${id} FOR UPDATE`;
         const m = await membership(db, id, account);
         if (!m) return { status: 404, data: { error: "ORBIT_UNAVAILABLE" } };
         const { orbit, mine, other, peer } = m;
-        const players = [mine.id, other.id];
-        const [trial, studios, guesses, flags, preferences, icebreaker] = await Promise.all([
-          db.orbitTrial.findFirst({
-            where: {
-              orbit_id: id,
-              status: "completed",
-              answers: { some: { player_id: mine.id } },
-              AND: { answers: { some: { player_id: other.id } } },
-            },
-            select: { id: true },
-          }),
-          db.$queryRaw<
-            { completed: boolean }[]
-          >`SELECT true AS completed FROM discovery_plays WHERE player_id IN (${mine.id},${other.id}) AND scope LIKE ${"studio:" + id + ":%"} AND kind IN ('postcard','handshake','comic','weekly') GROUP BY scope,kind HAVING count(DISTINCT player_id)=2 LIMIT 1`,
-          db.telepathyGuess.findMany({
-            where: { orbit_id: id, guesser_player_id: { in: players } },
-            select: { guesser_player_id: true, hit: true, baseline_p: true },
-          }),
-          db.appConfig.findMany({
-            where: { key: { in: ["feature.say_it_text", "feature.orbit_free_text"] } },
-          }),
+        const scope = finalCoincidenceScope(id);
+        const [picks, flag, preferences, icebreaker] = await Promise.all([
+          db.discoveryPlay.findMany({ where: { scope, kind: FINAL_COINCIDENCE_KIND, player_id: { in: [mine.id, other.id] } } }),
+          db.appConfig.findUnique({ where: { key: "feature.orbit_free_text" } }),
           db.$queryRaw<Pref[]>`SELECT * FROM orbit_chat_preferences WHERE orbit_id=${id}`,
           sharedQuestion(db, mine.id, other.id, orbit.lane_id),
         ]);
-        const shared = !!trial || studios.length > 0;
-        const sync = players.every((p) => {
-          const s = calculateSyncScore(
-            guesses.filter((g) => g.guesser_player_id === p),
-            limits.door3Rounds
-          );
-          return s.total_rounds >= limits.door3Rounds && (s.sync_score ?? 0) >= limits.door3SyncMin;
-        });
-        const qualifying = orbit.co_streak_best >= limits.door2Days || sync;
-        const released = flags.length === 2 && flags.every((f) => f.value === true);
+        let own = picks.find(p => p.player_id === mine.id)?.choice;
+        const partner = picks.find(p => p.player_id === other.id)?.choice;
+        let coincidence = finalCoincidence(id, own, partner);
+        const released = flag?.value !== false;
         const me = preferences.find((p) => p.account_id === account),
           them = preferences.find((p) => p.account_id === peer);
         const muted = !!me?.muted_until && me.muted_until > new Date();
-        let level = trustLevel(
-          shared,
-          orbit.chat_state === "chat_ready",
-          qualifying,
-          !!me?.text_consent && !!them?.text_consent,
-          released
-        );
+        let consent = !!me?.text_consent;
+        const peerConsent = !!them?.text_consent;
+        const legacy = orbit.chat_state === "chat_ready" && (orbit.unlocked_by === "legacy_chat" || (consent && peerConsent));
+        let ready = coincidence.complete || legacy;
+        let level = trustLevel(ready, consent && peerConsent, released);
         const phrases: Record<string, string> = {
           ...CHAT_PHRASES,
           ...(icebreaker ? { shared: icebreaker } : {}),
         };
         const fail = (status: number, error: string) => ({ status, data: { error } });
+        if (cmd?.action === "coincidence") {
+          if (!released || me?.banned || muted) return fail(403, "CHAT_RESTRICTED");
+          const choice = coincidenceChoice(cmd.answer, cmd.guess);
+          if (own !== undefined && own !== choice) return fail(409, "COINCIDENCE_SEALED");
+          if (own === undefined) {
+            await db.discoveryPlay.create({ data: { player_id: mine.id, scope, kind: FINAL_COINCIDENCE_KIND, choice } });
+            await db.$executeRaw`INSERT INTO orbit_chat_preferences(orbit_id,account_id,text_consent) VALUES(${id},${account},true) ON CONFLICT(orbit_id,account_id) DO UPDATE SET text_consent=true`;
+            own = choice;
+            consent = true;
+            coincidence = finalCoincidence(id, own, partner);
+            if (coincidence.complete) {
+              await db.orbit.update({ where: { id }, data: { chat_state: "chat_ready", unlock_state: "unlocked", unlocked_by: "final_coincidence", unlocked_at: new Date(), consent_at: new Date(), consent_player_id: null } });
+              await db.$executeRaw`INSERT INTO ot_news(recipient,peer,kind,ref) VALUES(${peer},${account},'chat_unlocked',${id}),(${account},${peer},'chat_unlocked',${id}) ON CONFLICT DO NOTHING`;
+            } else {
+              await db.$executeRaw`INSERT INTO ot_news(recipient,peer,kind,ref) VALUES(${peer},${account},'coincidence_waiting',${id}) ON CONFLICT DO NOTHING`;
+            }
+            ready = coincidence.complete || legacy;
+            level = trustLevel(ready, consent && peerConsent, released);
+          }
+        }
         if (cmd?.action === "block") {
           await db.block.upsert({
             where: { blocker_id_blocked_id: { blocker_id: mine.id, blocked_id: other.id } },
@@ -358,19 +350,13 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
           return { status: 200, data: { ok: true, blocked: true } };
         }
         if (cmd?.action === "consent") {
-          if (
-            cmd.enabled &&
-            (!shared || !qualifying || orbit.chat_state !== "chat_ready" || !released)
-          )
+          if (cmd.enabled && (!ready || !released))
             return fail(403, "TEXT_LOCKED");
+          if (legacy && !coincidence.complete && orbit.unlocked_by !== "legacy_chat")
+            await db.orbit.update({ where: { id }, data: { unlocked_by: "legacy_chat" } });
           await db.$executeRaw`INSERT INTO orbit_chat_preferences(orbit_id,account_id,text_consent) VALUES(${id},${account},${cmd.enabled}) ON CONFLICT(orbit_id,account_id) DO UPDATE SET text_consent=excluded.text_consent`;
-          level = trustLevel(
-            shared,
-            orbit.chat_state === "chat_ready",
-            qualifying,
-            cmd.enabled && !!them?.text_consent,
-            released
-          );
+          consent = cmd.enabled;
+          level = trustLevel(ready, consent && peerConsent, released);
         }
         if (cmd?.action === "read") {
           await db.$executeRaw`UPDATE orbit_stickers SET read_at=now() WHERE orbit_id=${id} AND from_player_id=${other.id} AND sequence<=${cmd.through}::bigint AND read_at IS NULL`;
@@ -433,16 +419,17 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
           data: {
             ok: true,
             level,
-            shared,
-            qualifying,
-            chatReady: orbit.chat_state === "chat_ready",
+            coincidence,
+            shared: ready,
+            qualifying: ready,
+            chatReady: ready,
             released,
-            consent: cmd?.action === "consent" ? cmd.enabled : !!me?.text_consent,
-            peerConsent: !!them?.text_consent,
+            consent,
+            peerConsent,
+            partner: { nickname: `Twin #${other.id.slice(0, 4).toUpperCase()}`, region: other.region },
             coStreak: orbit.co_streak_current,
             bestStreak: orbit.co_streak_best,
             streakStamps: [3, 7, 14, 30].filter((days) => days <= orbit.co_streak_best),
-            targetDays: limits.door2Days,
             restricted: !!me?.banned || muted,
             phrases,
             unread: Number(unread?.n ?? 0),

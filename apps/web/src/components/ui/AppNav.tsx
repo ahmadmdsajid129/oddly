@@ -205,7 +205,7 @@ export function AppNav() {
       {/* Mobile Floating Pill Dock (< 768px) */}
       <nav
         aria-label="Main"
-        className="md:hidden fixed left-1 right-1 z-40 flex justify-center pointer-events-none select-none"
+        className={cn("md:hidden fixed left-1 right-1 z-40 flex justify-center pointer-events-none select-none", pathname.startsWith("/orbit/") && "!hidden")}
         style={{ bottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}
       >
         {collapsed ? (

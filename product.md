@@ -52,13 +52,9 @@ Oddly is a daily game where you answer 5 quick questions in a lane you pick, and
 - **Exclusions & Floors:** Self, same device/network, blocked in either direction, or flagged accounts are excluded. Alone in lane $\to$ no twin. Fewer than 20 players in a region $\to$ widen region ($k \ge 20$). Below 200 players $\to$ "Closest so far" only.
 - **Oddness:** Percentile within the lane; shows **"Early"** below 30 players.
 
-### 0.3 Connection, Three Doors to `chat_ready`, Globe, Anti-twin, Bonus, Badges
+### 0.3 Connection, Final Coincidence, Globe, Anti-twin, Bonus, Badges
 - **Keep & Orbit:** One Keep per Drop (to locked twin only; Google sign-in required). Max 3 active Orbits. Alias only; 1-tap end anytime. Unanswered Keep expires after 48 hours (`orbit.request_expiry_hours` = 48). Rejected or expired request cannot be repeated for 30 days (`orbit.rerequest_block_days` = 30). Inside Orbit: one-tap sticker Expressions (the Wave), Telepathy (1 designated question/Drop; Sync baseline = mean of per-round chance probabilities), Sync by subject ($\ge 5$ shared tagged questions).
-- **Three Doors to `chat_ready` (no chat message screen in v1):** Both players must open any one of the Three Doors (all three shown):
-  - **Door 1 (Duo Trial):** 8 two-option prompts, pass mark 5 easing by 1 per failed attempt down to floor 3, 10-minute cooldown, 24-hour window, scored on server.
-  - **Door 2 (Streak):** 3 days where both play the lane and each sends one expression.
-  - **Door 3 (Sync):** Sync $\ge 0.60$ over 5 Telepathy rounds.
-  Then both confirm to reach `chat_ready`. No paid lives, ever (D7).
+- **Final Coincidence (founder-approved 2026-12-20):** After mutual Keep, each Twin seals one two-option answer and a prediction of their partner's answer, explicitly agreeing to chat. Answers remain private until both submit. All three prediction outcomes open chat immediately when both consent. Each prediction contributes one 50%-baseline Telepathy round. A Twin may pause text consent at any time. Duo Trials, streaks, Telepathy and cooperative games remain optional activities. The dedicated chat screen displays only the anonymous Twin nickname and recorded coarse region, supports stickers, preset messages and screened 80-character free text, and retains server-side reporting, blocking and moderation. No paid lives, ever (D7).
 - **Anti-twin:** Sampled from 2,000, hidden below 200 players, zero partner picks shown.
 - **Twin Globe:** Interactive 3D WebGL globe (`TwinGlobeCanvas.tsx`) with a flat SVG fallback (`TwinGlobeMapFlat.tsx`), delayed display, regions with $\ge 20$ players (`privacy.k_anonymity_min_size` = 20), labelled as replay of aggregate data, never invented arcs. (See `§19` for approved upgrades `GL-01`–`GL-14`.)
 - **Super twin:** Matched as twin in 2+ lanes on the same day (or mean $S \ge 0.80$ across 2+ lanes).
@@ -69,7 +65,7 @@ Oddly is a daily game where you answer 5 quick questions in a lane you pick, and
 - **DPDP & Safety:** 18+ server-confirmed; $k \ge 20$; absolute bidirectional blocks; report categories reviewable by admin; `DELETE /v1/me` and `POST /v1/me/export` cover ALL tables; deletion removes account and raw answers while keeping only anonymised aggregates *(default, founder may change)*. Privacy (`/privacy`) and Terms (`/terms`) currently display a `"Draft policy ... lawyer review required"` notice (launch blocker `U0.16` / `NX-21`).
 - **Admin MVP (`/admin`):** An orphan `"Mission Control (MVP)"` page exists at `/admin` (`apps/web/src/app/admin/page.tsx`) supporting lane status toggle, lane kill-switch, and report review; it has **no** Drop calendar, question editor, or CSV/JSON import. (Full admin app is in `apps/admin`.)
 - **Parked (flag OFF, not v1):** Oddly Deck, Friend-invite Orbit, Friends Compare, Meme Lab (footer link on `/` to `/memes/new` is a known bug `U0.08`), ML ranker, Premium.
-- **Not in v1 (Roadmap Only):** Chat messaging screen, profiles, games, party rooms, leaderboards, own AI, advertising, native apps (each requires a docs-only design stage first; see §17).
+- **Not in v1 (Roadmap Only):** profiles, games, party rooms, leaderboards, own AI, advertising, native apps (each requires a docs-only design stage first; see §17).
 
 ### 0.5 Open founder decisions (defaults in force)
 | # | Question | Default in force |
@@ -81,7 +77,7 @@ Oddly is a daily game where you answer 5 quick questions in a lane you pick, and
 | 5 | v1.5 Deck & Friend-invite Orbit | Stay Library-only (flags OFF) until after v1 *(default, founder may change)* |
 | 6 | Profile contents (when designed post-v1) | Alias, region, age band, badges, no photo *(default, founder may change)* |
 | 7 | Party room size (when designed post-v1) | 12 *(default, founder may change)* |
-| 8 | Chat message screen launch gate | No chat message screen until a docs-only safety design stage is approved *(default, founder may change)* |
+| 8 | Chat message screen launch gate | Founder approved Final Coincidence with mutual chat consent on 2026-12-20. Server-side moderation and account safety controls apply. |
 
 ### 0.6 Founder Decisions (2026-12-15)
 - **D10 Live numbers are real and honest.** The app shows two numbers per lane: `"played today"` (everyone who submitted in that lane today) and `"here now"` (distinct sessions currently connected and visible), e.g. `"1,284 played today · 37 here now"`. Never fake, pad, or inflate any number. Below 20 the app shows `"Be among the first today"` instead of a tiny number. Display rounding: exact below 100, nearest 5 up to 1,000, then `"1.2k"` style. Numbers are anonymous (signed session id only; no IP, no personal data).

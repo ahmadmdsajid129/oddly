@@ -137,6 +137,7 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
               partner: z.object({
                 region: z.string(),
                 age_band: z.string(),
+                nickname: z.string(),
               }),
               today_expressions: z.array(
                 z.object({
@@ -205,6 +206,7 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
           partner: {
             region: partner?.region || "Unknown",
             age_band: partner?.age_band || "Unknown",
+            nickname: `Twin #${partner.id.slice(0, 4).toUpperCase()}`,
           },
           today_expressions: expressions.map((e) => ({
             id: e.id,

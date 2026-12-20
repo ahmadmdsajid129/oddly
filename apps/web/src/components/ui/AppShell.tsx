@@ -139,7 +139,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         hasNav && "md:pl-[88px] xl:pl-[248px]"
       )}
       style={
-        hasNav
+        hasNav && !pathname.startsWith("/orbit/")
           ? { paddingBottom: "var(--dock-h, calc(80px + env(safe-area-inset-bottom, 0px)))" }
           : undefined
       }

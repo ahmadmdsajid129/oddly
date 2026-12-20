@@ -442,7 +442,8 @@ describe("Stage F1 (Phase 10A): Orbit Foundation Integration Tests", () => {
       true,
     ]);
     const list = await server.inject({ url: "/v1/orbits", headers: { "x-player-id": playerBId } });
-    expect(list.json().orbits[0].chat_state).toBe("chat_ready");
+    // Legacy Doors remain callable; the player-facing list now requires Final Coincidence or prior text consent.
+    expect(list.json().orbits[0].chat_state).toBe("closed");
     await prisma.block.create({ data: { blocker_id: playerAId, blocked_id: playerBId } });
     try {
       expect(

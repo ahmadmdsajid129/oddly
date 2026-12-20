@@ -326,6 +326,7 @@ export interface OrbitDetail {
   partner: {
     region: string;
     age_band: string;
+    nickname?: string;
   };
   today_expressions: OrbitExpressionItem[];
   can_express_today: boolean;

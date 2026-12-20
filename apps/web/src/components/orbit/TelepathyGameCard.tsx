@@ -150,6 +150,7 @@ export function TelepathyGameCard({
             </Link>
           )}
         </div>
+        {!!round.sync_summary?.total_rounds && <p className="text-sm font-bold">{round.sync_summary.total_rounds} prediction rounds recorded{round.sync_summary.unlocked ? ` · ${Math.round(round.sync_summary.sync_score * 100)}% Sync` : " · Sync after five"}</p>}
       </div>
     );
   }

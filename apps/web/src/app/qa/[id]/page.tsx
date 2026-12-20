@@ -9,6 +9,8 @@ import { ReviewScreen } from "@/components/play/ReviewScreen";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { CHAT_STICKERS } from "@/components/orbit/ExpressionTray";
 import { Button } from "@/components/ui/Button";
+import { FinalCoincidenceCard } from "@/components/orbit/FinalCoincidenceCard";
+import type { FinalCoincidence } from "@oddly/shared";
 import { AgeGateModal } from "@/components/play/AgeGateModal";
 import { api } from "@/lib/api";
 import { setAdultConfirmed } from "@/lib/play-state";
@@ -37,6 +39,8 @@ type Board = {
   ready: boolean;
   messages: { from: string; key: string; body?: string }[];
   trustLevel?: number;
+  coincidence?: FinalCoincidence;
+  partner?: { nickname: string; region: string };
   shared?: boolean;
   qualifying?: boolean;
   textConsent?: boolean;
@@ -64,8 +68,7 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false),
     [idx, jump] = useState(-1);
-  const [answers, answer] = useState<AnswerPayload[]>([]),
-    [picks, pick] = useState<number[]>([]);
+  const [answers, answer] = useState<AnswerPayload[]>([]);
   const [chatText, setChatText] = useState("");
   const [ageRequired, setAgeRequired] = useState(false);
   const [ageOpen, setAgeOpen] = useState(false);
@@ -104,13 +107,11 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
         if (day.current !== data.day || action === "submit") {
           jump(-1);
           answer([]);
-          pick([]);
         }
         day.current = data.day;
         set(data);
         setAgeRequired(false);
         fail("");
-        if (action === "trial") pick([]);
       } catch (e) {
         if (v === seq.current) fail(e instanceof Error ? e.message : "Try again.");
       } finally {
@@ -127,7 +128,7 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
     setAgeRequired(false);
     setUnder18(false);
     answer([]);
-    pick([]);
+
     jump(-1);
     day.current = 0;
     if (!account) return;
@@ -293,7 +294,6 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
       ))}
     </div>
   );
-  const prompt = b.trial?.[picks.length];
   return (
     <main className="mx-auto max-w-5xl p-5 space-y-5 text-ink">
       {heading}
@@ -389,51 +389,75 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
         )}
         {b.orbit && (
           <>
-            <section className={paper}>
-              <h2 className={title}>Private trust ladder · Level {b.trustLevel ?? 0}</h2>
-              <p className="text-sm">
-                {b.shared ? "Shared activity complete" : "Complete a shared activity"} ·{" "}
-                {b.qualifying
-                  ? "Shared-day or Sync milestone reached"
-                  : "Shared-day or Sync milestone pending"}
-              </p>
+            <section className={paper + " md:col-span-2"}>
+              <h2 className={title}>{b.partner?.nickname || "Your Twin"}</h2>
+              <p className="text-xs text-muted">{b.partner?.region || "Region unavailable"}</p>
+              {b.coincidence && (
+                <FinalCoincidenceCard
+                  challenge={b.coincidence}
+                  busy={busy}
+                  onSeal={(answer, guessChoice) =>
+                    void call("coincidence", { answer, guessChoice, consentEnabled: true })
+                  }
+                />
+              )}
               {!b.ready && (
-                <div className="flex flex-wrap gap-2">
-                  {CHAT_STICKERS.map((s) => (
-                    <Button
-                      key={s.key}
-                      aria-label={"Send " + s.label}
-                      disabled={busy}
-                      onClick={() =>
-                        call("message", { messageKind: "sticker", messageValue: s.key })
+                <p className="text-sm font-bold">Complete the Final Coincidence to open chat.</p>
+              )}
+              <div
+                className="rounded-m border-2 border-ink bg-cream p-3 space-y-2 max-h-80 overflow-y-auto"
+                role="log"
+                aria-label="Private chat messages"
+              >
+                {b.messages.map((m, i) => (
+                  <div
+                    key={i}
+                    className={"flex " + (m.from === b.me ? "justify-end" : "justify-start")}
+                  >
+                    <p
+                      className={
+                        "max-w-[85%] border-2 border-ink rounded-m p-3 break-words " +
+                        (m.from === b.me ? "bg-lavender" : "bg-paper")
                       }
                     >
-                      {s.emoji}
-                    </Button>
-                  ))}
-                </div>
-              )}
-              {(b.trustLevel ?? 0) >= 1 && (
+                      <span className="text-xs block font-bold">{m.from}</span>
+                      {m.body || CHAT_STICKERS.find((s) => s.key === m.key)?.emoji}
+                    </p>
+                  </div>
+                ))}
+                {!b.messages.length && (
+                  <p className="text-sm text-muted">Send a sticker to say hello.</p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {CHAT_STICKERS.map((s) => (
+                  <Button
+                    key={s.key}
+                    aria-label={"Send " + s.label}
+                    disabled={busy}
+                    onClick={() =>
+                      void call("message", { messageKind: "sticker", messageValue: s.key })
+                    }
+                  >
+                    {s.emoji}
+                  </Button>
+                ))}
+              </div>
+              {b.ready && (
                 <div className="flex flex-wrap gap-2">
                   {Object.entries(b.phrases ?? {}).map(([key, label]) => (
                     <Button
-                      className="h-auto min-h-11 whitespace-normal"
                       key={key}
                       disabled={busy}
-                      onClick={() => call("message", { messageKind: "phrase", messageValue: key })}
+                      variant="secondary"
+                      onClick={() =>
+                        void call("message", { messageKind: "phrase", messageValue: key })
+                      }
                     >
                       {label}
                     </Button>
                   ))}
                 </div>
-              )}
-              {b.shared && b.qualifying && b.ready && (
-                <Button
-                  disabled={busy}
-                  onClick={() => call("textConsent", { consentEnabled: !b.textConsent })}
-                >
-                  {b.textConsent ? "Withdraw QA text consent" : "Agree to QA text"}
-                </Button>
               )}
               {b.trustLevel === 2 && (
                 <form
@@ -452,83 +476,23 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
                   <input
                     id="qa-chat"
                     value={chatText}
-                    onChange={(e) => setChatText(e.target.value)}
                     maxLength={80}
+                    onChange={(e) => setChatText(e.target.value)}
                     className="min-h-11 border-2 border-ink rounded-m px-3 flex-1 min-w-0 bg-paper"
                   />
                   <Button disabled={busy || !chatText.trim()}>Send QA message</Button>
                 </form>
               )}
-              {!b.ready &&
-                b.messages.map((m, i) => (
-                  <p key={i}>
-                    {m.from} · {m.body || CHAT_STICKERS.find((s) => s.key === m.key)?.emoji}
-                  </p>
-                ))}
-            </section>
-            <section className={paper}>
-              <h2 className={title}>
-                {b.ready ? "Sticker chat" : b.unlocked ? "One last yes" : "Duo Trial"}
-              </h2>
-              {b.ready ? (
-                <>
-                  <div role="log" className="max-h-64 overflow-auto">
-                    {b.messages.map((m, i) => (
-                      <p key={i}>
-                        {m.from} · {m.body || CHAT_STICKERS.find((s) => s.key === m.key)?.emoji}
-                      </p>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {CHAT_STICKERS.map((s) => (
-                      <Button
-                        key={s.key}
-                        disabled={busy}
-                        aria-label={s.label}
-                        variant="secondary"
-                        onClick={() => call("chat", { sticker: s.key })}
-                      >
-                        {s.emoji}
-                      </Button>
-                    ))}
-                  </div>
-                </>
-              ) : b.unlocked ? (
-                <Button disabled={busy || b.confirmed} onClick={() => call("confirm")}>
-                  {b.confirmed ? "Waiting for your Twin" : "Confirm chat"}
+              {b.ready && (
+                <Button
+                  disabled={busy}
+                  variant="secondary"
+                  onClick={() => void call("textConsent", { consentEnabled: !b.textConsent })}
+                >
+                  {b.textConsent ? "Pause QA text chat" : "Resume QA text chat"}
                 </Button>
-              ) : b.answered ? (
-                <p>Waiting for your Twin to finish the trial.</p>
-              ) : (
-                prompt && (
-                  <>
-                    <p>
-                      Agree on {b.mark} of 8 · Attempt {b.attempts + 1}
-                    </p>
-                    <h3>
-                      {picks.length + 1}. {prompt.prompt_text}
-                    </h3>
-                    <div className="grid gap-3">
-                      {[prompt.option_a, prompt.option_b].map((text, i) => (
-                        <Button
-                          className="whitespace-normal h-auto min-h-[44px]"
-                          disabled={busy}
-                          variant="secondary"
-                          key={text}
-                          onClick={() => {
-                            const choices = [...picks, i];
-                            if (choices.length === 8) void call("trial", { choices });
-                            else pick(choices);
-                          }}
-                        >
-                          {text}
-                        </Button>
-                      ))}
-                    </div>
-                  </>
-                )
               )}
-              <p>
+              <p className="text-sm">
                 {b.streak} consecutive days · {b.rounds} predictions ·{" "}
                 {b.sync === null
                   ? "Sync after five rounds"

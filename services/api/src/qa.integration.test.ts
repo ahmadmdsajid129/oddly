@@ -21,7 +21,7 @@ import {
 } from "@oddly/shared";
 
 it.each([false, true])(
-  "private Drop, lock, Keep, trial and chat without public writes (custom game %s)",
+  "private Drop, lock, Keep, Final Coincidence and chat without public writes (custom game %s)",
   async (custom) => {
     const app = await buildServer({ logger: false, underPressure: false });
     const secret = randomUUID(),
@@ -238,14 +238,15 @@ it.each([false, true])(
       expect((await ticket(1, "open")).coop).toEqual([]);
       await admin("unblock", { pair: [0, 1] });
       await act(0, "confirm", {}, 409);
-      const choices = Array(8).fill(0);
-      await act(0, "trial", { choices });
-      await act(1, "trial", { choices });
-      expect((await act(0,"message",{messageKind:"phrase",messageValue:"hello"})).trustLevel).toBe(1);
+      expect((await act(0, "coincidence", { answer: 0, guessChoice: 1, consentEnabled: true })).coincidence.theirs).toBeNull();
+      expect((await act(1, "join")).coincidence.theirs).toBeNull();
       await act(0,"message",{messageKind:"text",messageValue:"Hello"},409);
-      await act(0, "confirm");
       await act(0, "chat", { sticker: "wave" }, 409);
-      expect((await act(1, "confirm")).ready).toBe(true);
+      const result = await act(1, "coincidence", { answer: 0, guessChoice: 1, consentEnabled: true });
+      expect(result.ready).toBe(true);
+      expect(result.coincidence.hits).toBe(0);
+      expect(result.trustLevel).toBe(2);
+      await act(0,"message",{messageKind:"text",messageValue:"Hello"});
       const notices = deliver.mock.calls.map((c) => c[2]?.body);
       for (const event of [
         "Hidden Twin found",
@@ -274,9 +275,7 @@ it.each([false, true])(
         await act(0,"submit",{answers,day});await act(1,"submit",{answers,day});await admin("lock");
       }
       expect((await act(0,"join")).qualifying).toBe(true);
-      await act(0,"textConsent",{day:3,consentEnabled:true});
-      await act(0,"message",{day:3,messageKind:"text",messageValue:"Hello"},409);
-      expect((await act(1,"textConsent",{day:3,consentEnabled:true})).trustLevel).toBe(2);
+      expect((await act(1,"join")).trustLevel).toBe(2);
       await act(0,"message",{day:3,messageKind:"text",messageValue:"We did it!"});
       expect((await act(1,"join")).messages.some((m:{body?:string})=>m.body==="We did it!")).toBe(true);
       if(process.env.ODDLY_QA_BROWSER_URL&&!custom){
@@ -293,7 +292,7 @@ it.each([false, true])(
               await route.fulfill({status:response.statusCode,contentType:"application/json",body:response.body});
             });
             await page.goto(process.env.ODDLY_QA_BROWSER_URL+url.replace("/v1/qa/","/qa/"));
-            await page.getByText("Private trust ladder · Level 2").waitFor({timeout:15000});
+            await page.getByLabel("QA message").waitFor({timeout:15000});
             expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
             return page;
           }));

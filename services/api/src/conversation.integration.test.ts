@@ -5,12 +5,14 @@ import { migratePairing } from "./db/pairing-migration.js";
 import { buildServer } from "./server.js";
 import { signAccessToken } from "./auth/tokens.js";
 import { safeChatText, trustLevel } from "./routes/conversation.js";
+import { TelepathyRepository } from "./db/telepathy.repo.js";
+import { OrbitsRepository } from "./db/orbits.repo.js";
 
-it("requires independent trust, release and consent; rejects contact details", () => {
-  expect(trustLevel(false, true, true, true, true)).toBe(0);
-  expect(trustLevel(true, true, true, true, false)).toBe(1);
-  expect(trustLevel(true, true, true, false, true)).toBe(1);
-  expect(trustLevel(true, true, true, true, true)).toBe(2);
+it("requires Final Coincidence and mutual consent; rejects contact details", () => {
+  expect(trustLevel(false, true, true)).toBe(0);
+  expect(trustLevel(true, true, false)).toBe(1);
+  expect(trustLevel(true, false, true)).toBe(1);
+  expect(trustLevel(true, true, true)).toBe(2);
   expect(safeChatText("I enjoyed that game!")).toBe("I enjoyed that game!");
   expect(safeChatText("Email me a@example.com")).toBeNull();
   expect(safeChatText("you are an idiot")).toBeNull();
@@ -74,6 +76,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         post(i, { action: "send", kind, value, requestId });
       expect((await get(2)).statusCode).toBe(404);
       expect((await get(0)).json().level).toBe(0);
+      expect((await OrbitsRepository.listActiveOrbitsForPlayer(players[0]!))[0]?.chat_state).toBe("closed");
       expect((await send(0, "phrase", "hello")).statusCode).toBe(403);
       const requestId = randomUUID();
       expect((await send(0, "sticker", "wave", requestId)).statusCode).toBe(200);
@@ -81,28 +84,25 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect((await get(1)).json().unread).toBe(1);
       const first = (await get(1)).json().messages[0];
       expect((await post(1, { action: "read", through: first.sequence })).json().unread).toBe(0);
-      const scope = "studio:" + orbit + ":postcard:2026-12-19";
-      await db.discoveryPlay.createMany({
-        data: [
-          { player_id: players[0]!, scope, kind: "postcard", choice: 0 },
-          { player_id: players[1]!, scope, kind: "postcard", choice: 1 },
-        ],
-      });
-      expect((await send(0, "phrase", "hello")).json().level).toBe(1);
-      await db.orbit.update({
-        where: { id: orbit },
-        data: { chat_state: "chat_ready", co_streak_current: 3, co_streak_best: 3 },
-      });
       for (const key of flags)
         await db.appConfig.upsert({
           where: { key },
-          create: { key, value: true },
-          update: { value: true },
+          create: { key, value: key === "feature.orbit_free_text" },
+          update: { value: key === "feature.orbit_free_text" },
         });
       expect((await send(0, "text", "Hello friend")).statusCode).toBe(403);
-      await post(0, { action: "consent", enabled: true });
-      await post(1, { action: "consent", enabled: true });
+      expect((await post(0, { action: "consent", enabled: true })).statusCode).toBe(403);
+      expect((await post(0, { action: "coincidence", answer: 0, guess: 1, consent: true })).json().coincidence.theirs).toBeNull();
+      expect((await get(1)).json().coincidence.theirs).toBeNull();
+      expect((await send(0, "text", "Hello friend")).statusCode).toBe(403);
+      expect((await post(0, { action: "coincidence", answer: 1, guess: 1, consent: true })).statusCode).toBe(409);
+      const second = await post(1, { action: "coincidence", answer: 0, guess: 1, consent: true });
+      expect(second.json().coincidence.hits).toBe(0);
       expect((await get(0)).json().level).toBe(2);
+      expect((await OrbitsRepository.listActiveOrbitsForPlayer(players[0]!))[0]?.chat_state).toBe("chat_ready");
+      expect((await TelepathyRepository.getRoundState(orbit, players[0]!)).sync_summary?.total_rounds).toBe(1);
+      expect((await get(0)).json().partner.region).toBe("NP");
+      expect((await send(0, "phrase", "hello")).json().level).toBe(2);
       expect((await send(0, "text", "I enjoyed that game!")).statusCode).toBe(200);
       expect((await send(0, "text", "Email me at a@example.com")).statusCode).toBe(400);
       const messages = (await get(1)).json().messages;

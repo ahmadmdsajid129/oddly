@@ -549,7 +549,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         await prisma.$executeRaw`DELETE FROM orbit_chat_reports WHERE reporter=${accountId} OR subject=${accountId}`;
         await prisma.$executeRaw`DELETE FROM orbit_chat_preferences WHERE account_id=${accountId}`;
         await prisma.$executeRaw`DELETE FROM orbit_stickers WHERE from_player_id IN (SELECT id FROM players WHERE account_id=${accountId})`;
-        await prisma.$executeRaw`DELETE FROM ot_news WHERE (recipient=${accountId} OR peer=${accountId}) AND kind IN ('chat_message','chat_nudge')`;
+        await prisma.$executeRaw`DELETE FROM ot_news WHERE (recipient=${accountId} OR peer=${accountId}) AND kind IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked')`;
       }
 
       clearAuthCookies(reply);

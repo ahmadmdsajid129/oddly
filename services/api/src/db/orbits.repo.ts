@@ -155,7 +155,7 @@ export class OrbitsRepository {
       orderBy: { started_on: "desc" },
     });
 
-    const [lanes, blocks] = await Promise.all([
+    const [lanes, blocks, consents] = await Promise.all([
       prisma.lane.findMany({
         where: { id: { in: orbits.flatMap((o) => (o.lane_id ? [o.lane_id] : [])) } },
         select: { id: true, slug: true },
@@ -164,6 +164,7 @@ export class OrbitsRepository {
         where: { OR: [{ blocker_id: playerId }, { blocked_id: playerId }] },
         select: { blocker_id: true, blocked_id: true },
       }),
+      orbits.length ? prisma.$queryRaw<{orbit_id:string; total:bigint}[]>`SELECT orbit_id,count(*) AS total FROM orbit_chat_preferences WHERE orbit_id=ANY(${orbits.map(o=>o.id)}::text[]) AND text_consent GROUP BY orbit_id` : [],
     ]);
     const blocked = new Set(
       blocks.map((b) => (b.blocker_id === playerId ? b.blocked_id : b.blocker_id))
@@ -183,11 +184,9 @@ export class OrbitsRepository {
           last_co_date: o.last_co_date ? o.last_co_date.toISOString().split("T")[0]! : null,
           lane_slug,
           chat_state:
-            o.chat_state === "chat_ready"
+            o.chat_state === "chat_ready" && (o.unlocked_by === "final_coincidence" || o.unlocked_by === "legacy_chat" || consents.some(c => c.orbit_id === o.id && c.total === 2n))
               ? "chat_ready"
-              : o.chat_state === "pending_confirm"
-                ? "pending_confirm"
-                : "closed",
+              : "closed",
           partner: {
             region: partner?.region || "Unknown",
             age_band: partner?.age_band || "Unknown",

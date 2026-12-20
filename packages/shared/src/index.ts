@@ -73,3 +73,4 @@ export function getAppMeta() {
 }
 
 export * from "./tickets";
+export * from "./final-coincidence.js";
