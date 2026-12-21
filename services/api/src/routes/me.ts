@@ -261,6 +261,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
             orbit_conversation:z.array(z.any()),
             orbit_chat_preferences:z.array(z.any()),
             coincidence_exposures:z.array(z.any()),
+            content_engagement:z.array(z.any()),
             coincidence_language:z.string().nullable(),
             chat_sanctions:z.array(z.any()),
             chat_violations:z.array(z.any()),
@@ -412,6 +413,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         account: accountData,
         orbit_conversation: accountId ? await prisma.$queryRaw<unknown[]>`SELECT s.id,s.orbit_id,s.message_kind,s.expression_key,s.body,s.created_at,s.read_at FROM orbit_stickers s JOIN players p ON p.id=s.from_player_id WHERE p.account_id=${accountId} ORDER BY s.created_at`:[],
         orbit_chat_preferences: accountId ? await prisma.$queryRaw<unknown[]>`SELECT orbit_id,text_consent,nudge_day,strikes,muted_until,banned FROM orbit_chat_preferences WHERE account_id=${accountId}`:[],
+        content_engagement: await prisma.$queryRaw<unknown[]>`SELECT day::text,surface,content_key,mode,exposed_at,started_at,completed_at,shared_at,replayed_at,duration_band,accuracy_band,feedback FROM content_engagement e JOIN analytics_ids a USING(analytics_id) WHERE a.player_id=ANY(${playerIds}::text[]) ORDER BY day DESC`,
         coincidence_exposures: accountId ? await prisma.$queryRaw<unknown[]>`SELECT q.prompt,q.option_a,q.option_b,e.reserved_at,e.seen_at FROM coincidence_exposures e JOIN coincidence_questions q ON q.id=e.question_id WHERE e.account_id=${accountId}`:[],
         coincidence_language: accountId ? (await prisma.$queryRaw<{coincidence_language:string}[]>`SELECT coincidence_language FROM accounts WHERE id=${accountId}`)[0]?.coincidence_language??null:null,
         chat_sanctions: accountId ? await prisma.$queryRaw<unknown[]>`SELECT strikes,muted_until,banned FROM account_chat_sanctions WHERE account_id=${accountId}`:[],
@@ -648,6 +650,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         prisma.block.count({ where: { blocker_id: { in: playerIds } } }),
         prisma.report.count({ where: { reporter_id: { in: playerIds } } }),
       ]);
+      const [engagement] = await prisma.$queryRaw<{count:number}[]>`SELECT count(*)::int AS count FROM content_engagement e JOIN analytics_ids a USING(analytics_id) WHERE a.player_id=ANY(${playerIds}::text[])`;
       const workshop = accountId ? await prisma.$queryRaw<{ count: number }[]>`SELECT count(*)::int AS count FROM personal_workshop WHERE account_id=${accountId}` : [];
 
       return {
@@ -658,6 +661,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
           { category: "Twin pairings", count: matches, note: "Pseudonymous twin matches" },
           { category: "Active & past Orbits", count: orbits, note: "Mutual keep connections" },
           { category: "Blocks & reports", count: blocks + reports, note: "Safety preferences" },
+          { category: "Optional content analytics", count: engagement?.count ?? 0, note: "Coarse consented game usage, retained for 30 days" },
           { category: "Personal workshop", count: workshop[0]?.count ?? 0, note: "Private avatar, memories, quests and capsules" },
         ],
         generated_at: new Date().toISOString(),

@@ -1,3 +1,4 @@
+import { contentEngagementRoutes, adminContentEngagementRoutes } from "./routes/content-engagement.js";
 import {studioRoutes} from "./routes/studio.js";
 import {adminCoincidenceRoutes} from "./routes/admin-coincidence.js";
 import {inboxRoutes} from "./routes/inbox.js";
@@ -396,6 +397,8 @@ export async function buildServer(
   await app.register(inboxRoutes);
   await app.register(studioRoutes);
   await app.register(adminCoincidenceRoutes);
+  await app.register(contentEngagementRoutes);
+  await app.register(adminContentEngagementRoutes);
   await app.register(qaRoutes);
   await app.register(worldRoutes);
   await app.register(cardsRoutes);

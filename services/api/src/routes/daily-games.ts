@@ -1,3 +1,4 @@
+import { recordContentSignal } from "../services/content-engagement.js";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -202,6 +203,7 @@ export const dailyGameRoutes: FastifyPluginAsyncZod = async (app) => {
     if (day > today || day < today - 90) return reply.code(400).send();
     const account = (await getAuthAccount(req))?.accountId ?? null;
     const data = await view(account, game.data, day, query.data.orbit);
+    if (data?.signed && day === today) await recordContentSignal(req, { surface: game.data, content: `${GAME_VERSION}:${day}:${data.levelId ?? "default"}`, mode: query.data.orbit ? "orbit" : "daily", stage: "exposed" });
     return data ?? reply.code(404).send({ error: "ORBIT_UNAVAILABLE" });
   });
   app.post(
@@ -220,6 +222,7 @@ export const dailyGameRoutes: FastifyPluginAsyncZod = async (app) => {
         cmd = parsed.data,
         today = ticketDay(Date.now()),
         orbit = query.data.orbit;
+      let signal: Parameters<typeof recordContentSignal>[1] | undefined;
       const deliveries: { account: string; event: { kind: "game"; orbitId: string } }[] = [];
       const result = await prisma.$transaction(async (db) => {
         await db.$queryRaw`SELECT id FROM accounts WHERE id=${account} FOR UPDATE`;
@@ -249,6 +252,7 @@ export const dailyGameRoutes: FastifyPluginAsyncZod = async (app) => {
           await db.$executeRaw`DELETE FROM daily_game_attempts WHERE account_id=${account} AND started_at<now()-interval '7 days'`;
           const id = randomUUID();
           await db.$executeRaw`INSERT INTO daily_game_attempts(id,account_id,game,day,version,level_id) VALUES(${id},${account},${kind},${today},${GAME_VERSION},${edition ? BigInt(edition.id) : null})`;
+          signal = { surface: kind, content: `${GAME_VERSION}:${today}:${edition?.id ?? "default"}`, mode: orbit ? "orbit" : "daily", stage: "started" };
           return {
             id,
             day: today,
@@ -308,9 +312,11 @@ export const dailyGameRoutes: FastifyPluginAsyncZod = async (app) => {
         await db.$executeRaw`UPDATE daily_game_attempts SET score=${score},finished_at=now() WHERE id=${cmd.id}`;
         if (!old || score > old.best_score)
           deliveries.push(...(await notify(db, account, kind, today)));
+        signal = { surface: kind, content: `${GAME_VERSION}:${today}:${edition?.id ?? "default"}`, mode: orbit ? "orbit" : "daily", stage: old ? "replayed" : "completed", durationMs: elapsed, accuracy: kind === "perception" ? score : undefined };
         return { score };
       });
       if ("error" in result) return reply.code(409).send(result);
+      if (signal) await recordContentSignal(req, signal);
       if (deliveries.length) publishChatEvents(deliveries);
       return result;
     }

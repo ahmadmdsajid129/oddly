@@ -27,7 +27,7 @@ function regionName(code: string) {
 }
 const paper =
   "rounded-l border-[2.5px] border-ink shadow-sticker bg-paper p-4 sm:p-5 space-y-3 min-w-0";
-export function MeNxSection() {
+export function MeNxSection({ compact = false }: { compact?: boolean }) {
   const auth = useAuth();
   const query = useQuery({
     queryKey: ["me-passport", auth.account?.id ?? "guest"],
@@ -47,56 +47,58 @@ export function MeNxSection() {
   });
   return (
     <div className="space-y-5">
-      <section aria-label="Twin passport" className={paper}>
-        <header className="flex items-center gap-3">
-          <DeskSketch kind="passport" className="size-11 -rotate-6" />
-          <div className="min-w-0">
-            <h2 className="font-display text-lg font-extrabold">Twin passport</h2>
-            <p className="text-xs text-muted">A private map of your confirmed connections.</p>
-          </div>
-        </header>
-        {query.isPending ? (
-          <p role="status" className="text-sm text-muted">
-            Opening your passport…
-          </p>
-        ) : query.isError ? (
-          <button type="button" className={deskAction} onClick={() => void query.refetch()}>
-            Retry passport
-          </button>
-        ) : query.data.regions.length ? (
-          <ul className="grid grid-cols-2 gap-3">
-            {query.data.regions.map((region, i) => (
-              <li
-                key={region.region}
-                className={
-                  "p-3 rounded-m border-2 border-dashed border-ink min-w-0 " +
-                  (i % 2 ? "bg-lavender" : "bg-cream")
-                }
-              >
-                <span className="block font-display text-xs font-bold tracking-wide">
-                  {region.region}
-                </span>
-                <strong className="block font-display text-lg font-extrabold break-words">
-                  {regionName(region.region)}
-                </strong>
-                <p className="text-xs">
-                  {region.count} {region.count === 1 ? "connection" : "connections"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="rounded-m bg-cream border-2 border-dashed border-ink p-3 flex gap-3 items-center">
-            <DeskSketch kind="foldedMap" className="size-10" />
-            <p className="text-sm">
-              Your first eligible region will become a stamp once your Twin is confirmed.
+      {!compact && (
+        <section aria-label="Twin passport" className={paper}>
+          <header className="flex items-center gap-3">
+            <DeskSketch kind="passport" className="size-11 -rotate-6" />
+            <div className="min-w-0">
+              <h2 className="font-display text-lg font-extrabold">Twin passport</h2>
+              <p className="text-xs text-muted">A private map of your confirmed connections.</p>
+            </div>
+          </header>
+          {query.isPending ? (
+            <p role="status" className="text-sm text-muted">
+              Opening your passport…
             </p>
-          </div>
-        )}
-        <Link href="/globe" className={deskAction + " justify-between"}>
-          Explore Twin Globe <ArrowRight size={16} />
-        </Link>
-      </section>
+          ) : query.isError ? (
+            <button type="button" className={deskAction} onClick={() => void query.refetch()}>
+              Retry passport
+            </button>
+          ) : query.data.regions.length ? (
+            <ul className="grid grid-cols-2 gap-3">
+              {query.data.regions.map((region, i) => (
+                <li
+                  key={region.region}
+                  className={
+                    "p-3 rounded-m border-2 border-dashed border-ink min-w-0 " +
+                    (i % 2 ? "bg-lavender" : "bg-cream")
+                  }
+                >
+                  <span className="block font-display text-xs font-bold tracking-wide">
+                    {region.region}
+                  </span>
+                  <strong className="block font-display text-lg font-extrabold break-words">
+                    {regionName(region.region)}
+                  </strong>
+                  <p className="text-xs">
+                    {region.count} {region.count === 1 ? "connection" : "connections"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="rounded-m bg-cream border-2 border-dashed border-ink p-3 flex gap-3 items-center">
+              <DeskSketch kind="foldedMap" className="size-10" />
+              <p className="text-sm">
+                Your first eligible region will become a stamp once your Twin is confirmed.
+              </p>
+            </div>
+          )}
+          <Link href="/globe" className={deskAction + " justify-between"}>
+            Explore Twin Globe <ArrowRight size={16} />
+          </Link>
+        </section>
+      )}
       {query.data && query.data.quests.length > 0 && (
         <section aria-label="Personal quests" className={paper}>
           <header className="flex items-center gap-3">
@@ -107,7 +109,10 @@ export function MeNxSection() {
             </div>
           </header>
           <ul className="space-y-3">
-            {query.data.quests.map((quest) => {
+            {(compact
+              ? [query.data.quests.find((q) => !q.completed) ?? query.data.quests[0]!]
+              : query.data.quests
+            ).map((quest) => {
               const pct = Math.max(
                 0,
                 Math.min(100, Math.round((100 * quest.progress) / Math.max(1, quest.target)))

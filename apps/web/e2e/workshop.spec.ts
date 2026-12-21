@@ -101,6 +101,7 @@ test("four personal activities are playable, persist and remain responsive", asy
       }
       return route.fulfill({ json: board });
     }
+    if (path === "/v1/me/avatar") return route.fulfill({json:{avatar:board.avatar}});
     if (path === "/v1/me/streaks")
       return route.fulfill({
         json: { ok: true, overall: { current: 4, longest: 4, total_played: 4 }, lanes: {} },
@@ -121,10 +122,14 @@ test("four personal activities are playable, persist and remain responsive", asy
     return route.fulfill({ json: {} });
   });
   await page.goto("/me");
+  await page.getByRole("button",{name:"Edit avatar"}).click();
   const workshop = page.getByRole("region", { name: "Personal workshop" });
   await expect(workshop.getByRole("heading", { name: "My workshop" })).toBeVisible();
   await expect(workshop.getByRole("button", { name: "Memory spark (locked)" })).toBeDisabled();
   await workshop.getByRole("button", { name: "sun", exact: true }).click();
+  await page.getByRole("button", {name:"Close details"}).click();
+  await page.getByRole("button", {name:"Edit avatar"}).click();
+  await expect(workshop.getByRole("button",{name:"sun",exact:true})).toHaveAttribute("aria-pressed","true");
   await workshop.getByRole("button", { name: /wink/ }).first().click();
   await workshop.getByRole("button", { name: "Paper crown", exact: true }).click();
   await workshop.getByRole("button", { name: "Save my avatar" }).click();
@@ -152,7 +157,7 @@ test("four personal activities are playable, persist and remain responsive", asy
       .getByRole("region", { name: "Your account" })
       .getByRole("img", { name: /sun wink avatar with Paper crown/ })
   ).toBeVisible();
-  await workshop.getByRole("button", { name: "Capsules", exact: true }).click();
+  await page.getByRole("button", { name: "Capsules", exact: true }).click();
   await expect(workshop.getByText("A thought from last month")).toBeVisible();
   for (const width of isMobile ? [320, 390, 430] : [768, 1366, 1908]) {
     await page.setViewportSize({ width, height: 850 });

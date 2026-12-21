@@ -1,3 +1,4 @@
+import { recordContentSignal } from "../services/content-engagement.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -528,6 +529,7 @@ export const friendCompareRoutes: FastifyPluginAsyncZod = async (app) => {
       Row[]
     >`SELECT * FROM friend_comparisons WHERE id=${id.data}`;
     const data = row ? await view(prisma, row, account) : null;
+    if (data && row && !row.completed_at) await recordContentSignal(req, { surface: "friend", content: row.drop_id, mode: "friend", stage: "exposed" });
     return data ?? reply.code(404).send({ error: "INVITE_UNAVAILABLE" });
   });
   app.post("/v1/friends/:id", async (req, reply) => {
@@ -537,6 +539,7 @@ export const friendCompareRoutes: FastifyPluginAsyncZod = async (app) => {
       input = actions.safeParse(req.body);
     if (!id.success || !input.success) return reply.code(400).send({ error: "INVALID_ACTION" });
     let peer: string | null = null;
+    let signalContent: string | null = null;
     const outcome = await prisma.$transaction(async (db) => {
       const [row] = await db.$queryRaw<
         Row[]
@@ -577,9 +580,11 @@ export const friendCompareRoutes: FastifyPluginAsyncZod = async (app) => {
       await db.$executeRaw`INSERT INTO ot_news(recipient,peer,kind,ref) VALUES(${row.owner_account},${account},'friend_compare_ready',${row.id}) ON CONFLICT DO NOTHING`;
       row.result = result;
       row.completed_at = new Date();
+      signalContent = row.drop_id;
       peer = row.owner_account;
       return view(db, row, account);
     });
+    if (signalContent && outcome && !("error" in outcome)) await recordContentSignal(req, { surface: "friend", content: signalContent, mode: "friend", stage: "completed" });
     if (peer && outcome && !("error" in outcome))
       publishChatEvents([
         { account: peer, event: { orbitId: null, kind: "friend", comparisonId: id.data } },

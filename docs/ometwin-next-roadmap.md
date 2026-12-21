@@ -1,6 +1,6 @@
 # OmeTwin — next development roadmap
 
-Date: 2026-12-21. Status: Phase 1 implementation and local verification complete. Render API and Vercel player release verified for commit `21681a2`. Authenticated production QA and continued moderation model evaluation remain open. Existing features and their verification records are in [memory.md](../memory.md) and the [PDF-derived roadmap](ghost-twin-roadmap.md).
+Date: 2026-12-21. Status: Phases 1 and 2 implemented and locally verified. Phase 1 Render API and Vercel player release verified for commit `21681a2`. Phase 2 production verification, authenticated production QA and continued moderation model evaluation remain open. Existing features and their verification records are in [memory.md](../memory.md) and the [PDF-derived roadmap](ghost-twin-roadmap.md).
 
 ## Product direction
 
@@ -29,8 +29,8 @@ Engineering means the coding agent. Founder means the content owner and release 
 | CS-02 | Account-wide 24-hour, 7-day and permanent chat sanctions, moderation dashboard, appeals and audited enforcement | Engineering | CS-01 | Local ladder and review reversal verified |
 | TP-01 | Versioned Telepathy rounds, eligible options, account-wide authorization, sealed submissions and correct time windows | Engineering | — | Local verified |
 | TP-02 | Individual and combined developing Sync, chance baseline, uncertainty, UI and historical reconciliation | Engineering | TP-01 | Local verified including day-cluster uncertainty and settled-baseline regression |
-| UX-01 | Compact Me page, workshop detail views and accessible settings drawer/sheet, preserve every existing action | Engineering | — | TODO |
-| DATA-01 | Consent-aware events, aggregated daily metrics, retention and deletion hooks, privacy thresholds | Engineering | — | TODO |
+| UX-01 | Compact Me page, workshop detail views and accessible settings drawer/sheet, preserve every existing action | Engineering | — | Local verified |
+| DATA-01 | Consent-aware events, aggregated daily metrics, retention and deletion hooks, privacy thresholds | Engineering | — | Local verified; migration 047 and Content Radar. Broader item-level instrumentation follows game-engine and ML phases. |
 | ENG-01 | Declarative versioned runtime, deterministic replay, bounded execution and existing-game adapters | Engineering | — | TODO |
 | ENG-02 | Scene canvas, drawings/assets, layers, object properties, input and responsive preview | Engineering | ENG-01 | TODO |
 | ENG-03 | Visual rules, variables, timers, formulas, physics, animations, reusable components and debugger | Engineering | ENG-01, ENG-02 | TODO |
@@ -112,4 +112,4 @@ Reconcile with [the original roadmap](ghost-twin-roadmap.md) before each impleme
 
 ## Resume instruction
 
-Phase 1 uses schema migrations 038–043 and 046, with starter content revisions 044–045. Founder approved immediate automatic assignment of all 500 starter questions. The [moderation model card](ometwin-moderation-model.md) records the bundled classifier, calibration, held-out evaluation and limitations. Production release verification and ongoing live model evaluation remain distinct from completed local implementation. Inventory shortages use an explicitly labeled mutual-consent fallback without earning a prediction score. Proceed with Phase 2 on the founder's instruction.
+Phase 1 uses schema migrations 038–043 and 046, with starter content revisions 044–045. Founder approved immediate automatic assignment of all 500 starter questions. The [moderation model card](ometwin-moderation-model.md) records the bundled classifier, calibration, held-out evaluation and limitations. Production release verification and ongoing live model evaluation remain distinct from completed local implementation. Inventory shortages use an explicitly labeled mutual-consent fallback without earning a prediction score. Phase 2 uses migration 047 and the consent-aware Content Radar with daily snapshots and compact Me navigation. Proceed with Phase 3 on the founder's instruction after applicable release checks.

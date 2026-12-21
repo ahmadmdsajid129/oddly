@@ -1,3 +1,4 @@
+import { recordContentSignal } from "../services/content-engagement.js";
 /**
  * @file submissions.ts
  * @package @oddly/api
@@ -248,6 +249,8 @@ export const submissionsRoutes: FastifyPluginAsyncZod = async (app) => {
         request_id,
         answers: storedAnswers,rhythm,is_bot_flagged:isBotFlagged,
       });
+
+      if (!isBotFlagged) await recordContentSignal(req, { surface: "drop", content: drop_id, mode: "daily", stage: "completed" }, player_id);
 
       // RT-02: Increment per-lane "played today" Redis counter once per committed submission
       try {

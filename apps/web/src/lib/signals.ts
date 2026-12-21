@@ -11,6 +11,7 @@
  * 4. Memory queue auto-flushes at >= 10 events or visibilitychange/pagehide.
  */
 
+import { useSyncExternalStore } from "react";
 import type { SignalEventName, SignalEventProps, SignalEventItem } from "@oddly/shared";
 
 const CONSENT_STORAGE_KEY = "oddly_consent_analytics";
@@ -31,12 +32,13 @@ function getSessionId(): string {
 
 export function isAnalyticsConsented(): boolean {
   if (typeof window === "undefined") return false;
-  return localStorage.getItem(CONSENT_STORAGE_KEY) === "true";
+  try { return localStorage.getItem(CONSENT_STORAGE_KEY) === "true"; } catch { return false; }
 }
 
 export function setAnalyticsConsentLocal(granted: boolean): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(CONSENT_STORAGE_KEY, granted ? "true" : "false");
+  window.dispatchEvent(new Event("ometwin-analytics-consent"));
   if (!granted) {
     // Immediate memory flush on withdrawal
     eventQueue = [];
@@ -88,6 +90,7 @@ export function trackSignal(
   if (!isAnalyticsConsented()) return;
 
   eventQueue.push({
+    event_id: globalThis.crypto?.randomUUID?.(),
     event_name: eventName,
     drop_date: dropDate,
     props: props ?? {},
@@ -109,6 +112,13 @@ export function trackSignal(
 
 // Hook lifecycle unload listeners
 if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === CONSENT_STORAGE_KEY && event.newValue !== "true") {
+      eventQueue = [];
+      if (flushTimer) clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+  });
   window.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       flushSignals();
@@ -117,3 +127,17 @@ if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => flushSignals());
 }
 
+
+export function sendContentSignal(body: {action: "drop"; id: string; stage: "exposed" | "started"} | {action: "navigation"; page: "me" | "settings" | "workshop" | "journey"}) {
+  if (!isAnalyticsConsented()) return;
+  void fetch("/v1/content-engagement", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),keepalive:true}).catch(()=>{});
+}
+
+function subscribeConsent(listener:()=>void) {
+  window.addEventListener("ometwin-analytics-consent",listener);
+  window.addEventListener("storage",listener);
+  return ()=>{window.removeEventListener("ometwin-analytics-consent",listener);window.removeEventListener("storage",listener);};
+}
+export function useAnalyticsConsent() {
+  return useSyncExternalStore(subscribeConsent,isAnalyticsConsented,()=>false);
+}

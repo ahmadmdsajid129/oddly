@@ -15,6 +15,7 @@ interface DialogProps {
   description?: string;
   children: React.ReactNode;
   showCloseButton?: boolean;
+  placement?: "drawer";
   deskArt?: React.ComponentProps<typeof DeskSketch>["kind"];
 }
 
@@ -26,6 +27,7 @@ export function ResponsiveDialog({
   children,
   showCloseButton = true,
   deskArt,
+  placement,
 }: DialogProps) {
   const [isMobile, setIsMobile] = useState(false);
 
@@ -86,7 +88,7 @@ export function ResponsiveDialog({
             />
           </DialogPrimitive.Overlay>
 
-          <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4 pointer-events-none">
+          <div className={"fixed inset-0 z-50 flex items-end justify-center pointer-events-none " + (placement === "drawer" ? "sm:items-stretch sm:justify-end sm:p-3" : "sm:items-center sm:p-4")}>
             <DialogPrimitive.Content
               asChild
               {...(!description ? { "aria-describedby": undefined } : {})}
@@ -97,6 +99,7 @@ export function ResponsiveDialog({
                 animate="visible"
                 className={
                   "pointer-events-auto w-full max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-l sm:rounded-l sm:max-w-md sm:max-h-[calc(100dvh-32px)] border-t-[2.5px] border-x-[2.5px] sm:border-[2.5px] border-ink shadow-sticker focus:outline-none " +
+                  (placement === "drawer" ? " sm:max-w-lg " : " ") +
                   (deskArt
                     ? "bg-cream px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] sm:p-5"
                     : "bg-paper p-6")

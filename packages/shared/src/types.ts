@@ -463,6 +463,7 @@ export interface SignalEventProps {
 }
 
 export interface SignalEventItem {
+  event_id?: string;
   event_name: SignalEventName;
   drop_date: string;
   props?: SignalEventProps;

@@ -33,6 +33,8 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
   const withdrawal=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/042_coincidence_withdrawal.sql"),"utf8")).split(/^-- next\s*$/m);
   const coincidenceMetadata=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/043_coincidence_metadata.sql"),"utf8")).split(/^-- next\s*$/m);
   const contextualRateLimit=await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/046_contextual_review_rate_limit.sql"),"utf8");
+  const engagement=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/047_content_engagement.sql"),"utf8")).split(";").map(s=>s.trim()).filter(Boolean);
+  if (engagement.shift()!=="BEGIN"||engagement.pop()!=="COMMIT") throw Error("Unexpected engagement SQL wrapper");
   return db.$transaction(async tx => {
     const [target] = await tx.$queryRaw<{name:string}[]>`SELECT current_database() AS name`;
     if (target?.name !== expectedDatabase) throw Error("Unexpected database");
@@ -95,6 +97,9 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     }
     const rateClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('046') ON CONFLICT DO NOTHING");
     if(rateClaim)await tx.$executeRawUnsafe(contextualRateLimit);
+    const engagementClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('047') ON CONFLICT DO NOTHING");
+    if(engagementClaim) for(const sql of engagement) await tx.$executeRawUnsafe(sql);
+    await tx.$queryRawUnsafe("SELECT participants,returned FROM content_engagement_daily LIMIT 0");
     await tx.$queryRawUnsafe("SELECT question_id FROM coincidence_assignments LIMIT 0");
     await tx.$queryRawUnsafe("SELECT input_a,input_b,result FROM duo_challenges LIMIT 0");
     await tx.$queryRawUnsafe("SELECT level,action FROM daily_game_levels LIMIT 0");

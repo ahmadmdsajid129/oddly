@@ -1,3 +1,4 @@
+import { rollupDueContentEngagement } from "@oddly/shared";
 /**
  * @file index.ts
  * @package @oddly/worker
@@ -166,6 +167,8 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
       return checkLaneRunway();
     case "lane-counter-reconcile":
       return reconcileLanePlayersToday(prisma, redis);
+    case "content-engagement":
+      return rollupDueContentEngagement(prisma);
     case "admin-rollups":
       return runAdminRollupSnapshot(prisma, redis);
     default:

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { setAnalyticsConsentLocal } from "@/lib/signals";
 import { api } from "@/lib/api";
 import { useToast } from "@/components/ui/Toast";
 
@@ -64,6 +65,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshSession]);
 
   useEffect(() => {
+    if (isLoading) return;
+    let active=true;
+    try { setAnalyticsConsentLocal(false); } catch {}
+    void api.consents.get().then(result=>{if(active && result.ok)try{setAnalyticsConsentLocal(result.analytics===true);}catch{}}).catch(()=>{});
+    return ()=>{active=false;};
+  }, [account?.id,isLoading]);
+
+  useEffect(() => {
     if (!isAuthenticated) return;
     const refresh = () => { if (!document.hidden) void api.auth.refresh().catch(() => undefined); };
     const timer = window.setInterval(refresh, 10 * 60 * 1000);
@@ -106,6 +115,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     } finally {
+      try { setAnalyticsConsentLocal(false); } catch {}
       setIsAuthenticated(false);
       setAccount(null);
       try { localStorage.removeItem("oddly_did"); localStorage.removeItem("oddly_player_id"); } catch { /* Storage may be unavailable. */ }

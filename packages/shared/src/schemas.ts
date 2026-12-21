@@ -559,6 +559,7 @@ export const SignalEventPropsSchema = z
   .strict(); // strictly forbid any unexpected keys, arbitrary strings or PII
 
 export const SignalEventItemSchema = z.object({
+  event_id: z.string().uuid().optional(),
   event_name: SignalEventNameSchema,
   drop_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   props: SignalEventPropsSchema.default({}),

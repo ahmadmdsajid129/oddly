@@ -146,16 +146,20 @@ test("Me shows real account progress, responsive drawings and working privacy co
   await page.goto("/me");
   await page.locator("[data-ometwin-launch]").waitFor({ state: "hidden" });
   const me = page.getByRole("main");
-  const coincidenceLanguage=me.getByLabel("Final Coincidence language");
+  await me.getByRole("button", {name:"Settings",exact:true}).click();
+  const settings=page.getByRole("dialog",{name:"Settings"});
+  const coincidenceLanguage=settings.getByLabel("Final Coincidence language");
   await expect(coincidenceLanguage).toHaveValue("en");
   await coincidenceLanguage.selectOption("hinglish");
   await expect.poll(fixture.language).toBe("hinglish");
   await expect(coincidenceLanguage).toHaveValue("hinglish");
+  await settings.getByRole("button",{name:"Close"}).click();
   await expect(me.getByRole("heading", { name: "Your little corner." })).toBeVisible();
   await expect(me.getByText("Sajid's illustration studio with a very long name")).toBeVisible();
   await expect(
     me.getByRole("region", { name: "Your account" }).getByText("12", { exact: true })
   ).toBeVisible();
+  await me.getByRole("button",{name:"Passport & stamps"}).click();
   await expect(me.getByText("India", { exact: true })).toBeVisible();
   await expect(me.getByText("Japan", { exact: true })).toBeVisible();
   await expect(me.getByRole("progressbar", { name: "Meet Twins from 3 regions" })).toHaveAttribute(
@@ -169,7 +173,8 @@ test("Me shows real account progress, responsive drawings and working privacy co
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
       .toBe(true);
   }
-  const analytics = me.getByRole("checkbox", { name: "Anonymous quality analytics" });
+  await me.getByRole("button",{name:"Settings",exact:true}).click();
+  const analytics = settings.getByRole("checkbox", { name: "Anonymous quality analytics" });
   await expect(analytics).not.toBeChecked();
   fixture.fail(true);
   await analytics.click();
@@ -179,37 +184,40 @@ test("Me shows real account progress, responsive drawings and working privacy co
   await analytics.click();
   await expect(analytics).toBeChecked();
   expect(await page.evaluate(() => localStorage.getItem("oddly_consent_analytics"))).toBe("true");
-  await me.getByRole("button", { name: "Turn off drop alerts" }).click();
-  await expect(me.getByRole("button", { name: "Enable drop alerts" })).toBeVisible();
-  await me.getByRole("button", { name: "Enable chat alerts" }).click();
-  await expect(me.getByRole("button", { name: "Turn off chat alerts" })).toBeVisible();
-  await expect(me.getByRole("button", { name: "Enable drop alerts" })).toBeVisible();
-  await me.getByRole("button", { name: "Enable drop alerts" }).click();
-  await expect(me.getByRole("button", { name: "Turn off drop alerts" })).toBeVisible();
+  await settings.getByRole("button", { name: "Turn off drop alerts" }).click();
+  await expect(settings.getByRole("button", { name: "Enable drop alerts" })).toBeVisible();
+  await settings.getByRole("button", { name: "Enable chat alerts" }).click();
+  await expect(settings.getByRole("button", { name: "Turn off chat alerts" })).toBeVisible();
+  await expect(settings.getByRole("button", { name: "Enable drop alerts" })).toBeVisible();
+  await settings.getByRole("button", { name: "Enable drop alerts" }).click();
+  await expect(settings.getByRole("button", { name: "Turn off drop alerts" })).toBeVisible();
   expect(fixture.writes).toEqual(["analytics", "off", "chat:enable", "enable"]);
   await page.reload();
+  await me.getByRole("button",{name:"Settings",exact:true}).click();
   await expect(analytics).toBeChecked();
-  await me.getByText("View stored records").click();
-  await expect(me.getByText("Daily submissions")).toBeVisible();
+  await settings.getByText("View stored records").click();
+  await expect(settings.getByText("Daily submissions")).toBeVisible();
   const pending = page.waitForEvent("download");
-  await me.getByRole("button", { name: "Export my data" }).click();
+  await settings.getByRole("button", { name: "Export my data" }).click();
   expect((await pending).suggestedFilename()).toMatch(/^ometwin-data-.*\.json$/);
-  await me.getByRole("button", { name: "Erase my data" }).click();
+  await settings.getByRole("button", { name: "Erase my data" }).click();
   const confirm = page.getByRole("dialog", { name: "Erase your data?" });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Cancel" }).click();
   expect(fixture.erased()).toBe(false);
-  await me.getByRole("button", { name: "Report an issue" }).click();
+  await settings.getByRole("button", { name: "Report an issue" }).click();
   const report = page.getByRole("dialog", { name: "Report an issue" });
   await expect(report.getByLabel("Reason")).toBeVisible();
   await report.getByRole("button", { name: "Cancel" }).click();
   const audit = await new AxeBuilder({ page })
-    .include("main")
+    .include("[role=dialog]")
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   expect(audit.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual(
     []
   );
+  await page.screenshot({path:"test-results/settings-"+(isMobile?"mobile":"desktop")+".png",scale:"css"});
+  await settings.getByRole("button",{name:"Close"}).click();
   await page.screenshot({
     path: "test-results/me-" + (isMobile ? "mobile" : "desktop") + ".png",
     fullPage: true,
@@ -217,7 +225,8 @@ test("Me shows real account progress, responsive drawings and working privacy co
   });
   expect(errors).toEqual([]);
   await page.evaluate(() => localStorage.setItem("oddly_completed_qa", "{}"));
-  await me.getByRole("button", { name: "Erase my data" }).click();
+  await me.getByRole("button",{name:"Settings",exact:true}).click();
+  await settings.getByRole("button", { name: "Erase my data" }).click();
   await page
     .getByRole("dialog", { name: "Erase your data?" })
     .getByRole("button", { name: "Erase my data" })
@@ -233,7 +242,9 @@ test("guest sees truthful passport, sign-in and unavailable data actions", async
   await expect(
     page.getByRole("main").getByRole("button", { name: "Sign in to OmeTwin" })
   ).toBeVisible();
+  await page.getByRole("button",{name:"Passport & stamps"}).click();
   await expect(page.getByText(/first eligible region/)).toBeVisible();
+  await page.getByRole("button",{name:"Settings",exact:true}).click();
   await expect(page.getByText(/Play your first Drop or sign in/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Erase my data" })).toHaveCount(0);
   await expect(page.getByLabel("Final Coincidence language")).toHaveCount(0);

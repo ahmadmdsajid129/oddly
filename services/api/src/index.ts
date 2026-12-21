@@ -5,6 +5,7 @@
  * Boot script for Oddly API service with graceful shutdown (R1.3).
  */
 
+import { rollupDueContentEngagement } from "@oddly/shared";
 import { buildServer } from "./server.js";
 import { prisma } from "./db/client.js";
 import { redis } from "./lib/redis.js";
@@ -58,7 +59,7 @@ process.on("SIGINT", () => shutdownApi("SIGINT"));
 const start = async () => {
   if (process.env.RENDER_SERVICE_ID === "srv-dcfokd0473hc73dauo7g") {
     const { migratePairing } = await import("./db/pairing-migration.js");
-    console.log("[Oddly] Pairing and Orbit migrations 024-037", await migratePairing(prisma, "oddly_db"));
+    console.log("[Oddly] Pairing, Orbit and content migrations 024-047", await migratePairing(prisma, "oddly_db"));
     try {
       const { configurePush } = await import("./notifications/vapid.js");
       await configurePush(prisma);
@@ -97,6 +98,11 @@ const start = async () => {
       if (!isShuttingDown) setTimeout(pruneConversation, 24 * 60 * 60 * 1000).unref();
     };
     void pruneConversation();
+    const rollup = async () => {
+      try { await rollupDueContentEngagement(prisma); } catch { console.error("Content engagement rollup will retry"); }
+      if (!isShuttingDown) setTimeout(rollup, 15 * 60_000).unref();
+    };
+    void rollup();
   }
   const server = await buildServer({
     isShuttingDown: () => isShuttingDown,

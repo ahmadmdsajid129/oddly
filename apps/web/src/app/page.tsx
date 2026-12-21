@@ -1,4 +1,5 @@
 "use client";
+import { sendContentSignal, useAnalyticsConsent } from "@/lib/signals";
 import {Inbox} from "@/components/tickets/Inbox";
 import {TicketDesk} from "@/components/tickets/TicketDesk";
 import {Discovery} from "@/components/play/Discovery";
@@ -267,6 +268,12 @@ function HomePageInner() {
       void cache.invalidateQueries({queryKey:["lanes-catalogue"]});
     }
   },[day,step,dropData?.closes_at,cache,refetchDrop]);
+  const analyticsConsent=useAnalyticsConsent();
+  useEffect(()=>{
+    if(!analyticsConsent || !dropData?.id || dropData.is_resting || !dropData.questions?.length) return;
+    if(step==="lane_picker" || step==="landing") sendContentSignal({action:"drop",id:dropData.id,stage:"exposed"});
+    if(step==="question") sendContentSignal({action:"drop",id:dropData.id,stage:"started"});
+  },[analyticsConsent,step,dropData?.id,dropData?.is_resting,dropData?.questions?.length]);
   const draftCount=dropData?.id ? getSavedDraft(dropData.id)?.length??0 : 0;
   const activeDropId = dropData?.id ?? `drop-${currentLane.slug}-today`;
   const dropStatus = dropData?.status ?? "live";

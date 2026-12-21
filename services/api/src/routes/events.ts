@@ -14,7 +14,7 @@
 
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "../db/client.js";
 import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
 import { DegradationManager } from "../resilience/degradation.js";
@@ -84,66 +84,46 @@ export const eventsRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      // 3. Verify Active 'analytics' Consent (DPDP Default OFF - Rule 13 & P10F.04)
-      const consent = await prisma.consent.findUnique({
-        where: {
-          player_purpose: {
-            player_id: player.id,
-            purpose: "analytics",
-          },
-        },
-      });
-
-      if (!consent || consent.withdrawn_at !== null) {
-        // Not consented -> strictly discard events, return 202
-        return reply.status(202).send({
-          ok: true,
-          accepted: 0,
-          consented: false,
-        });
-      }
-
-      // 4. Resolve or Generate 1:1 Pseudonymous analytics_id (P10F.01)
-      let analyticsRecord = await prisma.analyticsId.findUnique({
-        where: { player_id: player.id },
-      });
-
-      if (!analyticsRecord) {
-        analyticsRecord = await prisma.analyticsId.create({
-          data: {
-            player_id: player.id,
-            analytics_id: randomUUID(),
-          },
-        });
-      }
-
       const { events, session_id } = req.body as EventsBatchRequest;
-      const analyticsId = analyticsRecord.analytics_id;
-
-      // 5. Ingest into events_raw (partitioned table)
-      const recordsToInsert = events.map((evt) => ({
-        id: randomUUID(),
-        analytics_id: analyticsId,
-        drop_date: new Date(`${evt.drop_date}T00:00:00.000Z`),
-        event_name: evt.event_name,
-        props: (evt.props ?? {}) as Prisma.InputJsonValue,
-        session_id: session_id || null,
-        created_at: evt.timestamp_ms ? new Date(evt.timestamp_ms) : new Date(),
-      }));
-
-      try {
-        await prisma.eventRaw.createMany({
-          data: recordsToInsert,
+      const accepted = await prisma.$transaction(async (db) => {
+        const active = await db.$queryRaw<
+          { id: string }[]
+        >`SELECT id FROM consents WHERE player_id=${player.id} AND purpose='analytics' AND withdrawn_at IS NULL FOR SHARE`;
+        if (!active.length) return null;
+        const identity = await db.analyticsId.upsert({
+          where: { player_id: player.id },
+          update: {},
+          create: { player_id: player.id, analytics_id: randomUUID() },
         });
-      } catch (err) {
-        req.log.warn({ err }, "Non-fatal error inserting events_raw batch");
-      }
-
-      return reply.status(202).send({
-        ok: true,
-        accepted: recordsToInsert.length,
-        consented: true,
+        const now = new Date();
+        const records = events
+          .filter((evt) => {
+            const time = Date.parse(evt.drop_date + "T00:00:00Z");
+            return (
+              Number.isFinite(time) &&
+              time >= now.getTime() - 3 * 86400000 &&
+              time < now.getTime() + 86400000
+            );
+          })
+          .map((evt) => ({
+            id: evt.event_id
+              ? createHash("sha256")
+                  .update(identity.analytics_id + evt.event_id)
+                  .digest("hex")
+              : randomUUID(),
+            analytics_id: identity.analytics_id,
+            drop_date: new Date(evt.drop_date + "T00:00:00Z"),
+            event_name: evt.event_name,
+            props: (evt.props ?? {}) as Prisma.InputJsonValue,
+            session_id: session_id || null,
+            created_at: now,
+          }));
+        if (!records.length) return 0;
+        return (await db.eventRaw.createMany({ data: records, skipDuplicates: true })).count;
       });
+      return reply
+        .status(202)
+        .send({ ok: true, accepted: accepted ?? 0, consented: accepted !== null });
     }
   );
 
@@ -242,70 +222,79 @@ export const eventsRoutes: FastifyPluginAsyncZod = async (app) => {
       const { purpose, granted, policy_version = 1 } = req.body as UpdateConsentRequest;
       const now = new Date();
 
-      if (granted) {
-        await prisma.consent.upsert({
-          where: {
-            player_purpose: {
-              player_id: player.id,
-              purpose,
+      await prisma.$transaction(async (db) => {
+        if (granted) {
+          await db.consent.upsert({
+            where: {
+              player_purpose: {
+                player_id: player.id,
+                purpose,
+              },
             },
-          },
-          update: {
-            withdrawn_at: null,
-            policy_version,
-            updated_at: now,
-          },
-          create: {
-            id: randomUUID(),
-            player_id: player.id,
-            purpose,
-            policy_version,
-            granted_at: now,
-            withdrawn_at: null,
-          },
-        });
-
-        // Ensure analytics_id exists when analytics consent granted
-        if (purpose === "analytics") {
-          await prisma.analyticsId.upsert({
-            where: { player_id: player.id },
-            update: {},
+            update: {
+              withdrawn_at: null,
+              policy_version,
+              updated_at: now,
+            },
             create: {
-              player_id: player.id,
-              analytics_id: randomUUID(),
-            },
-          });
-        }
-      } else {
-        // Withdrawal
-        await prisma.consent.upsert({
-          where: {
-            player_purpose: {
+              id: randomUUID(),
               player_id: player.id,
               purpose,
+              policy_version,
+              granted_at: now,
+              withdrawn_at: null,
             },
-          },
-          update: {
-            withdrawn_at: now,
-            updated_at: now,
-          },
-          create: {
-            id: randomUUID(),
-            player_id: player.id,
-            purpose,
-            policy_version,
-            granted_at: now,
-            withdrawn_at: now,
-          },
-        });
-
-        // Rule 13 hook (P10H.03): If personalisation consent is withdrawn, immediately hard delete all player_taste rows
-        if (purpose === "personalisation") {
-          await prisma.playerTaste.deleteMany({
-            where: { player_id: player.id },
           });
+
+          // Ensure analytics_id exists when analytics consent granted
+          if (purpose === "analytics") {
+            await db.analyticsId.upsert({
+              where: { player_id: player.id },
+              update: {},
+              create: {
+                player_id: player.id,
+                analytics_id: randomUUID(),
+              },
+            });
+          }
+        } else {
+          // Withdrawal
+          await db.consent.upsert({
+            where: {
+              player_purpose: {
+                player_id: player.id,
+                purpose,
+              },
+            },
+            update: {
+              withdrawn_at: now,
+              updated_at: now,
+            },
+            create: {
+              id: randomUUID(),
+              player_id: player.id,
+              purpose,
+              policy_version,
+              granted_at: now,
+              withdrawn_at: now,
+            },
+          });
+
+          if (purpose === "analytics") {
+            const identity = await db.analyticsId.findUnique({ where: { player_id: player.id } });
+            if (identity) {
+              await db.eventRaw.deleteMany({ where: { analytics_id: identity.analytics_id } });
+              await db.analyticsId.delete({ where: { player_id: player.id } });
+            }
+          }
+          // Rule 13 hook (P10H.03): If personalisation consent is withdrawn, immediately hard delete all player_taste rows
+          if (purpose === "personalisation") {
+            await db.playerTaste.deleteMany({
+              where: { player_id: player.id },
+            });
+          }
         }
-      }
+      });
 
       return reply.send({
         ok: true,
@@ -315,4 +304,3 @@ export const eventsRoutes: FastifyPluginAsyncZod = async (app) => {
     }
   );
 };
-

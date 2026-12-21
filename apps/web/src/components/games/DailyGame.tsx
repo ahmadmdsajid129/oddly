@@ -7,6 +7,7 @@ import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useChatLive } from "@/components/providers/ChatLiveProvider";
 import { AgeGateModal } from "@/components/play/AgeGateModal";
+import { useAnalyticsConsent } from "@/lib/signals";
 import { api } from "@/lib/api";
 import { setAdultConfirmed } from "@/lib/play-state";
 import { GhostRunner } from "./GhostRunner";
@@ -72,7 +73,57 @@ const dateLabel = (day: number) =>
     year: "numeric",
     timeZone: "UTC",
   });
+function GameFeedback({ game, mode }: { game: Game; mode: "daily" | "orbit" }) {
+  const [rating, setRating] = useState<number | null>(null);
+  const [error, setError] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function rate(value: number) {
+    setBusy(true);
+    setError(false);
+    try {
+      const response = await fetch("/v1/content-engagement", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "rating", game, mode, rating: value }),
+      });
+      if (!response.ok) throw Error("rating");
+      setRating(value);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="border-t-2 border-dashed border-ink pt-3 space-y-2">
+      <p className="font-bold text-sm">How much did you enjoy this game? (optional)</p>
+      <div className="grid grid-cols-5 gap-2">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            type="button"
+            key={n}
+            className={deskAction + " !px-1 justify-center " + (rating === n ? "!bg-mint" : "")}
+            aria-label={`Rate ${n} out of 5`}
+            aria-pressed={rating === n}
+            disabled={busy}
+            onClick={() => void rate(n)}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <p role="status" className="text-xs text-muted">
+        {error
+          ? "Could not save feedback. Check your analytics preference and try again."
+          : rating
+            ? "Thanks for the feedback!"
+            : "1 = not for me · 5 = loved it"}
+      </p>
+    </div>
+  );
+}
 export function DailyGame({ game }: { game: Game }) {
+  const analyticsConsent = useAnalyticsConsent();
   const params = useSearchParams(),
     orbit = params.get("orbit"),
     day = params.get("day"),
@@ -473,6 +524,13 @@ export function DailyGame({ game }: { game: Game }) {
                       </p>
                     </div>
                   </div>
+                  {data.signed && today && data.mine && !result?.practice && analyticsConsent && (
+                    <GameFeedback
+                      key={`${game}:${data.day}:${orbit ?? "daily"}`}
+                      game={game}
+                      mode={orbit ? "orbit" : "daily"}
+                    />
+                  )}
                   {game === "ghost" && data.mine && !result?.practice && (
                     <p>
                       {data.mine.best_score === 1800

@@ -146,6 +146,13 @@ async function offer(tx: Tx, ids: string[], before: string, previous: Row[]): Pr
 }
 
 export const personalWorkshopRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get("/v1/me/avatar", async (req,reply) => {
+    reply.header("Cache-Control","private, no-store");
+    const {account}=await resolvePrivatePlayerIds(req);
+    if(!account) return reply.code(401).send({error:"SIGN_IN_REQUIRED"});
+    const [row]=await prisma.$queryRaw<{data:unknown}[]>`SELECT data FROM personal_workshop WHERE account_id=${account} AND kind='avatar' AND scope='current'`;
+    return {avatar:avatar.safeParse(row?.data).data??starter};
+  });
   app.route({
     method: ["GET", "POST"],
     url: "/v1/me/workshop",

@@ -1,3 +1,4 @@
+import { recordContentSignal } from "../services/content-engagement.js";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -168,6 +169,7 @@ export const duoRoutes: FastifyPluginAsyncZod = async (app) => {
       query.data.day ?? ticketDay(Date.now()),
       query.data.round
     );
+    if (value && value.day === value.today && value.mine === null) await recordContentSignal(req, { surface: "duo", content: `${DUO_VERSION}:${value.day}:${value.kind}`, mode: "orbit", stage: "exposed" });
     return value ?? reply.code(404).send({ error: "CHALLENGE_UNAVAILABLE" });
   });
   app.post(
@@ -253,10 +255,10 @@ export const duoRoutes: FastifyPluginAsyncZod = async (app) => {
         publishChatEvents([{ account: peer, event: { kind: "duo", orbitId: id.data } }]);
       const member = await membership(prisma, id.data, account);
       if (!member) return reply.code(404).send({ error: "ORBIT_UNAVAILABLE" });
-      return (
-        (await state(prisma, member, account, cmd.day, activeRound)) ??
-        reply.code(404).send({ error: "CHALLENGE_UNAVAILABLE" })
-      );
+      const value = await state(prisma, member, account, cmd.day, activeRound);
+      if (changed && value && cmd.action === "submit") await recordContentSignal(req, { surface: "duo", content: `${DUO_VERSION}:${value.day}:${value.kind}`, mode: "orbit", stage: value.round === 0 ? "completed" : "replayed" });
+      if (value?.result && changed && cmd.action === "submit") await recordContentSignal(req, { surface: "duo", content: `${DUO_VERSION}:${value.day}:${value.kind}`, mode: "orbit", stage: "shared" }, undefined, member.other.id);
+      return value ?? reply.code(404).send({ error: "CHALLENGE_UNAVAILABLE" });
     }
   );
 };

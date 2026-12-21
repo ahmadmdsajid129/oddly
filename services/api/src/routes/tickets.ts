@@ -1,3 +1,4 @@
+import { recordContentSignal } from "../services/content-engagement.js";
 import {publicGame} from "@oddly/shared";
 import { schedule } from "./studio.js";
 import { ticketDay, gameOf, deckPair, type Game, performancePoints } from "@oddly/shared";
@@ -69,6 +70,7 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
         }),
       };
     const games = await cached.games;
+    if (me) await recordContentSignal(req, { surface: "hidden", content: `${day}:${games[gameOf(day)]?.kind ?? "default"}`, mode: "daily", stage: "exposed" });
     return { day, games:games.map(g=>publicGame(g)), pairs: me ? [5, 6, 8].map((n) => secretPair(me, day, n)) : null };
   });
   app.get("/v1/tickets/today", async (_req, reply) => {
@@ -319,6 +321,10 @@ export const ticketRoutes: FastifyPluginAsyncZod = async (app) => {
         { timeout: 10000 }
       );
       if (typeof result === "number") return reply.code(result).send();
+      const today = result.pages.find(p => p.day === result.puzzle.day);
+      if (today && (data.action === "open" || data.action === "move" && today.route !== null)) {
+        await recordContentSignal(req, { surface: "hidden", content: `${today.day}:${result.puzzle.game?.kind ?? "default"}`, mode: "daily", stage: data.action === "open" ? "started" : "completed", durationMs: data.action === "move" && today.elapsed != null ? today.elapsed * 1000 : undefined });
+      }
       return result;
     }
   );

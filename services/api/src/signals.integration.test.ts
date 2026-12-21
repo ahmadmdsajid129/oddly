@@ -19,6 +19,7 @@ import { buildServer } from "./server.js";
 import { DegradationManager } from "./resilience/degradation.js";
 import { randomUUID } from "node:crypto";
 
+const signalDay = new Date().toISOString().slice(0,10);
 const DATABASE_URL =
   process.env.DATABASE_URL || "postgresql://oddly:oddlypass@localhost:5432/oddly?schema=public";
 
@@ -92,7 +93,7 @@ describe("Stage M2 (Phase 10F): Signals & DPDP Consents Integration Suite", () =
         events: [
           {
             event_name: "question_shown",
-            drop_date: "2026-11-20",
+            drop_date: signalDay,
             props: { position: 1 },
           },
         ],
@@ -107,7 +108,7 @@ describe("Stage M2 (Phase 10F): Signals & DPDP Consents Integration Suite", () =
 
     // Verify zero records written to events_raw
     const count = await prisma.eventRaw.count({
-      where: { drop_date: new Date("2026-11-20T00:00:00.000Z") },
+      where: { drop_date: new Date(signalDay+"T00:00:00.000Z") },
     });
     expect(count).toBe(0);
   });
@@ -154,12 +155,12 @@ describe("Stage M2 (Phase 10F): Signals & DPDP Consents Integration Suite", () =
         events: [
           {
             event_name: "question_shown",
-            drop_date: "2026-11-20",
+            drop_date: signalDay,
             props: { position: 1, dwell_ms: 3200 },
           },
           {
             event_name: "question_answered",
-            drop_date: "2026-11-20",
+            drop_date: signalDay,
             props: { position: 1, dwell_ms: 3500 },
           },
         ],
@@ -197,7 +198,7 @@ describe("Stage M2 (Phase 10F): Signals & DPDP Consents Integration Suite", () =
         events: [
           {
             event_name: "question_shown",
-            drop_date: "2026-11-20",
+            drop_date: signalDay,
             props: { position: 2 },
           },
         ],
@@ -219,7 +220,7 @@ describe("Stage M2 (Phase 10F): Signals & DPDP Consents Integration Suite", () =
       method: "DELETE",
       url: "/v1/me",
       cookies: {
-        oddly_session: playerId,
+        oddly_at: app.signCookie(playerId),
       },
     });
 

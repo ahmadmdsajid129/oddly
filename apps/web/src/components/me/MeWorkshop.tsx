@@ -165,10 +165,21 @@ function useWorkshop(offset = 0) {
   });
 }
 export function WorkshopProfileAvatar() {
-  const auth = useAuth(),
-    query = useWorkshop();
+  const auth = useAuth();
+  const query = useQuery({
+    queryKey: ["profile-avatar", auth.account?.id],
+    enabled: !!auth.account,
+    queryFn: async () => {
+      const response = await fetch("/v1/me/avatar", { credentials: "include", cache: "no-store" });
+      if (!response.ok) throw Error("Avatar unavailable");
+      const data = await response.json();
+      if (!data.avatar) throw Error("Avatar unavailable");
+      return data.avatar as Avatar;
+    },
+    retry: false,
+  });
   return query.data ? (
-    <AvatarArt value={query.data.avatar} size={66} />
+    <AvatarArt value={query.data} size={66} />
   ) : (
     <ProceduralAvatar
       size={66}
@@ -177,11 +188,19 @@ export function WorkshopProfileAvatar() {
     />
   );
 }
-export function MeWorkshop() {
+export function MeWorkshop({
+  selectedTab,
+  onSelectTab,
+}: {
+  selectedTab?: (typeof tabs)[number]["id"];
+  onSelectTab?: (tab: (typeof tabs)[number]["id"]) => void;
+}) {
   const auth = useAuth();
   const cache = useQueryClient();
   const { toast } = useToast();
-  const [tab, setTab] = useState<(typeof tabs)[number]["id"]>("avatar");
+  const [internalTab, setInternalTab] = useState<(typeof tabs)[number]["id"]>("avatar");
+  const tab = selectedTab ?? internalTab;
+  const setTab = onSelectTab ?? setInternalTab;
   const [offset, setOffset] = useState(0);
   const [draft, setDraft] = useState<Avatar | null>(null),
     [mood, setMood] = useState(moods[0]!),
@@ -191,7 +210,7 @@ export function MeWorkshop() {
     data = query.data;
   const savedAvatar = data?.avatar;
   useEffect(() => {
-    if (savedAvatar) setDraft(savedAvatar);
+    if (savedAvatar) setDraft((previous) => previous ?? savedAvatar);
   }, [savedAvatar]);
   const mutation = useMutation({
     mutationFn: (cmd: Action) => workshop(offset, cmd),
@@ -204,7 +223,11 @@ export function MeWorkshop() {
         setOffset(0);
         toast("Sealed for your future self", "success");
       }
-      if (cmd.action === "avatar") toast("Your new avatar is ready", "success");
+      if (cmd.action === "avatar") {
+        setDraft(fresh.avatar);
+        cache.setQueryData(["profile-avatar", auth.account?.id], fresh.avatar);
+        toast("Your new avatar is ready", "success");
+      }
       if (cmd.action === "remove") {
         setRemove(null);
         setOffset(0);

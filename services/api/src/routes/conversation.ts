@@ -1,3 +1,4 @@
+import { recordContentSignal } from "../services/content-engagement.js";
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -288,6 +289,7 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.code(400).send({ error: "INVALID_ACTION" });
       const cmd = req.method === "POST" && parsed.success ? parsed.data : null;
       let changed: { account: string; event: ChatEvent }[] = [];
+      let sharedPeer: string | undefined;
       const result = await prisma.$transaction(async (db) => {
         if (cmd) await db.$queryRaw`SELECT id FROM orbits WHERE id=${id} FOR UPDATE`;
         const m = await membership(db, id, account);
@@ -357,6 +359,7 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
             consent = true;
             coincidence = finalCoincidence(id, own, partner, prompt);
             if (coincidence.complete) {
+              sharedPeer = other.id;
               await db.orbit.update({ where: { id }, data: { chat_state: "chat_ready", unlock_state: "unlocked", unlocked_by: "final_coincidence", unlocked_at: new Date(), consent_at: new Date(), consent_player_id: null } });
               await db.$executeRaw`INSERT INTO ot_news(recipient,peer,kind,ref) VALUES(${peer},${account},'chat_unlocked',${id}),(${account},${peer},'chat_unlocked',${id}) ON CONFLICT DO NOTHING`;
             } else {
@@ -511,6 +514,11 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
           },
         };
       });
+      if (result.status === 200 && result.data.questionId && result.data.coincidence) {
+        if (!cmd && !before && !result.data.coincidence.mine) await recordContentSignal(req, { surface: "coincidence", content: result.data.questionId, mode: "orbit", stage: "exposed" });
+        if (cmd?.action === "coincidence" && changed.length) await recordContentSignal(req, { surface: "coincidence", content: result.data.questionId, mode: "orbit", stage: "completed" });
+        if (result.data.coincidence.complete && cmd?.action === "coincidence" && changed.length) await recordContentSignal(req, { surface: "coincidence", content: result.data.questionId, mode: "orbit", stage: "shared" }, undefined, sharedPeer);
+      }
       if (result.status === 200 && changed.length) {
         publishChatEvents(changed);
         if (cmd?.action === "send" || cmd?.action === "coincidence" || cmd?.action==="coincidence_shortage") wakeChatPush();
