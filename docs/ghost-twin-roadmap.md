@@ -1,6 +1,6 @@
 # Ghost Twin — implementation roadmap
 
-**2026-12-21 update:** [The next OmeTwin roadmap](ometwin-next-roadmap.md) contains the current assigned implementation tasks, including remaining PDF scope, the expanded Game Studio, safety, content intelligence and ML. The founder requested planning only until the next coding instruction. This document retains the original feature roadmap and implementation history.
+**2026-12-21 update:** [The next OmeTwin roadmap](ometwin-next-roadmap.md) contains the current assigned implementation tasks and Phase 1 verification status, including remaining PDF scope, the expanded Game Studio, safety, content intelligence and ML. This document retains the original feature roadmap and implementation history.
 
 **Status:** Player-side daily games implemented (2026-12-20). Ghost Twin uses a 30-second deterministic paper-gate runner; Twin Perception uses all five tests. Signed daily results, practice, private archives, mutual Orbit sharing, notifications and a settled performance percentile are implemented. Visual course authoring is implemented in Playground Studio for both games. Advanced trail collage, private QA-specific game room, limited cohort rollout and production engagement/load testing remain future work.
 

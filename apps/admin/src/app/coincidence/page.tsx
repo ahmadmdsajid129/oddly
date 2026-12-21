@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { parseCsvLine } from "@oddly/shared/csv-line";
 
 type Question = {
@@ -29,18 +29,22 @@ export default function CoincidencePage() {
   const [page,setPage]=useState(0);
   const [withdraw, setWithdraw] = useState<string | null>(null);
   const [reason, setReason] = useState("");
-  async function load() {
+  const generation=useRef(0);
+  const load=useCallback(async()=>{
+    const request=++generation.current;
     try {
       const r = await fetch("/v1/admin/coincidence?page="+page, { cache: "no-store" });
       if (!r.ok) throw Error("Unable to open the library.");
-      setLibrary(await r.json());
+      const result=await r.json();
+      if(request===generation.current)setLibrary(result);
     } catch (e) {
-      setMessage(String(e));
+      if(request===generation.current)setMessage(String(e));
     }
-  }
+  },[page]);
   useEffect(() => {
     void load();
-  }, [page]);
+    return()=>{generation.current++;};
+  }, [load]);
   async function mutate(path: string, body: unknown) {
     setBusy(true);
     try {
@@ -227,7 +231,7 @@ export default function CoincidencePage() {
           ))}
         </ul>
         {!visible.length && <p className="text-tx2">No questions in this view.</p>}
-        <div className="flex gap-2 items-center"><button className={control} disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page+1}</span><button className={control} disabled={!library?.hasMore} onClick={()=>setPage(p=>p+1)}>Next</button></div>
+        <div className="flex gap-2 items-center"><button className={control} disabled={busy||page===0} onClick={()=>setPage(p=>p-1)}>Previous</button><span>Page {page+1}</span><button className={control} disabled={busy||!library?.hasMore} onClick={()=>setPage(p=>p+1)}>Next</button></div>
       </section>
     </main>
   );

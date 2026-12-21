@@ -12,7 +12,7 @@ Migration 040 versions new Telepathy guesses with pending chance baselines. Serv
 
 Verification to date: local PostgreSQL migration runner and fifteen distinct targeted API/shared-in-API tests passed, including 1,000 imported rows in one batch, paginated inventory, concurrent common-unseen assignments, retries, signed-account chat, Telepathy, withdrawal/replacement, exhaustion consent, sanction reversal, immutable settled baselines and clustered pair uncertainty. Twenty-one shared legacy/math/CSV-import tests, six web Telepathy tests, six admin auth/role tests and four desktop/mobile Chrome fixture tests passed (52 distinct targeted tests). API, web and admin type checks and both frontend production builds passed during development. Live production private QA is pending. FC-03 founder-approved 500–1,000-question content is still needed, along with model calibration/deployment and language/topic/semantic recommendation refinements. See [assigned tasks](docs/ometwin-next-roadmap.md).
 
-## 2026-12-21 — Next development roadmap (implementation deferred)
+## 2026-12-21 — Initial planning record (see implementation above)
 
 The founder approved the new direction and asked for documentation only until the next “continue coding” prompt. Start with [the new roadmap and assigned task register](docs/ometwin-next-roadmap.md). Its 31 tasks are TODO; no implementation or production behavior was changed in this planning session.
 
@@ -21,7 +21,7 @@ The founder approved the new direction and asked for documentation only until th
 - [ML and content intelligence](docs/ometwin-content-intelligence.md) specifies consent-aware analytics, demand and difficulty prediction, founder recommendations, model evaluation and approval-controlled automatic scheduling. The existing matching algorithm remains authoritative.
 - The master roadmap contains the minimal Me layout, retained PDF features (private parties, Friend Orbits, live cooperation, crowd games, optional leagues), release order and desktop/mobile/private QA acceptance gates.
 
-Resume at FC-01 on explicit coding instruction. Current targeted audit found gaps in legacy Final Coincidence selection, basic chat screening and Telepathy round eligibility, option validation, chance and combined scores. The 33 targeted tests passed but do not establish correctness for those gaps. Real-account production verification of the newest activities remains pending. Follow existing design system, consent rules, migration and commit/push workflow at implementation time.
+The initial planned starting point was FC-01. The planning audit identified gaps in legacy Final Coincidence selection, basic chat screening and Telepathy round eligibility, option validation, chance and combined scores. Its 33 targeted tests passed but did not establish correctness for those gaps. The Phase 1 implementation record above supersedes that starting point.
 
 ## 2026-12-20 — Daily asynchronous Duo Challenges
 
