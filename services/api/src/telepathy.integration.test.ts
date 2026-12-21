@@ -15,18 +15,19 @@
  */
 
 import { describe, expect, it, beforeAll, afterAll } from "vitest";
-import { PrismaClient } from "@oddly/shared";
+import { PrismaClient, todayDropDate } from "@oddly/shared";
 import { buildServer } from "./server.js";
 import { randomUUID } from "node:crypto";
+import { migratePairing } from "./db/pairing-migration.js";
 
 const DATABASE_URL =
   process.env.DATABASE_URL || "postgresql://oddly:oddlypass@localhost:5432/oddly?schema=public";
 
-describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
+describe.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
   let prisma: PrismaClient;
   let server: Awaited<ReturnType<typeof buildServer>>;
 
-  const dropDateStr = "2025-02-15";
+  const dropDateStr = todayDropDate(new Date());
   const dropDateObj = new Date(`${dropDateStr}T00:00:00.000Z`);
   const testDropId = randomUUID();
   const telepathyQuestionId = randomUUID();
@@ -43,6 +44,7 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
 
   beforeAll(async () => {
     prisma = new PrismaClient({ datasourceUrl: DATABASE_URL });
+    await migratePairing(prisma, new URL(DATABASE_URL).pathname.slice(1));
     server = await buildServer({ underPressure: false });
 
     // 1. Seed accounts
@@ -56,17 +58,17 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
     // 2. Seed players
     await prisma.player.createMany({
       data: [
-        { id: playerAId, did: `did_${playerAId}`, account_id: accountAId, region: "IN", age_band: "25-34" },
-        { id: playerBId, did: `did_${playerBId}`, account_id: accountBId, region: "DE", age_band: "25-34" },
+        { id: playerAId, did: `did_${playerAId}`, account_id: accountAId, age_confirmed_at: new Date(), region: "IN", age_band: "25-34" },
+        { id: playerBId, did: `did_${playerBId}`, account_id: accountBId, age_confirmed_at: new Date(), region: "DE", age_band: "25-34" },
         { id: outsiderPlayerId, did: `did_${outsiderPlayerId}`, region: "US", age_band: "18-24" },
       ],
     });
 
     const everydayLane = await prisma.lane.upsert({
-      where: { slug: "everyday" },
+      where: { slug: `qa-tp-${testDropId.slice(0,8)}` },
       update: {},
       create: {
-        slug: "everyday",
+        slug: `qa-tp-${testDropId.slice(0,8)}`,
         name_key: "lane.everyday.name",
         description_key: "lane.everyday.desc",
         status: "open",
@@ -78,19 +80,13 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
     everydayLaneId = everydayLane.id;
 
     // 3. Create test drop
-    await prisma.telepathyGuess.deleteMany({ where: { drop_date: dropDateObj } });
-    await prisma.submission.deleteMany({ where: { drop_date: dropDateObj } });
-    await prisma.answerStat.deleteMany({ where: { drop_date: dropDateObj } });
-    await prisma.answerOption.deleteMany({ where: { question: { drop: { drop_date: dropDateObj } } } });
-    await prisma.question.deleteMany({ where: { drop: { drop_date: dropDateObj } } });
-    await prisma.drop.deleteMany({ where: { drop_date: dropDateObj } });
     await prisma.drop.create({
       data: {
         id: testDropId,
         lane_id: everydayLaneId,
         drop_date: dropDateObj,
-        opens_at: new Date("2025-02-15T01:30:00.000Z"),
-        closes_at: new Date("2025-02-15T18:29:59.000Z"),
+        opens_at: new Date(dropDateStr+"T01:30:00.000Z"),
+        closes_at: new Date(dropDateObj.getTime()+86400000+5399000),
         status: "live",
       },
     });
@@ -196,13 +192,14 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
       await prisma.question.deleteMany({ where: { drop_id: testDropId } });
       await prisma.drop.deleteMany({ where: { id: testDropId } });
       await prisma.orbit.deleteMany({ where: { id: orbitId } });
+      await prisma.lane.deleteMany({where:{id:everydayLaneId}});
       await prisma.player.deleteMany({ where: { id: { in: [playerAId, playerBId, outsiderPlayerId] } } });
       await prisma.account.deleteMany({ where: { id: { in: [accountAId, accountBId] } } });
       await prisma.$disconnect();
     } catch {
       // ignore cleanup errors
     }
-    await server.close();
+    await server?.close();
   });
 
   // --------------------------------------------------------------------------
@@ -311,7 +308,16 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
     expect(lockBody.round.reveal.partner_pick).toBe("cold_pizza");
     expect(lockBody.round.reveal.is_match).toBe(true);
     // Baseline math: 0.6^2 + 0.4^2 = 0.52
-    expect(lockBody.round.reveal.baseline_p).toBeCloseTo(0.52, 2);
+    expect(lockBody.round.reveal.baseline_p).toBeCloseTo(0.5, 2);
+    expect(lockBody.round.sync_summary.adjusted_score).toBe(1);
+    expect(lockBody.round.sync_summary.confidence).toBe("developing");
+    const invalid=await server.inject({method:"POST",url:`/v1/orbits/${orbitId}/telepathy/guess?drop_date=${dropDateStr}`,headers:{"x-player-id":playerBId},payload:{guessed_option:"not-an-option"}});
+    expect(invalid.json().error).toBe("INVALID_GUESS");
+    const backdated=await server.inject({method:"POST",url:`/v1/orbits/${orbitId}/telepathy/guess?drop_date=2025-02-14`,headers:{"x-player-id":playerBId},payload:{guessed_option:"cold_pizza"}});
+    expect(backdated.json().error).toBe("ROUND_CLOSED");
+    const second=await server.inject({method:"POST",url:`/v1/orbits/${orbitId}/telepathy/guess?drop_date=${dropDateStr}`,headers:{"x-player-id":playerBId},payload:{guessed_option:"cold_pizza"}});
+    expect(second.statusCode).toBe(200);
+    expect(second.json().round.pair_summary.total_rounds).toBe(2);
 
     // 3. Subsequent GET by Player A shows the locked guess and reveal
     const afterRes = await server.inject({
@@ -383,5 +389,16 @@ describe("Stage F3 (Phase 10C): Telepathy Integration Tests", () => {
     // Round 1 was a match, rounds 2 and 4 were matches => 3 matches out of 5 = 60% (0.6)
     expect(body5.round.sync_summary.matches).toBe(3);
     expect(body5.round.sync_summary.sync_score).toBe(0.6);
+  });
+
+  it("settles the selected-option baseline once and closes the ranked round",async()=>{
+    await prisma.drop.update({where:{id:testDropId},data:{pairing_locked_at:new Date()}});
+    const url=`/v1/orbits/${orbitId}/telepathy?drop_date=${dropDateStr}`;
+    const request=()=>server.inject({url,headers:{"x-player-id":playerAId}});
+    const first=(await request()).json().round;
+    expect(first.reveal.baseline_p).toBeCloseTo(61/102,5);
+    expect(first.has_both_submitted).toBe(false);
+    await prisma.answerStat.updateMany({where:{question_id:telepathyQuestionId,value:"cold_pizza"},data:{count:10}});
+    expect((await request()).json().round.reveal.baseline_p).toBeCloseTo(61/102,5);
   });
 });

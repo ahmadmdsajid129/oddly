@@ -150,7 +150,7 @@ export function TelepathyGameCard({
             </Link>
           )}
         </div>
-        {!!round.sync_summary?.total_rounds && <p className="text-sm font-bold">{round.sync_summary.total_rounds} prediction rounds recorded{round.sync_summary.unlocked ? ` · ${Math.round(round.sync_summary.sync_score * 100)}% Sync` : " · Sync after five"}</p>}
+        {!!round.sync_summary?.total_rounds && <p className="text-sm font-bold">{round.sync_summary.total_rounds} prediction rounds recorded · {Math.round(round.sync_summary.sync_score * 100)}% accurate{!round.sync_summary.unlocked?" · Developing":""}{round.pair_summary?.adjusted_score!=null?` · ${Math.round(round.pair_summary.adjusted_score*100)}% shared Sync`:""}</p>}
       </div>
     );
   }
@@ -357,7 +357,7 @@ export function TelepathyGameCard({
             </span>
           </div>
 
-          {sync_summary.unlocked ? (
+          {sync_summary.total_rounds > 0 ? (
             <div className="p-3.5 rounded-m bg-electric/15 border-[2px] border-ink shadow-sticker space-y-2">
               <div className="flex items-baseline justify-between">
                 <div>
@@ -365,7 +365,7 @@ export function TelepathyGameCard({
                     {Math.round(sync_summary.sync_score * 100)}%
                   </span>
                   <span className="font-display text-xs font-extrabold text-muted ml-1.5">
-                    Sync Score
+                    Your accuracy
                   </span>
                 </div>
 
@@ -375,9 +375,14 @@ export function TelepathyGameCard({
                   </span>
                 </div>
               </div>
+              {sync_summary.confidence==="developing"&&<p className="text-xs text-muted">Developing · More rounds improve confidence.</p>}
+              {sync_summary.accuracy_interval&&<p className="text-xs text-muted">Estimated accuracy range {Math.round(sync_summary.accuracy_interval[0]*100)}–{Math.round(sync_summary.accuracy_interval[1]*100)}%</p>}
+              {round.pair_summary?.adjusted_score!=null?<p className="font-bold text-sm">Shared Sync {Math.round(round.pair_summary.adjusted_score*100)}% · {round.pair_summary.total_rounds} predictions</p>:<p className="text-xs text-muted">Shared Sync appears when both Twins have made a prediction.</p>}
+              {round.pair_summary?.confidence==="developing"&&<p className="text-xs text-muted">Shared Sync is developing over multiple rounds.</p>}
+              {round.pair_summary?.adjusted_interval&&<p className="text-xs text-muted">Estimated shared Sync range {Math.round(round.pair_summary.adjusted_interval[0]*100)}–{Math.round(round.pair_summary.adjusted_interval[1]*100)}%</p>}
 
               <div className="flex items-center justify-between text-[11px] font-display font-bold text-muted border-t border-ink/10 pt-2">
-                <span>Random chance baseline: {Math.round(sync_summary.baseline_score * 100)}%</span>
+                <span>Chance baseline: {Math.round(sync_summary.baseline_score * 100)}%</span>
                 <span className={cn(
                   "font-extrabold",
                   sync_summary.lift >= 0 ? "text-ink" : "text-coral"
@@ -386,11 +391,12 @@ export function TelepathyGameCard({
                   {Math.round(sync_summary.lift * 100)}% lift
                 </span>
               </div>
+              <p className="text-xs text-muted">Uses settled answer frequencies when available, with estimates for developing or small samples.</p>
             </div>
           ) : (
             <div className="p-3 rounded-m bg-cream border-[1.5px] border-ink space-y-2">
               <div className="flex items-center justify-between text-[11px] font-display font-bold text-muted">
-                <span>Unlocks after 5 completed rounds</span>
+                <span>Complete your first prediction</span>
                 <span className="font-extrabold text-ink">
                   {sync_summary.total_rounds} / 5
                 </span>

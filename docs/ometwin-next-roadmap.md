@@ -1,6 +1,6 @@
 # OmeTwin — next development roadmap
 
-Date: 2026-12-21. Status: approved direction, implementation deferred until the founder says **continue coding**. All tasks below are pending. Existing features and their verification records are in [memory.md](../memory.md) and the [PDF-derived roadmap](ghost-twin-roadmap.md).
+Date: 2026-12-21. Status: Phase 1 implementation started on founder instruction. Local results and remaining release work are recorded below. Existing features and their verification records are in [memory.md](../memory.md) and the [PDF-derived roadmap](ghost-twin-roadmap.md).
 
 ## Product direction
 
@@ -22,13 +22,13 @@ Engineering means the coding agent. Founder means the content owner and release 
 
 | ID | Task and acceptance deliverable | Assigned | Depends on | Status |
 | --- | --- | --- | --- | --- |
-| FC-01 | Versioned question library, account history, atomic common-unseen assignment and migration preserving legacy rounds | Engineering | — | TODO |
-| FC-02 | Mission Control bulk import, validated approval, scheduling, unused inventory, seen coverage, depletion alerts and reserve handling | Engineering | FC-01 | TODO |
+| FC-01 | Versioned question library, account history, atomic common-unseen assignment and migration preserving legacy rounds | Engineering | — | Local verified |
+| FC-02 | Mission Control bulk import, validated approval, scheduling, unused inventory, seen coverage, depletion alerts and reserve handling | Engineering | FC-01 | Local core verified; language/topic metadata and semantic duplicate suggestions outstanding |
 | FC-03 | Supply and review initial 500–1,000 relatable questions, including reserve | Founder | FC-02 | TODO |
-| CS-01 | Server-enforced text/sticker policy, normalization, multilingual and cross-message detection, contact-sharing adversarial suite | Engineering | — | TODO |
-| CS-02 | Account-wide 24-hour, 7-day and permanent chat sanctions, moderation dashboard, appeals and audited enforcement | Engineering | CS-01 | TODO |
-| TP-01 | Versioned Telepathy rounds, eligible options, account-wide authorization, sealed submissions and correct time windows | Engineering | — | TODO |
-| TP-02 | Individual and combined developing Sync, chance baseline, uncertainty, UI and historical reconciliation | Engineering | TP-01 | TODO |
+| CS-01 | Server-enforced text/sticker policy, normalization, multilingual and cross-message detection, contact-sharing adversarial suite | Engineering | — | Local deterministic checks verified; calibrated contextual model deployment/evaluation outstanding |
+| CS-02 | Account-wide 24-hour, 7-day and permanent chat sanctions, moderation dashboard, appeals and audited enforcement | Engineering | CS-01 | Local ladder and review reversal verified |
+| TP-01 | Versioned Telepathy rounds, eligible options, account-wide authorization, sealed submissions and correct time windows | Engineering | — | Local verified |
+| TP-02 | Individual and combined developing Sync, chance baseline, uncertainty, UI and historical reconciliation | Engineering | TP-01 | Local verified including day-cluster uncertainty and settled-baseline regression |
 | UX-01 | Compact Me page, workshop detail views and accessible settings drawer/sheet, preserve every existing action | Engineering | — | TODO |
 | DATA-01 | Consent-aware events, aggregated daily metrics, retention and deletion hooks, privacy thresholds | Engineering | — | TODO |
 | ENG-01 | Declarative versioned runtime, deterministic replay, bounded execution and existing-game adapters | Engineering | — | TODO |
@@ -112,4 +112,4 @@ Reconcile with [the original roadmap](ghost-twin-roadmap.md) before each impleme
 
 ## Resume instruction
 
-When the founder says **continue coding**, begin FC-01 and its existing-flow regression checks. Continue through the release sequence, with a short status and memory update after each completed group. This roadmap creates no production changes by itself.
+Phase 1 core changes use migrations 038–042. Before closing Phase 1, confirm the real production deployment, populate the approved question inventory (FC-03), evaluate a calibrated contextual moderation classifier, and complete the remaining content metadata and quality refinements above. Inventory shortages use an explicitly labeled mutual-consent fallback without earning a prediction score. Continue through the release sequence on founder instruction, recording actual verification at each completed group.

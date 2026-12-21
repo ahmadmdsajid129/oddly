@@ -357,7 +357,7 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       }
 
-      const restricted=await prisma.$queryRaw<unknown[]>`SELECT 1 FROM orbit_chat_preferences WHERE orbit_id=${orbit.id} AND account_id=${player.accountId} AND (banned OR muted_until>now())`;
+      const restricted=await prisma.$queryRaw<unknown[]>`SELECT 1 FROM account_chat_sanctions WHERE account_id=${player.accountId} AND (banned OR muted_until>now()) UNION ALL SELECT 1 FROM orbit_chat_preferences WHERE orbit_id=${orbit.id} AND account_id=${player.accountId} AND (banned OR muted_until>now())`;
       if(restricted.length)return reply.code(403).send({ok:false,error:"CHAT_RESTRICTED"});
       // Per-minute rate limit (max 10 stickers / 60s)
       try {

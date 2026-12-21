@@ -9,6 +9,7 @@
 import { FORBIDDEN_TOPIC_TERMS, isForbiddenTag } from "./taxonomy.js";
 import { dropOpensAt, dropClosesAt } from "./dates.js";
 import type { PrismaClient, Prisma, QuestionType } from "./db.js";
+import { parseCsvLine } from "./csv-line.js";
 
 export type DropQuestionFormat =
   | "pick1"
@@ -95,31 +96,6 @@ function mapFormatToQuestionType(format: DropQuestionFormat): QuestionType {
   if (format === "colour") return "colour";
   if (format === "word") return "word";
   return "text";
-}
-
-function parseCsvLine(line: string): string[] {
-  const fields: string[] = [];
-  let current = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]!;
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === "," && !inQuotes) {
-      fields.push(current.trim());
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  fields.push(current.trim());
-  return fields;
 }
 
 /**

@@ -361,6 +361,10 @@ export interface TelepathySyncSummary {
   lift: number;
   unlocked: boolean;
   min_rounds: number;
+  adjusted_score?: number | null;
+  confidence?: "developing" | "established";
+  accuracy_interval?: [number,number] | null;
+  adjusted_interval?: [number,number] | null;
 }
 
 export interface TelepathyRoundResponse {
@@ -376,6 +380,8 @@ export interface TelepathyRoundResponse {
   partner_guess_locked: boolean;
   reveal: TelepathyReveal | null;
   sync_summary: TelepathySyncSummary | null;
+  pair_summary?: TelepathySyncSummary | null;
+  peer_summary?: TelepathySyncSummary | null;
 }
 
 export interface OrbitDetailResponse {

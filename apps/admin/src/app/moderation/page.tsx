@@ -3,6 +3,33 @@
 import React, { useEffect, useState } from "react";
 import { Card, EmptyState, Skeleton, StatusChip } from "@/components/kit";
 
+type SafetyCase={account_id:string;request_id:string;category:string;review_status:string;created_at:string;strikes:number|null;muted_until:string|null;banned:boolean|null};
+function AccountSafetyQueue(){
+  const [cases,setCases]=useState<SafetyCase[]>([]);
+  const [selected,setSelected]=useState<SafetyCase|null>(null);
+  const [reason,setReason]=useState("");
+  const [evidence,setEvidence]=useState<unknown>(null);
+  const [message,setMessage]=useState("");
+  async function load(){
+    try{const r=await fetch("/v1/admin/ops/chat-violations",{cache:"no-store"});if(!r.ok)throw Error("Unable to load chat safety.");setCases((await r.json()).cases);}catch(e){setMessage(String(e));}
+  }
+  useEffect(()=>{void load();},[]);
+  async function review(action:string){
+    if(!selected)return;
+    const r=await fetch("/v1/admin/ops/chat-violations/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({account:selected.account_id,requestId:selected.request_id,action,reason})});
+    const result=await r.json();
+    if(!r.ok){setMessage(result.error??"Review failed");return;}
+    if(action==="reveal")setEvidence(result.evidence??"Evidence expired");
+    else{setSelected(null);setEvidence(null);setReason("");await load();}
+  }
+  return <Card><h2 className="font-display text-lg font-bold">Account-wide chat safety</h2><p className="text-xs text-tx2">Confirmed violations escalate from 24 hours to seven days to a permanent chat restriction. Review uncertain and disputed decisions here.</p>
+    {message&&<p role="alert">{message}</p>}
+    <ul className="divide-y divide-line">{cases.map(c=><li key={c.account_id+c.request_id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"><span>{c.category.replaceAll("_"," ")} · {c.review_status} · {c.strikes??0} strikes · {c.banned?"Permanent":c.muted_until?new Date(c.muted_until).toLocaleString():"No current restriction"}</span><button className="min-h-11 border border-line rounded-m px-3" onClick={()=>{setSelected(c);setReason("");setEvidence(null);}}>Review</button></li>)}</ul>
+    {!cases.length&&<p className="text-xs text-tx2 mt-3">No recent safety events.</p>}
+    {selected&&<div className="space-y-2 border-t border-line pt-3"><label className="block text-xs">Audit reason<textarea className="w-full border border-line rounded-m p-2 bg-transparent min-h-20" value={reason} maxLength={300} onChange={e=>setReason(e.target.value)}/></label><div className="flex flex-wrap gap-2">{["reveal",...(selected.review_status==="pending"?["confirm"]:[]),...(selected.review_status!=="reversed"?["reverse"]:[])].map(action=><button className="min-h-11 border border-line rounded-m px-3 capitalize" key={action} disabled={reason.trim().length<5} onClick={()=>void review(action)}>{action}</button>)}</div>{evidence!=null&&<pre className="whitespace-pre-wrap break-words text-xs">{JSON.stringify(evidence,null,2)}</pre>}</div>}
+  </Card>;
+}
+
 export default function TextSafetyQueuePage() {
   const [loading, setLoading] = useState(true);
   const [held, setHeld] = useState<Array<{ id: string; status: string; created_at: string }>>([]);
@@ -76,6 +103,7 @@ export default function TextSafetyQueuePage() {
         />
       </header>
 
+      <AccountSafetyQueue />
       <Card>
         <h2 className="font-display text-lg font-bold text-tx mb-3">Orbit conversation reports</h2>
         {chatError && (
@@ -122,14 +150,14 @@ export default function TextSafetyQueuePage() {
               maxLength={300}
             />
             <div className="flex flex-wrap gap-2">
-              {["reveal", "dismiss", "warn", "cooldown", "ban"].map((action) => (
+              {["reveal", "dismiss", "warn"].map((action) => (
                 <button
                   key={action}
                   disabled={reviewReason.trim().length < 5}
                   className="min-h-11 border border-line rounded-m px-3 capitalize disabled:opacity-50"
                   onClick={() => void review(action)}
                 >
-                  {action}
+                  {action==="warn"?"Confirm violation":action}
                 </button>
               ))}
             </div>

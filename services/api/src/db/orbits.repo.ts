@@ -184,7 +184,7 @@ export class OrbitsRepository {
           last_co_date: o.last_co_date ? o.last_co_date.toISOString().split("T")[0]! : null,
           lane_slug,
           chat_state:
-            o.chat_state === "chat_ready" && (o.unlocked_by === "final_coincidence" || o.unlocked_by === "legacy_chat" || consents.some(c => c.orbit_id === o.id && c.total === 2n))
+            o.chat_state === "chat_ready" && (o.unlocked_by === "final_coincidence" || o.unlocked_by === "coincidence_shortage" || o.unlocked_by === "legacy_chat" || consents.some(c => c.orbit_id === o.id && c.total === 2n))
               ? "chat_ready"
               : "closed",
           partner: {

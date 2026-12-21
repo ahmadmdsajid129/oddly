@@ -18,6 +18,7 @@ import { DegradationManager } from "../resilience/degradation.js";
 import { sendOrbitNotification } from "../notifications/orbit-push.js";
 import { getOrbitConfig } from "../config/orbit.config.js";
 import { prisma } from "../db/client.js";
+import { accountRestriction } from "../db/chat-safety.js";
 import {
   todayDropDate,
   DEFAULT_TRIAL_PROMPTS,
@@ -357,6 +358,10 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
 
       const { id } = req.params;
       const { expression_key } = req.body;
+      if(player.accountId){
+        const restriction=await accountRestriction(prisma,player.accountId);
+        if(restriction?.banned||(restriction?.muted_until&&restriction.muted_until>new Date()))return reply.code(403).send({ok:false,error:"CHAT_RESTRICTED",message:"Your account is restricted from sending expressions."});
+      }
 
       const orbit = await OrbitsRepository.getOrbitForPlayer(id, player.id);
       if (!orbit) {

@@ -44,6 +44,10 @@ const TelepathySyncSummaryResponseSchema = z.object({
   lift: z.number(),
   unlocked: z.boolean(),
   min_rounds: z.number(),
+  adjusted_score: z.number().nullable().optional(),
+  confidence: z.enum(["developing","established"]).optional(),
+  accuracy_interval: z.tuple([z.number(),z.number()]).nullable().optional(),
+  adjusted_interval: z.tuple([z.number(),z.number()]).nullable().optional(),
 });
 
 const TelepathyRoundStateResponseSchema = z.object({
@@ -61,6 +65,8 @@ const TelepathyRoundStateResponseSchema = z.object({
   partner_guess_locked: z.boolean(),
   reveal: TelepathyRevealResponseSchema.nullable(),
   sync_summary: TelepathySyncSummaryResponseSchema.nullable(),
+  pair_summary: TelepathySyncSummaryResponseSchema.nullable(),
+  peer_summary: TelepathySyncSummaryResponseSchema.nullable(),
 });
 
 export const telepathyRoutes: FastifyPluginAsyncZod = async (app) => {
@@ -125,10 +131,10 @@ export const telepathyRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       } catch (err: unknown) {
         const errorMsg = err instanceof Error ? err.message : String(err);
-        if (errorMsg === "FORBIDDEN") {
+        if (["FORBIDDEN","ORBIT_NOT_ACTIVE","PARTNER_BLOCKED"].includes(errorMsg)) {
           return reply.status(403).send({
             ok: false,
-            error: "FORBIDDEN",
+            error: errorMsg,
             message: "You are not a member of this Orbit.",
           });
         }
@@ -234,10 +240,10 @@ export const telepathyRoutes: FastifyPluginAsyncZod = async (app) => {
         });
       } catch (err: unknown) {
         const errorMsg = err instanceof Error ? err.message : String(err);
-        if (errorMsg === "FORBIDDEN") {
+        if (["FORBIDDEN","ORBIT_NOT_ACTIVE","PARTNER_BLOCKED"].includes(errorMsg)) {
           return reply.status(403).send({
             ok: false,
-            error: "FORBIDDEN",
+            error: errorMsg,
             message: "You are not a member of this Orbit.",
           });
         }
@@ -248,11 +254,11 @@ export const telepathyRoutes: FastifyPluginAsyncZod = async (app) => {
             message: "Orbit does not exist.",
           });
         }
-        if (errorMsg === "SUBMISSION_REQUIRED") {
+        if (["SUBMISSION_REQUIRED","TELEPATHY_QUESTION_NOT_FOUND","INVALID_GUESS","ROUND_CLOSED","INVALID_DATE"].includes(errorMsg)) {
           return reply.status(422).send({
             ok: false,
-            error: "SUBMISSION_REQUIRED",
-            message: "Both you and your twin must complete today's Drop before playing Telepathy.",
+            error: errorMsg,
+            message: errorMsg==="SUBMISSION_REQUIRED"?"Both you and your twin must complete today's Drop before playing Telepathy.":"This prediction or round is unavailable.",
           });
         }
         if (errorMsg === "GUESS_ALREADY_LOCKED") {

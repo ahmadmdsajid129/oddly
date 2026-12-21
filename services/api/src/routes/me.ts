@@ -244,6 +244,9 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
             personal_workshop:z.array(z.any()),
             orbit_conversation:z.array(z.any()),
             orbit_chat_preferences:z.array(z.any()),
+            coincidence_exposures:z.array(z.any()),
+            chat_sanctions:z.array(z.any()),
+            chat_violations:z.array(z.any()),
             friend_comparisons:z.array(z.any()),
             daily_games:z.array(z.any()),
             duo_challenges:z.array(z.any()),
@@ -392,6 +395,9 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         account: accountData,
         orbit_conversation: accountId ? await prisma.$queryRaw<unknown[]>`SELECT s.id,s.orbit_id,s.message_kind,s.expression_key,s.body,s.created_at,s.read_at FROM orbit_stickers s JOIN players p ON p.id=s.from_player_id WHERE p.account_id=${accountId} ORDER BY s.created_at`:[],
         orbit_chat_preferences: accountId ? await prisma.$queryRaw<unknown[]>`SELECT orbit_id,text_consent,nudge_day,strikes,muted_until,banned FROM orbit_chat_preferences WHERE account_id=${accountId}`:[],
+        coincidence_exposures: accountId ? await prisma.$queryRaw<unknown[]>`SELECT q.prompt,q.option_a,q.option_b,e.reserved_at,e.seen_at FROM coincidence_exposures e JOIN coincidence_questions q ON q.id=e.question_id WHERE e.account_id=${accountId}`:[],
+        chat_sanctions: accountId ? await prisma.$queryRaw<unknown[]>`SELECT strikes,muted_until,banned FROM account_chat_sanctions WHERE account_id=${accountId}`:[],
+        chat_violations: accountId ? await prisma.$queryRaw<unknown[]>`SELECT category,created_at FROM account_chat_violations WHERE account_id=${accountId}`:[],
         duo_challenges: accountId ? await prisma.$queryRaw<unknown[]>`SELECT orbit_id,day,round,version,kind,created_at,completed_at,on_time,CASE WHEN account_a=${accountId} THEN input_a ELSE input_b END AS own_input, (result->>'score')::int AS score FROM duo_challenges WHERE account_a=${accountId} OR account_b=${accountId}`:[],
         daily_games: accountId ? await prisma.$queryRaw<unknown[]>`SELECT game,day,version,level_id::text,first_score,best_score,best_input FROM daily_game_records WHERE account_id=${accountId}`:[],
         friend_comparisons: accountId ? await prisma.$queryRaw<unknown[]>`SELECT id,drop_id,drop_date,created_at,expires_at,accepted_at,completed_at,revoked_at,CASE WHEN guest_account=${accountId} THEN guest_answers END AS own_private_picks FROM friend_comparisons WHERE owner_account=${accountId} OR guest_account=${accountId}`:[],
@@ -554,6 +560,9 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         await prisma.$executeRaw`DELETE FROM personal_workshop WHERE account_id=${accountId}`;
         await prisma.$executeRaw`DELETE FROM orbit_chat_reports WHERE reporter=${accountId} OR subject=${accountId}`;
         await prisma.$executeRaw`DELETE FROM orbit_chat_preferences WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM coincidence_exposures WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM account_chat_violations WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM account_chat_sanctions WHERE account_id=${accountId}`;
         await prisma.$executeRaw`DELETE FROM orbit_stickers WHERE from_player_id IN (SELECT id FROM players WHERE account_id=${accountId})`;
         await prisma.$executeRaw`DELETE FROM duo_challenges WHERE account_a=${accountId} OR account_b=${accountId}`;
         await prisma.$executeRaw`DELETE FROM daily_game_records WHERE account_id=${accountId}`;

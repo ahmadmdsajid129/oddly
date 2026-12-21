@@ -26,6 +26,19 @@ import {
 import { DropClockHero } from "@/components/today/DropClockHero";
 import type { AdminOverviewData } from "@/lib/admin-contract";
 
+function CoincidenceInventoryAlert(){
+  const [inventory,setInventory]=useState<{available:number;low:number;critical:number;projected:number}|null>(null);
+  useEffect(()=>{
+    let active=true;
+    const refresh=()=>void fetch("/v1/admin/coincidence/inventory",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(data=>{if(active)setInventory(data);}).catch(()=>{});
+    refresh();
+    const timer=setInterval(refresh,300000);
+    return()=>{active=false;clearInterval(timer);};
+  },[]);
+  if(!inventory||(inventory.available>=50&&!inventory.low&&!inventory.projected))return null;
+  return <Card><div role="alert" className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-bold text-tx">Final Coincidence inventory needs attention</p><p className="text-xs text-tx2">{inventory.available} ready · {inventory.critical} accounts critically low · {inventory.projected} projected shortages</p></div><Link className="min-h-11 flex items-center rounded-m border border-line px-3" href="/coincidence">Replenish questions <ArrowRight className="w-4 ml-2"/></Link></div></Card>;
+}
+
 const DEMO_OVERVIEW: AdminOverviewData = {
   kpis: {
     players_today: {
@@ -285,6 +298,7 @@ export default function TodayMissionControlPage() {
       </div>
 
       {/* Row 1: Drop Clock Hero */}
+      <CoincidenceInventoryAlert />
       <DropClockHero
         fillRatio={
           overview ? Math.min(1, (overview.kpis.players_today.value || 1) / 2000) : 0.25

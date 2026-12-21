@@ -49,6 +49,20 @@ export interface TelepathySyncSummary {
   lift: number;
   unlocked: boolean;
   min_rounds: number;
+  adjusted_score?: number | null;
+  confidence?: "developing" | "established";
+  accuracy_interval?: [number,number] | null;
+  adjusted_interval?: [number,number] | null;
+}
+
+export function telepathyOptions(question: QuestionLike) {
+  const payload=question.payload as Record<string,unknown>|null|undefined;
+  const rows=question.answerOptions?.length?question.answerOptions:question.answer_options?.length?question.answer_options:payload?.options??payload?.illustrations;
+  if(!Array.isArray(rows))return [];
+  return rows.flatMap((row,index)=>{
+    if(!row||typeof row.value!=="string"||!row.value.trim()||typeof row.label!=="string"||!row.label.trim())return [];
+    return [{id:typeof row.id==="string"?row.id:`opt-${index+1}`,label:row.label as string,value:row.value as string,display_order:typeof row.display_order==="number"?row.display_order:index+1,illustration_key:typeof row.illustration_key==="string"?row.illustration_key:null}];
+  });
 }
 
 /**
@@ -68,26 +82,16 @@ export function isEligibleTelepathyQuestion(question: QuestionLike): boolean {
     return false;
   }
 
-  let optionCount = 0;
-  const opts = question.answerOptions || question.answer_options;
+  if(question.format && !["pick1","scene"].includes(question.format))return false;
+  const options=telepathyOptions(question);
+  return options.length>=2&&options.length<=4&&new Set(options.map(o=>o.value)).size===options.length;
+}
 
-  if (Array.isArray(opts) && opts.length > 0) {
-    optionCount = opts.length;
-  } else if (question.payload && typeof question.payload === "object") {
-    const p = question.payload as Record<string, unknown>;
-    if (question.type === "text" && Array.isArray(p.options)) {
-      optionCount = p.options.length;
-    } else if (question.type === "image" && Array.isArray(p.illustrations)) {
-      optionCount = p.illustrations.length;
-    } else if (
-      (question.type === "meme" || question.render_variant === "meme") &&
-      Array.isArray(p.options)
-    ) {
-      optionCount = p.options.length;
-    }
-  }
-
-  return optionCount >= 2 && optionCount <= 4;
+export function predictionBaseline(options: readonly string[], guess:string, stats: Array<{value:string;count:number}>, minPopulation=20) {
+  if(!options.includes(guess)||options.length<2)throw Error("INVALID_GUESS");
+  const counts=new Map(stats.filter(s=>options.includes(s.value)).map(s=>[s.value,Math.max(0,s.count)]));
+  const population=options.reduce((sum,option)=>sum+(counts.get(option)??0),0);
+  return population<minPopulation?1/options.length:((counts.get(guess)??0)+1)/(population+options.length);
 }
 
 /**
@@ -188,9 +192,15 @@ export function calculateSyncScore(
   const matches = completedRounds.filter((r) => r.hit === true).length;
 
   const syncScore = totalRounds > 0 ? matches / totalRounds : 0;
-  const baselineSum = completedRounds.reduce((acc, r) => acc + (r.baseline_p || 0.25), 0);
+  const baselineSum = completedRounds.reduce((acc, r) => acc + (Number.isFinite(r.baseline_p)?Math.max(0,Math.min(1,r.baseline_p)):0.25), 0);
   const baselineScore = totalRounds > 0 ? baselineSum / totalRounds : 0.25;
   const lift = syncScore - baselineScore;
+  const denominator=totalRounds-baselineSum;
+  const adjusted=denominator>0?Math.max(0,Math.min(1,(matches-baselineSum)/denominator)):null;
+  const z=1.96;
+  const scale=totalRounds?1+z*z/totalRounds:1;
+  const center=totalRounds?(syncScore+z*z/(2*totalRounds))/scale:0;
+  const margin=totalRounds?z*Math.sqrt((syncScore*(1-syncScore)+z*z/(4*totalRounds))/totalRounds)/scale:0;
 
   return {
     total_rounds: totalRounds,
@@ -200,6 +210,35 @@ export function calculateSyncScore(
     lift: Math.round(lift * 1000) / 1000,
     unlocked: totalRounds >= minRounds,
     min_rounds: minRounds,
+    adjusted_score:adjusted===null?null:Math.round(adjusted*1000)/1000,
+    confidence:totalRounds<minRounds?"developing":"established",
+    accuracy_interval:totalRounds?[Math.max(0,center-margin),Math.min(1,center+margin)]:null,
   };
+}
+
+/** Cluster the two directions of the same day before estimating pair uncertainty. */
+export function calculatePairSyncScore(rounds:Array<SyncRoundRecord & {cluster:string}>,minClusters=5):TelepathySyncSummary {
+  const summary=calculateSyncScore(rounds,minClusters);
+  const completed=rounds.filter(r=>r.hit!==null);
+  const clusters=new Map<string,{hits:number;expected:number;count:number}>();
+  for(const r of completed){
+    const group=clusters.get(r.cluster)??{hits:0,expected:0,count:0};
+    group.hits+=Number(r.hit);
+    group.expected+=Number.isFinite(r.baseline_p)?Math.max(0,Math.min(1,r.baseline_p)):.25;
+    group.count++;
+    clusters.set(r.cluster,group);
+  }
+  if(clusters.size<Math.max(2,minClusters))return {...summary,unlocked:false,confidence:"developing",accuracy_interval:null,adjusted_interval:null};
+  const groups=[...clusters.values()];
+  const count=completed.length,expected=groups.reduce((sum,g)=>sum+g.expected,0);
+  const raw=summary.matches/count,denominator=count-expected;
+  const adjusted=denominator>0?(summary.matches-expected)/denominator:null;
+  const interval=(center:number,scale:number,residual:(g:{hits:number;expected:number;count:number})=>number):[number,number]=>{
+    const variance=groups.reduce((sum,g)=>sum+residual(g)**2,0)*groups.length/(groups.length-1);
+    const radius=1.96*Math.sqrt(variance)/scale;
+    const clamp=(x:number)=>Math.min(1,Math.max(0,x));
+    return [clamp(center-radius),clamp(center+radius)];
+  };
+  return {...summary,confidence:"established",accuracy_interval:interval(raw,count,g=>g.hits-raw*g.count),adjusted_interval:adjusted===null?null:interval(adjusted,denominator,g=>g.hits-g.expected-adjusted*(g.count-g.expected))};
 }
 

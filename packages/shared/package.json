@@ -11,6 +11,7 @@
     "./daily-games": "./src/daily-games.ts",
     "./tickets": "./src/tickets.ts",
     "./chat-unlock": "./src/chat-unlock.ts",
+    "./csv-line": "./src/csv-line.ts",
     "./web-telemetry": "./src/web-telemetry.ts",
     "./*": "./*"
   },

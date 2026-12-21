@@ -17,9 +17,9 @@ function decode(choice: number | undefined) {
   return choice === undefined ? null : { answer: Math.floor(choice / 2), guess: choice % 2 };
 }
 
-export function finalCoincidence(seed: string, own?: number, peer?: number) {
+export function finalCoincidence(seed: string, own?: number, peer?: number, assigned?: readonly [string,string,string]) {
   const index = Array.from(seed).reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % prompts.length;
-  const [question, a, b] = prompts[index]!;
+  const [question, a, b] = assigned ?? prompts[index]!;
   const mine = decode(own), other = decode(peer);
   const complete = !!mine && !!other;
   const hits = complete ? Number(mine.guess === other.answer) + Number(other.guess === mine.answer) : null;

@@ -22,7 +22,9 @@ type Message = {
 };
 type Conversation = {
   level: number;
-  coincidence?: FinalCoincidence;
+  coincidence?: FinalCoincidence | null;
+  shortageAccepted?:boolean;
+  questionId?:string|null;
   partner?: { nickname: string; region: string };
   shared: boolean;
   qualifying: boolean;
@@ -35,6 +37,7 @@ type Conversation = {
   targetDays: number;
   streakStamps?: number[];
   restricted: boolean;
+  restriction?: {strikes:number;muted_until:string|null;banned:boolean}|null;
   phrases: Record<string, string>;
   unread: number;
   hasMore: boolean;
@@ -43,7 +46,9 @@ type Conversation = {
 const errorLabels: Record<string, string> = {
   CHAT_RESTRICTED: "Sending is temporarily restricted.",
   TEXT_LOCKED: "Text conversation is still locked.",
-  MESSAGE_REJECTED: "That message cannot be delivered. Try changing it.",
+  MESSAGE_REJECTED: "Message rejected for safety. Your account may be restricted.",
+  SCREENING_UNAVAILABLE:"Text safety screening is temporarily unavailable. Try a sticker or preset message.",
+  COINCIDENCE_CHANGED:"A new Final Coincidence is available. Refresh to see it.",
   RATE_LIMITED: "Take a short pause before sending again.",
   ORBIT_UNAVAILABLE: "This Orbit is no longer available.",
 };
@@ -182,6 +187,7 @@ export function StickerChatCard({
         const result = await res.json();
         if (!res.ok) {
           setError(errorLabels[result.error] || "That action could not be completed.");
+          if (["MESSAGE_REJECTED","CHAT_RESTRICTED","COINCIDENCE_CHANGED"].includes(result.error)) needsLoad.current=true;
           if (res.status === 404) {
             setData(null);
             setOlder([]);
@@ -370,19 +376,27 @@ export function StickerChatCard({
           >
             {data.coincidence && !data.chatReady && data.released && (
               <FinalCoincidenceCard
+                key={data.questionId??"legacy"}
                 challenge={data.coincidence}
                 busy={busy}
                 onSeal={(answer, guess) =>
-                  void act({ action: "coincidence", answer, guess, consent: true })
+                  void act({ action: "coincidence", answer, guess, consent: true, questionId:data.questionId??undefined })
                 }
               />
             )}
             {data.coincidence?.complete && (
               <FinalCoincidenceCard challenge={data.coincidence} busy={busy} onSeal={() => {}} />
             )}
+            {!data.coincidence && !data.chatReady && data.released && (
+              <section className="border-2 border-ink rounded-m bg-paper p-4 space-y-3">
+                <p role="status" className="font-bold text-sm">{data.shortageAccepted?"Your agreement is saved. Waiting for your Twin.":"A fresh Final Coincidence is unavailable today. You can both agree to open chat now."}</p>
+                {!data.shortageAccepted&&<button className={deskAction+" !bg-mint"} disabled={busy||data.restricted} onClick={()=>void act({action:"coincidence_shortage",consent:true})}>Agree to chat</button>}
+              </section>
+            )}
             {!data.released && (
               <p className="text-sm font-bold text-center">Text chat is temporarily unavailable.</p>
             )}
+            {data.restricted&&<p role="alert" className="border-2 border-ink rounded-m bg-cream p-3 text-sm font-bold">{data.restriction?.banned?"Your account is permanently restricted from chatting.":data.restriction?.muted_until?`Chat restricted until ${new Date(data.restriction.muted_until).toLocaleString()}.`:"Your account is restricted from chatting."} Use Report an issue in Me to request a review.</p>}
             {data.chatReady && !data.coincidence?.complete && (
               <p className="text-center text-sm font-bold">You found each other. Say hello!</p>
             )}

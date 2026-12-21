@@ -14,6 +14,7 @@ import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
+import { restrictAccount, reverseViolation } from "../db/chat-safety.js";
 import { DegradationManager } from "../resilience/degradation.js";
 import {
   consumeStepUpToken,
@@ -73,6 +74,34 @@ async function requireAdmin(req: FastifyRequest, reply: FastifyReply): Promise<s
 }
 
 export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.get("/v1/admin/ops/chat-violations",async(req,reply)=>{
+    const actor=await requireAdmin(req,reply);
+    if(!actor)return;
+    if(!["owner","admin","moderator"].includes(String(req.headers["x-admin-role"])))return reply.code(403).send({error:"FORBIDDEN"});
+    reply.header("Cache-Control","private, no-store");
+    const cases=await prisma.$queryRaw`SELECT v.account_id,v.request_id,v.category,v.review_status,v.created_at,s.strikes,s.muted_until,s.banned FROM account_chat_violations v LEFT JOIN account_chat_sanctions s USING(account_id) ORDER BY (v.review_status='pending') DESC,v.created_at DESC LIMIT 50`;
+    return {cases};
+  });
+  app.post("/v1/admin/ops/chat-violations/review",async(req,reply)=>{
+    const actor=await requireAdmin(req,reply);
+    if(!actor)return;
+    if(!["owner","admin","moderator"].includes(String(req.headers["x-admin-role"])))return reply.code(403).send({error:"FORBIDDEN"});
+    const input=z.object({account:z.string().uuid(),requestId:z.string().min(1).max(80),action:z.enum(["reveal","confirm","reverse"]),reason:z.string().trim().min(5).max(300)}).safeParse(req.body);
+    if(!input.success)return reply.code(400).send({error:"INVALID_REVIEW"});
+    const {account,requestId,action,reason}=input.data;
+    const result=await prisma.$transaction(async db=>{
+      await db.$queryRaw`SELECT id FROM accounts WHERE id=${account} FOR UPDATE`;
+      const [entry]=await db.$queryRaw<{orbit_id:string|null;category:string;review_status:string;evidence:unknown}[]>`SELECT orbit_id,category,review_status,evidence FROM account_chat_violations WHERE account_id=${account} AND request_id=${requestId} FOR UPDATE`;
+      if(!entry)return null;
+      await db.auditLog.create({data:{actor,action:"chat_violation_"+action,target_type:"chat_violation",target_id:requestId,after_data:{reason,account}}});
+      if(action==="reveal")return {evidence:entry.evidence};
+      if(action==="confirm"&&entry.review_status==="pending")await restrictAccount(db,account,requestId,entry.orbit_id,entry.category);
+      if(action==="reverse")await reverseViolation(db,account,requestId);
+      return {ok:true};
+    });
+    reply.header("Cache-Control","private, no-store");
+    return result??reply.code(404).send({error:"CASE_UNAVAILABLE"});
+  });
   app.get("/v1/admin/ops/chat-reports", async (req, reply) => {
     const actor = await requireAdmin(req, reply);
     if (!actor) return;
@@ -92,7 +121,7 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
       if(!entry || entry.status!=="pending")return null;
       await tx.auditLog.create({data:{action:"orbit_chat_"+action,target_type:"chat_report",target_id:id,actor,after_data:{reason}}});
       if(action==="reveal")return {evidence:entry.evidence};
-      if(action!=="dismiss")await tx.$executeRaw`INSERT INTO orbit_chat_preferences(orbit_id,account_id,strikes,muted_until,banned) VALUES(${entry.orbit_id},${entry.subject},1,CASE WHEN ${action}='cooldown' THEN now()+interval '24 hours' END,${action}='ban') ON CONFLICT(orbit_id,account_id) DO UPDATE SET strikes=orbit_chat_preferences.strikes+1,muted_until=CASE WHEN ${action}='cooldown' THEN now()+interval '24 hours' ELSE orbit_chat_preferences.muted_until END,banned=orbit_chat_preferences.banned OR ${action}='ban'`;
+      if(action!=="dismiss")await restrictAccount(tx,entry.subject,"report:"+id,entry.orbit_id,"confirmed_report");
       await tx.$executeRaw`UPDATE orbit_chat_reports SET status=${action},reviewed_at=now() WHERE id=${id}::bigint`;
       return {ok:true};
     });

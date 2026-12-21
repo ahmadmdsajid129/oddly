@@ -377,6 +377,10 @@ export const TelepathySyncSummarySchema = z.object({
   lift: z.number(),
   unlocked: z.boolean(),
   min_rounds: z.number().int(),
+  adjusted_score: z.number().nullable().optional(),
+  confidence: z.enum(["developing","established"]).optional(),
+  accuracy_interval: z.tuple([z.number(),z.number()]).nullable().optional(),
+  adjusted_interval: z.tuple([z.number(),z.number()]).nullable().optional(),
 });
 
 export const TelepathyRoundResponseSchema = z.object({
@@ -394,6 +398,8 @@ export const TelepathyRoundResponseSchema = z.object({
   partner_guess_locked: z.boolean(),
   reveal: TelepathyRevealSchema.nullable(),
   sync_summary: TelepathySyncSummarySchema.nullable(),
+  pair_summary: TelepathySyncSummarySchema.nullable().optional(),
+  peer_summary: TelepathySyncSummarySchema.nullable().optional(),
 });
 
 export const TierDefinitionResponseSchema = z.object({

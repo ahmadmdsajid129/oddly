@@ -25,6 +25,11 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
   const dailyGames=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/035_daily_games.sql"),"utf8")).split(/^-- next\s*$/m);
   const dailyLevels=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/036_daily_game_levels.sql"),"utf8")).split(/^-- next\s*$/m);
   const duo=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/037_duo_challenges.sql"),"utf8")).split(/^-- next\s*$/m);
+  const coincidence=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/038_final_coincidence_library.sql"),"utf8")).split(/^-- next\s*$/m);
+  const safety=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/039_account_chat_safety.sql"),"utf8")).split(/^-- next\s*$/m);
+  const telepathy=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/040_telepathy_round_baselines.sql"),"utf8")).split(/^-- next\s*$/m);
+  const safetyReview=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/041_chat_safety_review.sql"),"utf8")).split(/^-- next\s*$/m);
+  const withdrawal=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/042_coincidence_withdrawal.sql"),"utf8")).split(/^-- next\s*$/m);
   return db.$transaction(async tx => {
     const [target] = await tx.$queryRaw<{name:string}[]>`SELECT current_database() AS name`;
     if (target?.name !== expectedDatabase) throw Error("Unexpected database");
@@ -63,6 +68,17 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if(levelClaim)for(const sql of dailyLevels)await tx.$executeRawUnsafe(sql);
     const duoClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('037') ON CONFLICT DO NOTHING");
     if(duoClaim)for(const sql of duo)await tx.$executeRawUnsafe(sql);
+    const coincidenceClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('038') ON CONFLICT DO NOTHING");
+    if(coincidenceClaim)for(const sql of coincidence)await tx.$executeRawUnsafe(sql);
+    const safetyClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('039') ON CONFLICT DO NOTHING");
+    if(safetyClaim)for(const sql of safety)await tx.$executeRawUnsafe(sql);
+    const telepathyClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('040') ON CONFLICT DO NOTHING");
+    if(telepathyClaim)for(const sql of telepathy)await tx.$executeRawUnsafe(sql);
+    const reviewClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('041') ON CONFLICT DO NOTHING");
+    if(reviewClaim)for(const sql of safetyReview)await tx.$executeRawUnsafe(sql);
+    const withdrawalClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('042') ON CONFLICT DO NOTHING");
+    if(withdrawalClaim)for(const sql of withdrawal)await tx.$executeRawUnsafe(sql);
+    await tx.$queryRawUnsafe("SELECT question_id FROM coincidence_assignments LIMIT 0");
     await tx.$queryRawUnsafe("SELECT input_a,input_b,result FROM duo_challenges LIMIT 0");
     await tx.$queryRawUnsafe("SELECT level,action FROM daily_game_levels LIMIT 0");
     await tx.$queryRawUnsafe("SELECT best_input,first_score FROM daily_game_records LIMIT 0");

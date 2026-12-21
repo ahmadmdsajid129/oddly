@@ -14,7 +14,7 @@ async function proxyToApi(
 
   const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
   const session = verifyAdminSession(token);
-  if (segments[0] === "admin" && (segments[1] === "qa" || segments[1] === "studio")) {
+  if (segments[0] === "admin" && (segments[1] === "qa" || segments[1] === "studio" || segments[1] === "coincidence")) {
     if (!session || !["admin","owner"].includes(session.role)) {
       return NextResponse.json({message:"Owner or admin sign-in required."},{status:403});
     }
