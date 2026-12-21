@@ -1,0 +1,115 @@
+# OmeTwin Game Studio — no-code engine and competitive games
+
+Planning specification, 2026-12-21. Tasks ENG-01–04, MS-01–02 and PE-01–02 in the [master roadmap](ometwin-next-roadmap.md).
+
+## The studio
+
+Evolve Playground Studio into an extensible 2D game and interactive-question engine. Authors create rules as well as levels, then playtest and publish approved versions. Existing Hidden Twin, Ghost Twin, Twin Perception and Duo editors become templates/adapters. Genuinely new low-level capabilities can be added to the shared engine once and reused in many games.
+
+```text
+ Project / Edition    Undo Redo    ▶ Play   Validate   Publish
+ ┌───────────────┬───────────────────────┬───────────────────┐
+ │ Scenes        │                       │ Inspector         │
+ │ Object tree   │    Interactive canvas │ Transform         │
+ │ Assets/tools  │    (desktop/mobile)   │ Appearance        │
+ │ Components    │                       │ Physics / rules   │
+ ├───────────────┴───────────────────────┴───────────────────┤
+ │ Visual logic  │ Timeline │ Variables │ Debugger │ Results  │
+ └───────────────────────────────────────────────────────────┘
+```
+
+Desktop supports dockable/resizable panels and keyboard shortcuts. Tablet and mobile provide canvas-first playtesting and accessible inspector sheets. Use the existing admin shell, design tokens and a clear distinction between editing and running. The founder can switch between a simple question editor and the full engine without losing work.
+
+| Workspace | Author capabilities |
+| --- | --- |
+| Projects and scenes | Scene hierarchy, reusable templates, transitions, branching tasks, menus, variants, version history, undo/redo and autosave |
+| Drawing canvas | Pencil, line, polygon, ellipse, curves, eraser, fill, grids, snapping, selection, group, transform, crop, masks, alignment, layers and reusable hand-drawn symbols |
+| Assets | Existing stickers, shapes, approved local sprites and sounds, author-uploaded sanitized artwork with size/type bounds, deterministic naming and previews |
+| Objects | Text, images, shapes, buttons, answer areas, drag targets, particles, paths, counters, grids, interactive tokens, groups and component instances |
+| Inspector | Position, scale, rotation, pivot, color token, visibility, hit area, collision shapes, constraints, anchors, responsive layout and object-specific properties |
+| Rules | Typed events, conditions, actions, expressions, local/player/scene/round state, comparisons, branches, bounded loops, lists, counter and timer nodes |
+| Inputs | Click/tap, drag, swipe, keyboard, hold, release, pointer movement, multi-touch when supported, selection and accessible alternative controls |
+| Motion and physics | Velocity, acceleration, gravity, bounce, friction, overlap/collision, path following, constraints and deterministic fixed-step updates |
+| Timeline | Keyframes for transforms, visibility, animation, timers and staged memory/reaction displays, preview/scrub, reduced-motion setting |
+| Procedural content | Seeded shuffle, weighted choice, constrained placement, arithmetic, sequences, grids, graphs, symmetry, generated distractors and bounded solver checks |
+| Answers and scoring | Choice, multi-choice, ordered sequence, hotspot, matching, numeric tolerance, drawn/dragged path, state predicate, time budget, accuracy and custom win condition |
+| Multiplayer | Sealed per-player inputs, synchronized start, turn-taking, shared state, role-restricted controls, reveal rules and reconnection |
+| Debugging | Breakpoints, event trace, inspect state/variables, step tick, replay seeded inputs, compare client/server results and mobile simulation |
+| Validation | Schema/type checks, unreachable states, loops/time/memory bounds, impossible puzzles, duplicate distractors, missing accessibility alternatives and scoring invariants |
+| AI assistant | Create editable draft scene/logic/template from a description, suggest variants and validate them. Approval remains with the owner. External AI service is optional and requires configured credentials and budget approval |
+| Publishing | Draft → validated → approved → scheduled → published → retired, immutable version, changelog and rollback of future editions |
+
+### Engine architecture
+
+Use a typed declarative scene and rules schema with stable IDs and explicit schema versions. The compiler validates references, event types, effects, permitted properties and execution bounds. The browser renders and collects bounded input events, while a shared deterministic runtime validates and replays authoritative attempts on the server. Ranked games cannot execute arbitrary author JavaScript, network requests or untrusted scripts. Cap geometry, assets, events, object counts, timer count, iterations, memory, total replay duration and multiplayer state size. Invalid or timed-out games fail validation with actionable errors.
+
+Use seeded PRNG, deterministic time steps, explicit input sequence numbers, canonical serialization and pinned engine/rule revisions. Content migrations introduce new versions while preserving replay support for previous ones. Keep rendering flexible with a responsive logical canvas, pointer coordinate normalization and accessible keyboard/tap alternatives. Use spatial indexing for many-object collision/hit testing when benchmarks justify it, incremental state updates and bounded queues. Avoid retaining full runtime objects per disconnected player. Server replay and score updates are transactional and idempotent.
+
+Authoring example: draw five abstract faces on the canvas, attach a rotate action to a slider, use a match rule checking angular tolerance, add seeded distractors, create a timer and bind success to accuracy. Save this as a reusable Visual Rotation template. Publish a fixed edition for competitive play and generate fresh seeds for practice. The server evaluates the angle independently of the drawing UI.
+
+Engine milestone proof: build a delayed-mirror puzzle entirely in Studio. Create two objects, record a bounded player input history, replay reflected moves after a timer delay, detect an obstacle collision, require both objects on target and compute accuracy. Then author a visual Mind Sprint item and a Perception variant with the same primitives. Validate and replay on desktop/mobile without new game-specific code.
+
+## Mind Sprint
+
+A short competition with a real friend or kept Twin. Five identical challenges per race, with accuracy primary and verified elapsed time secondary. Each challenge has a published version, deterministic seed, allowed input schema, official solution and time budget.
+
+### Mechanic catalogue for expanded Studio
+
+These 48 candidate mechanics provide a concrete target for reusable authoring primitives. Some become Mind Sprint items, others Perception or shared game templates.
+
+| Family | Mechanics |
+| --- | --- |
+| Visual search | Odd symbol, missing object, spot difference, hidden shape, visual crowding, matching silhouettes |
+| Geometry | Rotation match, symmetry fold, angle estimate, paper balance, thread length, area comparison |
+| Memory | Flash sequence, reverse sequence, tile location, color memory, object recall, change blindness |
+| Logic | Number sequence, missing rule, matrix pattern, truth puzzle, grid deduction, path constraint |
+| Movement | Reaction signal, moving target, endpoint prediction, rhythm sequence, timing estimate, pursuit path |
+| Spatial | Maze route, shortest path, mental folding, block arrangement, shape fit, perspective/occlusion |
+| Observation | Shade ordering, quantity estimation, pattern completion, proportional size, mirrored pair, distance estimation |
+| Cooperative | Complementary map, split-axis movement, delayed mirror, two-part cipher, shared tile arrangement, synchronized beat |
+
+Support static text, illustrated questions, author-drawn puzzles, timed reveals, interactive canvas challenges and combinations. Each mechanic needs accessible controls. Color-only or sound-only clues need equivalent cues. Calibration measures task performance, with no IQ label or psychological diagnosis.
+
+### Race lifecycle
+
+1. Friend Compare invitation or an active Orbit challenge creates a private race, scoped to two distinct accounts. Invites expire, are revocable, single-claim and rate-limited. Both agree to participate. Blocks override invitations and races.
+2. The server pins five identical items, revisions, mode and seed. Both players receive the same conditions. No opponent answers or solutions before they are sealed.
+3. Asynchronous race issues each player one official attempt with server start/deadline per item. Live race uses a server readiness barrier and countdown, input ordering and reconnectable room state. Allow time to load assets before starting. Reject repeated, late or out-of-order inputs. Practice attempts and rematches are separate and do not overwrite official results.
+4. Compare correct counts first. If equal, compare verified elapsed times using a tolerance calibrated against measured network/device variation. Declare a tie within the tolerance. Timeouts receive the published scoring rule. If a ranked session loses timing integrity, record a no-contest or allow an equivalent fresh attempt under bounded policy.
+5. Reveal once both submit, notify opted-in participants, offer a rematch with a new edition/seed. A predictive Sprint variant asks Twins to predict each other's puzzle answers with no access to their partner's submissions.
+
+Time measurements use server-controlled start/receipt, ordered events and replay validation. Network time cannot establish exact human reaction time, so timing-sensitive puzzles use appropriate tolerance and separate modes for poor connections/accessibility. Do not use a client-reported elapsed number as authoritative. Detect repeated implausible results, impossible event sequences and reused attempts, with review for uncertain anomalies.
+
+Illustrative share card:
+
+```text
+        OMETWIN MIND SPRINT
+    [Your sticker]    [Friend sticker]
+          5/5              4/5
+         18.4s            15.2s
+                YOU WON
+```
+
+Share cards use actual verified result data, anonymized names and both users' sharing permissions. Omit answers, contact details and private identifiers. Provide winner/tie/pending states. Render the familiar paper-ticket style with a compact mobile layout. Accuracy wins even if the other user is faster.
+
+## Twin Perception
+
+Five ranked mini-games rotate every 7 AM IST from an expandable 30–50 mechanic library. All users in a ranked edition receive the same five puzzle revisions and conditions. Weekly/daily scheduling selects new mechanics and levels from approved content, with bounded repetition. Keep archived attempts on their original scoring versions.
+
+| Mode | Experience |
+| --- | --- |
+| Daily edition | Five identical ranked challenges for everyone in the edition |
+| Twin comparison | Compare the same edition's sealed results asynchronously with consent |
+| Practice | Fresh authorized seeds, optional adaptive difficulty and unlimited practice within resource limits |
+| Private challenge | Friend or Twin invitation to a pinned separate edition |
+
+Treat individual accuracy and perception similarity separately. Normalize per-mechanic error into a documented bounded scale. Compare each partner's actual response to the other on the same task/version. For example, normalized absolute error on a positional estimate can yield similarity 100 × (1 − absolute difference / allowed range). For categorical tasks, use agreement; for sequences, use an explicit normalized sequence distance. Aggregate only common completed items with versioned weights, report sample size and show coverage. Speed is a separate dimension. Do not infer personality, intelligence or relationship quality from game scores.
+
+The model in the [content intelligence spec](ometwin-content-intelligence.md) can estimate difficulty and predict demand, suggest new templates and schedule approved daily editions with diversity and fairness constraints. Practice may adapt if users opt in.
+
+### Verification
+
+- Test at least 1,000 seeded generated instances per relevant template, invalid graphs, cycles, impossible target constraints, event limits, server/client replay agreement, old version loading and rollback.
+- Exercise canvas creation, drawing, editing, undo/redo, mobile playtesting, asset security, permission checks, approval and production publication. Verify generated templates are editable and validated before use.
+- Test race invites, simultaneous claims, late requests, duplicate input, disconnect, compromised timers, equal score/time, block/consent, no-show and asynchronous completion. Ensure private QA and practice cannot pollute official scores.
+- Test identical ranked puzzle delivery, option and coordinate validation, accuracy/Sync bounds, no-common-game state, archived results and share consent. Run throughput and memory benchmarks before enabling simultaneous live rooms.

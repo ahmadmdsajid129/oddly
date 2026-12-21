@@ -1,6 +1,17 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2026-12-20 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2026-12-21 | Owner: Founder + AI agent
+
+## 2026-12-21 — Next development roadmap (implementation deferred)
+
+The founder approved the new direction and asked for documentation only until the next “continue coding” prompt. Start with [the new roadmap and assigned task register](docs/ometwin-next-roadmap.md). Its 31 tasks are TODO; no implementation or production behavior was changed in this planning session.
+
+- [Final Coincidence, chat and Telepathy](docs/ometwin-trust-and-coincidence.md) specifies owner bulk content import and approval, automatic unseen-question assignment and activation, inventory depletion alerts, strict multilingual and context-aware chat validation, 24-hour/7-day/permanent account-wide chat sanctions, and corrected prediction/Sync mathematics and authorization.
+- [Game Studio and game design](docs/ometwin-game-studio.md) specifies the general no-code engine, drawing canvas, scene editor, event/rule graph, physics, timers, animation, scoring, replay, publishing, AI-assisted draft creation, Mind Sprint friend/Twin races and a 48-mechanic catalogue for expanded Perception and other games.
+- [ML and content intelligence](docs/ometwin-content-intelligence.md) specifies consent-aware analytics, demand and difficulty prediction, founder recommendations, model evaluation and approval-controlled automatic scheduling. The existing matching algorithm remains authoritative.
+- The master roadmap contains the minimal Me layout, retained PDF features (private parties, Friend Orbits, live cooperation, crowd games, optional leagues), release order and desktop/mobile/private QA acceptance gates.
+
+Resume at FC-01 on explicit coding instruction. Current targeted audit found gaps in legacy Final Coincidence selection, basic chat screening and Telepathy round eligibility, option validation, chance and combined scores. The 33 targeted tests passed but do not establish correctness for those gaps. Real-account production verification of the newest activities remains pending. Follow existing design system, consent rules, migration and commit/push workflow at implementation time.
 
 ## 2026-12-20 — Daily asynchronous Duo Challenges
 
