@@ -153,16 +153,18 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         });
       expect((await send(0, "text", "Hello friend")).statusCode).toBe(403);
       expect((await post(0, { action: "consent", enabled: true })).statusCode).toBe(403);
+      const questionId=(await get(0)).json().questionId;
+      expect(questionId).toBe((await get(1)).json().questionId);
       expect(
-        (await post(0, { action: "coincidence", answer: 0, guess: 1, consent: true })).json()
+        (await post(0, { action: "coincidence", answer: 0, guess: 1, consent: true,questionId })).json()
           .coincidence.theirs
       ).toBeNull();
       expect((await get(1)).json().coincidence.theirs).toBeNull();
       expect((await send(0, "text", "Hello friend")).statusCode).toBe(403);
       expect(
-        (await post(0, { action: "coincidence", answer: 1, guess: 1, consent: true })).statusCode
+        (await post(0, { action: "coincidence", answer: 1, guess: 1, consent: true,questionId })).statusCode
       ).toBe(409);
-      const second = await post(1, { action: "coincidence", answer: 0, guess: 1, consent: true });
+      const second = await post(1, { action: "coincidence", answer: 0, guess: 1, consent: true,questionId });
       expect(second.json().coincidence.hits).toBe(0);
       expect((await get(0)).json().level).toBe(2);
       expect((await OrbitsRepository.listActiveOrbitsForPlayer(players[0]!))[0]?.chat_state).toBe(
@@ -210,6 +212,13 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         chatEnabled: false,
         dropEnabled: false,
       });
+      const modelOnly="I will make your life miserable";
+      expect((await send(0,"text",modelOnly)).statusCode).toBe(400);
+      const [held]=await db.$queryRaw<{review_status:string;evidence:{model?:{version:string}}}[]>`SELECT review_status,evidence FROM account_chat_violations WHERE account_id=${accounts[0]!} AND category='contextual_risk' ORDER BY created_at DESC LIMIT 1`;
+      expect(held?.review_status).toBe("pending");
+      expect(held?.evidence.model?.version).toMatch(/^coincidence-moderation-/);
+      expect((await get(1)).json().messages.some((m:{body:string})=>m.body===modelOnly)).toBe(false);
+      expect((await get(0)).json().restricted).toBe(false);
       expect((await send(0, "text", "Email me at a@example.com")).statusCode).toBe(400);
       const messages = (await get(1)).json().messages;
       const last = messages[messages.length - 1];

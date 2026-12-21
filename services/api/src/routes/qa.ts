@@ -24,6 +24,7 @@ import {
   laneScoring,
   scoreDuoTrial,
   finalCoincidence, coincidenceChoice, coincidenceSyncRound,
+  calculateSyncScore,calculatePairSyncScore,
   todayDropDate,
   type StoredAnswer,
   type Prisma,
@@ -33,8 +34,9 @@ import { getAuthAccount } from "../auth/tokens.js";
 import { getUnlockThresholds } from "./orbits.js";
 import { APPROVED_STICKER_KEYS } from "./nx.js";
 import { CHAT_PHRASES, safeChatText, trustLevel } from "./conversation.js";
+import { chatViolation,contextualReview } from "../db/chat-safety.js";
 import { publishChatEvents } from "../realtime/chat-live.js";
-import { correctedSync, puzzles, sixth } from "./discovery.js";
+import { puzzles, sixth } from "./discovery.js";
 
 const ttl = 86400;
 const digest = (s: string) => createHash("sha256").update(s.trim().toLowerCase()).digest("hex");
@@ -133,6 +135,7 @@ type Bond = {
   textConsent?: number[];
   finalPicks?: Record<string, number>;
   legacyChat?: boolean;
+  question?: {id:string;prompt:string;option_a:string;option_b:string};
   garden: Record<string, number>;
   capsules: Record<string, number>;
   guesses: Record<string, number>;
@@ -147,6 +150,7 @@ type Room = {
   rounds: Round[];
   bonds: Record<string, Bond>;
   blocks: string[];
+  safety?:Record<string,{strikes:number;untilDay:number;permanent:boolean}>;
 };
 const newRound = (day: number): Round => ({
   day,
@@ -536,6 +540,16 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
     b.guesses[tag] ??= cmd.choice;
   b.textConsent ??= [];
   b.finalPicks ??= {};
+  const safety=(r.safety??={});
+  const restriction=safety[i];
+  const restricted=!!restriction&&(restriction.permanent||restriction.untilDay>day);
+  const safetyError=(message:string)=>({...base,safetyError:message});
+  if(restricted&&["message","chat","coincidence"].includes(cmd?.action??""))return safetyError("Private QA account is restricted by the simulated chat safety ladder.");
+  if(!b.question&&!Object.keys(b.finalPicks).length){
+    const used=Object.entries(r.bonds).filter(([pair])=>pair.split("-").map(Number).some(n=>n===i||n===other)).flatMap(([,bond])=>bond.question?[bond.question.id]:[]);
+    const [question]=await prisma.$queryRaw<NonNullable<Bond["question"]>[]>`SELECT id,prompt,option_a,option_b FROM coincidence_questions WHERE status='approved' AND language='en' AND activated_at<=now() AND NOT(id=ANY(${used}::text[])) ORDER BY reserve,md5(id||${r.id+k}) LIMIT 1`;
+    if(question)b.question=question;
+  }
   if (b.state === "chat_ready" && b.textConsent.length === 2 && !Object.keys(b.finalPicks).length) b.legacyChat = true;
   if (cmd?.action === "coincidence") {
     if (cmd.answer === undefined || cmd.guessChoice === undefined || cmd.consentEnabled !== true) return null;
@@ -546,16 +560,19 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
       if (!b.textConsent.includes(i)) b.textConsent.push(i);
     }
   }
-  const coincidence = finalCoincidence(r.id + k, b.finalPicks[i], b.finalPicks[other]);
+  const coincidence = finalCoincidence(r.id + k, b.finalPicks[i], b.finalPicks[other],b.question?[b.question.prompt,b.question.option_a,b.question.option_b]:undefined);
   const chatReady = coincidence.complete || !!b.legacyChat;
   if (chatReady) { b.state = "chat_ready"; b.unlocked = true; }
   if (cmd?.action === "confirm" && !chatReady) return null;
-  const hits = r.rounds.filter((x) => b.guesses[x.day + ":" + i] != null && x.sixth[other] != null);
-  const finalRound = coincidenceSyncRound(b.finalPicks[i], b.finalPicks[other]);
-  const rounds = hits.length + Number(!!finalRound);
-  const correct = hits.filter((x) => b.guesses[x.day + ":" + i] === x.sixth[other]).length + Number(finalRound?.hit ?? false);
-  const percent = correctedSync(correct, rounds / 2, rounds);
-  const sync = percent === null ? null : percent / 100;
+  const history=(from:number,to:number)=>{
+    const daily=r.rounds.filter(x=>b.guesses[x.day+":"+from]!=null&&x.sixth[to]!=null).map(x=>({hit:b.guesses[x.day+":"+from]===x.sixth[to],baseline_p:.5,cluster:String(x.day)}));
+    const final=coincidenceSyncRound(b.finalPicks![from],b.finalPicks![to]);
+    return final?[...daily,{...final,cluster:"final-coincidence"}]:daily;
+  };
+  const ours=history(i,other),theirs=history(other,i);
+  const summary=calculateSyncScore(ours),pair=ours.length&&theirs.length?calculatePairSyncScore([...ours,...theirs]):null;
+  const rounds=summary.total_rounds;
+  const sync=pair?.adjusted_score??null;
   if (cmd?.action === "chat") {
     if (!chatReady || !cmd.sticker || !APPROVED_STICKER_KEYS.has(cmd.sticker))
       return null;
@@ -582,7 +599,16 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
       });
     else if (kind === "text" && level === 2) {
       const text = safeChatText(value);
-      if (!text) return null;
+      const context=b.chat.filter(m=>m.key==="text"&&m.body).slice(-6);
+      const violation=chatViolation(value,context.filter(m=>m.from===i).map(m=>m.body!));
+      if(!text||violation){
+        const strikes=(restriction?.strikes??0)+1;
+        safety[i]={strikes,untilDay:day+(strikes===1?1:7),permanent:strikes>=3};
+        return safetyError(`Private QA confirmed safety violation. Simulated restriction: ${strikes===1?"1 day":strikes===2?"7 days":"permanent"}.`);
+      }
+      if(chatViolation(value,context.map(m=>m.body!)))return safetyError("Private QA contextual contact-sharing hold; no confirmed strike.");
+      const model=await contextualReview(value,context.map(m=>m.body!));
+      if(model.decision!=="clear")return safetyError(model.decision==="review"?"Private QA ML review hold; no confirmed strike.":"Private QA safety screening unavailable.");
       b.chat.push({ from: i, key: "text", body: text });
     } else return null;
     b.chat = b.chat.slice(-100);
@@ -592,6 +618,8 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
     streak,
     sync,
     rounds,
+    accuracy:rounds?summary.sync_score:null,
+    syncConfidence:pair?.confidence??"developing",
     unlocked: chatReady,
     trial: DEFAULT_TRIAL_PROMPTS,
     answered: !!b.trial[i],
@@ -608,6 +636,7 @@ async function move(r: Room, i: number, blocked: Set<string>, cmd?: z.infer<type
     peerTextConsent: b.textConsent.includes(other),
     phrases: CHAT_PHRASES,
     messages: b.chat.map((m) => ({ from: slot(m.from), key: m.key, body: m.body })),
+    safetyRestriction:restriction??null,
     puzzle,
     played: b.garden[tag] != null,
     guessed: b.guesses[tag] != null,
@@ -903,6 +932,7 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
           });
         }
       }
+      if(result&&"safetyError" in result)return reply.code(409).send({message:result.safetyError,code:"QA_CHAT_SAFETY"});
       return (
         result ??
         reply.code(409).send({

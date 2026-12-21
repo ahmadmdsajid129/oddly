@@ -26,6 +26,22 @@ const inMemoryPrefs = new Map<
 >();
 
 export const meRoutes: FastifyPluginAsyncZod = async (app) => {
+  app.route({
+    method:["GET","POST"],url:"/v1/me/coincidence-language",
+    handler:async(req,reply)=>{
+      reply.header("Cache-Control","private, no-store");
+      const account=(await getAuthAccount(req))?.accountId;
+      if(!account)return reply.code(401).send({error:"SIGN_IN_REQUIRED"});
+      if(req.method==="POST"){
+        const input=z.object({language:z.enum(["en","hi","hinglish"])}).strict().safeParse(req.body);
+        if(!input.success)return reply.code(400).send({error:"INVALID_LANGUAGE"});
+        const changed=await prisma.$executeRaw`UPDATE accounts SET coincidence_language=${input.data.language} WHERE id=${account} AND deleted_at IS NULL`;
+        if(!changed)return reply.code(404).send({error:"ACCOUNT_UNAVAILABLE"});
+      }
+      const [row]=await prisma.$queryRaw<{coincidence_language:string}[]>`SELECT coincidence_language FROM accounts WHERE id=${account} AND deleted_at IS NULL`;
+      return row?{language:row.coincidence_language}:reply.code(404).send({error:"ACCOUNT_UNAVAILABLE"});
+    }
+  });
   /**
    * GET /v1/me/preferences
    * Retrieve notification and display preferences (P8.04).
@@ -245,6 +261,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
             orbit_conversation:z.array(z.any()),
             orbit_chat_preferences:z.array(z.any()),
             coincidence_exposures:z.array(z.any()),
+            coincidence_language:z.string().nullable(),
             chat_sanctions:z.array(z.any()),
             chat_violations:z.array(z.any()),
             friend_comparisons:z.array(z.any()),
@@ -396,6 +413,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         orbit_conversation: accountId ? await prisma.$queryRaw<unknown[]>`SELECT s.id,s.orbit_id,s.message_kind,s.expression_key,s.body,s.created_at,s.read_at FROM orbit_stickers s JOIN players p ON p.id=s.from_player_id WHERE p.account_id=${accountId} ORDER BY s.created_at`:[],
         orbit_chat_preferences: accountId ? await prisma.$queryRaw<unknown[]>`SELECT orbit_id,text_consent,nudge_day,strikes,muted_until,banned FROM orbit_chat_preferences WHERE account_id=${accountId}`:[],
         coincidence_exposures: accountId ? await prisma.$queryRaw<unknown[]>`SELECT q.prompt,q.option_a,q.option_b,e.reserved_at,e.seen_at FROM coincidence_exposures e JOIN coincidence_questions q ON q.id=e.question_id WHERE e.account_id=${accountId}`:[],
+        coincidence_language: accountId ? (await prisma.$queryRaw<{coincidence_language:string}[]>`SELECT coincidence_language FROM accounts WHERE id=${accountId}`)[0]?.coincidence_language??null:null,
         chat_sanctions: accountId ? await prisma.$queryRaw<unknown[]>`SELECT strikes,muted_until,banned FROM account_chat_sanctions WHERE account_id=${accountId}`:[],
         chat_violations: accountId ? await prisma.$queryRaw<unknown[]>`SELECT category,created_at FROM account_chat_violations WHERE account_id=${accountId}`:[],
         duo_challenges: accountId ? await prisma.$queryRaw<unknown[]>`SELECT orbit_id,day,round,version,kind,created_at,completed_at,on_time,CASE WHEN account_a=${accountId} THEN input_a ELSE input_b END AS own_input, (result->>'score')::int AS score FROM duo_challenges WHERE account_a=${accountId} OR account_b=${accountId}`:[],
@@ -561,6 +579,7 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         await prisma.$executeRaw`DELETE FROM orbit_chat_reports WHERE reporter=${accountId} OR subject=${accountId}`;
         await prisma.$executeRaw`DELETE FROM orbit_chat_preferences WHERE account_id=${accountId}`;
         await prisma.$executeRaw`DELETE FROM coincidence_exposures WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`UPDATE accounts SET coincidence_language='en' WHERE id=${accountId}`;
         await prisma.$executeRaw`DELETE FROM account_chat_violations WHERE account_id=${accountId}`;
         await prisma.$executeRaw`DELETE FROM account_chat_sanctions WHERE account_id=${accountId}`;
         await prisma.$executeRaw`DELETE FROM orbit_stickers WHERE from_player_id IN (SELECT id FROM players WHERE account_id=${accountId})`;

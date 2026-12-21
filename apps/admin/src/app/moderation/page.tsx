@@ -10,8 +10,10 @@ function AccountSafetyQueue(){
   const [reason,setReason]=useState("");
   const [evidence,setEvidence]=useState<unknown>(null);
   const [message,setMessage]=useState("");
+  const [model,setModel]=useState<{version:string;evaluation:{evaluationExamples:number;evaluation:{tp:number;fp:number;tn:number;fn:number}}}|null>(null);
+  const [feedback,setFeedback]=useState<{pending:number;confirmed:number;reversed:number}|null>(null);
   async function load(){
-    try{const r=await fetch("/v1/admin/ops/chat-violations",{cache:"no-store"});if(!r.ok)throw Error("Unable to load chat safety.");setCases((await r.json()).cases);}catch(e){setMessage(String(e));}
+    try{const r=await fetch("/v1/admin/ops/chat-violations",{cache:"no-store"});if(!r.ok)throw Error("Unable to load chat safety.");const data=await r.json();if(!Array.isArray(data.cases))throw Error("Chat safety response unavailable.");setCases(data.cases);setModel(data.model?.evaluation?.evaluation?data.model:null);setFeedback(data.feedback??null);}catch(e){setMessage(String(e));}
   }
   useEffect(()=>{void load();},[]);
   async function review(action:string){
@@ -23,6 +25,8 @@ function AccountSafetyQueue(){
     else{setSelected(null);setEvidence(null);setReason("");await load();}
   }
   return <Card><h2 className="font-display text-lg font-bold">Account-wide chat safety</h2><p className="text-xs text-tx2">Confirmed violations escalate from 24 hours to seven days to a permanent chat restriction. Review uncertain and disputed decisions here.</p>
+    {model&&<p className="text-xs text-tx2 mt-2">Local model {model.version} · {model.evaluation.evaluationExamples} synthetic evaluation examples · {model.evaluation.evaluation.tp} unsafe flagged, {model.evaluation.evaluation.fp} safe flagged. Live accuracy is still unmeasured.</p>}
+    {feedback&&<p className="text-xs text-tx2 mt-1">Last 30 days · {feedback.pending} awaiting review · {feedback.confirmed} confirmed · {feedback.reversed} reversed. Reviewed holds alone cannot measure missed violations.</p>}
     {message&&<p role="alert">{message}</p>}
     <ul className="divide-y divide-line">{cases.map(c=><li key={c.account_id+c.request_id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-xs"><span>{c.category.replaceAll("_"," ")} · {c.review_status} · {c.strikes??0} strikes · {c.banned?"Permanent":c.muted_until?new Date(c.muted_until).toLocaleString():"No current restriction"}</span><button className="min-h-11 border border-line rounded-m px-3" onClick={()=>{setSelected(c);setReason("");setEvidence(null);}}>Review</button></li>)}</ul>
     {!cases.length&&<p className="text-xs text-tx2 mt-3">No recent safety events.</p>}
@@ -46,7 +50,9 @@ export default function TextSafetyQueuePage() {
     try {
       const response = await fetch("/v1/admin/ops/chat-reports", { cache: "no-store" });
       if (!response.ok) throw Error();
-      setChatCases((await response.json()).cases);
+      const data=await response.json();
+      if(!Array.isArray(data.cases))throw Error("Conversation reports response unavailable");
+      setChatCases(data.cases);
     } catch {
       setChatError("Conversation reports are unavailable.");
     }

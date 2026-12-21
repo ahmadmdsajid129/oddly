@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
+    "train:moderation": "tsx scripts/train-moderation.ts",
     "lint": "eslint \"src/**/*.ts\"",
     "test": "vitest run --exclude \"src/r2.integration.test.ts\" --fileParallelism=false",
     "test:integration": "vitest run src/r2.integration.test.ts"

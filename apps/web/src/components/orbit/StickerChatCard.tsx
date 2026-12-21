@@ -48,6 +48,8 @@ const errorLabels: Record<string, string> = {
   TEXT_LOCKED: "Text conversation is still locked.",
   MESSAGE_REJECTED: "Message rejected for safety. Your account may be restricted.",
   SCREENING_UNAVAILABLE:"Text safety screening is temporarily unavailable. Try a sticker or preset message.",
+  MESSAGE_HELD:"This message needs a safety review and was not delivered. You can send another message or a sticker.",
+  LANGUAGE_REVIEW_REQUIRED:"This writing system needs review. You can use English, Hindi, Hinglish, or a sticker.",
   COINCIDENCE_CHANGED:"A new Final Coincidence is available. Refresh to see it.",
   RATE_LIMITED: "Take a short pause before sending again.",
   ORBIT_UNAVAILABLE: "This Orbit is no longer available.",

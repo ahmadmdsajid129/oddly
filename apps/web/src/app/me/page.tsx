@@ -11,6 +11,7 @@ import { ReportModal } from "@/components/ui/ReportModal";
 import { ResponsiveDialog } from "@/components/ui/Dialogs";
 import { MeWorkshop, WorkshopProfileAvatar } from "@/components/me/MeWorkshop";
 import { MeNxSection } from "@/components/me/MeNxSection";
+import { CoincidenceLanguage } from "@/components/me/CoincidenceLanguage";
 import { PrivacyReceiptCard } from "@/components/ui/PrivacyReceiptCard";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 import { Page } from "@/components/ui/AppShell";
@@ -492,6 +493,7 @@ function MeDesk() {
                   Open my inbox <ArrowRight size={16} />
                 </Link>
               )}
+              {auth.isAuthenticated&&<CoincidenceLanguage/>}
             </section>
 
             <section

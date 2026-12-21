@@ -15,6 +15,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { prisma } from "../db/client.js";
 import { restrictAccount, reverseViolation } from "../db/chat-safety.js";
+import { moderationModelInfo } from "../moderation/model.js";
 import { DegradationManager } from "../resilience/degradation.js";
 import {
   consumeStepUpToken,
@@ -79,8 +80,11 @@ export const adminOpsRoutes: FastifyPluginAsyncZod = async (app) => {
     if(!actor)return;
     if(!["owner","admin","moderator"].includes(String(req.headers["x-admin-role"])))return reply.code(403).send({error:"FORBIDDEN"});
     reply.header("Cache-Control","private, no-store");
-    const cases=await prisma.$queryRaw`SELECT v.account_id,v.request_id,v.category,v.review_status,v.created_at,s.strikes,s.muted_until,s.banned FROM account_chat_violations v LEFT JOIN account_chat_sanctions s USING(account_id) ORDER BY (v.review_status='pending') DESC,v.created_at DESC LIMIT 50`;
-    return {cases};
+    const [cases,feedback]=await Promise.all([
+      prisma.$queryRaw`SELECT v.account_id,v.request_id,v.category,v.review_status,v.created_at,s.strikes,s.muted_until,s.banned FROM account_chat_violations v LEFT JOIN account_chat_sanctions s USING(account_id) ORDER BY (v.review_status='pending') DESC,v.created_at DESC LIMIT 50`,
+      prisma.$queryRaw<{pending:number;confirmed:number;reversed:number}[]>`SELECT count(*) FILTER(WHERE review_status='pending')::int AS pending,count(*) FILTER(WHERE review_status='confirmed')::int AS confirmed,count(*) FILTER(WHERE review_status='reversed')::int AS reversed FROM account_chat_violations WHERE category='contextual_risk' AND evidence->'model'->>'version'=${moderationModelInfo.version} AND created_at>now()-interval '30 days'`,
+    ]);
+    return {cases,model:moderationModelInfo,feedback:feedback[0]};
   });
   app.post("/v1/admin/ops/chat-violations/review",async(req,reply)=>{
     const actor=await requireAdmin(req,reply);

@@ -53,6 +53,11 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect(library.statusCode).toBe(200);
       expect(library.json().questions).toHaveLength(1000);
       expect(library.json().hasMore).toBe(true);
+      const [starter]=await prisma.$queryRaw<{count:number;reserve:number}[]>`SELECT count(*)::int AS count,count(*) FILTER(WHERE reserve)::int AS reserve FROM coincidence_questions WHERE id LIKE 'starter-%' AND status='approved'`;
+      expect(starter).toMatchObject({count:500,reserve:50});
+      const similar=await app.inject({url:`/v1/admin/coincidence/similar/${rows[0]!.id}`,headers});
+      expect(similar.statusCode).toBe(200);
+      expect(similar.json().similar.length).toBeGreaterThan(0);
       expect(
         (
           await app.inject({
@@ -66,6 +71,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       await prisma.account.createMany({
         data: ids.map((id) => ({ id, google_sub: id, email_hash: id, display_name: "Test" })),
       });
+      await prisma.$executeRaw`INSERT INTO coincidence_exposures(account_id,question_id) SELECT p.id,q.id FROM accounts p CROSS JOIN coincidence_questions q WHERE p.id=ANY(${ids}::text[]) AND q.id LIKE 'starter-%' ON CONFLICT DO NOTHING`;
       await prisma.player.createMany({
         data: players.map((id, i) => ({
           id,
@@ -100,6 +106,23 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         await prisma.$transaction((db) => assignCoincidence(db, orbits[0]!, ids[1]!, ids[0]!))
       ).toEqual(picks[0]);
       const signed=await Promise.all(ids.map(async accountId=>({authorization:"Bearer "+await signAccessToken({accountId,emailHash:accountId,displayName:"QA"})})));
+      expect((await app.inject({url:"/v1/me/coincidence-language",headers:signed[1]})).json().language).toBe("en");
+      for(const index of [1,2])expect((await app.inject({url:"/v1/me/coincidence-language",method:"POST",headers:signed[index],payload:{language:"hi"}})).json().language).toBe("hi");
+      expect((await app.inject({url:"/v1/me/coincidence-language",method:"POST",headers:signed[1],payload:{language:"unknown"}})).statusCode).toBe(400);
+      const hindiPrompt=prefix+"आज का खेल कैसा लगा?";
+      expect((await importBatch([{prompt:hindiPrompt,a:"बहुत अच्छा",b:"थोड़ा कठिन",language:"hi",topic:"games"}])).json().added).toBe(1);
+      const [hindi]=await prisma.$queryRaw<{id:string;language:string;topic:string}[]>`SELECT id,language,topic FROM coincidence_questions WHERE prompt=${hindiPrompt}`;
+      expect(hindi).toMatchObject({language:"hi",topic:"games"});
+      expect((await app.inject({method:"POST",url:"/v1/admin/coincidence/status",headers,payload:{ids:[hindi!.id],status:"approved"}})).json().changed).toBe(1);
+      const filtered=await app.inject({url:"/v1/admin/coincidence?status=approved&language=hi&topic=games",headers});
+      expect(filtered.statusCode).toBe(200);
+      expect(filtered.json().questions.some((row:{id:string})=>row.id===hindi!.id)).toBe(true);
+      expect(filtered.json().questions.every((row:{language:string;topic:string})=>row.language==="hi"&&row.topic==="games")).toBe(true);
+      const languageOrbit=randomUUID();orbits.push(languageOrbit);
+      const languagePair=[players[1]!,players[2]!].sort();
+      await prisma.orbit.create({data:{id:languageOrbit,player_a_id:languagePair[0]!,player_b_id:languagePair[1]!,started_on:new Date(),status:"active"}});
+      expect((await prisma.$transaction(db=>assignCoincidence(db,languageOrbit,ids[1]!,ids[2]!)))?.id).toBe(hindi!.id);
+      await prisma.orbit.update({where:{id:languageOrbit},data:{status:"ended",ended_on:new Date()}});
       const conversation=(orbit:string,index:number,payload?:object)=>app.inject({url:`/v1/orbits/${orbit}/conversation`,headers:signed[index],...(payload?{method:"POST" as const,payload}:{})});
       const first=(await conversation(orbits[0]!,0)).json();
       expect(first.questionId).toBe(picks[0]?.id);
@@ -118,6 +141,14 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect((await conversation(thirdOrbit,1)).json().coincidence).toBeNull();
       expect((await conversation(thirdOrbit,1,{action:"coincidence_shortage",consent:true})).json().chatReady).toBe(false);
       expect((await conversation(thirdOrbit,2,{action:"coincidence_shortage",consent:true})).json().chatReady).toBe(true);
+      for(let i=0;i<10;i++){
+        const attempted=await conversation(thirdOrbit,1,{action:"send",kind:"text",value:"I will make your life miserable",requestId:randomUUID()});
+        expect(attempted.json().error).toBe("MESSAGE_HELD");
+      }
+      const throttled=await conversation(thirdOrbit,1,{action:"send",kind:"text",value:"I will make your life miserable",requestId:randomUUID()});
+      expect(throttled.statusCode).toBe(429);
+      expect(throttled.json().error).toBe("RATE_LIMITED");
+      expect(await accountRestriction(prisma,ids[1]!)).toBeNull();
       const account = ids[0]!;
       await prisma.$transaction((db) =>
         restrictAccount(db, account, "first", orbits[0]!, "contact_attempt")

@@ -246,6 +246,11 @@ it.each([false, true])(
       expect(result.ready).toBe(true);
       expect(result.coincidence.hits).toBe(0);
       expect(result.trustLevel).toBe(2);
+      expect(result.accuracy).toBe(0);
+      expect(result.sync).toBe(0);
+      expect(result.syncConfidence).toBe("developing");
+      const [approved]=await db.$queryRaw<{count:number}[]>`SELECT count(*)::int AS count FROM coincidence_questions WHERE status='approved' AND prompt=${result.coincidence.question}`;
+      expect(approved?.count).toBeGreaterThan(0);
       await act(0,"message",{messageKind:"text",messageValue:"Hello"});
       const notices = deliver.mock.calls.map((c) => c[2]?.body);
       for (const event of [
@@ -306,7 +311,14 @@ it.each([false, true])(
           }
         }finally{await browser.close()}
       }
+      const held=await act(1,"message",{day:3,messageKind:"text",messageValue:"I will make your life miserable"},409);
+      expect(held.code).toBe("QA_CHAT_SAFETY");
+      expect(held.message).toContain("ML review hold");
+      expect((await act(1,"join")).safetyRestriction).toBeNull();
       await act(1,"message",{day:3,messageKind:"text",messageValue:"Email me a@example.com"},409);
+      expect((await act(1,"join")).safetyRestriction).toMatchObject({strikes:1,untilDay:4,permanent:false});
+      const [publicChanges]=await db.$queryRaw<{sanctions:number;violations:number;exposures:number}[]>`SELECT (SELECT count(*)::int FROM account_chat_sanctions WHERE account_id=ANY(${accounts}::text[])) AS sanctions,(SELECT count(*)::int FROM account_chat_violations WHERE account_id=ANY(${accounts}::text[])) AS violations,(SELECT count(*)::int FROM coincidence_exposures WHERE account_id=ANY(${accounts}::text[])) AS exposures`;
+      expect(publicChanges).toEqual({sanctions:0,violations:0,exposures:0});
       await act(1,"textConsent",{day:3,consentEnabled:false});
       await act(0,"message",{day:3,messageKind:"text",messageValue:"Hello"},409);
       await admin("advance", { days: 5 });

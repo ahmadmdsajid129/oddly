@@ -9,6 +9,7 @@ async function mockMe(page: Page, signed: boolean) {
     chatEnabled = false,
     erased = false;
   let signedIn = signed;
+  let language="en";
   const writes: string[] = [];
   await page.addInitScript(() => {
     localStorage.setItem("oddly_push_prompt_dismissed", "true");
@@ -50,6 +51,11 @@ async function mockMe(page: Page, signed: boolean) {
     if (path === "/v1/auth/logout") {
       signedIn = false;
       return route.fulfill({ json: { ok: true } });
+    }
+    if(path==="/v1/me/coincidence-language"){
+      if(!signedIn)return route.fulfill({status:401,json:{error:"SIGN_IN_REQUIRED"}});
+      if(method==="POST")language=route.request().postDataJSON().language;
+      return route.fulfill({json:{language}});
     }
     if (path === "/v1/me/streaks")
       return route.fulfill({
@@ -121,6 +127,7 @@ async function mockMe(page: Page, signed: boolean) {
     return route.fulfill({ json: {} });
   });
   return {
+    language:()=>language,
     writes,
     fail: (value: boolean) => {
       failConsent = value;
@@ -139,6 +146,11 @@ test("Me shows real account progress, responsive drawings and working privacy co
   await page.goto("/me");
   await page.locator("[data-ometwin-launch]").waitFor({ state: "hidden" });
   const me = page.getByRole("main");
+  const coincidenceLanguage=me.getByLabel("Final Coincidence language");
+  await expect(coincidenceLanguage).toHaveValue("en");
+  await coincidenceLanguage.selectOption("hinglish");
+  await expect.poll(fixture.language).toBe("hinglish");
+  await expect(coincidenceLanguage).toHaveValue("hinglish");
   await expect(me.getByRole("heading", { name: "Your little corner." })).toBeVisible();
   await expect(me.getByText("Sajid's illustration studio with a very long name")).toBeVisible();
   await expect(
@@ -224,5 +236,6 @@ test("guest sees truthful passport, sign-in and unavailable data actions", async
   await expect(page.getByText(/first eligible region/)).toBeVisible();
   await expect(page.getByText(/Play your first Drop or sign in/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Erase my data" })).toHaveCount(0);
+  await expect(page.getByLabel("Final Coincidence language")).toHaveCount(0);
   expect(fixture.writes).toEqual([]);
 });

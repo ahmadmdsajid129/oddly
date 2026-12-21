@@ -1,6 +1,6 @@
 # OmeTwin — next development roadmap
 
-Date: 2026-12-21. Status: Phase 1 implementation started on founder instruction. Local results and remaining release work are recorded below. Existing features and their verification records are in [memory.md](../memory.md) and the [PDF-derived roadmap](ghost-twin-roadmap.md).
+Date: 2026-12-21. Status: Phase 1 implementation and local verification complete. Production verification and continued moderation model evaluation are tracked separately. Existing features and their verification records are in [memory.md](../memory.md) and the [PDF-derived roadmap](ghost-twin-roadmap.md).
 
 ## Product direction
 
@@ -23,9 +23,9 @@ Engineering means the coding agent. Founder means the content owner and release 
 | ID | Task and acceptance deliverable | Assigned | Depends on | Status |
 | --- | --- | --- | --- | --- |
 | FC-01 | Versioned question library, account history, atomic common-unseen assignment and migration preserving legacy rounds | Engineering | — | Local verified |
-| FC-02 | Mission Control bulk import, validated approval, scheduling, unused inventory, seen coverage, depletion alerts and reserve handling | Engineering | FC-01 | Local core verified; language/topic metadata and semantic duplicate suggestions outstanding |
-| FC-03 | Supply and review initial 500–1,000 relatable questions, including reserve | Founder | FC-02 | TODO |
-| CS-01 | Server-enforced text/sticker policy, normalization, multilingual and cross-message detection, contact-sharing adversarial suite | Engineering | — | Local deterministic checks verified; calibrated contextual model deployment/evaluation outstanding |
+| FC-02 | Mission Control bulk import, validated approval, scheduling, unused inventory, seen coverage, depletion alerts and reserve handling | Engineering | FC-01 | Local verified, including language/topic metadata and concept-overlap duplicate suggestions |
+| FC-03 | Supply and review initial 500–1,000 relatable questions, including reserve | Founder | FC-02 | Founder approved 500 authored questions, including 50 reserve. Activation verified locally |
+| CS-01 | Server-enforced text/sticker policy, normalization, multilingual and cross-message detection, contact-sharing adversarial suite | Engineering | — | Local verified. Bundled multilingual classifier trained on synthetic data, model-only holds audited. Live quality evaluation pending |
 | CS-02 | Account-wide 24-hour, 7-day and permanent chat sanctions, moderation dashboard, appeals and audited enforcement | Engineering | CS-01 | Local ladder and review reversal verified |
 | TP-01 | Versioned Telepathy rounds, eligible options, account-wide authorization, sealed submissions and correct time windows | Engineering | — | Local verified |
 | TP-02 | Individual and combined developing Sync, chance baseline, uncertainty, UI and historical reconciliation | Engineering | TP-01 | Local verified including day-cluster uncertainty and settled-baseline regression |
@@ -112,4 +112,4 @@ Reconcile with [the original roadmap](ghost-twin-roadmap.md) before each impleme
 
 ## Resume instruction
 
-Phase 1 core changes use migrations 038–042. Before closing Phase 1, confirm the real production deployment, populate the approved question inventory (FC-03), evaluate a calibrated contextual moderation classifier, and complete the remaining content metadata and quality refinements above. Inventory shortages use an explicitly labeled mutual-consent fallback without earning a prediction score. Continue through the release sequence on founder instruction, recording actual verification at each completed group.
+Phase 1 uses schema migrations 038–043 and 046, with starter content revisions 044–045. Founder approved immediate automatic assignment of all 500 starter questions. The [moderation model card](ometwin-moderation-model.md) records the bundled classifier, calibration, held-out evaluation and limitations. Production release verification and ongoing live model evaluation remain distinct from completed local implementation. Inventory shortages use an explicitly labeled mutual-consent fallback without earning a prediction score. Proceed with Phase 2 on the founder's instruction.

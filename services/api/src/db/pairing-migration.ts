@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { PrismaClient } from "@oddly/shared";
+import { starterQuestions } from "./coincidence-starter.js";
 
 // Only reviewed, plain SQL migrations. Do not replay the historical
 // migration directory or use this splitter for procedural SQL.
@@ -30,6 +31,8 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
   const telepathy=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/040_telepathy_round_baselines.sql"),"utf8")).split(/^-- next\s*$/m);
   const safetyReview=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/041_chat_safety_review.sql"),"utf8")).split(/^-- next\s*$/m);
   const withdrawal=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/042_coincidence_withdrawal.sql"),"utf8")).split(/^-- next\s*$/m);
+  const coincidenceMetadata=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/043_coincidence_metadata.sql"),"utf8")).split(/^-- next\s*$/m);
+  const contextualRateLimit=await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/046_contextual_review_rate_limit.sql"),"utf8");
   return db.$transaction(async tx => {
     const [target] = await tx.$queryRaw<{name:string}[]>`SELECT current_database() AS name`;
     if (target?.name !== expectedDatabase) throw Error("Unexpected database");
@@ -78,6 +81,20 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if(reviewClaim)for(const sql of safetyReview)await tx.$executeRawUnsafe(sql);
     const withdrawalClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('042') ON CONFLICT DO NOTHING");
     if(withdrawalClaim)for(const sql of withdrawal)await tx.$executeRawUnsafe(sql);
+    const metadataClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('043') ON CONFLICT DO NOTHING");
+    if(metadataClaim)for(const sql of coincidenceMetadata)await tx.$executeRawUnsafe(sql);
+    const starterClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('044-starter-drafts') ON CONFLICT DO NOTHING");
+    if(starterClaim){
+      const rows=starterQuestions();
+      await tx.$executeRaw`INSERT INTO coincidence_questions(id,fingerprint,prompt,option_a,option_b,reserve,language,topic,concept_tokens) SELECT id,fingerprint,prompt,option_a,option_b,reserve,language,topic,concept_tokens FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS q(id text,fingerprint text,prompt text,option_a text,option_b text,reserve boolean,language text,topic text,concept_tokens text[]) ON CONFLICT DO NOTHING`;
+    }
+    const approvalClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('045-starter-approved') ON CONFLICT DO NOTHING");
+    if(approvalClaim){
+      const approved=await tx.$executeRaw`UPDATE coincidence_questions q SET status='approved',activated_at=now() FROM jsonb_to_recordset(${JSON.stringify(starterQuestions().map(({id,fingerprint})=>({id,fingerprint})))}::jsonb) s(id text,fingerprint text) WHERE q.id=s.id AND q.fingerprint=s.fingerprint AND q.status='draft'`;
+      await tx.auditLog.create({data:{actor:"founder-authorized-release",action:"coincidence_starter_approved",target_type:"coincidence_library",target_id:"starter-500",after_data:{approved,reason:"Founder explicitly approved all 500 starter questions for automatic assignment."}}});
+    }
+    const rateClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('046') ON CONFLICT DO NOTHING");
+    if(rateClaim)await tx.$executeRawUnsafe(contextualRateLimit);
     await tx.$queryRawUnsafe("SELECT question_id FROM coincidence_assignments LIMIT 0");
     await tx.$queryRawUnsafe("SELECT input_a,input_b,result FROM duo_challenges LIMIT 0");
     await tx.$queryRawUnsafe("SELECT level,action FROM daily_game_levels LIMIT 0");

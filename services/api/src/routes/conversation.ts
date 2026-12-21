@@ -427,6 +427,8 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
           >`SELECT id FROM orbit_stickers WHERE orbit_id=${id} AND from_player_id=${mine.id} AND client_key=${cmd.requestId}`;
           if (!prior.length) {
             if (restricted) return fail(403, "CHAT_RESTRICTED");
+            const [attempts]=await db.$queryRaw<{n:bigint}[]>`SELECT (SELECT count(*) FROM (SELECT 1 FROM orbit_stickers WHERE orbit_id=${id} AND from_player_id=${mine.id} AND created_at>now()-interval '1 minute' LIMIT 10) recent)+(SELECT count(*) FROM (SELECT 1 FROM account_chat_violations WHERE account_id=${account} AND created_at>now()-interval '1 minute' LIMIT 10) rejected) AS n`;
+            if((attempts?.n??0n)>=10n)return fail(429,"RATE_LIMITED");
             if (cmd.kind === "sticker" && !APPROVED_STICKER_KEYS.has(cmd.value))
               return fail(400, "INVALID_STICKER_KEY");
             if (cmd.kind === "phrase" && (level < 1 || !Object.hasOwn(phrases, cmd.value)))
@@ -448,16 +450,13 @@ export const conversationRoutes: FastifyPluginAsyncZod = async (app) => {
                 return fail(400,"MESSAGE_REJECTED");
               }
               const model=await contextualReview(cmd.value,recentText.map(row=>row.body));
-              if(model==="unavailable")return fail(503,"SCREENING_UNAVAILABLE");
-              if(model==="review"){
-                await holdForReview(db,account,cmd.requestId,id,"contextual_risk",{text:cmd.value,context:recentText.map(r=>r.body)});
-                return fail(400,"MESSAGE_REJECTED");
+              if(model.decision==="unavailable")return fail(503,"SCREENING_UNAVAILABLE");
+              if(model.decision==="review"){
+                const unsupported=model.model?.category==="unsupported_script";
+                await holdForReview(db,account,cmd.requestId,id,unsupported?"unsupported_script":"contextual_risk",{text:cmd.value,context:recentText.map(r=>r.body),model:model.model});
+                return fail(400,unsupported?"LANGUAGE_REVIEW_REQUIRED":"MESSAGE_HELD");
               }
             }
-            const [recent] = await db.$queryRaw<
-              { n: bigint }[]
-            >`SELECT count(*) AS n FROM orbit_stickers WHERE orbit_id=${id} AND from_player_id=${mine.id} AND created_at>now()-interval '1 minute'`;
-            if ((recent?.n ?? 0n) >= 10n) return fail(429, "RATE_LIMITED");
             const [created] = await db.$queryRaw<
               { sequence: string }[]
             >`INSERT INTO orbit_stickers(id,orbit_id,from_player_id,expression_key,message_kind,body,client_key) VALUES(${randomUUID()},${id},${mine.id},${cmd.kind === "sticker" ? cmd.value : cmd.kind},${cmd.kind},${body},${cmd.requestId}) RETURNING sequence::text`;

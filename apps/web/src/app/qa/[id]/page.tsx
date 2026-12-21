@@ -40,6 +40,7 @@ type Board = {
   ready: boolean;
   messages: { from: string; key: string; body?: string }[];
   trustLevel?: number;
+  safetyRestriction?: {strikes:number;untilDay:number;permanent:boolean}|null;
   coincidence?: FinalCoincidence;
   partner?: { nickname: string; region: string };
   shared?: boolean;
@@ -56,6 +57,8 @@ type Board = {
   guessed: boolean;
   streak: number;
   sync: number | null;
+  accuracy?:number|null;
+  syncConfidence?:string;
   rounds: number;
   stamps: string[];
   repeats: number;
@@ -496,7 +499,8 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
                   ))}
                 </div>
               )}
-              {b.trustLevel === 2 && (
+              {b.safetyRestriction&&(b.safetyRestriction.permanent||b.safetyRestriction.untilDay>b.day)&&<p role="alert" className="text-sm font-bold">Private test restriction · {b.safetyRestriction.permanent?"Permanent":`Until private day ${b.safetyRestriction.untilDay}`} · {b.safetyRestriction.strikes} simulated strikes.</p>}
+              {b.trustLevel === 2 && !b.safetyRestriction?.permanent && !(b.safetyRestriction&&b.safetyRestriction.untilDay>b.day) && (
                 <form
                   className="flex flex-wrap gap-2"
                   onSubmit={(e) => {
@@ -531,9 +535,10 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
               )}
               <p className="text-sm">
                 {b.streak} consecutive days · {b.rounds} predictions ·{" "}
+                {b.accuracy!=null?Math.round(b.accuracy*100)+"% personal accuracy · ":""}
                 {b.sync === null
-                  ? "Sync after five rounds"
-                  : Math.round(b.sync * 100) + "% adjusted sync"}
+                  ? "Shared Sync developing"
+                  : Math.round(b.sync * 100) + "% shared Sync"+(b.syncConfidence==="developing"?" · Developing":"")}
               </p>
             </section>
             <section className={paper}>

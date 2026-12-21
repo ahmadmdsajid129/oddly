@@ -1,6 +1,9 @@
 import type { Prisma } from "@oddly/shared";
 import { screenSayItText } from "@oddly/shared";
 import { z } from "zod";
+import { classifyChat } from "../moderation/model.js";
+type ModelEvidence = { version: string; category: string; risk: number | null };
+type ReviewDecision = { decision: "clear" | "review" | "unavailable"; model?: ModelEvidence };
 
 const contact =
   /\b(?:snapchat|whatsapp|telegram|instagram|insta|discord|signal|wechat|facebook|onlyfans|username|social handle|phone number|mobile number|number bhej|number de|id bhej|follow me|dm me|my handle|otp|upi|paytm)\b/i;
@@ -61,15 +64,23 @@ export function chatViolation(value: string, context: string[] = []): string | n
   return null;
 }
 
-// Optional self-hosted multilingual classifier. Only loopback is permitted so
-// raw conversation text cannot leave the API host through this integration.
-export async function contextualReview(
-  text: string,
-  context: string[]
-): Promise<"clear" | "review" | "unavailable"> {
-  const endpoint = process.env.CHAT_MODERATION_URL;
-  if (!endpoint) return process.env.CHAT_MODERATION_REQUIRED === "true" ? "unavailable" : "clear";
+// The bundled model always runs. An optional second local model can add review decisions.
+export async function contextualReview(text: string, context: string[]): Promise<ReviewDecision> {
   try {
+    const local = classifyChat(text, context);
+    const model = { version: local.version, category: local.category, risk: local.risk };
+    // Untrained scripts require review instead of trusting an out-of-domain score.
+    const unsupported = Array.from(text.normalize("NFKC")).some(
+      (c) => /\p{L}/u.test(c) && !/[\p{Script=Latin}\p{Script=Devanagari}]/u.test(c)
+    );
+    if (unsupported)
+      return {
+        decision: "review",
+        model: { version: local.version, category: "unsupported_script", risk: null },
+      };
+    if (local.review) return { decision: "review", model };
+    const endpoint = process.env.CHAT_MODERATION_URL;
+    if (!endpoint) return { decision: "clear", model };
     const url = new URL(endpoint);
     if (
       !["http:", "https:"].includes(url.protocol) ||
@@ -77,7 +88,7 @@ export async function contextualReview(
       url.username ||
       url.password
     )
-      return "unavailable";
+      return { decision: "unavailable" };
     const response = await fetch(url, {
       method: "POST",
       redirect: "error",
@@ -85,14 +96,16 @@ export async function contextualReview(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text, context: context.slice(-6) }),
     });
-    if (!response.ok) return "unavailable";
+    if (!response.ok) return { decision: "unavailable" };
     const result = z
       .object({ category: z.string().max(80), risk: z.number().min(0).max(1) })
       .safeParse(await response.json());
-    if (!result.success) return "unavailable";
-    return result.data.risk >= 0.65 ? "review" : "clear";
+    if (!result.success) return { decision: "unavailable" };
+    return result.data.risk >= 0.65
+      ? { decision: "review", model: { version: "configured-loopback", ...result.data } }
+      : { decision: "clear", model };
   } catch {
-    return "unavailable";
+    return { decision: "unavailable" };
   }
 }
 
@@ -117,7 +130,7 @@ export async function holdForReview(
   requestId: string,
   orbitId: string,
   category: string,
-  evidence: { text: string; context: string[] }
+  evidence: { text: string; context: string[]; model?: ModelEvidence }
 ) {
   await db.$executeRaw`INSERT INTO account_chat_violations(account_id,request_id,orbit_id,category,evidence,review_status) VALUES(${account},${requestId},${orbitId},${category},${JSON.stringify(evidence)}::jsonb,'pending') ON CONFLICT DO NOTHING`;
 }
