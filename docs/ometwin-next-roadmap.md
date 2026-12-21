@@ -1,6 +1,6 @@
 # OmeTwin — next development roadmap
 
-Date: 2026-12-21. Status: Phase 1 implementation and local verification complete. Production verification and continued moderation model evaluation are tracked separately. Existing features and their verification records are in [memory.md](../memory.md) and the [PDF-derived roadmap](ghost-twin-roadmap.md).
+Date: 2026-12-21. Status: Phase 1 implementation and local verification complete. Render API and Vercel player release verified for commit `21681a2`. Authenticated production QA and continued moderation model evaluation remain open. Existing features and their verification records are in [memory.md](../memory.md) and the [PDF-derived roadmap](ghost-twin-roadmap.md).
 
 ## Product direction
 
