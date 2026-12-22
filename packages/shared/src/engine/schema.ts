@@ -1,0 +1,423 @@
+import { z } from "zod";
+
+export const ENGINE_VERSION = 1;
+export const TICK_MS = 50;
+export const WIDTH = 800;
+export const HEIGHT = 500;
+export const MAX_TICKS = 1200;
+export const MAX_INPUTS = 1200;
+export const MAX_OPERATIONS = 150_000;
+const integer = (min: number, max: number) => z.number().int().min(min).max(max);
+const id = z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/);
+const number = integer(-100_000, 100_000);
+export const inkTokens = [
+  "ink",
+  "paper",
+  "cream",
+  "violet",
+  "lavender",
+  "coral",
+  "mint",
+  "sun",
+  "lilac",
+] as const;
+export const numericProperties = [
+  "x",
+  "y",
+  "width",
+  "height",
+  "rotation",
+  "vx",
+  "vy",
+  "visible",
+  "layer",
+  "scale",
+] as const;
+export const shapeKinds = [
+  "rectangle",
+  "ellipse",
+  "triangle",
+  "line",
+  "text",
+  "button",
+  "star",
+  "path",
+  "image",
+] as const;
+export const eventKinds = [
+  "enter",
+  "tick",
+  "tap",
+  "press",
+  "drag",
+  "release",
+  "hold",
+  "swipe",
+  "left",
+  "right",
+  "up",
+  "down",
+  "wait",
+] as const;
+export const operators = ["eq", "ne", "lt", "lte", "gt", "gte"] as const;
+export const mathOperators = [
+  "value",
+  "add",
+  "subtract",
+  "multiply",
+  "divide",
+  "modulo",
+  "min",
+  "max",
+  "reflect",
+  "random",
+] as const;
+const machineInput = z.enum([
+  "x",
+  "y",
+  "tick",
+  "sceneTick",
+  "role",
+  "targetX",
+  "targetY",
+  "dx",
+  "dy",
+  "heldTicks",
+]);
+export const reference = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("number"), value: number }).strict(),
+  z.object({ kind: z.literal("variable"), id }).strict(),
+  z.object({ kind: z.literal("property"), id, property: z.enum(numericProperties) }).strict(),
+  z.object({ kind: z.literal("input"), field: machineInput }).strict(),
+]);
+export const writable = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("variable"), id }).strict(),
+  z.object({ kind: z.literal("property"), id, property: z.enum(numericProperties) }).strict(),
+]);
+export const expression = z
+  .object({ op: z.enum(mathOperators), a: reference, b: reference })
+  .strict();
+export const condition = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.literal("compare"),
+      left: reference,
+      op: z.enum(operators),
+      right: reference,
+    })
+    .strict(),
+  z.object({ kind: z.literal("overlap"), a: id, b: id, expected: z.boolean() }).strict(),
+  z.object({ kind: z.literal("contact"), a: id, b: id, expected: z.boolean() }).strict(),
+]);
+export const action = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("set"), target: writable, value: expression }).strict(),
+  z.object({ kind: z.literal("scene"), scene: id }).strict(),
+  z
+    .object({ kind: z.literal("finish"), win: z.boolean(), score: reference, outcome: reference })
+    .strict(),
+  z.object({ kind: z.literal("sound"), sound: z.enum(["chime", "tap", "pop"]) }).strict(),
+]);
+const point = z.tuple([integer(0, WIDTH), integer(0, HEIGHT)]);
+const object = z
+  .object({
+    id,
+    name: z.string().trim().min(1).max(40),
+    shape: z.enum(shapeKinds),
+    label: z.string().max(100),
+    x: integer(0, WIDTH),
+    y: integer(0, HEIGHT),
+    width: integer(4, WIDTH),
+    height: integer(4, HEIGHT),
+    rotation: integer(-360, 360),
+    vx: integer(-100, 100),
+    vy: integer(-100, 100),
+    visible: integer(0, 1),
+    layer: integer(0, 63),
+    scale: integer(25, 200),
+    fill: z.enum(inkTokens),
+    stroke: z.enum(inkTokens),
+    solid: z.boolean(),
+    interactive: z.boolean(),
+    physics: z.boolean(),
+    gravity: integer(-10, 10),
+    friction: integer(0, 100),
+    bounce: integer(0, 100),
+    bounded: z.boolean(),
+    asset: id.optional(),
+    group: id.optional(),
+  })
+  .strict();
+const asset = z.discriminatedUnion("kind", [
+  z
+    .object({
+      id,
+      name: z.string().max(40),
+      kind: z.literal("path"),
+      points: z.array(point).min(2).max(256),
+      closed: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      id,
+      name: z.string().max(40),
+      kind: z.literal("image"),
+      data: z
+        .string()
+        .max(150_000)
+        .regex(/^data:image\/(?:png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/),
+    })
+    .strict(),
+]);
+const rule = z
+  .object({
+    id,
+    event: z.enum(eventKinds),
+    target: id.optional(),
+    conditions: z.array(condition).max(6),
+    actions: z.array(action).min(1).max(8),
+    delay: integer(0, 100),
+    repeat: integer(1, 8),
+    enabled: z.boolean(),
+  })
+  .strict();
+const keyframe = z
+  .object({
+    tick: integer(1, MAX_TICKS),
+    target: writable,
+    value: number,
+    curve: z.enum(["step", "linear"]).optional(),
+  })
+  .strict();
+const scene = z
+  .object({
+    id,
+    name: z.string().trim().min(1).max(50),
+    instructions: z.string().trim().min(1).max(240),
+    background: z.enum(inkTokens),
+    objects: z.array(object).max(48),
+    rules: z.array(rule).max(64),
+    timeline: z.array(keyframe).max(120),
+  })
+  .strict();
+export const projectSchema = z
+  .object({
+    version: z.literal(ENGINE_VERSION),
+    name: z.string().trim().min(2).max(60),
+    description: z.string().trim().min(1).max(240),
+    mode: z.enum(["solo", "duo"]),
+    duoGoal: z
+      .object({
+        kind: z.enum(["both-win", "same-outcome", "different-outcome", "combined-score"]),
+        target: integer(0, 100),
+      })
+      .strict()
+      .optional(),
+    seed: integer(0, 2147483647),
+    maxTicks: integer(20, MAX_TICKS),
+    entry: id,
+    variables: z
+      .array(z.object({ id, name: z.string().min(1).max(40), initial: number }).strict())
+      .max(24),
+    assets: z.array(asset).max(16),
+    scenes: z.array(scene).min(1).max(8),
+  })
+  .strict();
+export type EngineProject = z.infer<typeof projectSchema>;
+export type EngineScene = z.infer<typeof scene>;
+export type EngineObject = z.infer<typeof object>;
+export type EngineRule = z.infer<typeof rule>;
+export type EngineCondition = z.infer<typeof condition>;
+export type EngineAction = z.infer<typeof action>;
+export type EngineRef = z.infer<typeof reference>;
+export type EngineWritable = z.infer<typeof writable>;
+export type EngineExpression = z.infer<typeof expression>;
+export type EngineAsset = z.infer<typeof asset>;
+export type EngineEvent = (typeof eventKinds)[number];
+export const inputSchema = z.discriminatedUnion("kind", [
+  z
+    .object({
+      kind: z.enum(["tap", "press", "drag", "release"]),
+      tick: integer(1, MAX_TICKS),
+      x: integer(0, WIDTH),
+      y: integer(0, HEIGHT),
+    })
+    .strict(),
+  z
+    .object({ kind: z.enum(["left", "right", "up", "down", "wait"]), tick: integer(1, MAX_TICKS) })
+    .strict(),
+]);
+export const traceSchema = z.array(inputSchema).max(MAX_INPUTS);
+export const proofSchema = z
+  .object({ role: integer(0, 1), ticks: integer(1, MAX_TICKS), inputs: traceSchema })
+  .strict();
+export const proofsSchema = z.array(proofSchema).max(2);
+export type EngineInput = z.infer<typeof inputSchema>;
+export type EngineProof = z.infer<typeof proofSchema>;
+export const literal = (value: number): EngineRef => ({ kind: "number", value });
+export const property = (
+  id: string,
+  property: (typeof numericProperties)[number]
+): EngineWritable => ({ kind: "property", id, property });
+export const variable = (id: string): EngineWritable => ({ kind: "variable", id });
+export const input = (field: z.infer<typeof machineInput>): EngineRef => ({ kind: "input", field });
+export const expr = (
+  a: EngineRef,
+  op: (typeof mathOperators)[number] = "value",
+  b: EngineRef = literal(0)
+): EngineExpression => ({ op, a, b });
+export function newObject(id: string, shape: EngineObject["shape"] = "ellipse"): EngineObject {
+  return {
+    id,
+    name: id,
+    shape,
+    label: "",
+    x: 400,
+    y: 250,
+    width: 70,
+    height: 70,
+    rotation: 0,
+    vx: 0,
+    vy: 0,
+    visible: 1,
+    layer: 1,
+    scale: 100,
+    fill: "violet",
+    stroke: "ink",
+    solid: false,
+    interactive: true,
+    physics: false,
+    gravity: 0,
+    friction: 0,
+    bounce: 0,
+    bounded: true,
+  };
+}
+export function newRule(id: string, event: EngineEvent = "tap"): EngineRule {
+  return {
+    id,
+    event,
+    conditions: [],
+    delay: 0,
+    repeat: 1,
+    enabled: true,
+    actions: [{ kind: "finish", win: true, score: literal(100), outcome: literal(0) }],
+  };
+}
+export function newScene(id: string): EngineScene {
+  return {
+    id,
+    name: id,
+    instructions: "Choose or move the pieces.",
+    background: "cream",
+    objects: [],
+    rules: [],
+    timeline: [],
+  };
+}
+export function newProject(): EngineProject {
+  return {
+    version: 1,
+    name: "Untitled game",
+    description: "A short interactive puzzle.",
+    mode: "solo",
+    seed: 12345,
+    maxTicks: 600,
+    entry: "scene1",
+    variables: [],
+    assets: [],
+    scenes: [newScene("scene1")],
+  };
+}
+
+// Reject invalid references and unbounded workloads before the runtime sees a document.
+export function compileProject(value: unknown): {
+  project: EngineProject | null;
+  errors: string[];
+} {
+  const result = projectSchema.safeParse(value);
+  if (!result.success)
+    return {
+      project: null,
+      errors: result.error.issues.slice(0, 20).map((i) => `${i.path.join(".")}: ${i.message}`),
+    };
+  const p = result.data,
+    errors: string[] = [];
+  const checkUnique = (items: { id: string }[], label: string) => {
+    if (new Set(items.map((i) => i.id)).size !== items.length)
+      errors.push(`${label}: IDs must be unique.`);
+  };
+  checkUnique(p.scenes, "Scenes");
+  checkUnique(p.variables, "Variables");
+  checkUnique(p.assets, "Assets");
+  const scenes = new Set(p.scenes.map((s) => s.id)),
+    vars = new Set(p.variables.map((v) => v.id)),
+    assets = new Map(p.assets.map((a) => [a.id, a]));
+  if (!scenes.has(p.entry)) errors.push("Entry scene is missing.");
+  if (p.assets.reduce((sum, a) => sum + (a.kind === "image" ? a.data.length : 0), 0) > 450_000)
+    errors.push("Total image assets exceed the project limit.");
+  let hasFinish = false;
+  for (const s of p.scenes) {
+    checkUnique(s.objects, s.name + " objects");
+    checkUnique(s.rules, s.name + " rules");
+    const objects = new Map(s.objects.map((o) => [o.id, o]));
+    const ref = (r: EngineRef | EngineWritable, context: string) => {
+      if (r.kind === "variable" && !vars.has(r.id))
+        errors.push(`${context}: missing variable ${r.id}.`);
+      if (r.kind === "property" && !objects.has(r.id))
+        errors.push(`${context}: missing object ${r.id}.`);
+    };
+    for (const o of s.objects) {
+      if (o.shape === "path" && assets.get(o.asset ?? "")?.kind !== "path")
+        errors.push(`${s.name}: ${o.name} needs a drawing asset.`);
+      if (o.shape === "image" && assets.get(o.asset ?? "")?.kind !== "image")
+        errors.push(`${s.name}: ${o.name} needs an image asset.`);
+      if (o.group && (!objects.has(o.group) || o.group === o.id || objects.get(o.group)?.group))
+        errors.push(`${s.name}: ${o.name} requires a distinct, top-level group anchor.`);
+    }
+    let worst = 0;
+    for (const r of s.rules) {
+      const context = `${s.name} · ${r.id}`;
+      if (
+        r.target &&
+        (!objects.has(r.target) ||
+          !["tap", "press", "drag", "release", "hold", "swipe"].includes(r.event))
+      )
+        errors.push(`${context}: invalid event target.`);
+      for (const c of r.conditions) {
+        if (c.kind === "compare") {
+          ref(c.left, context);
+          ref(c.right, context);
+        } else if (!objects.has(c.a) || !objects.has(c.b) || c.a === c.b)
+          errors.push(`${context}: invalid collision objects.`);
+      }
+      for (const a of r.actions) {
+        if (a.kind === "set") {
+          ref(a.target, context);
+          ref(a.value.a, context);
+          ref(a.value.b, context);
+        }
+        if (a.kind === "scene" && !scenes.has(a.scene))
+          errors.push(`${context}: missing destination scene.`);
+        if (a.kind === "finish") {
+          ref(a.score, context);
+          ref(a.outcome, context);
+          if (r.enabled && a.win) hasFinish = true;
+        }
+      }
+      if (r.enabled)
+        worst += (r.conditions.length + r.actions.length * r.repeat) * (r.event === "tick" ? 1 : 4);
+    }
+    if (worst > 300) errors.push(`${s.name}: reduce simultaneous rule workload.`);
+    const timelineKeys = new Set<string>();
+    for (const k of s.timeline) {
+      ref(k.target, `${s.name} timeline`);
+      if (k.tick > p.maxTicks) errors.push(`${s.name}: keyframe is beyond the game duration.`);
+      const key = JSON.stringify([k.target, k.tick]);
+      if (timelineKeys.has(key)) errors.push(`${s.name}: duplicate keyframe at tick ${k.tick}.`);
+      timelineKeys.add(key);
+    }
+  }
+  if (!hasFinish) errors.push("Add an enabled winning finish rule.");
+  return { project: errors.length ? null : p, errors };
+}

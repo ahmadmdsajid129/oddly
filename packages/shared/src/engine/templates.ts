@@ -1,0 +1,238 @@
+import {
+  newProject,
+  newObject,
+  newRule,
+  literal,
+  property,
+  variable,
+  expr,
+  type EngineProject,
+  type EngineRule,
+  type EngineProof,
+} from "./schema";
+
+/** Editable examples composed solely from public scene primitives. */
+export function delayedMirror(): EngineProject {
+  const p = newProject(),
+    s = p.scenes[0]!;
+  p.name = "Delayed mirror";
+  p.description = "Move the sun and wait for the reflected moon. Land both on their paper targets.";
+  p.maxTicks = 400;
+  p.variables = [{ id: "points", name: "Accuracy", initial: 100 }];
+  s.instructions =
+    "Use Left or Right to move the sun. The moon follows after four ticks. Avoid the coral barrier and land on both targets.";
+  s.objects = [
+    { ...newObject("sun"), name: "Sun", label: "☀", x: 200, y: 250, fill: "sun", layer: 4 },
+    { ...newObject("moon"), name: "Moon", label: "☾", x: 600, y: 250, fill: "lilac", layer: 4 },
+    {
+      ...newObject("lefttarget", "rectangle"),
+      name: "Sun target",
+      x: 300,
+      y: 250,
+      width: 90,
+      height: 90,
+      fill: "mint",
+      interactive: false,
+      layer: 0,
+    },
+    {
+      ...newObject("righttarget", "rectangle"),
+      name: "Moon target",
+      x: 500,
+      y: 250,
+      width: 90,
+      height: 90,
+      fill: "mint",
+      interactive: false,
+      layer: 0,
+    },
+    {
+      ...newObject("barrier", "rectangle"),
+      name: "Barrier",
+      x: 400,
+      y: 250,
+      width: 35,
+      height: 160,
+      fill: "coral",
+      interactive: false,
+      solid: true,
+      layer: 2,
+    },
+  ];
+  const move = (id: string, event: "left" | "right", dx: number): EngineRule => ({
+    ...newRule(id, event),
+    actions: [
+      {
+        kind: "set",
+        target: property("sun", "x"),
+        value: expr(property("sun", "x"), "add", literal(dx)),
+      },
+      {
+        kind: "set",
+        target: variable("points"),
+        value: expr(variable("points"), "subtract", literal(5)),
+      },
+    ],
+  });
+  const follow = (id: string, event: "left" | "right"): EngineRule => ({
+    ...newRule(id, event),
+    delay: 4,
+    actions: [
+      {
+        kind: "set",
+        target: property("moon", "x"),
+        value: expr(property("sun", "x"), "reflect", literal(800)),
+      },
+    ],
+  });
+  s.rules = [
+    move("moveleft", "left", -100),
+    follow("followleft", "left"),
+    move("moveright", "right", 100),
+    follow("followright", "right"),
+    {
+      ...newRule("suncrash", "tick"),
+      conditions: [{ kind: "overlap", a: "sun", b: "barrier", expected: true }],
+      actions: [{ kind: "finish", win: false, score: variable("points"), outcome: literal(0) }],
+    },
+    {
+      ...newRule("mooncrash", "tick"),
+      conditions: [{ kind: "overlap", a: "moon", b: "barrier", expected: true }],
+      actions: [{ kind: "finish", win: false, score: variable("points"), outcome: literal(0) }],
+    },
+    {
+      ...newRule("match", "tick"),
+      conditions: [
+        { kind: "overlap", a: "sun", b: "lefttarget", expected: true },
+        { kind: "overlap", a: "moon", b: "righttarget", expected: true },
+      ],
+      actions: [
+        { kind: "sound", sound: "chime" },
+        { kind: "finish", win: true, score: variable("points"), outcome: literal(2) },
+      ],
+    },
+  ];
+  return p;
+}
+export const mirrorProof: EngineProof = { role: 0, ticks: 5, inputs: [{ kind: "right", tick: 1 }] };
+
+export function visualChoice(): EngineProject {
+  const p = newProject(),
+    s = p.scenes[0]!;
+  p.name = "Find the odd symbol";
+  p.description = "Choose the shape that differs from the others.";
+  s.instructions = "Tap the different shape.";
+  for (let i = 0; i < 5; i++) {
+    const id = `tile${i + 1}`;
+    s.objects.push({
+      ...newObject(id, i === 3 ? "triangle" : "ellipse"),
+      name: `Piece ${i + 1}`,
+      x: 100 + i * 150,
+      y: 250,
+      width: 110,
+      height: 110,
+      fill: i === 3 ? "mint" : "violet",
+    });
+    s.rules.push({
+      ...newRule(`choose${i + 1}`, "tap"),
+      target: id,
+      actions: [
+        { kind: "finish", win: i === 3, score: literal(i === 3 ? 100 : 0), outcome: literal(i) },
+      ],
+    });
+  }
+  return p;
+}
+export const choiceProof: EngineProof = {
+  role: 0,
+  ticks: 1,
+  inputs: [{ kind: "tap", tick: 1, x: 550, y: 250 }],
+};
+
+export function visualRotation(): EngineProject {
+  const p = newProject(),
+    s = p.scenes[0]!;
+  p.name = "Paper rotation";
+  p.description = "Rotate the triangle until it points like its twin.";
+  s.instructions = "Use Left and Right to rotate. Press Wait to check your angle.";
+  s.objects = [
+    {
+      ...newObject("piece", "triangle"),
+      name: "Turn this",
+      x: 250,
+      y: 230,
+      width: 150,
+      height: 150,
+      fill: "violet",
+    },
+    {
+      ...newObject("target", "triangle"),
+      name: "Target",
+      x: 550,
+      y: 230,
+      width: 150,
+      height: 150,
+      rotation: 90,
+      fill: "coral",
+      interactive: false,
+    },
+  ];
+  s.rules = [
+    {
+      ...newRule("left", "left"),
+      actions: [
+        {
+          kind: "set",
+          target: property("piece", "rotation"),
+          value: expr(property("piece", "rotation"), "subtract", literal(30)),
+        },
+      ],
+    },
+    {
+      ...newRule("right", "right"),
+      actions: [
+        {
+          kind: "set",
+          target: property("piece", "rotation"),
+          value: expr(property("piece", "rotation"), "add", literal(30)),
+        },
+      ],
+    },
+    {
+      ...newRule("check", "wait"),
+      conditions: [
+        {
+          kind: "compare",
+          left: property("piece", "rotation"),
+          op: "eq",
+          right: property("target", "rotation"),
+        },
+      ],
+      actions: [{ kind: "finish", win: true, score: literal(100), outcome: literal(1) }],
+    },
+  ];
+  return p;
+}
+export const rotationProof: EngineProof = {
+  role: 0,
+  ticks: 4,
+  inputs: [
+    { kind: "right", tick: 1 },
+    { kind: "right", tick: 2 },
+    { kind: "right", tick: 3 },
+    { kind: "wait", tick: 4 },
+  ],
+};
+
+export function draftFromDescription(description: string): EngineProject {
+  const text = description.toLowerCase();
+  const project = /mirror|reflect|follow|delay/.test(text)
+    ? delayedMirror()
+    : /rotate|angle|turn/.test(text)
+      ? visualRotation()
+      : /odd|choice|symbol|spot|different/.test(text)
+        ? visualChoice()
+        : newProject();
+  project.description = description.trim().slice(0, 240) || project.description;
+  return project;
+}

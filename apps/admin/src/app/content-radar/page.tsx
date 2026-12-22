@@ -28,6 +28,7 @@ const labels: Record<string, string> = {
   duo: "Duo Challenges",
   friend: "Friend Compare",
   navigation: "Me navigation",
+  engine: "Studio games",
 };
 const fields = [
   ["exposed", "Presented"],

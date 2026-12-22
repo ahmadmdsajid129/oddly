@@ -5,7 +5,7 @@ import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
 import { DegradationManager } from "../resilience/degradation.js";
 
 type Surface =
-  "drop" | "coincidence" | "ghost" | "perception" | "hidden" | "duo" | "friend" | "navigation";
+  "drop" | "coincidence" | "ghost" | "perception" | "hidden" | "duo" | "friend" | "navigation" | "engine";
 type Mode = "daily" | "orbit" | "practice" | "friend" | "navigation";
 type Signal = {
   surface: Surface;

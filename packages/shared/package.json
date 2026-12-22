@@ -8,6 +8,8 @@
     ".": "./src/index.ts",
     "./atlas": "./src/atlas.ts",
     "./duo": "./src/duo.ts",
+    "./engine": "./src/engine/index.ts",
+    "./engine-render": "./src/engine/render.ts",
     "./daily-games": "./src/daily-games.ts",
     "./tickets": "./src/tickets.ts",
     "./chat-unlock": "./src/chat-unlock.ts",

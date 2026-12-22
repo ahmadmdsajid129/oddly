@@ -1,0 +1,194 @@
+import { expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { getTwinDay, offsetDate } from "@oddly/shared";
+import {
+  delayedMirror,
+  mirrorProof,
+  visualChoice,
+  choiceProof,
+  type EngineProject,
+  type EngineProof,
+} from "@oddly/shared/engine";
+import { prisma as db } from "./db/client.js";
+import { migratePairing } from "./db/pairing-migration.js";
+import { buildServer } from "./server.js";
+import { signAccessToken } from "./auth/tokens.js";
+
+it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
+  "authors, validates, publishes, server-replays and seals a two-Twin game with access controls",
+  async () => {
+    const name = new URL(process.env.DATABASE_URL!).pathname.slice(1);
+    if (!/^oddly_pairing_qa(?:_\d+)?$/.test(name)) throw Error("Isolated database required");
+    await migratePairing(db, name);
+    await migratePairing(db, name);
+    const old = process.env.ADMIN_OPS_SECRET;
+    process.env.ADMIN_OPS_SECRET = "engine-qa-secret";
+    const app = await buildServer({ logger: false, underPressure: false });
+    await app.ready();
+    const admin = {
+      "x-admin-id": "engine-qa",
+      "x-admin-role": "owner",
+      "x-admin-secret": "engine-qa-secret",
+    };
+    const accounts = Array.from({ length: 3 }, randomUUID),
+      players = Array.from({ length: 3 }, randomUUID),
+      orbit = randomUUID(),
+      projects: string[] = [];
+    const headers = await Promise.all(
+      accounts.map(async (accountId) => ({
+        authorization:
+          "Bearer " +
+          (await signAccessToken({ accountId, emailHash: accountId, displayName: "Engine QA" })),
+      }))
+    );
+    const call = (url: string, header: Record<string, string> = admin, body?: object) =>
+      app.inject({ url, headers: header, ...(body ? { method: "POST", payload: body } : {}) });
+    const studio = "/v1/admin/studio/engine",
+      day = getTwinDay(new Date());
+    async function publish(document: EngineProject, proofs: EngineProof[]) {
+      const made = await call(studio, admin, { document, proofs });
+      expect(made.statusCode).toBe(200);
+      const { id, head } = made.json();
+      projects.push(id);
+      expect(
+        (await call(`${studio}/${id}`, admin, { action: "publish", base: head, day })).statusCode
+      ).toBe(409);
+      const approved = await call(`${studio}/${id}`, admin, { action: "approve", base: head });
+      expect(approved.statusCode).toBe(200);
+      const released = await call(`${studio}/${id}`, admin, {
+        action: "publish",
+        base: approved.json().head,
+        day,
+      });
+      expect(released.statusCode).toBe(200);
+      return { id, revision: released.json().head };
+    }
+    try {
+      await db.account.createMany({
+        data: accounts.map((id) => ({
+          id,
+          google_sub: id,
+          email_hash: id,
+          display_name: "Engine QA",
+        })),
+      });
+      await db.player.createMany({
+        data: players.map((id, i) => ({
+          id,
+          did: randomUUID(),
+          account_id: accounts[i],
+          region: "IN",
+          age_band: "18-24",
+          age_confirmed_at: new Date(),
+        })),
+      });
+      const lane = await db.lane.findFirst({ where: { slug: "everyday" } });
+      expect(lane).toBeTruthy();
+      await db.orbit.create({
+        data: {
+          id: orbit,
+          player_a_id: players[0]!,
+          player_b_id: players[1]!,
+          lane_id: lane!.id,
+          status: "active",
+          started_on: new Date(),
+          chat_state: "closed",
+        },
+      });
+      expect((await call(studio, {})).statusCode).toBe(403);
+      const invalid = await call(studio + "/validate", admin, {
+        document: delayedMirror(),
+        proofs: [],
+      });
+      expect(invalid.json().errors.length).toBeGreaterThan(0);
+      const solo = await publish(delayedMirror(), [mirrorProof]);
+      const listing = (await call("/v1/engine/games", {})).json();
+      expect(listing.games.some((g: any) => g.id === solo.id)).toBe(true);
+      const view = await call(`/v1/engine/games/${solo.id}`, {});
+      expect(view.json().proofs).toBeUndefined();
+      expect(view.json().revision).toBe(solo.revision);
+      expect(
+        (await call(`/v1/engine/games/${solo.id}/start`, {}, { requestId: randomUUID() }))
+          .statusCode
+      ).toBe(401);
+      const key = randomUUID(),
+        start = `/v1/engine/games/${solo.id}/start`;
+      const started = await call(start, headers[0]!, { requestId: key });
+      expect(started.statusCode).toBe(200);
+      const attempt = started.json();
+      expect((await call(start, headers[0]!, { requestId: key })).json().id).toBe(attempt.id);
+      expect((await call(`/v1/engine/attempts/${attempt.id}`, headers[2]!)).statusCode).toBe(404);
+      const finish = `/v1/engine/attempts/${attempt.id}/finish`;
+      expect(
+        (await call(finish, headers[0]!, { ticks: 1, inputs: [], score: 100 })).statusCode
+      ).toBe(400);
+      expect((await call(finish, headers[0]!, { ticks: 5, inputs: [] })).statusCode).toBe(400);
+      const result = await call(finish, headers[0]!, {
+        ticks: mirrorProof.ticks,
+        inputs: mirrorProof.inputs,
+      });
+      expect(result.statusCode).toBe(200);
+      expect(result.json().result).toMatchObject({ win: true, score: 95, outcome: 2 });
+      expect((await call(finish, headers[0]!, { ticks: 1, inputs: [] })).json().result).toEqual(
+        result.json().result
+      );
+      const rollback = await call(`${studio}/${solo.id}`, admin, {
+        action: "rollback",
+        base: solo.revision,
+        revision: solo.revision,
+        day: offsetDate(day, 1),
+        note: "Restore original",
+      });
+      expect(rollback.statusCode).toBe(200);
+      expect((await call(`/v1/engine/games/${solo.id}`, {})).json().revision).toBe(solo.revision);
+      const duo = await publish({ ...visualChoice(), mode: "duo" }, [
+        choiceProof,
+        { ...choiceProof, role: 1 },
+      ]);
+      const duoStart = `/v1/engine/games/${duo.id}/start`;
+      expect(
+        (await call(duoStart, headers[2]!, { requestId: randomUUID(), orbit })).statusCode
+      ).toBe(404);
+      const a = (await call(duoStart, headers[0]!, { requestId: randomUUID(), orbit })).json(),
+        b = (await call(duoStart, headers[1]!, { requestId: randomUUID(), orbit })).json();
+      expect([a.role, b.role]).toEqual([0, 1]);
+      expect(a.revision).toBe(b.revision);
+      const first = await call(`/v1/engine/attempts/${a.id}/finish`, headers[0]!, {
+        ticks: 1,
+        inputs: choiceProof.inputs,
+      });
+      expect(first.json().shared).toMatchObject({ ready: false, peerScore: null, score: null });
+      const second = await call(`/v1/engine/attempts/${b.id}/finish`, headers[1]!, {
+        ticks: 1,
+        inputs: choiceProof.inputs,
+      });
+      expect(second.json().shared).toMatchObject({
+        ready: true,
+        peerScore: 100,
+        score: 100,
+        bothWon: true,
+      });
+      await db.block.create({ data: { blocker_id: players[0]!, blocked_id: players[1]! } });
+      expect((await call(`/v1/engine/attempts/${a.id}`, headers[0]!)).statusCode).toBe(404);
+      expect(
+        (await call(duoStart, headers[1]!, { requestId: randomUUID(), orbit })).statusCode
+      ).toBe(404);
+    } finally {
+      await db.$executeRaw`DELETE FROM engine_attempts WHERE account_id=ANY(${accounts}::text[])`;
+      await db.$executeRaw`DELETE FROM engine_rooms WHERE orbit_id=${orbit}`;
+      for (const id of projects) {
+        await db.$executeRaw`DELETE FROM engine_publications WHERE project_id=${id}`;
+        await db.$executeRaw`DELETE FROM engine_revisions WHERE project_id=${id}`;
+        await db.$executeRaw`DELETE FROM engine_projects WHERE id=${id}`;
+      }
+      await db.block.deleteMany({ where: { blocker_id: { in: players } } });
+      await db.orbit.deleteMany({ where: { id: orbit } });
+      await db.player.deleteMany({ where: { id: { in: players } } });
+      await db.account.deleteMany({ where: { id: { in: accounts } } });
+      await app.close();
+      if (old === undefined) delete process.env.ADMIN_OPS_SECRET;
+      else process.env.ADMIN_OPS_SECRET = old;
+    }
+  },
+  60000
+);

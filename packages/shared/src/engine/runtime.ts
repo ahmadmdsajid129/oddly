@@ -1,0 +1,648 @@
+import {
+  WIDTH,
+  HEIGHT,
+  MAX_INPUTS,
+  MAX_OPERATIONS,
+  TICK_MS,
+  compileProject,
+  traceSchema,
+  type EngineAction,
+  type EngineEvent,
+  type EngineInput,
+  type EngineObject,
+  type EngineProject,
+  type EngineProof,
+  type EngineRef,
+  type EngineScene,
+  type EngineWritable,
+  type EngineExpression,
+  type EngineCondition,
+} from "./schema";
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, Math.trunc(value)));
+export type EngineResult = {
+  win: boolean;
+  score: number;
+  outcome: number;
+  tick: number;
+  reason: "finish" | "timeout" | "limit" | "invalid";
+};
+export type EngineTrace = { tick: number; scene: string; rule: string; action: string };
+export type EngineFrame = {
+  tick: number;
+  sceneTick: number;
+  scene: string;
+  objects: EngineObject[];
+  variables: Record<string, number>;
+  result: EngineResult | null;
+  trace: EngineTrace[];
+  pending: number;
+  sounds: string[];
+  operations: number;
+};
+type Context = {
+  event: EngineEvent;
+  x: number;
+  y: number;
+  target?: string;
+  dx?: number;
+  dy?: number;
+  heldTicks?: number;
+};
+type Effect =
+  | { kind: "set"; target: EngineWritable; value: number }
+  | { kind: "scene"; scene: string }
+  | { kind: "finish"; win: boolean; score: number; outcome: number }
+  | { kind: "sound"; sound: string };
+type Pending = { at: number; rule: string; effect: Effect };
+function bounds(o: EngineObject) {
+  return { w: (o.width * o.scale) / 200, h: (o.height * o.scale) / 200 };
+}
+export function overlaps(a: EngineObject, b: EngineObject) {
+  const aa = bounds(a),
+    bb = bounds(b);
+  return (
+    a.visible === 1 &&
+    b.visible === 1 &&
+    Math.abs(a.x - b.x) < aa.w + bb.w &&
+    Math.abs(a.y - b.y) < aa.h + bb.h
+  );
+}
+export function contains(o: EngineObject, x: number, y: number) {
+  const { w, h } = bounds(o);
+  return o.visible === 1 && Math.abs(o.x - x) <= w && Math.abs(o.y - y) <= h;
+}
+export function hitObject(objects: EngineObject[], x: number, y: number) {
+  return objects
+    .filter((o) => o.interactive && contains(o, x, y))
+    .sort((a, b) => b.layer - a.layer || objects.indexOf(b) - objects.indexOf(a))[0];
+}
+const contactKey = (a: string, b: string) => (a < b ? a + ":" + b : b + ":" + a);
+
+export class GameRuntime {
+  private readonly scenes: Map<string, EngineScene>;
+  private scene: EngineScene;
+  private objects = new Map<string, EngineObject>();
+  private variables = new Map<string, number>();
+  private queue: Pending[] = [];
+  private contacts = new Set<string>();
+  private history: EngineTrace[] = [];
+  private sounds: string[] = [];
+  private random: number;
+  private held: string | undefined;
+  private press: {
+    x: number;
+    y: number;
+    lastX: number;
+    lastY: number;
+    tick: number;
+    fired: boolean;
+  } | null = null;
+  private entering = true;
+  private destination: string | undefined;
+  private operations = 0;
+  private elapsed = 0;
+  private localTick = 0;
+  private result: EngineResult | null = null;
+  private inputCount = 0;
+  private timelineTracks = new Map<
+    string,
+    { target: EngineWritable; initial: number; keys: EngineScene["timeline"] }
+  >();
+  constructor(
+    readonly project: EngineProject,
+    readonly role = 0,
+    seed = project.seed
+  ) {
+    this.scenes = new Map(project.scenes.map((s) => [s.id, s]));
+    this.scene = this.scenes.get(project.entry)!;
+    this.random = seed >>> 0;
+    for (const v of project.variables) this.variables.set(v.id, v.initial);
+    this.load(this.scene.id);
+  }
+  private load(id: string) {
+    this.scene = this.scenes.get(id)!;
+    this.objects = new Map(this.scene.objects.map((o) => [o.id, { ...o }]));
+    this.queue = [];
+    this.contacts.clear();
+    this.held = undefined;
+    this.press = null;
+    this.localTick = 0;
+    this.entering = true;
+    this.destination = undefined;
+    this.timelineTracks.clear();
+    for (const key of this.scene.timeline) {
+      const id = JSON.stringify(key.target);
+      let track = this.timelineTracks.get(id);
+      if (!track) {
+        track = {
+          target: key.target,
+          initial: this.read(key.target, { event: "enter", x: 0, y: 0 }),
+          keys: [],
+        };
+        this.timelineTracks.set(id, track);
+      }
+      track.keys.push(key);
+    }
+    for (const track of this.timelineTracks.values()) track.keys.sort((a, b) => a.tick - b.tick);
+  }
+  private spend(amount = 1) {
+    this.operations += amount;
+    if (this.operations > MAX_OPERATIONS && !this.result) this.end(false, 0, 0, "limit");
+    return !this.result;
+  }
+  private end(win: boolean, score: number, outcome: number, reason: EngineResult["reason"]) {
+    if (!this.result)
+      this.result = {
+        win,
+        score: clamp(score, 0, 100),
+        outcome: clamp(outcome, 0, 4),
+        tick: this.elapsed,
+        reason,
+      };
+  }
+  private read(r: EngineRef | EngineWritable, ctx: Context): number {
+    switch (r.kind) {
+      case "number":
+        return r.value;
+      case "variable":
+        return this.variables.get(r.id) ?? 0;
+      case "property":
+        return this.objects.get(r.id)?.[r.property] ?? 0;
+      case "input":
+        switch (r.field) {
+          case "x":
+            return ctx.x;
+          case "y":
+            return ctx.y;
+          case "tick":
+            return this.elapsed;
+          case "sceneTick":
+            return this.localTick;
+          case "role":
+            return this.role;
+          case "targetX":
+            return this.objects.get(ctx.target ?? "")?.x ?? 0;
+          case "targetY":
+            return this.objects.get(ctx.target ?? "")?.y ?? 0;
+          case "dx":
+            return ctx.dx ?? 0;
+          case "dy":
+            return ctx.dy ?? 0;
+          case "heldTicks":
+            return ctx.heldTicks ?? 0;
+        }
+    }
+  }
+  private evaluate(e: EngineExpression, ctx: Context) {
+    const a = this.read(e.a, ctx),
+      b = this.read(e.b, ctx);
+    switch (e.op) {
+      case "value":
+        return a;
+      case "add":
+        return a + b;
+      case "subtract":
+        return a - b;
+      case "multiply":
+        return a * b;
+      case "divide":
+        return b === 0 ? 0 : Math.trunc(a / b);
+      case "modulo":
+        return b === 0 ? 0 : ((a % Math.abs(b)) + Math.abs(b)) % Math.abs(b);
+      case "min":
+        return Math.min(a, b);
+      case "max":
+        return Math.max(a, b);
+      case "reflect":
+        return b - a;
+      case "random": {
+        this.random = (Math.imul(this.random, 1664525) + 1013904223) >>> 0;
+        const min = Math.min(a, b),
+          max = Math.max(a, b);
+        return min + (this.random % (max - min + 1));
+      }
+    }
+  }
+  private condition(c: EngineCondition, ctx: Context) {
+    if (c.kind === "overlap" || c.kind === "contact") {
+      const a = this.objects.get(c.a),
+        b = this.objects.get(c.b);
+      return (
+        c.expected ===
+        (!!a &&
+          !!b &&
+          (c.kind === "overlap" ? overlaps(a, b) : this.contacts.has(contactKey(c.a, c.b))))
+      );
+    }
+    const a = this.read(c.left, ctx),
+      b = this.read(c.right, ctx);
+    switch (c.op) {
+      case "eq":
+        return a === b;
+      case "ne":
+        return a !== b;
+      case "lt":
+        return a < b;
+      case "lte":
+        return a <= b;
+      case "gt":
+        return a > b;
+      case "gte":
+        return a >= b;
+    }
+  }
+  private property(
+    o: EngineObject,
+    k: Exclude<EngineWritable, { kind: "variable" }>["property"],
+    value: number
+  ) {
+    const limits = {
+      x: [0, WIDTH],
+      y: [0, HEIGHT],
+      width: [4, WIDTH],
+      height: [4, HEIGHT],
+      rotation: [-360, 360],
+      vx: [-100, 100],
+      vy: [-100, 100],
+      visible: [0, 1],
+      layer: [0, 63],
+      scale: [25, 200],
+    } as const;
+    const [min, max] = limits[k],
+      old = o[k];
+    o[k] = clamp(value, min, max);
+    if (k === "x" || k === "y")
+      for (const child of this.objects.values())
+        if (child.group === o.id) {
+          child[k] = clamp(child[k] + o[k] - old, min, max);
+        }
+  }
+  private resolve(a: EngineAction, ctx: Context): Effect {
+    switch (a.kind) {
+      case "set":
+        return {
+          kind: "set",
+          target: a.target,
+          value: clamp(this.evaluate(a.value, ctx), -100_000, 100_000),
+        };
+      case "finish":
+        return {
+          kind: "finish",
+          win: a.win,
+          score: this.read(a.score, ctx),
+          outcome: this.read(a.outcome, ctx),
+        };
+      default:
+        return a;
+    }
+  }
+  private apply(effect: Effect, rule: string) {
+    if (!this.spend()) return;
+    this.history.push({ tick: this.elapsed, scene: this.scene.id, rule, action: effect.kind });
+    if (this.history.length > 64) this.history.shift();
+    switch (effect.kind) {
+      case "set":
+        if (effect.target.kind === "variable")
+          this.variables.set(effect.target.id, clamp(effect.value, -100_000, 100_000));
+        else {
+          const o = this.objects.get(effect.target.id);
+          if (o) this.property(o, effect.target.property, effect.value);
+        }
+        break;
+      case "scene":
+        this.destination ??= effect.scene;
+        break;
+      case "finish":
+        this.end(effect.win, effect.score, effect.outcome, "finish");
+        break;
+      case "sound":
+        if (this.sounds.length < 8) this.sounds.push(effect.sound);
+        break;
+    }
+  }
+  private dispatch(ctx: Context) {
+    for (const r of this.scene.rules) {
+      if (this.result || this.destination) return;
+      if (!r.enabled || r.event !== ctx.event || (r.target && r.target !== ctx.target)) continue;
+      if (
+        !this.spend(1 + r.conditions.length) ||
+        !r.conditions.every((c) => this.condition(c, ctx))
+      )
+        continue;
+      for (let i = 0; i < r.repeat; i++)
+        for (const a of r.actions) {
+          if (this.result || this.destination) return;
+          if (!this.spend()) return;
+          const effect = this.resolve(a, ctx);
+          if (r.delay) {
+            if (this.queue.length >= 256) {
+              this.end(false, 0, 0, "limit");
+              return;
+            }
+            this.queue.push({ at: this.elapsed + r.delay, rule: r.id, effect });
+          } else this.apply(effect, r.id);
+        }
+    }
+  }
+  private movement() {
+    this.contacts.clear();
+    const all = [...this.objects.values()];
+    const solids = all.filter((o) => o.solid && o.visible === 1);
+    for (const o of all) {
+      if (!o.physics || !o.visible) continue;
+      if (!this.spend()) return;
+      o.vy = clamp(o.vy + o.gravity, -100, 100);
+      for (const [axis, velocity, limit] of [
+        ["x", "vx", WIDTH],
+        ["y", "vy", HEIGHT],
+      ] as const) {
+        const old = o[axis],
+          half = axis === "x" ? bounds(o).w : bounds(o).h;
+        const lower = o.bounded ? Math.min(half, limit / 2) : 0,
+          upper = o.bounded ? Math.max(limit - half, limit / 2) : limit;
+        const desired = old + o[velocity];
+        o[axis] = clamp(desired, lower, upper);
+        let collision = desired !== o[axis];
+        for (const solid of solids) {
+          if (solid.id === o.id) continue;
+          if (!this.spend()) return;
+          const other = axis === "x" ? "y" : "x";
+          const along = half + (axis === "x" ? bounds(solid).w : bounds(solid).h);
+          const across =
+            axis === "x" ? bounds(o).h + bounds(solid).h : bounds(o).w + bounds(solid).w;
+          const crossed =
+            Math.abs(o[other] - solid[other]) < across &&
+            ((old <= solid[axis] - along && o[axis] >= solid[axis] - along && o[velocity] > 0) ||
+              (old >= solid[axis] + along && o[axis] <= solid[axis] + along && o[velocity] < 0));
+          if (crossed || overlaps(o, solid)) {
+            this.contacts.add(contactKey(o.id, solid.id));
+            o[axis] = crossed
+              ? clamp(
+                  o[velocity] > 0
+                    ? Math.floor(solid[axis] - along)
+                    : Math.ceil(solid[axis] + along),
+                  lower,
+                  upper
+                )
+              : old;
+            collision = true;
+          }
+        }
+        if (collision) o[velocity] = Math.trunc((-o[velocity] * o.bounce) / 100);
+        else o[velocity] = Math.trunc((o[velocity] * (100 - o.friction)) / 100);
+      }
+    }
+  }
+  step(inputs: EngineInput[] = []): EngineFrame {
+    if (this.result) return this.frame();
+    this.elapsed++;
+    this.localTick++;
+    this.sounds = [];
+    if (
+      inputs.length > 4 ||
+      this.inputCount + inputs.length > MAX_INPUTS ||
+      inputs.some((i) => i.tick !== this.elapsed)
+    ) {
+      this.end(false, 0, 0, "invalid");
+      return this.frame();
+    }
+    this.inputCount += inputs.length;
+    const ready = this.queue.filter((q) => q.at === this.elapsed);
+    this.queue = this.queue.filter((q) => q.at > this.elapsed);
+    for (const q of ready) {
+      if (this.destination || this.result) break;
+      this.apply(q.effect, q.rule);
+    }
+    if (this.entering && !this.result && !this.destination) {
+      this.entering = false;
+      this.dispatch({ event: "enter", x: 0, y: 0 });
+    }
+    for (const track of this.timelineTracks.values()) {
+      if (this.result || this.destination) break;
+      const upcoming = track.keys.findIndex((k) => k.tick >= this.localTick);
+      if (upcoming < 0) continue;
+      const next = track.keys[upcoming]!,
+        previous = track.keys[upcoming - 1];
+      if (next.tick === this.localTick)
+        this.apply({ kind: "set", target: track.target, value: next.value }, "timeline");
+      else if (next.curve === "linear") {
+        const from = previous?.value ?? track.initial,
+          start = previous?.tick ?? 0;
+        const value = Math.trunc(
+          from + ((next.value - from) * (this.localTick - start)) / (next.tick - start)
+        );
+        this.apply({ kind: "set", target: track.target, value }, "timeline");
+      }
+    }
+    for (const i of inputs) {
+      if (this.result || this.destination) break;
+      if (!this.spend()) break;
+      if ("x" in i) {
+        let target: string | undefined;
+        if (i.kind === "press" || i.kind === "tap") {
+          target = hitObject([...this.objects.values()], i.x, i.y)?.id;
+          if (i.kind === "press") {
+            this.held = target;
+            this.press = {
+              x: i.x,
+              y: i.y,
+              lastX: i.x,
+              lastY: i.y,
+              tick: this.elapsed,
+              fired: false,
+            };
+          }
+        } else {
+          if (!this.press) continue;
+          target = this.held;
+        }
+        if (target && !this.objects.get(target)?.visible) target = undefined;
+        const origin = this.press;
+        const context = {
+          event: i.kind,
+          x: i.x,
+          y: i.y,
+          target,
+          dx: origin ? i.x - origin.x : 0,
+          dy: origin ? i.y - origin.y : 0,
+          heldTicks: origin ? this.elapsed - origin.tick : 0,
+        };
+        if (origin) {
+          origin.lastX = i.x;
+          origin.lastY = i.y;
+        }
+        if (i.kind === "release") {
+          this.held = undefined;
+          this.press = null;
+          if (origin && Math.max(Math.abs(context.dx), Math.abs(context.dy)) >= 60)
+            this.dispatch({ ...context, event: "swipe" });
+        }
+        this.dispatch(context);
+      } else this.dispatch({ event: i.kind, x: 0, y: 0 });
+    }
+    if (!this.result && !this.destination) {
+      const press = this.press;
+      if (press && !press.fired && this.elapsed - press.tick >= 5) {
+        press.fired = true;
+        this.dispatch({
+          event: "hold",
+          x: press.lastX,
+          y: press.lastY,
+          target: this.held,
+          dx: press.lastX - press.x,
+          dy: press.lastY - press.y,
+          heldTicks: this.elapsed - press.tick,
+        });
+      }
+      if (!this.result && !this.destination) this.movement();
+      if (!this.result) this.dispatch({ event: "tick", x: 0, y: 0 });
+    }
+    if (this.destination && !this.result) this.load(this.destination);
+    if (!this.result && this.elapsed >= this.project.maxTicks) this.end(false, 0, 0, "timeout");
+    return this.frame();
+  }
+  frame(): EngineFrame {
+    return {
+      tick: this.elapsed,
+      sceneTick: this.localTick,
+      scene: this.scene.id,
+      objects: [...this.objects.values()].map((o) => ({ ...o })),
+      variables: Object.fromEntries(this.variables),
+      result: this.result ? { ...this.result } : null,
+      trace: [...this.history],
+      pending: this.queue.length,
+      sounds: [...this.sounds],
+      operations: this.operations,
+    };
+  }
+}
+
+export function replayProject(project: EngineProject, proof: EngineProof, seed = project.seed) {
+  if (
+    !traceSchema.safeParse(proof.inputs).success ||
+    !Number.isInteger(proof.ticks) ||
+    proof.ticks < 1 ||
+    proof.ticks > project.maxTicks ||
+    !Number.isInteger(proof.role) ||
+    proof.role < 0 ||
+    proof.role > (project.mode === "duo" ? 1 : 0)
+  )
+    return { valid: false, frame: null };
+  if (
+    proof.inputs.some(
+      (i, n) => i.tick > proof.ticks || (n > 0 && i.tick < proof.inputs[n - 1]!.tick)
+    )
+  )
+    return { valid: false, frame: null };
+  const runtime = new GameRuntime(project, proof.role, seed);
+  let index = 0;
+  for (let t = 1; t <= proof.ticks; t++) {
+    const items: EngineInput[] = [];
+    while (proof.inputs[index]?.tick === t) items.push(proof.inputs[index++]!);
+    const frame = runtime.step(items);
+    if (frame.result)
+      return {
+        valid:
+          t === proof.ticks &&
+          index === proof.inputs.length &&
+          !["limit", "invalid"].includes(frame.result.reason),
+        frame,
+      };
+  }
+  return { valid: false, frame: runtime.frame() };
+}
+export function evaluateDuoGoal(project: EngineProject, first: EngineResult, second: EngineResult) {
+  const score = Math.round((first.score + second.score) / 2),
+    bothWon = first.win && second.win,
+    goal = project.duoGoal;
+  let goalMet = bothWon;
+  if (bothWon) {
+    if (goal?.kind === "same-outcome") goalMet = first.outcome === second.outcome;
+    if (goal?.kind === "different-outcome") goalMet = first.outcome !== second.outcome;
+    if (goal?.kind === "combined-score") goalMet = score >= goal.target;
+  }
+  return { score, bothWon, goalMet };
+}
+export function validateProject(value: unknown, proofs: EngineProof[]) {
+  const compiled = compileProject(value);
+  if (!compiled.project) return { errors: compiled.errors, results: [] };
+  const project = compiled.project,
+    required = project.mode === "duo" ? 2 : 1,
+    errors: string[] = [],
+    results: EngineResult[] = [];
+  for (let role = 0; role < required; role++) {
+    const proof = proofs.find((p) => p.role === role);
+    if (!proof) {
+      errors.push(`Record a winning playtest for ${role === 0 ? "player one" : "player two"}.`);
+      continue;
+    }
+    const result = replayProject(project, proof);
+    if (!result.valid || !result.frame?.result?.win) {
+      errors.push(`Player ${role + 1} proof does not reach a valid win.`);
+      continue;
+    }
+    results.push(result.frame.result);
+  }
+  if (
+    required === 2 &&
+    results.length === 2 &&
+    !evaluateDuoGoal(project, results[0]!, results[1]!).goalMet
+  )
+    errors.push("The two recorded proofs must achieve the configured shared goal.");
+  return { errors, results };
+}
+export function durationSeconds(ticks: number) {
+  return Math.round((ticks * TICK_MS) / 100) / 10;
+}
+
+/** Bounded authoring suggestion, never an assertion that a puzzle is impossible. */
+export function searchShortProof(project: EngineProject, role = 0): EngineProof | null {
+  if (!compileProject(project).project || role < 0 || role > (project.mode === "duo" ? 1 : 0))
+    return null;
+  const frontier: { inputs: EngineInput[]; ticks: number; objects: EngineObject[] }[] = [
+    { inputs: [], ticks: 0, objects: project.scenes.find((s) => s.id === project.entry)!.objects },
+  ];
+  let evaluations = 0,
+    operations = 0;
+  for (
+    let cursor = 0;
+    cursor < frontier.length && evaluations < 160 && operations < 30_000;
+    cursor++
+  ) {
+    const node = frontier[cursor]!;
+    if (node.inputs.length >= 6 || node.ticks >= project.maxTicks) continue;
+    const tick = node.ticks + 1;
+    const moves: (EngineInput | null)[] = [
+      { kind: "right", tick },
+      { kind: "left", tick },
+      { kind: "up", tick },
+      { kind: "down", tick },
+      { kind: "wait", tick },
+      null,
+      ...node.objects
+        .filter((o) => o.visible && o.interactive)
+        .slice(0, 12)
+        .map((o) => ({ kind: "tap" as const, tick, x: o.x, y: o.y })),
+    ];
+    for (const move of moves) {
+      if (++evaluations > 160 || operations >= 30_000) break;
+      const log = move ? [...node.inputs, move] : node.inputs;
+      const runtime = new GameRuntime(project, role);
+      let i = 0,
+        frame = runtime.frame();
+      for (let t = 1; t <= Math.min(project.maxTicks, tick + 4); t++) {
+        const items: EngineInput[] = [];
+        while (log[i]?.tick === t) items.push(log[i++]!);
+        frame = runtime.step(items);
+        if (frame.result) break;
+      }
+      operations += frame.operations;
+      if (frame.result?.win)
+        return { role, ticks: frame.tick, inputs: log.filter((i) => i.tick <= frame.tick) };
+      if (!frame.result) frontier.push({ inputs: log, ticks: frame.tick, objects: frame.objects });
+    }
+  }
+  return null;
+}

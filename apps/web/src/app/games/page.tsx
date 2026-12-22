@@ -14,6 +14,13 @@ export default function GamesPage() {
       <div className="grid sm:grid-cols-2 gap-5">
         {[
           {
+            id: "workshop",
+            title: "Workshop games",
+            icon: "ticketHunt" as const,
+            desc: "Discover new authored puzzles, solo or with your Twin.",
+            fill: "bg-coral/20",
+          },
+          {
             id: "duo",
             title: "Daily Duo Challenge",
             icon: "orbit" as const,

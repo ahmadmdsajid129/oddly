@@ -300,6 +300,7 @@ export default function Studio() {
             {last && "#" + last.id}
           </div>
           <h1 className="font-display text-3xl font-bold">Playground Studio</h1>
+          <Link href="/studio/engine" className={press+" mt-2 bg-s2 text-mint"}>Open no-code game engine</Link>
           <Link href="/studio/daily" className={press+" mt-2 bg-s2 text-mint"}>Ghost Twin &amp; Twin Perception level workshop</Link>
         </div>
         <div className="flex items-center gap-2">

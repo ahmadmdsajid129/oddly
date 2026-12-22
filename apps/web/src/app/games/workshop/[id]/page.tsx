@@ -1,0 +1,560 @@
+"use client";
+import Link from "next/link";
+import React, { useEffect, useRef, useState } from "react";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
+import { AgeGateModal } from "@/components/play/AgeGateModal";
+import { api } from "@/lib/api";
+import { setAdultConfirmed } from "@/lib/play-state";
+import {
+  WIDTH,
+  HEIGHT,
+  TICK_MS,
+  EngineSession,
+  type EngineFrame,
+  type EngineProject,
+  type EngineProof,
+  type EngineResult,
+  type LiveInput,
+} from "@oddly/shared/engine";
+import { paintEngine, canvasPoint, playEngineSounds } from "@oddly/shared/engine-render";
+
+type Published = { id: string; revision: string; document: EngineProject };
+type Attempt = {
+  id: string;
+  project: string;
+  revision: string;
+  document: EngineProject;
+  role: number;
+  day: string;
+  deadlineAt: string;
+  result: EngineResult | null;
+  shared: null | {
+    ready: boolean;
+    mineSealed: boolean;
+    peerSealed: boolean;
+    score: number | null;
+    peerScore: number | null;
+    bothWon: boolean | null;
+    goalMet: boolean | null;
+  };
+};
+const panel =
+  "bg-paper border-[2.5px] border-ink rounded-l shadow-sticker p-4 sm:p-5 space-y-3 min-w-0";
+const directions = ["left", "right", "up", "down", "wait"] as const;
+async function request(path: string, body?: unknown) {
+  const r = await fetch("/v1/engine/" + path, {
+    cache: "no-store",
+    credentials: "include",
+    ...(body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(Error(data.message ?? "Game unavailable."), { status: r.status });
+  return data;
+}
+
+export default function WorkshopGame({ params }: { params: { id: string } }) {
+  const auth = useAuth(),
+    [game, setGame] = useState<Published | null>(null),
+    [attempt, setAttempt] = useState<Attempt | null>(null),
+    [frame, setFrame] = useState<EngineFrame | null>(null),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [age, setAge] = useState(false),
+    [orbit, setOrbit] = useState(""),
+    [orbits, setOrbits] = useState<{ orbit_id: string; lane_slug?: string }[]>([]),
+    [proof, setProof] = useState<EngineProof | null>(null),
+    [dragObject, setDragObject] = useState<string | null>(null);
+  const session = useRef<EngineSession | null>(null),
+    canvas = useRef<HTMLCanvasElement>(null),
+    pointer = useRef<{ x: number; y: number } | null>(null),
+    requestId = useRef<string | null>(null),
+    sending = useRef(false),
+    dragPoint = useRef<{ x: number; y: number } | null>(null);
+  const soundContext = useRef<AudioContext | null>(null),
+    [sound, setSound] = useState(false);
+  useEffect(
+    () => () => {
+      void soundContext.current?.close();
+    },
+    []
+  );
+  async function toggleSound() {
+    if (sound) {
+      setSound(false);
+      await soundContext.current?.suspend();
+      return;
+    }
+    try {
+      soundContext.current ??= new AudioContext();
+      await soundContext.current.resume();
+      setSound(true);
+    } catch {
+      setError("Sound unavailable; visual cues still work.");
+    }
+  }
+  const account = auth.account?.id,
+    storageKey = `oddly_engine_attempt_${account ?? "guest"}_${params.id}_${orbit}`;
+  const ownerKey = useRef(storageKey);
+  ownerKey.current = storageKey;
+  useEffect(() => {
+    let valid = true;
+    request(`games/${params.id}`)
+      .then((d) => {
+        if (valid) setGame(d);
+      })
+      .catch((e) => {
+        if (valid) setError(e.message);
+      });
+    return () => {
+      valid = false;
+    };
+  }, [params.id]);
+  useEffect(() => {
+    if (!account || game?.document.mode !== "duo") return;
+    let active = true;
+    api.orbits
+      .list()
+      .then((d) => {
+        if (active) setOrbits(d.orbits.filter((o) => o.status === "active"));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [account, game?.document.mode]);
+  useEffect(() => {
+    session.current?.pause();
+    session.current = null;
+    setFrame(null);
+    setAttempt(null);
+    setProof(null);
+    requestId.current = null;
+    setDragObject(null);
+    if (!account) return;
+    let active = true;
+    try {
+      const id = sessionStorage.getItem(storageKey);
+      if (id)
+        request(`attempts/${id}`)
+          .then((d) => {
+            if (active) setAttempt(d);
+          })
+          .catch(() => {});
+    } catch {}
+    return () => {
+      active = false;
+      session.current?.pause();
+    };
+  }, [account, storageKey]);
+  function paint() {
+    if (!canvas.current || !frame || !attempt) return;
+    paintEngine(canvas.current, attempt.document, frame, { onImage: paint });
+  }
+  useEffect(() => {
+    paint();
+  }, [frame, attempt]);
+  async function submit(a: Attempt, p: EngineProof) {
+    if (sending.current) return;
+    sending.current = true;
+    const owner = ownerKey.current;
+    setBusy(true);
+    setError("");
+    try {
+      const data: Attempt = await request(`attempts/${a.id}/finish`, {
+        ticks: p.ticks,
+        inputs: p.inputs,
+      });
+      try {
+        sessionStorage.removeItem(`oddly_engine_checkpoint_${a.id}`);
+      } catch {}
+      if (owner !== ownerKey.current) return;
+      setAttempt(data);
+      setProof(null);
+    } catch (e) {
+      if (owner === ownerKey.current) setError((e as Error).message);
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+  function play(a: Attempt) {
+    session.current?.pause();
+    setAttempt(a);
+    setProof(null);
+    const checkpointKey = `oddly_engine_checkpoint_${a.id}`;
+    let run: EngineSession;
+    const make = () =>
+      new EngineSession(a.document, a.role, (f) => {
+        setFrame(f);
+        playEngineSounds(soundContext.current, f.sounds);
+        if (f.tick % 10 === 0 || f.result)
+          try {
+            sessionStorage.setItem(checkpointKey, JSON.stringify(run.proof()));
+          } catch {}
+        if (f.result) {
+          const p = run.proof();
+          setProof(p);
+          void submit(a, p);
+        }
+      });
+    run = make();
+    try {
+      const saved = sessionStorage.getItem(checkpointKey);
+      if (saved && !run.restore(JSON.parse(saved))) run = make();
+    } catch {
+      run = make();
+    }
+    session.current = run;
+    setFrame(run.frame);
+    if (run.frame.result) {
+      const p = run.proof();
+      setProof(p);
+      void submit(a, p);
+    } else run.play();
+  }
+  async function start() {
+    if (!auth.account) {
+      auth.openLoginModal();
+      return;
+    }
+    if (game?.document.mode === "duo" && !orbit) {
+      setError("Choose a Twin first.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    const owner = ownerKey.current;
+    try {
+      requestId.current ??= crypto.randomUUID();
+      const a: Attempt = await request(`games/${params.id}/start`, {
+        requestId: requestId.current,
+        ...(orbit ? { orbit } : {}),
+      });
+      if (owner !== ownerKey.current) return;
+      requestId.current = null;
+      try {
+        sessionStorage.setItem(storageKey, a.id);
+      } catch {}
+      if (a.result) setAttempt(a);
+      else play(a);
+    } catch (e) {
+      if (owner !== ownerKey.current) return;
+      const err = e as Error & { status?: number };
+      if (err.status === 403) setAge(true);
+      else setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (!attempt?.shared || !attempt.result || attempt.shared.ready) return;
+    let active = true;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      request(`attempts/${attempt.id}?status=1`)
+        .then((r) => {
+          if (active) setAttempt((a) => (a ? { ...a, result: r.result, shared: r.shared } : a));
+        })
+        .catch(() => {
+          if (active) setError("Your Twin's result is unavailable.");
+        });
+    }, 10000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [attempt?.id, attempt?.result, attempt?.shared?.ready]);
+  const enqueue = (i: LiveInput) => session.current?.enqueue(i);
+  const doc = attempt?.document ?? game?.document,
+    scene =
+      doc?.scenes.find((s) => s.id === frame?.scene) ?? doc?.scenes.find((s) => s.id === doc.entry),
+    dragEnabled = scene?.rules.some((r) =>
+      ["press", "drag", "release", "hold", "swipe"].includes(r.event)
+    );
+  function nudge(dx: number, dy: number) {
+    if (!dragPoint.current) return;
+    const p = {
+      x: Math.max(0, Math.min(WIDTH, dragPoint.current.x + dx)),
+      y: Math.max(0, Math.min(HEIGHT, dragPoint.current.y + dy)),
+    };
+    dragPoint.current = p;
+    enqueue({ kind: "drag", ...p });
+  }
+  return (
+    <main className="max-w-4xl mx-auto p-4 sm:p-6 space-y-5 pb-24">
+      <header className="flex flex-wrap items-center gap-2">
+        <Link href="/games/workshop" className={deskAction}>
+          ← Workshop
+        </Link>
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold break-words">
+          {doc?.name ?? "Workshop game"}
+        </h1>
+      </header>
+      {error && (
+        <p role="alert" className="bg-coral/20 rounded-m p-3 border-2 border-ink">
+          {error}
+        </p>
+      )}
+      {!doc && !error && <p role="status">Opening game…</p>}
+      {doc && (
+        <>
+          <p>{doc.description}</p>
+          {doc.mode === "duo" && !frame && (
+            <section className={panel}>
+              <h2 className="font-bold">Choose a Twin</h2>
+              {!account ? (
+                <button className={deskAction} onClick={auth.openLoginModal}>
+                  Sign in
+                </button>
+              ) : orbits.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {orbits.map((o, i) => (
+                    <button
+                      key={o.orbit_id}
+                      aria-pressed={orbit === o.orbit_id}
+                      className={deskAction + " " + (orbit === o.orbit_id ? "!bg-mint" : "")}
+                      onClick={() => setOrbit(o.orbit_id)}
+                    >
+                      Twin {i + 1} · {o.lane_slug ?? "Orbit"}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p>Keep a Twin to play a shared game.</p>
+              )}
+            </section>
+          )}
+          {!frame && !attempt?.result && (
+            <section className={panel}>
+              <DeskSketch kind="ticketHunt" className="size-12" />
+              <h2 className="font-bold text-xl">{scene?.instructions}</h2>
+              <p className="text-sm text-muted">
+                A verified, unranked workshop game.{" "}
+                {doc.mode === "duo" ? "Your Twin can play later." : "Try it in your own time."}
+              </p>
+              <button
+                className={deskAction + " !bg-mint"}
+                disabled={busy}
+                onClick={() =>
+                  attempt && !attempt.result && Date.now() < Date.parse(attempt.deadlineAt)
+                    ? play(attempt)
+                    : void start()
+                }
+              >
+                {account ? (attempt ? "Resume game" : "Start game") : "Sign in to play"}
+              </button>
+            </section>
+          )}
+          {frame && (
+            <section className={panel}>
+              <div className="flex flex-wrap justify-between items-center gap-2">
+                <h2 className="font-bold">{scene?.instructions}</h2>
+                <button
+                  className={deskAction}
+                  aria-pressed={sound}
+                  onClick={() => void toggleSound()}
+                >
+                  {sound ? "Sound on" : "Sound off"}
+                </button>
+                <span className="text-sm font-bold tabular-nums">
+                  {Math.max(0, Math.ceil(((doc.maxTicks - frame.tick) * TICK_MS) / 1000))}s
+                </span>
+              </div>
+              <div className="border-2 border-ink rounded-m overflow-hidden">
+                <canvas
+                  width={WIDTH}
+                  height={HEIGHT}
+                  ref={canvas}
+                  tabIndex={0}
+                  role="img"
+                  aria-label="Playable puzzle canvas"
+                  className="w-full h-auto touch-none select-none block"
+                  onPointerDown={(e) => {
+                    const p = canvasPoint(e.currentTarget, e.clientX, e.clientY);
+                    pointer.current = p;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    enqueue({ kind: "press", ...p });
+                  }}
+                  onPointerMove={(e) => {
+                    if (pointer.current)
+                      enqueue({
+                        kind: "drag",
+                        ...canvasPoint(e.currentTarget, e.clientX, e.clientY),
+                      });
+                  }}
+                  onPointerUp={(e) => {
+                    const p = canvasPoint(e.currentTarget, e.clientX, e.clientY),
+                      initial = pointer.current;
+                    pointer.current = null;
+                    enqueue({ kind: "release", ...p });
+                    if (initial && Math.hypot(initial.x - p.x, initial.y - p.y) < 8)
+                      enqueue({ kind: "tap", ...p });
+                  }}
+                  onPointerCancel={() => {
+                    pointer.current = null;
+                    enqueue({ kind: "release", x: 0, y: 0 });
+                  }}
+                  onKeyDown={(e) => {
+                    const key = (
+                      {
+                        ArrowLeft: "left",
+                        ArrowRight: "right",
+                        ArrowUp: "up",
+                        ArrowDown: "down",
+                        " ": "wait",
+                      } as Record<string, (typeof directions)[number]>
+                    )[e.key];
+                    if (key) {
+                      e.preventDefault();
+                      enqueue({ kind: key });
+                    }
+                  }}
+                />
+              </div>
+              {!frame.result && (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {directions.map((k) => (
+                      <button className={deskAction} key={k} onClick={() => enqueue({ kind: k })}>
+                        {k[0]!.toUpperCase() + k.slice(1)}
+                      </button>
+                    ))}
+                    {frame.objects
+                      .filter((o) => o.visible && o.interactive)
+                      .map((o) => (
+                        <button
+                          className={deskAction}
+                          key={o.id}
+                          onClick={() => enqueue({ kind: "tap", x: o.x, y: o.y })}
+                        >
+                          Tap {o.name}
+                        </button>
+                      ))}
+                  </div>
+                  {dragEnabled && (
+                    <div className="flex flex-wrap gap-2">
+                      <select
+                        aria-label="Object to move"
+                        value={dragObject ?? ""}
+                        className="min-h-11 border-2 border-ink rounded-m bg-paper px-2"
+                        onChange={(e) => {
+                          const object = frame.objects.find((o) => o.id === e.target.value);
+                          if (dragPoint.current) enqueue({ kind: "release", ...dragPoint.current });
+                          setDragObject(object?.id ?? null);
+                          dragPoint.current = object ? { x: object.x, y: object.y } : null;
+                          if (dragPoint.current) enqueue({ kind: "press", ...dragPoint.current });
+                        }}
+                      >
+                        <option value="">Pick up object</option>
+                        {frame.objects
+                          .filter((o) => o.visible && o.interactive)
+                          .map((o) => (
+                            <option key={o.id} value={o.id}>
+                              {o.name}
+                            </option>
+                          ))}
+                      </select>
+                      {(
+                        [
+                          ["Drag left", -20, 0],
+                          ["Drag right", 20, 0],
+                          ["Drag up", 0, -20],
+                          ["Drag down", 0, 20],
+                        ] as const
+                      ).map(([label, x, y]) => (
+                        <button
+                          className={deskAction}
+                          key={label}
+                          disabled={!dragObject}
+                          onClick={() => nudge(x, y)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                      <button
+                        className={deskAction}
+                        disabled={!dragObject}
+                        onClick={() => {
+                          if (dragPoint.current) enqueue({ kind: "release", ...dragPoint.current });
+                          setDragObject(null);
+                          dragPoint.current = null;
+                        }}
+                      >
+                        Release
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+              {proof && !attempt?.result && (
+                <p role="status">
+                  {busy ? "Verifying your result…" : "Result awaiting verification."}
+                </p>
+              )}
+              {proof && !busy && !attempt?.result && (
+                <button
+                  className={deskAction}
+                  onClick={() => attempt && void submit(attempt, proof)}
+                >
+                  Retry verification
+                </button>
+              )}
+            </section>
+          )}
+          {attempt?.result && (
+            <section className={panel}>
+              <DeskSketch kind="match" className="size-12" />
+              <h2 className="font-display text-2xl font-extrabold">
+                {attempt.result.win ? "Puzzle solved!" : "Round complete"}
+              </h2>
+              <p className="text-xl font-bold">Verified score {attempt.result.score}/100</p>
+              {attempt.shared && (
+                <p>
+                  {attempt.shared.ready
+                    ? `Shared score ${attempt.shared.score}/100 · ${attempt.shared.goalMet ? "Shared goal achieved!" : "Round complete"}`
+                    : "Your half is sealed. Your Twin can finish later."}
+                </p>
+              )}
+              {attempt.shared?.ready && <p>Twin score {attempt.shared.peerScore}/100</p>}
+              {!attempt.shared && (
+                <button
+                  className={deskAction + " !bg-mint"}
+                  disabled={busy}
+                  onClick={() => {
+                    setFrame(null);
+                    setAttempt(null);
+                    void start();
+                  }}
+                >
+                  Play again
+                </button>
+              )}
+              <Link className={deskAction} href="/games/workshop">
+                More games
+              </Link>
+            </section>
+          )}
+        </>
+      )}
+      <AgeGateModal
+        open={age}
+        onOpenChange={setAge}
+        onUnder18={() => setAge(false)}
+        confirmLabel="Confirm and play"
+        onConfirm={async () => {
+          await api.identity.createGuest();
+          setAdultConfirmed();
+          setAge(false);
+          await start();
+        }}
+      />
+    </main>
+  );
+}

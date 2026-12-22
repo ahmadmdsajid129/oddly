@@ -49,6 +49,20 @@ Authoring example: draw five abstract faces on the canvas, attach a rotate actio
 
 Engine milestone proof: build a delayed-mirror puzzle entirely in Studio. Create two objects, record a bounded player input history, replay reflected moves after a timer delay, detect an obstacle collision, require both objects on target and compute accuracy. Then author a visual Mind Sprint item and a Perception variant with the same primitives. Validate and replay on desktop/mobile without new game-specific code.
 
+## Engine v1 implementation (2026-12-22)
+
+Mission Control → Playground Studio → Game Engine (`/studio/engine`) provides a visual canvas, scene/object tree, inspector, asset library, rule columns, variables, timeline, playtest/debug controls and publication history. The newly authored game catalogue is reached from the player Game Desk → Workshop games (`/games/workshop`). Games are verified but unranked. Private playtest proofs stay in Mission Control.
+
+1. Create a blank project or start with an editable template. Set the game mode, seed and time budget.
+2. Place shapes, text, buttons, hand-drawn paths or bounded PNG/JPEG artwork. Drag and snap pieces, edit transform/appearance, group anchors and collision/physics settings.
+3. Add a visual WHEN event, IF conditions and DO actions. References can read input, object properties and variables. Actions support arithmetic, seeded random numbers, delayed/repeated assignments, scene transitions, sound cues and a custom score/outcome finish. Timeline keyframes can step or interpolate properties. Pointer, keyboard, hold and swipe events are replayed from the same bounded inputs.
+4. Playtest, pause, step tick-by-tick, select a breakpoint, inspect values and scrub the replay. Record a winning proof for each role. The bounded short-solution search can suggest a proof; absence of a result does not establish impossibility. For a Duo project, define the shared goal and record two compatible winning proofs.
+5. Save a draft, validate on the server, approve, and publish for a chosen IST day. Future revisions can be rolled back. Each real attempt keeps its immutable revision. New publications never modify submitted results; a current edition cannot be replaced mid-day.
+
+The deterministic engine supports 800×500 logical coordinates, 20 Hz ticks, up to eight scenes, 48 objects per scene, 24 numeric variables, a bounded action queue and event/operation budgets. Scene definitions are typed JSON only. Server replay owns game scores, outcome stamps and completion. Two-player rooms require active mutual Orbit membership and separate signed attempts, reveal the peer score only after both seal and honor account-wide blocking. Solo and Twin results are integrated into the account data export/erasure and consented Content Radar. Local unfinished checkpoints can be replayed on the same browser within the server deadline.
+
+The delayed mirror acceptance example uses a Right movement action, a four-tick delayed reflected property assignment, obstacle collision, and a win predicate requiring both pieces on their targets. It is authored from a blank scene using Studio controls. The same primitives implement the visual symbol and rotation examples. Existing Hidden Twin weekly, Ghost and Perception level workflows and Daily Duo implementations stay playable and retain their original formats. The new engine can publish its own Workshop games now. Direct legacy-mechanic conversion and embedding custom engine games into ranked Mind Sprint, Perception and Hidden Twin editions are follow-up integration work. Live shared-state rooms, multi-touch gestures, advanced asset masks/cropping, dockable panels, complex reusable component graphs and an externally powered AI authoring assistant remain extensions. The local description-to-template helper uses deterministic templates and requires no AI credentials.
+
 ## Mind Sprint
 
 A short competition with a real friend or kept Twin. Five identical challenges per race, with accuracy primary and verified elapsed time secondary. Each challenge has a published version, deterministic seed, allowed input schema, official solution and time budget.

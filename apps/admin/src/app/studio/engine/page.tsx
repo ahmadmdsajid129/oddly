@@ -1,0 +1,848 @@
+"use client";
+import Link from "next/link";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  newProject,
+  newScene,
+  projectSchema,
+  proofsSchema,
+  delayedMirror,
+  visualChoice,
+  visualRotation,
+  draftFromDescription,
+  ENGINE_VERSION,
+  WIDTH,
+  HEIGHT,
+  type EngineProject,
+  type EngineScene,
+  type EngineObject,
+  type EngineProof,
+  type EngineWritable,
+} from "@oddly/shared/engine";
+import { CanvasEditor, Inspector } from "./CanvasEditor";
+import {
+  button,
+  field,
+  panel,
+  TextField,
+  NumberField,
+  Select,
+  RefPicker,
+  LogicEditor,
+  freshId,
+} from "./LogicEditor";
+
+type Head = { id: string; action: string; document: EngineProject; proofs: EngineProof[] };
+type Remote = {
+  id: string;
+  head: Head;
+  history: { id: string; action: string; actor: string; note: string; created_at: string }[];
+  publications: { day: string; revision_id: string; active: boolean }[];
+  today: string;
+};
+type Summary = { id: string; name: string; action: string };
+const url = "/v1/admin/studio/engine";
+async function request(path = "", body?: unknown) {
+  const r = await fetch(url + path, {
+    cache: "no-store",
+    ...(body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+  });
+  const data = await r.json();
+  if (!r.ok) throw Error(data.message ?? "Studio request failed.");
+  return data;
+}
+
+export default function EngineStudio() {
+  const [project, setProject] = useState<EngineProject>(newProject),
+    [proofs, setProofs] = useState<EngineProof[]>([]),
+    [remote, setRemote] = useState<Remote | null>(null),
+    [projects, setProjects] = useState<Summary[]>([]),
+    [date, setDate] = useState(""),
+    [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false),
+    [note, setNote] = useState(""),
+    [source, setSource] = useState("");
+  const [sceneId, setSceneId] = useState("scene1"),
+    [selected, setSelected] = useState<string | undefined>(),
+    [tab, setTab] = useState<"logic" | "variables" | "timeline" | "versions">("logic"),
+    [prompt, setPrompt] = useState(""),
+    [past, setPast] = useState<EngineProject[]>([]),
+    [future, setFuture] = useState<EngineProject[]>([]);
+  const [loadedLocal, setLoadedLocal] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null),
+    scene = project.scenes.find((s) => s.id === sceneId) ?? project.scenes[0]!,
+    object = scene.objects.find((o) => o.id === selected);
+  const dirty =
+    !remote ||
+    JSON.stringify([remote.head.document, remote.head.proofs]) !==
+      JSON.stringify([project, proofs]);
+  const refresh = useCallback(async () => {
+    try {
+      const d = await request();
+      setProjects(d.projects);
+      setDate((v) => v || d.today);
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }, []);
+  useEffect(() => {
+    void refresh();
+    try {
+      const saved = JSON.parse(localStorage.getItem("ometwin-engine-draft-new") ?? "null");
+      const parsed = projectSchema.safeParse(saved?.project);
+      if (saved?.base === null && parsed.success) {
+        setProject(parsed.data);
+        setSceneId(parsed.data.entry);
+        setProofs(proofsSchema.safeParse(saved.proofs).data ?? []);
+        setMessage("Unsaved local draft restored.");
+      }
+    } catch {}
+    setLoadedLocal(true);
+  }, [refresh]);
+  useEffect(() => {
+    if (!dirty || !loadedLocal) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    try {
+      localStorage.setItem(
+        "ometwin-engine-draft-" + (remote?.id ?? "new"),
+        JSON.stringify({ base: remote?.head.id ?? null, project, proofs })
+      );
+    } catch {}
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty, loadedLocal, project, proofs, remote?.id, remote?.head.id]);
+  function commit(next: EngineProject) {
+    setPast((h) => [...h.slice(-19), project]);
+    setFuture([]);
+    setProject(next);
+    setProofs([]);
+  }
+  function template(next: EngineProject) {
+    commit(next);
+    setSceneId(next.entry);
+    setSelected(next.scenes[0]?.objects[0]?.id);
+  }
+  function editScene(patch: Partial<EngineScene>) {
+    commit({
+      ...project,
+      scenes: project.scenes.map((s) => (s.id === scene.id ? { ...s, ...patch } : s)),
+    });
+  }
+  function editObject(patch: Partial<EngineObject>) {
+    if (!object) return;
+    const dx = patch.x === undefined ? 0 : patch.x - object.x,
+      dy = patch.y === undefined ? 0 : patch.y - object.y;
+    editScene({
+      objects: scene.objects.map((o) =>
+        o.id === object.id
+          ? { ...o, ...patch }
+          : o.group === object.id
+            ? {
+                ...o,
+                x: Math.max(0, Math.min(WIDTH, o.x + dx)),
+                y: Math.max(0, Math.min(HEIGHT, o.y + dy)),
+              }
+            : o
+      ),
+    });
+  }
+  function undo() {
+    if (!past.length) return;
+    setFuture((f) => [project, ...f]);
+    setProject(past.at(-1)!);
+    setPast((h) => h.slice(0, -1));
+    setProofs([]);
+  }
+  function redo() {
+    if (!future.length) return;
+    setPast((p) => [...p, project]);
+    setProject(future[0]!);
+    setFuture((f) => f.slice(1));
+    setProofs([]);
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === "z" &&
+        !["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName)
+      ) {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  function restoreLocal() {
+    try {
+      const stored = JSON.parse(
+        localStorage.getItem("ometwin-engine-draft-" + (remote?.id ?? "new")) ?? "null"
+      );
+      if (stored?.project && stored.base === (remote?.head.id ?? null)) {
+        setProject(stored.project);
+        setProofs(stored.proofs ?? []);
+        setSceneId(stored.project.entry);
+        setSelected(undefined);
+        setMessage("Local draft restored.");
+      }
+    } catch {
+      setMessage("Local draft unavailable.");
+    }
+  }
+  async function load(id: string) {
+    if (
+      dirty &&
+      remote &&
+      !window.confirm("Open another project? Your current draft is saved locally.")
+    )
+      return;
+    setBusy(true);
+    try {
+      const d: Remote = await request("/" + id);
+      let saved: { project: EngineProject; proofs: EngineProof[] } | null = null;
+      try {
+        const local = JSON.parse(localStorage.getItem("ometwin-engine-draft-" + id) ?? "null");
+        if (
+          local?.base === d.head.id &&
+          local.project &&
+          window.confirm("Restore the local unsaved draft?")
+        )
+          saved = local;
+      } catch {}
+      setRemote(d);
+      setProject(saved?.project ?? d.head.document);
+      setProofs(saved?.proofs ?? d.head.proofs);
+      setSceneId((saved?.project ?? d.head.document).entry);
+      setSelected(undefined);
+      setPast([]);
+      setFuture([]);
+      setDate(d.today);
+      setMessage("Project opened.");
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function save(action: "draft" | "approve" | "publish" | "rollback" | "retire") {
+    setBusy(true);
+    try {
+      let id = remote?.id;
+      if (!remote) {
+        if (action !== "draft") throw Error("Save the project first.");
+        const created = await request("", { document: project, proofs });
+        id = created.id;
+        try {
+          localStorage.removeItem("ometwin-engine-draft-new");
+        } catch {}
+      } else {
+        if ((action === "approve" || action === "publish") && dirty)
+          throw Error("Save the current draft first.");
+        const cmd = {
+          action,
+          base: remote.head.id,
+          note,
+          ...(action === "draft"
+            ? { document: project, proofs }
+            : action === "rollback"
+              ? { revision: source, day: date }
+              : action === "publish" || action === "retire"
+                ? { day: date }
+                : {}),
+        };
+        await request("/" + id, cmd);
+      }
+      const d: Remote = await request("/" + id);
+      setRemote(d);
+      setProject(d.head.document);
+      setProofs(d.head.proofs);
+      try {
+        localStorage.removeItem("ometwin-engine-draft-" + id);
+      } catch {}
+      setMessage(action === "publish" ? `Published for ${date}.` : `${action} saved.`);
+      await refresh();
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function validate() {
+    setBusy(true);
+    try {
+      const r = await request("/validate", { document: project, proofs });
+      setMessage(
+        r.errors.length
+          ? r.errors.join(" · ")
+          : `Server validated ${r.results.length} winning replay(s).`
+      );
+    } catch (e) {
+      setMessage((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  function exportFile() {
+    const link = document.createElement("a"),
+      blob = URL.createObjectURL(
+        new Blob([JSON.stringify({ document: project, proofs }, null, 2)], {
+          type: "application/json",
+        })
+      );
+    link.href = blob;
+    link.download = `${project.name.replace(/[^a-z0-9]+/gi, "-")}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(blob), 1000);
+  }
+  async function importFile(file: File) {
+    try {
+      if (file.size > 700000) throw Error("File too large.");
+      const data = JSON.parse(await file.text()),
+        parsed = projectSchema.safeParse(data.document ?? data);
+      if (!parsed.success) throw Error("Invalid project format.");
+      template(parsed.data);
+      setMessage("Editable scene imported. Record fresh proofs.");
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+  return (
+    <main className="min-w-0 space-y-4 pb-8">
+      <header className="flex gap-3 flex-wrap justify-between items-center">
+        <div>
+          <Link href="/studio" className="text-mint text-sm min-h-11 inline-flex items-center">
+            ← Playground Studio
+          </Link>
+          <h1 className="font-display text-3xl font-bold">Game engine</h1>
+          <p className="text-sm text-tx2">Build playable scenes with visual rules.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button className={button} disabled={!past.length} onClick={undo}>
+            Undo
+          </button>
+          <button className={button} disabled={!future.length} onClick={redo}>
+            Redo
+          </button>
+          <button className={button} disabled={busy} onClick={() => save("draft")}>
+            Save draft
+          </button>
+          <button className={button + " !border-mint"} disabled={busy} onClick={validate}>
+            Validate on server
+          </button>
+        </div>
+      </header>
+      <p role="status" className="text-sm text-tx2 min-h-6">
+        {message ||
+          `${remote?.head.action ?? "Local draft"}${dirty ? " · unsaved" : ""} · Engine v${ENGINE_VERSION}`}
+      </p>
+      <section className={panel + " grid sm:grid-cols-2 xl:grid-cols-4 gap-3 !space-y-0"}>
+        <Select
+          label="Project"
+          value={remote?.id ?? ""}
+          items={[
+            { value: "", label: "New project" },
+            ...projects.map((p) => ({ value: p.id, label: p.name })),
+          ]}
+          onChange={(v) => {
+            if (v) void load(v);
+            else {
+              setRemote(null);
+              template(newProject());
+            }
+          }}
+        />
+        <TextField
+          label="Game name"
+          value={project.name}
+          max={60}
+          onChange={(name) => commit({ ...project, name })}
+        />
+        <Select
+          label="Game mode"
+          value={project.mode}
+          items={[
+            { value: "solo", label: "Solo" },
+            { value: "duo", label: "Asynchronous Twin" },
+          ]}
+          onChange={(mode) => commit({ ...project, mode })}
+        />
+        {project.mode === "duo" && (
+          <>
+            <Select
+              label="Shared win condition"
+              value={project.duoGoal?.kind ?? "both-win"}
+              items={[
+                { value: "both-win", label: "Both solve" },
+                { value: "same-outcome", label: "Both solve, same stamp" },
+                { value: "different-outcome", label: "Both solve, different stamps" },
+                { value: "combined-score", label: "Both solve, combined score" },
+              ]}
+              onChange={(kind) =>
+                commit({ ...project, duoGoal: { kind, target: project.duoGoal?.target ?? 80 } })
+              }
+            />
+            {project.duoGoal?.kind === "combined-score" && (
+              <NumberField
+                label="Combined target score"
+                value={project.duoGoal.target}
+                min={0}
+                max={100}
+                onChange={(target) =>
+                  commit({ ...project, duoGoal: { kind: "combined-score", target } })
+                }
+              />
+            )}
+          </>
+        )}
+        <NumberField
+          label="Time budget (ticks)"
+          value={project.maxTicks}
+          min={20}
+          max={1200}
+          onChange={(maxTicks) => commit({ ...project, maxTicks })}
+        />
+        <div className="sm:col-span-2">
+          <TextField
+            label="Game description"
+            value={project.description}
+            max={240}
+            onChange={(description) => commit({ ...project, description })}
+          />
+        </div>
+        <NumberField
+          label="Puzzle seed"
+          value={project.seed}
+          min={0}
+          max={2147483647}
+          onChange={(seed) => commit({ ...project, seed })}
+        />
+        <div className="flex flex-wrap items-end gap-2">
+          <button className={button} onClick={exportFile}>
+            Export
+          </button>
+          <button className={button} onClick={() => fileRef.current?.click()}>
+            Import
+          </button>
+          <button className={button} onClick={restoreLocal}>
+            Restore draft
+          </button>
+          <input
+            type="file"
+            hidden
+            ref={fileRef}
+            accept=".json"
+            onChange={(e) => {
+              if (e.target.files?.[0]) void importFile(e.target.files[0]);
+              e.target.value = "";
+            }}
+          />
+        </div>
+      </section>
+      <div className="grid gap-3 xl:grid-cols-[190px_minmax(0,1fr)_240px] 2xl:grid-cols-[220px_minmax(0,1fr)_270px] items-start">
+        <aside className="space-y-3 min-w-0">
+          <section className={panel}>
+            <div className="flex justify-between gap-1 items-center">
+              <h2 className="font-bold">Scenes</h2>
+              <button
+                className={button + " !px-2"}
+                disabled={project.scenes.length >= 8}
+                onClick={() => {
+                  const s = newScene(freshId("scene"));
+                  commit({ ...project, scenes: [...project.scenes, s] });
+                  setSceneId(s.id);
+                  setSelected(undefined);
+                }}
+              >
+                + Scene
+              </button>
+            </div>
+            {project.scenes.map((s) => (
+              <button
+                key={s.id}
+                className={
+                  button + " w-full justify-start " + (s.id === scene.id ? "!border-mint" : "")
+                }
+                onClick={() => {
+                  setSceneId(s.id);
+                  setSelected(undefined);
+                }}
+              >
+                {s.id === project.entry ? "▶" : "○"} {s.name}
+              </button>
+            ))}
+            <TextField
+              label="Scene name"
+              value={scene.name}
+              max={50}
+              onChange={(name) => editScene({ name })}
+            />
+            <button
+              className={button + " w-full"}
+              disabled={scene.id === project.entry}
+              onClick={() => commit({ ...project, entry: scene.id })}
+            >
+              Set entry
+            </button>
+            <button
+              className={button + " w-full"}
+              disabled={project.scenes.length === 1 || scene.id === project.entry}
+              onClick={() =>
+                commit({ ...project, scenes: project.scenes.filter((s) => s.id !== scene.id) })
+              }
+            >
+              Delete scene
+            </button>
+          </section>
+          <section className={panel}>
+            <h2 className="font-bold">Object tree · {scene.objects.length}</h2>
+            {[...scene.objects]
+              .sort((a, b) => b.layer - a.layer)
+              .map((o) => (
+                <button
+                  key={o.id}
+                  className={
+                    button + " w-full justify-between " + (o.id === selected ? "!border-mint" : "")
+                  }
+                  onClick={() => setSelected(o.id)}
+                >
+                  <span className="truncate">{o.name}</span>
+                  <span className="text-xs">{o.layer}</span>
+                </button>
+              ))}
+          </section>
+        </aside>
+        <CanvasEditor
+          project={project}
+          scene={scene}
+          selected={selected}
+          select={setSelected}
+          commit={commit}
+          proofs={proofs}
+          onProof={(proof) => {
+            setProofs((p) => [...p.filter((x) => x.role !== proof.role), proof]);
+            setMessage(`Winning proof recorded for player ${proof.role + 1}.`);
+          }}
+          onMessage={setMessage}
+        />
+        <Inspector
+          o={object}
+          s={scene}
+          p={project}
+          change={editObject}
+          duplicate={() => {
+            if (object && scene.objects.length < 48) {
+              const clone = {
+                ...object,
+                id: freshId("object"),
+                name: (object.name + " copy").slice(0, 40),
+                x: Math.min(WIDTH, object.x + 20),
+                y: Math.min(HEIGHT, object.y + 20),
+                group: undefined,
+              };
+              editScene({ objects: [...scene.objects, clone] });
+              setSelected(clone.id);
+            }
+          }}
+          remove={() => {
+            if (object) {
+              editScene({
+                objects: scene.objects
+                  .filter((o) => o.id !== object.id)
+                  .map((o) => (o.group === object.id ? { ...o, group: undefined } : o)),
+              });
+              setSelected(undefined);
+            }
+          }}
+        />
+      </div>
+      <section className={panel}>
+        <div className="flex flex-wrap gap-2">
+          {(["logic", "variables", "timeline", "versions"] as const).map((k) => (
+            <button
+              key={k}
+              className={button + " " + (tab === k ? "!border-mint" : "")}
+              onClick={() => setTab(k)}
+            >
+              {k[0]!.toUpperCase() + k.slice(1)}
+            </button>
+          ))}
+        </div>
+        {tab === "logic" && (
+          <LogicEditor project={project} scene={scene} update={(rules) => editScene({ rules })} />
+        )}
+        {tab === "variables" && (
+          <div className="space-y-2">
+            <button
+              className={button}
+              disabled={project.variables.length >= 24}
+              onClick={() =>
+                commit({
+                  ...project,
+                  variables: [
+                    ...project.variables,
+                    { id: freshId("variable"), name: "Counter", initial: 0 },
+                  ],
+                })
+              }
+            >
+              + Variable
+            </button>
+            {project.variables.map((v) => (
+              <div key={v.id} className="grid sm:grid-cols-[1fr_1fr_auto] gap-2 items-end">
+                <TextField
+                  label="Variable name"
+                  value={v.name}
+                  max={40}
+                  onChange={(name) =>
+                    commit({
+                      ...project,
+                      variables: project.variables.map((x) => (x.id === v.id ? { ...x, name } : x)),
+                    })
+                  }
+                />
+                <NumberField
+                  label="Initial value"
+                  value={v.initial}
+                  onChange={(initial) =>
+                    commit({
+                      ...project,
+                      variables: project.variables.map((x) =>
+                        x.id === v.id ? { ...x, initial } : x
+                      ),
+                    })
+                  }
+                />
+                <button
+                  className={button}
+                  onClick={() =>
+                    commit({
+                      ...project,
+                      variables: project.variables.filter((x) => x.id !== v.id),
+                    })
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {tab === "timeline" && (
+          <div className="space-y-3">
+            <div className="h-10 bg-s2 border border-line rounded-control relative overflow-hidden">
+              {scene.timeline.map((k, i) => (
+                <span
+                  key={i}
+                  title={`Tick ${k.tick}`}
+                  className="absolute h-8 top-1 w-2 bg-mint rounded-control"
+                  style={{ left: `${(100 * k.tick) / project.maxTicks}%` }}
+                />
+              ))}
+            </div>
+            <button
+              className={button}
+              disabled={
+                scene.timeline.length >= 120 || (!scene.objects.length && !project.variables.length)
+              }
+              onClick={() =>
+                editScene({
+                  timeline: [
+                    ...scene.timeline,
+                    {
+                      tick: 1,
+                      target: scene.objects[0]
+                        ? { kind: "property", id: scene.objects[0].id, property: "visible" }
+                        : { kind: "variable", id: project.variables[0]!.id },
+                      value: 1,
+                    },
+                  ],
+                })
+              }
+            >
+              + Keyframe
+            </button>
+            {scene.timeline.map((k, i) => (
+              <div key={i} className="grid sm:grid-cols-[1fr_2fr_1fr_auto] gap-2 items-end">
+                <NumberField
+                  label="At tick"
+                  value={k.tick}
+                  min={1}
+                  max={project.maxTicks}
+                  onChange={(tick) =>
+                    editScene({
+                      timeline: scene.timeline.map((x, n) => (n === i ? { ...x, tick } : x)),
+                    })
+                  }
+                />
+                <RefPicker
+                  label="Change"
+                  value={k.target}
+                  project={project}
+                  scene={scene}
+                  write
+                  set={(target) =>
+                    editScene({
+                      timeline: scene.timeline.map((x, n) =>
+                        n === i ? { ...x, target: target as EngineWritable } : x
+                      ),
+                    })
+                  }
+                />
+                <NumberField
+                  label="Set value"
+                  value={k.value}
+                  onChange={(value) =>
+                    editScene({
+                      timeline: scene.timeline.map((x, n) => (n === i ? { ...x, value } : x)),
+                    })
+                  }
+                />
+                <Select
+                  label="Transition"
+                  value={k.curve ?? "step"}
+                  items={["step", "linear"]}
+                  onChange={(curve) =>
+                    editScene({
+                      timeline: scene.timeline.map((x, n) => (n === i ? { ...x, curve } : x)),
+                    })
+                  }
+                />
+                <button
+                  className={button}
+                  onClick={() => editScene({ timeline: scene.timeline.filter((_, n) => n !== i) })}
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        {tab === "versions" && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="grid gap-1 text-xs text-tx2">
+                Publication day (IST)
+                <input
+                  aria-label="Publication day"
+                  type="date"
+                  className={field}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </label>
+              <button
+                className={button}
+                disabled={busy || !remote || dirty || remote.head.action !== "draft"}
+                onClick={() => save("approve")}
+              >
+                Approve draft
+              </button>
+              <button
+                className={button + " !border-mint"}
+                disabled={busy || !remote || dirty || remote.head.action !== "approve"}
+                onClick={() => save("publish")}
+              >
+                Publish edition
+              </button>
+            </div>
+            <TextField label="Release reason" value={note} max={160} onChange={setNote} />
+            <div className="flex flex-wrap gap-2 items-end">
+              <Select
+                label="Previous publication"
+                value={source}
+                items={[
+                  { value: "", label: "Choose a version" },
+                  ...(remote?.history ?? [])
+                    .filter((h) => ["publish", "rollback"].includes(h.action))
+                    .map((h) => ({
+                      value: h.id,
+                      label: `${h.action} · ${new Date(h.created_at).toLocaleString()}`,
+                    })),
+                ]}
+                onChange={setSource}
+              />
+              <button
+                className={button}
+                disabled={busy || !source || note.trim().length < 2}
+                onClick={() => save("rollback")}
+              >
+                Rollback future edition
+              </button>
+              <button
+                className={button}
+                disabled={busy || !remote || note.trim().length < 2}
+                onClick={() => save("retire")}
+              >
+                Retire edition
+              </button>
+            </div>
+            {remote?.publications.map((p) => (
+              <p key={p.day} className="text-sm">
+                {p.day} · {p.active ? "Published" : "Retired"} · {p.revision_id.slice(0, 8)}
+              </p>
+            ))}
+            {remote?.history.map((h) => (
+              <p className="text-xs text-tx2 break-all" key={h.id}>
+                {new Date(h.created_at).toLocaleString()} · {h.action} · {h.note}
+              </p>
+            ))}
+          </div>
+        )}
+      </section>
+      <section className={panel}>
+        <h2 className="font-bold">Template library</h2>
+        <div className="flex flex-wrap gap-2">
+          <button className={button} onClick={() => template(delayedMirror())}>
+            Delayed mirror
+          </button>
+          <button className={button} onClick={() => template(visualChoice())}>
+            Odd symbol
+          </button>
+          <button className={button} onClick={() => template(visualRotation())}>
+            Paper rotation
+          </button>
+          <button
+            className={button}
+            onClick={() =>
+              template({ ...visualChoice(), mode: "duo", name: "Twin symbol challenge" })
+            }
+          >
+            Two-player template
+          </button>
+          <Link href="/studio" className={button}>
+            Hidden Twin editions
+          </Link>
+          <Link href="/studio/daily" className={button}>
+            Ghost & Perception editors
+          </Link>
+        </div>
+        <div className="flex flex-wrap gap-2 items-end">
+          <div className="flex-1 min-w-[180px]">
+            <TextField label="Describe a game" value={prompt} max={240} onChange={setPrompt} />
+          </div>
+          <button
+            className={button}
+            disabled={!prompt.trim()}
+            onClick={() => template(draftFromDescription(prompt))}
+          >
+            Create editable starter
+          </button>
+        </div>
+        <p className="text-xs text-tx2">
+          Local template assistant. Edit the generated rules and artwork before publishing.
+        </p>
+      </section>
+    </main>
+  );
+}
