@@ -1,3 +1,4 @@
+import { admitLiveInput, inputSchema, liveFrame, splitControl, TICK_MS, type LiveEvent } from "@oddly/shared/engine";
 import { publicGame } from "@oddly/shared";
 import { pushHost, ready, send, type Device } from "./inbox.js";
 import { schedule } from "./studio.js";
@@ -115,6 +116,7 @@ type TestTicket = {
   halves: Record<string, { sent: number; answered: boolean }>;
 };
 type Round = {
+  liveEngine?:{joined:number[]; startsAt:number|null; inputs:LiveEvent[]};
   tickets?: Record<number, TestTicket>;
   day: number;
   locked: boolean;
@@ -695,7 +697,7 @@ async function notifyChanges(before: Room, room: Room) {
 }
 // Redis contains exclusively private state. An optimistic compare and swap keeps
 // simultaneous submissions, confirmations and resets from overwriting each other.
-async function change<T>(roomId: string, mutate: (room: Room) => Promise<T | null>, write = true) {
+async function change<T>(roomId: string, mutate: (room: Room) => Promise<T | null>, write = true, notify = true) {
   const redis = getRedisClient("cache"),
     name = storage(roomId);
   for (let attempt = 0; attempt < 6; attempt++) {
@@ -715,6 +717,7 @@ async function change<T>(roomId: string, mutate: (room: Room) => Promise<T | nul
         updated
       )
     ) {
+      if (!notify) return result;
       publishChatEvents(room.members.flatMap(member => member.account ? [{ account: member.account, event: { orbitId: null, kind: "qa" as const, roomId } }] : []));
       if (room.members.some((m) => m.device))
         await notifyChanges(JSON.parse(raw), room).catch(() =>
@@ -729,7 +732,7 @@ async function change<T>(roomId: string, mutate: (room: Room) => Promise<T | nul
 export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
   app.addHook("onRequest", async (req, reply) => {
     reply.header("Cache-Control", "private, no-store");
-    if (req.routeOptions.url !== "/v1/qa/:id" && !owner(req))
+    if (!["/v1/qa/:id","/v1/qa/:id/engine"].includes(req.routeOptions.url) && !owner(req))
       return reply
         .code(403)
         .send({ message: "Owner or admin access required. Check the private admin connection." });
@@ -868,6 +871,55 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
       );
     }
   );
+  const liveExample=splitControl();
+  const liveInput=z.union([z.object({join:z.literal(true)}).strict(),z.object({id,event:inputSchema}).strict()]);
+  app.route({
+    method:["GET","POST"],
+    url:"/v1/qa/:id/engine",
+    config:{rateLimit:{max:300,timeWindow:"1 minute"}},
+    handler:async(req,reply)=>{
+      const roomId=id.safeParse((req.params as {id:string}).id), auth=await getAuthAccount(req);
+      const parsed=req.method==="POST"?liveInput.safeParse(req.body):null;
+      if(!auth||!roomId.success)return reply.code(404).send({message:"Private test unavailable."});
+      if(parsed&&!parsed.success)return reply.code(400).send({message:"Invalid private input."});
+      const cmd=parsed?.data;
+      const state=await change(roomId.data,async r=>{
+        if(r.members.length!==2)return null;
+        const role=r.members.findIndex(m=>m.account===auth.accountId&&m.hash===auth.emailHash&&!!m.player);
+        if(role<0||r.blocks.includes("0-1"))return null;
+        const peer=r.members[1-role]?.account;
+        const adults=await prisma.player.count({where:{id:r.members[role]!.player,account_id:auth.accountId,age_confirmed_at:{not:null},account:{deleted_at:null}}});
+        if(!adults)return null;
+        if(peer&&await prisma.block.findFirst({where:{OR:[
+          {blocker:{account_id:auth.accountId},blocked:{account_id:peer}},
+          {blocker:{account_id:peer},blocked:{account_id:auth.accountId}},
+        ]},select:{id:true}}))return null;
+        const round=current(r);
+        const match=round.liveEngine??{joined:[],startsAt:null,inputs:[]};
+        const now=Date.now();
+        if(cmd&&"join" in cmd&&!match.joined.includes(role)){
+          match.joined.push(role);
+          if(match.joined.length===2)match.startsAt=now+2000;
+          round.liveEngine=match;
+        }
+        if(!match.joined.includes(role))return null;
+        const tick=match.startsAt===null?0:Math.min(liveExample.maxTicks,Math.max(0,Math.floor((now-match.startsAt)/TICK_MS)));
+        const frame=liveFrame(liveExample,match.inputs.map(x=>x.event),tick);
+        let accepted:boolean|undefined;
+        if(cmd&&"event" in cmd){
+          accepted=false;
+          if(match.startsAt!==null&&now>=match.startsAt&&!frame.result){
+            const appended=admitLiveInput(match.inputs,cmd,role,tick,liveExample.maxTicks);
+            accepted=appended.accepted;
+            if(appended.entry)match.inputs.push(appended.entry);
+          }
+        }
+        return {waiting:match.startsAt===null,startsAt:match.startsAt===null?null:new Date(match.startsAt).toISOString(),
+          running:match.startsAt!==null&&now>=match.startsAt,frame,role,accepted};
+      },req.method==="POST",false);
+      return state??reply.code(404).send({message:"Join an active two-account private test first."});
+    },
+  });
   app.post<{ Params: z.infer<typeof params>; Body: z.infer<typeof play> }>(
     "/v1/qa/:id",
     { schema: { params, body: play } },

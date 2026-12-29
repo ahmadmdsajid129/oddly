@@ -20,7 +20,17 @@ type State = {
   accepted?: boolean;
   running?: boolean;
 };
-export function LiveRoom({ attemptId, project }: { attemptId: string; project: EngineProject }) {
+export function LiveRoom({
+  attemptId,
+  project,
+  qaEndpoint,
+  onExit,
+}: {
+  attemptId: string;
+  project: EngineProject;
+  qaEndpoint?: string;
+  onExit?: () => void;
+}) {
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState("");
   const [online, setOnline] = useState(true);
@@ -38,7 +48,7 @@ export function LiveRoom({ attemptId, project }: { attemptId: string; project: E
     inflight.current = true;
     const next = queue.current[0];
     try {
-      const r = await fetch("/v1/engine/attempts/" + attemptId + "/live", {
+      const r = await fetch(qaEndpoint ?? "/v1/engine/attempts/" + attemptId + "/live", {
         credentials: "include",
         cache: "no-store",
         ...(next
@@ -51,7 +61,11 @@ export function LiveRoom({ attemptId, project }: { attemptId: string; project: E
       });
       if (r.status === 404 || r.status === 403) {
         stopped.current = true;
-        setError("This Orbit is no longer available.");
+        setError(
+          qaEndpoint
+            ? "This private test is no longer available."
+            : "This Orbit is no longer available."
+        );
         return;
       }
       if (!r.ok) throw Error("Connection interrupted.");
@@ -108,9 +122,15 @@ export function LiveRoom({ attemptId, project }: { attemptId: string; project: E
   const scene = project.scenes.find((s) => s.id === state?.frame.scene);
   return (
     <main className="max-w-4xl mx-auto p-4 sm:p-6 space-y-4 pb-24">
-      <Link className={deskAction} href="/games/workshop">
-        ← Workshop
-      </Link>
+      {onExit ? (
+        <button className={deskAction} onClick={onExit}>
+          Back to private QA
+        </button>
+      ) : (
+        <Link className={deskAction} href="/games/workshop">
+          ← Workshop
+        </Link>
+      )}
       <h1 className="font-display text-2xl sm:text-3xl font-extrabold">{project.name}</h1>
       <section className="bg-paper border-[2.5px] border-ink rounded-l shadow-sticker p-4 space-y-3">
         <p role="status" className="font-bold">

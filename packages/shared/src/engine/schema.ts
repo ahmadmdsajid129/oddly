@@ -222,6 +222,7 @@ export const projectSchema = z
     description: z.string().trim().min(1).max(240),
     mode: z.enum(["solo", "duo"]),
     live: z.boolean().optional(),
+    ranked: z.boolean().optional(),
     duoGoal: z
       .object({
         kind: z.enum(["both-win", "same-outcome", "different-outcome", "combined-score"]),
@@ -384,6 +385,7 @@ export function compileProject(value: unknown): {
   const scenes = new Set(p.scenes.map((s) => s.id)),
     vars = new Set(p.variables.map((v) => v.id)),
     assets = new Map(p.assets.map((a) => [a.id, a]));
+  if (p.ranked && p.mode !== "solo") errors.push("Ranked editions require solo play.");
   if (p.live && p.mode !== "duo") errors.push("Live games require two players.");
   if (!scenes.has(p.entry)) errors.push("Entry scene is missing.");
   if (p.assets.reduce((sum, a) => sum + (a.kind === "image" ? a.data.length : 0), 0) > 450_000)

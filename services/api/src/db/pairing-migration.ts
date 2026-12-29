@@ -107,6 +107,8 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if(engineClaim)for(const sql of engine)await tx.$executeRawUnsafe(sql);
     const liveClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('049') ON CONFLICT DO NOTHING");
     if(liveClaim)for(const sql of engineLive)await tx.$executeRawUnsafe(sql);
+    const rankClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('050') ON CONFLICT DO NOTHING");
+    if(rankClaim)await tx.$executeRawUnsafe("CREATE INDEX IF NOT EXISTS engine_ranked_result ON engine_attempts(revision_id,day) WHERE result IS NOT NULL");
     await tx.$queryRawUnsafe("SELECT live_started_at,live_inputs,live_result FROM engine_rooms LIMIT 0");
     await tx.$queryRawUnsafe("SELECT revision_id,result FROM engine_attempts LIMIT 0");
     await tx.$queryRawUnsafe("SELECT participants,returned FROM content_engagement_daily LIMIT 0");

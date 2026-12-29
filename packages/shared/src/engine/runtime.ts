@@ -698,3 +698,21 @@ export function liveFrame(
   }
   return runtime.frame();
 }
+
+export type LiveEvent = { id: string; event: EngineInput };
+export function admitLiveInput(
+  entries: LiveEvent[],
+  command: LiveEvent,
+  role: number,
+  tick: number,
+  maxTicks: number
+) {
+  if (entries.some((e) => e.id === command.id)) return { accepted: true, entry: null };
+  const next = Math.max(tick + 1, (entries.at(-1)?.event.tick ?? 0) + 1);
+  if (next > maxTicks || next > tick + 4 || entries.length >= MAX_INPUTS)
+    return { accepted: false, entry: null };
+  return {
+    accepted: true,
+    entry: { id: command.id, event: { ...command.event, tick: next, actor: role } },
+  };
+}

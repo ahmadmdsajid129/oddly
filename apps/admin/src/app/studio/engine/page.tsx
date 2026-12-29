@@ -12,6 +12,8 @@ import {
   splitControl,
   appendComponent,
   adaptDailyLevel,
+  adaptDuoChallenge,
+  adaptHiddenTwin,
   draftFromDescription,
   ENGINE_VERSION,
   WIDTH,
@@ -75,6 +77,8 @@ export default function EngineStudio() {
     [selected, setSelected] = useState<string | undefined>(),
     [tab, setTab] = useState<"logic" | "variables" | "timeline" | "versions">("logic"),
     [prompt, setPrompt] = useState(""),
+    [duoKind, setDuoKind] = useState<"circuit" | "mirror" | "rule" | "words">("circuit"),
+    [duoSeed, setDuoSeed] = useState(12345),
     [dock, setDock] = useState<"standard" | "wide" | "flipped">("standard"),
     [aiAvailable, setAiAvailable] = useState(false),
     [generating, setGenerating] = useState(false),
@@ -323,8 +327,15 @@ export default function EngineStudio() {
       const data = JSON.parse(await file.text()),
         parsed = projectSchema.safeParse(data.document ?? data);
       if (!parsed.success) {
-        template(adaptDailyLevel(data.level ?? data.document ?? data));
-        setMessage("Legacy daily level imported as editable unranked practice.");
+        const raw = data.level ?? data.document ?? data;
+        template(
+          raw.game === "duo"
+            ? adaptDuoChallenge(raw)
+            : typeof raw.kind === "number"
+              ? adaptHiddenTwin(raw)
+              : adaptDailyLevel(raw)
+        );
+        setMessage("Legacy game imported as editable Workshop practice.");
         return;
       }
       template(parsed.data);
@@ -393,9 +404,24 @@ export default function EngineStudio() {
             { value: "live", label: "Live shared Twin" },
           ]}
           onChange={(mode) =>
-            commit({ ...project, mode: mode === "solo" ? "solo" : "duo", live: mode === "live" })
+            commit({
+              ...project,
+              mode: mode === "solo" ? "solo" : "duo",
+              ranked: mode === "solo" ? project.ranked : false,
+              live: mode === "live",
+            })
           }
         />
+        {project.mode === "solo" && (
+          <label className="min-h-11 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={!!project.ranked}
+              onChange={(e) => commit({ ...project, ranked: e.target.checked })}
+            />
+            Ranked edition · one attempt per player per Drop
+          </label>
+        )}
         {project.mode === "duo" && !project.live && (
           <>
             <Select
@@ -892,6 +918,33 @@ export default function EngineStudio() {
       </section>
       <section className={panel}>
         <h2 className="font-bold">Template library</h2>
+        <details className="space-y-2 border border-line rounded-m p-3">
+          <summary className="min-h-11 cursor-pointer font-bold">Import a Daily Duo recipe</summary>
+          <div className="grid sm:grid-cols-3 gap-2 items-end">
+            <Select
+              label="Duo mechanic"
+              value={duoKind}
+              items={["circuit", "mirror", "rule", "words"]}
+              onChange={setDuoKind}
+            />
+            <NumberField
+              label="Duo seed"
+              value={duoSeed}
+              min={0}
+              max={4294967295}
+              onChange={setDuoSeed}
+            />
+            <button
+              className={button}
+              onClick={() => {
+                template(adaptDuoChallenge({ game: "duo", kind: duoKind, seed: duoSeed }));
+                setMessage("Duo recipe imported into two editable role boards.");
+              }}
+            >
+              Import Duo recipe
+            </button>
+          </div>
+        </details>
         <div className="flex flex-wrap gap-2">
           <button className={button} onClick={() => template(delayedMirror())}>
             Delayed mirror

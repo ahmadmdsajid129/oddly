@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { defaultLevel } from "./daily-games";
+import { recipe } from "./tickets";
+import type { EngineScene, EngineInput } from "./engine";
 import {
   GameRuntime,
   splitControl,
@@ -7,6 +9,8 @@ import {
   liveFrame,
   appendComponent,
   adaptDailyLevel,
+  adaptHiddenTwin,
+  adaptDuoChallenge,
   replayProject,
   validateProject,
   compileProject,
@@ -31,6 +35,95 @@ import {
 } from "./engine/index.js";
 
 describe("Declarative Studio engine", () => {
+  it("imports all supported Hidden Twin recipe kinds, including authored nodes and scenes", () => {
+    const graph = {
+      ...recipe(17, 74),
+      title: "Node puzzle",
+      graph: {
+        version: 1,
+        nodes: [
+          { id: 0, op: "start", x: 0, y: 0, n: 1, next: 1 },
+          { id: 1, op: "pick", x: 100, y: 0, n: 1, next: 2 },
+          { id: 2, op: "end", x: 200, y: 0, n: 1 },
+        ],
+      },
+    };
+    const scene = {
+      ...recipe(18, 74),
+      title: "Turn puzzle",
+      scene: {
+        version: 1,
+        instructions: "Move and wait",
+        objects: [{ name: "Sun", shape: "☀", x: 0, y: 1 }],
+        vars: [0, 0, 0],
+        rules: [
+          {
+            event: "Right",
+            when: "Always",
+            left: 0,
+            right: 0,
+            op: "Add",
+            target: 0,
+            source: -1,
+            amount: 1,
+            delay: 0,
+          },
+          {
+            event: "Wait",
+            when: "Always",
+            left: 0,
+            right: 0,
+            op: "Win",
+            target: 0,
+            source: 0,
+            amount: 0,
+            delay: 0,
+          },
+        ],
+      },
+      proofs: Array.from({ length: 5 }, (_, i) => [...Array(i).fill(1), 4]),
+    };
+    const tap = (s: EngineScene, target: string, tick: number): EngineInput => {
+      const o = s.objects.find((x) => x.id === target)!;
+      return { kind: "tap", x: o.x, y: o.y, tick };
+    };
+    for (const file of [
+      ...Array.from({ length: 17 }, (_, i) => i)
+        .filter((i) => i !== 7)
+        .map((i) => recipe(i, 74)),
+      graph,
+      scene,
+    ]) {
+      const project = adaptHiddenTwin(file);
+      expect(compileProject(project).errors, String(file.kind)).toEqual([]);
+      for (let stamp = 0; stamp < 5; stamp++) {
+        const target = project.scenes[stamp + 1]!;
+        const inputs = [
+          tap(project.scenes[0]!, "open" + stamp, 1),
+          ...target.rules.map((r, i) => tap(target, r.target!, i + 2)),
+        ];
+        expect(
+          replayProject(project, { role: 0, ticks: inputs.length, inputs }).frame?.result
+        ).toMatchObject({ win: true, outcome: stamp });
+      }
+    }
+  });
+  it("imports winning, separately replayable halves for all four Daily Duo recipes", () => {
+    for (const kind of ["circuit", "mirror", "rule", "words"] as const) {
+      const project = adaptDuoChallenge({ game: "duo", kind, seed: 4294967295 });
+      const proofs = [0, 1].map((role) => {
+        const scene = project.scenes[role + 1]!;
+        const rules =
+          kind === "words" ? scene.rules.filter((r) => r.id.endsWith("_0")) : scene.rules;
+        const inputs = rules.map((r, i) => {
+          const o = scene.objects.find((x) => x.id === r.target)!;
+          return { kind: "tap" as const, x: o.x, y: o.y, tick: i + 2 };
+        });
+        return { role, inputs, ticks: inputs.length + 1 };
+      });
+      expect(validateProject(project, proofs).errors, kind).toEqual([]);
+    }
+  });
   it("converts legacy Ghost and Perception course parameters into valid editable practice", () => {
     for (const game of ["ghost", "perception"] as const) {
       const project = adaptDailyLevel(defaultLevel(game, 12345));
@@ -43,7 +136,9 @@ describe("Declarative Studio engine", () => {
           return { kind: "tap" as const, x: button.x, y: button.y, tick: ++tick };
         });
       });
-      expect(replayProject(project, { role: 0, ticks: tick, inputs }).frame?.result?.win).toBe(true);
+      expect(replayProject(project, { role: 0, ticks: tick, inputs }).frame?.result?.win).toBe(
+        true
+      );
     }
   });
   it("imports reusable graph components with isolated references and replays pinch input", () => {

@@ -25,7 +25,7 @@ import {
   PinchTracker,
 } from "@oddly/shared/engine-render";
 
-type Published = { id: string; revision: string; document: EngineProject };
+type Published = { id: string; revision: string; document: EngineProject; editionDay?: string };
 type Attempt = {
   id: string;
   project: string;
@@ -71,6 +71,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     [attempt, setAttempt] = useState<Attempt | null>(null),
     [frame, setFrame] = useState<EngineFrame | null>(null),
     [error, setError] = useState(""),
+    [rank, setRank] = useState<{ place: number; finishers: number; settled: boolean } | null>(null),
     [busy, setBusy] = useState(false),
     [age, setAge] = useState(false),
     [orbit, setOrbit] = useState(""),
@@ -107,7 +108,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     }
   }
   const account = auth.account?.id,
-    storageKey = `oddly_engine_attempt_${account ?? "guest"}_${params.id}_${orbit}`;
+    storageKey = `oddly_engine_attempt_${account ?? "guest"}_${params.id}_${orbit}${game?.document.ranked ? "_" + game.editionDay : ""}`;
   const ownerKey = useRef(storageKey);
   ownerKey.current = storageKey;
   useEffect(() => {
@@ -195,7 +196,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     session.current?.pause();
     setAttempt(a);
     setProof(null);
-    if (a.document.live) return;
+    if (a.document.live || Date.now() >= Date.parse(a.deadlineAt)) return;
     const checkpointKey = `oddly_engine_checkpoint_${a.id}`;
     let run: EngineSession;
     const make = () =>
@@ -279,6 +280,25 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
       clearInterval(timer);
     };
   }, [attempt?.id, attempt?.result, attempt?.shared?.ready]);
+  useEffect(() => {
+    setRank(null);
+    if (!attempt?.document.ranked || !attempt.result) return;
+    let active = true;
+    const load = () =>
+      request(`attempts/${attempt.id}/rank`)
+        .then((r) => {
+          if (active) setRank(r);
+        })
+        .catch(() => {});
+    void load();
+    const timer = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [attempt?.id, attempt?.result, attempt?.document.ranked]);
   const enqueue = (i: LiveInput) => session.current?.enqueue(i);
   const doc = attempt?.document ?? game?.document,
     scene =
@@ -346,16 +366,27 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
               <DeskSketch kind="ticketHunt" className="size-12" />
               <h2 className="font-bold text-xl">{scene?.instructions}</h2>
               <p className="text-sm text-muted">
-                A verified, unranked workshop game.{" "}
+                {doc.ranked
+                  ? "Ranked edition · one official attempt for this Drop."
+                  : "A verified, unranked Workshop game."}{" "}
                 {doc.live
                   ? "Both Twins join the same live board."
                   : doc.mode === "duo"
                     ? "Your Twin can play later."
                     : "Try it in your own time."}
               </p>
+              {doc.ranked && attempt && Date.now() >= Date.parse(attempt.deadlineAt) && (
+                <p>
+                  Your official attempt has expired. A new edition can be played after the next
+                  Drop.
+                </p>
+              )}
               <button
                 className={deskAction + " !bg-mint"}
-                disabled={busy}
+                disabled={
+                  busy ||
+                  (!!doc.ranked && !!attempt && Date.now() >= Date.parse(attempt.deadlineAt))
+                }
                 onClick={() =>
                   attempt && !attempt.result && Date.now() < Date.parse(attempt.deadlineAt)
                     ? play(attempt)
@@ -563,7 +594,13 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                 </p>
               )}
               {attempt.shared?.ready && <p>Twin score {attempt.shared.peerScore}/100</p>}
-              {!attempt.shared && (
+              {rank && (
+                <p className="font-bold" role="status">
+                  {rank.settled ? "Final rank" : "Current rank"} #{rank.place} of {rank.finishers}{" "}
+                  verified finishers
+                </p>
+              )}
+              {!attempt.shared && !attempt.document.ranked && (
                 <button
                   className={deskAction + " !bg-mint"}
                   disabled={busy}

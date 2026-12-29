@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { getTwinDay, offsetDate, type Prisma } from "@oddly/shared";
+import { dropOpensAt, getTwinDay, offsetDate, type Prisma } from "@oddly/shared";
 import {
   ENGINE_VERSION,
   TICK_MS,
@@ -14,7 +14,7 @@ import {
   inputSchema,
   liveFrame,
   GameRuntime,
-  MAX_INPUTS,
+  admitLiveInput,
   type EngineInput,
   type EngineProject,
   type EngineProof,
@@ -304,11 +304,9 @@ export const gameEngineAdminRoutes: FastifyPluginAsyncZod = async (app) => {
         const document = await generateStudioDraft(parsed.data.prompt);
         return { document, source: "ai" };
       } catch (e) {
-        return reply
-          .code(422)
-          .send({
-            message: e instanceof Error ? e.message.slice(0, 400) : "AI draft unavailable.",
-          });
+        return reply.code(422).send({
+          message: e instanceof Error ? e.message.slice(0, 400) : "AI draft unavailable.",
+        });
       }
     }
   );
@@ -445,7 +443,7 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.get("/v1/engine/games", async () => ({
     games:
-      await prisma.$queryRaw`SELECT p.project_id AS id,r.document->>'name' AS name,r.document->>'description' AS description,r.document->>'mode' AS mode, COALESCE((r.document->>'live')::boolean,false) AS live FROM (SELECT DISTINCT ON(project_id) * FROM engine_publications WHERE day<=${today()}::date ORDER BY project_id,day DESC) p JOIN engine_revisions r ON r.id=p.revision_id WHERE p.active AND r.engine_version=${ENGINE_VERSION} ORDER BY r.created_at DESC LIMIT 100`,
+      await prisma.$queryRaw`SELECT p.project_id AS id,r.document->>'name' AS name,r.document->>'description' AS description,r.document->>'mode' AS mode, COALESCE((r.document->>'live')::boolean,false) AS live, COALESCE((r.document->>'ranked')::boolean,false) AS ranked FROM (SELECT DISTINCT ON(project_id) * FROM engine_publications WHERE day<=${today()}::date ORDER BY project_id,day DESC) p JOIN engine_revisions r ON r.id=p.revision_id WHERE p.active AND r.engine_version=${ENGINE_VERSION} ORDER BY r.created_at DESC LIMIT 100`,
   }));
   app.get("/v1/engine/games/:id", async (req, reply) => {
     const id = uuid.safeParse((req.params as { id: string }).id);
@@ -459,7 +457,7 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
         mode: pub.document.mode === "duo" ? "orbit" : "practice",
         stage: "exposed",
       });
-    return { id: pub.project_id, revision: pub.id, document: pub.document };
+    return { id: pub.project_id, revision: pub.id, document: pub.document, editionDay: today() };
   });
   app.post(
     "/v1/engine/games/:id/start",
@@ -532,6 +530,13 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
           }
         } else if (!current || current.document.mode !== "solo")
           return failure(409, "Choose an active game or a Twin for cooperative play.");
+        if (current?.document.ranked) {
+          const [official] = await db.$queryRaw<
+            Attempt[]
+          >`SELECT * FROM engine_attempts WHERE account_id=${account} AND project_id=${project} AND revision_id=${current.id} AND day=${date}::date ORDER BY started_at,id LIMIT 1`;
+          if (official)
+            return (await resultView(db, official)) ?? failure(404, "Edition unavailable.");
+        }
         const [count] = await db.$queryRaw<
           { n: number }[]
         >`SELECT count(*)::int AS n FROM engine_attempts WHERE account_id=${account} AND day=${date}::date`;
@@ -540,7 +545,7 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
           game = current!;
         const [a] = await db.$queryRaw<
           Attempt[]
-        >`INSERT INTO engine_attempts(id,account_id,project_id,revision_id,room_id,role,day,request_id,deadline_at) VALUES(${attemptId},${account},${project},${game.id},${room?.id ?? null},${role},${date}::date,${cmd.requestId},clock_timestamp()+(${game.document.live ? 86400000 : game.document.maxTicks * TICK_MS + 20000}*interval '1 millisecond')) RETURNING *`;
+        >`INSERT INTO engine_attempts(id,account_id,project_id,revision_id,room_id,role,day,request_id,deadline_at) VALUES(${attemptId},${account},${project},${game.id},${room?.id ?? null},${role},${date}::date,${cmd.requestId},LEAST(clock_timestamp()+(${game.document.live ? 86400000 : game.document.maxTicks * TICK_MS + 20000}*interval '1 millisecond'),${game.document.ranked ? dropOpensAt(offsetDate(date, 1)) : null}::timestamptz)) RETURNING *`;
         return (await resultView(db, a!)) ?? failure(404, "Game unavailable.");
       });
       if (!("status" in response) && !response.result)
@@ -570,6 +575,24 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
     return view;
   });
 
+  app.get("/v1/engine/attempts/:id/rank", async (req, reply) => {
+    const auth = await getAuthAccount(req),
+      id = uuid.safeParse((req.params as { id: string }).id);
+    if (!auth || !id.success || !(await adult(prisma, auth.accountId)))
+      return reply.code(404).send();
+    const [row] = await prisma.$queryRaw<
+      { place: number; finishers: number; score: number; settled: boolean }[]
+    >`
+      SELECT (1+count(peer.id) FILTER (WHERE (peer.result->>'score')::integer > (mine.result->>'score')::integer))::int AS place,
+             count(peer.id)::int AS finishers,(mine.result->>'score')::int AS score, mine.day < ${today()}::date AS settled
+      FROM engine_attempts mine
+      JOIN engine_revisions revision ON revision.id=mine.revision_id AND revision.document->>'ranked'='true'
+      JOIN engine_attempts peer ON peer.revision_id=mine.revision_id AND peer.day=mine.day AND peer.result IS NOT NULL
+      WHERE mine.id=${id.data} AND mine.account_id=${auth.accountId} AND mine.result IS NOT NULL
+      GROUP BY mine.id`;
+    if (!row) return reply.code(404).send();
+    return row;
+  });
   async function liveState(
     attemptId: string,
     account: string,
@@ -608,15 +631,11 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
       const entries = room.live_inputs;
       let accepted = command ? entries.some((e) => e.id === command.id) : undefined;
       const frame = roomFrame(room, doc, tick);
-      if (command && !frame.result && now >= start && !entries.some((e) => e.id === command.id)) {
-        const nextTick = Math.max(tick + 1, (entries.at(-1)?.event.tick ?? 0) + 1);
-        // One immutable event per tick, server assigns participant and time. Bound queued future input.
-        if (nextTick <= doc.maxTicks && entries.length < MAX_INPUTS && nextTick <= tick + 4) {
-          entries.push({
-            id: command.id,
-            event: { ...command.event, tick: nextTick, actor: a.role },
-          });
-          accepted = true;
+      if (command && !frame.result && now >= start) {
+        const appended = admitLiveInput(entries, command, a.role, tick, doc.maxTicks);
+        accepted = appended.accepted;
+        if (appended.entry) {
+          entries.push(appended.entry);
           await db.$executeRaw`UPDATE engine_rooms SET live_inputs=${JSON.stringify(entries)}::jsonb WHERE id=${room.id}`;
         }
       }

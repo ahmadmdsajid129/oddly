@@ -143,6 +143,30 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       });
       expect(rollback.statusCode).toBe(200);
       expect((await call(`/v1/engine/games/${solo.id}`, {})).json().revision).toBe(solo.revision);
+      const ranked = await publish({ ...visualChoice(), ranked: true }, [choiceProof]);
+      const rankedStart = "/v1/engine/games/" + ranked.id + "/start";
+      const official = await call(rankedStart, headers[0]!, { requestId: randomUUID() });
+      expect(official.statusCode, official.body).toBe(200);
+      const officialId = official.json().id;
+      expect((await call(rankedStart, headers[0]!, { requestId: randomUUID() })).json().id).toBe(
+        officialId
+      );
+      const rival = (await call(rankedStart, headers[1]!, { requestId: randomUUID() })).json();
+      for (const [i, id] of [officialId, rival.id].entries()) {
+        const sealed = await call("/v1/engine/attempts/" + id + "/finish", headers[i]!, {
+          ticks: 1,
+          inputs: choiceProof.inputs,
+        });
+        expect(sealed.statusCode, sealed.body).toBe(200);
+      }
+      const rankUrl = "/v1/engine/attempts/" + officialId + "/rank";
+      expect((await call(rankUrl, headers[0]!)).json()).toMatchObject({
+        score: 100,
+        place: 1,
+        finishers: 2,
+        settled: false,
+      });
+      expect((await call(rankUrl, headers[1]!)).statusCode).toBe(404);
       const duo = await publish({ ...visualChoice(), mode: "duo" }, [
         choiceProof,
         { ...choiceProof, role: 1 },

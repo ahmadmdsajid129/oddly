@@ -158,6 +158,26 @@ it.each([false, true])(
       await act(2, "join", {}, 409);
       await act(0, "join");
       await act(1, "join");
+      if(!custom){
+        const live=url+"/engine";
+        const play=(i:number,payload?:object)=>app.inject({url:live,cookies:cookies[i],...(payload?{method:"POST",payload}:{method:"GET"})});
+        expect((await play(2,{join:true})).statusCode).toBe(404);
+        expect((await play(0,{join:true})).json().waiting).toBe(true);
+        const ready=(await play(1,{join:true})).json();
+        expect(ready.waiting).toBe(false);
+        expect((await play(0)).json().startsAt).toBe(ready.startsAt);
+        await new Promise(resolve=>setTimeout(resolve,2200));
+        const send=(i:number,kind:string)=>play(i,{id:randomUUID(),event:{kind,tick:1,actor:1-i}});
+        expect((await send(0,"right")).json().accepted).toBe(true);
+        expect((await send(1,"left")).json().accepted).toBe(true);
+        await new Promise(resolve=>setTimeout(resolve,180));
+        expect((await play(0)).json().frame.result).toMatchObject({win:true,score:100});
+        expect((await play(1)).json().frame.result).toMatchObject({win:true,score:100});
+        await admin("block",{pair:[0,1]});
+        expect((await play(0)).statusCode).toBe(404);
+        await admin("unblock",{pair:[0,1]});
+      }
+
       vi.spyOn(push, "ready").mockReturnValue(true);
       const deliver = vi.spyOn(push, "send").mockResolvedValue(undefined);
       const device = {

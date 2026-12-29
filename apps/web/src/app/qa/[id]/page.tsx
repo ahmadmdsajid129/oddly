@@ -15,6 +15,9 @@ import type { FinalCoincidence } from "@oddly/shared";
 import { AgeGateModal } from "@/components/play/AgeGateModal";
 import { api } from "@/lib/api";
 import { setAdultConfirmed } from "@/lib/play-state";
+import { splitControl } from "@oddly/shared/engine";
+import { LiveRoom } from "../../games/workshop/[id]/LiveRoom";
+const testProject=splitControl();
 type Board = {
   pushKey?: string;
   alerts?: boolean;
@@ -68,6 +71,8 @@ const title = "font-display text-xl font-extrabold";
 const wishes = ["A quiet morning", "A new adventure"];
 export default function PrivateDrop({ params }: { params: { id: string } }) {
   const auth = useAuth();
+  const [liveOpen,setLiveOpen]=useState(false), [liveBusy,setLiveBusy]=useState(false);
+  const liveEndpoint="/v1/qa/"+params.id+"/engine";
   const [b, set] = useState<Board>(),
     [error, fail] = useState(""),
     [busy, setBusy] = useState(false),
@@ -206,6 +211,7 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
       ticket: payload.action === "open" ? payload : { ...payload, day: tickets?.puzzle.day },
     });
   const page = tickets?.pages[0];
+  if(liveOpen&&account)return <LiveRoom project={testProject} attemptId={params.id} qaEndpoint={liveEndpoint} onExit={()=>setLiveOpen(false)}/>;
   const heading = (
     <header className="flex items-center justify-between gap-2 flex-wrap">
       <a href="/" className="font-display font-extrabold min-h-[44px] inline-flex items-center">
@@ -219,6 +225,14 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
           Refresh
         </Button>
       )}
+      {account && b && <Button variant="secondary" size="sm" disabled={liveBusy} onClick={async()=>{
+        setLiveBusy(true);
+        try{
+          const r=await fetch(liveEndpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({join:true}),credentials:"include"});
+          if(!r.ok)throw Error((await r.json()).message??"Private live game unavailable.");
+          setLiveOpen(true);
+        }catch(e){fail((e as Error).message);}finally{setLiveBusy(false);}
+      }}>Join private live game</Button>}
       {account && b?.pushKey && (
         <div className="basis-full flex flex-wrap gap-2 items-center text-sm">
           <Button variant="secondary" size="sm" disabled={busy} onClick={testPush}>

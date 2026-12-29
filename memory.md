@@ -1,6 +1,16 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2026-12-22 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2026-12-29 | Owner: Founder + AI agent
+
+## 2026-12-29 — Hidden Twin and Duo imports, ranked editions and live private QA
+
+Game Engine imports normal Hidden Twin Studio JSON and its authored node/grid formats as editable five-stamp practice routes. The retired Mind Flip recipe has no valid legacy verifier. Daily Duo import takes a mechanic and native seed, then builds two editable role boards for circuit, mirror, missing rule or words. These are Workshop adaptations; legacy editions, scores and matching are independent.
+
+Solo projects can be approved with Ranked Edition enabled. The server pins the revision, permits one official attempt per account per 07:00 IST Drop, verifies the event replay, closes at the Drop boundary, and displays private score-based rank with ties. Migration 050 indexes completed edition attempts. Ranked Workshop editions publish from the normal Studio approval screen.
+
+A two-invite Private QA room now includes Join private live game. Both signed, age-confirmed testers join the built-in split-control game. It reuses the shared game and authoritative event admission, respects account blocks, and stores only expiring test state in the private room. It writes no public Workshop results or activity. Both invited Google accounts signed in to the same production QA room in Chrome and Brave. Local verification passed 13 shared tests, five API tests against PostgreSQL/Redis, and eight desktop/mobile Chromium tests. Both production builds passed.
+
+The optional AI game designer reads `OPENAI_API_KEY`, `STUDIO_AI_MODEL` and `STUDIO_AI_ENABLED=true` from the Render API service environment. Use a project API key and a Responses-compatible model ID. Provider configuration remains user-controlled.
 
 ## 2026-12-22 — Phase 3 Studio extensions
 

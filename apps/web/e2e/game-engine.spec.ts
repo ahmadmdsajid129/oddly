@@ -137,11 +137,11 @@ test("author a delayed-mirror game using visual rules, record a proof and publis
   ).toBe(true);
 });
 
-test("published engine game is playable with authoritative replay on the player screen", async ({
+test("ranked edition verifies the official replay and displays a tied place", async ({
   page,
   isMobile,
 }) => {
-  const document = delayedMirror(),
+  const document = { ...delayedMirror(), ranked: true },
     id = "qa-mirror",
     attempt = "qa-attempt";
   await page.route("**/v1/**", async (route) => {
@@ -164,6 +164,8 @@ test("published engine game is playable with authoritative replay on the player 
       shared: null,
     };
     if (path.endsWith("/start")) return route.fulfill({ json: response });
+    if (path.endsWith("/rank"))
+      return route.fulfill({ json: { place: 1, finishers: 2, settled: false } });
     if (path.endsWith("/finish")) {
       const input = route.request().postDataJSON(),
         r = replayProject(document, { role: 0, ...input });
@@ -177,6 +179,8 @@ test("published engine game is playable with authoritative replay on the player 
   await page.getByRole("button", { name: "Start game", exact: true }).click();
   await page.getByRole("button", { name: "Right", exact: true }).click();
   await expect(page.getByText("Verified score 95/100")).toBeVisible();
+  await expect(page.getByText("Current rank #1 of 2 verified finishers")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play again" })).toHaveCount(0);
   if (isMobile) await page.setViewportSize({ width: 320, height: 850 });
   expect(
     await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= innerWidth)
