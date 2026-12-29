@@ -1,4 +1,4 @@
-import { admitLiveInput, inputSchema, liveFrame, splitControl, TICK_MS, type LiveEvent } from "@oddly/shared/engine";
+import { admitLiveInput, inputSchema, liveFrame, privateLiveExample, TICK_MS, type LiveEvent } from "@oddly/shared/engine";
 import { publicGame } from "@oddly/shared";
 import { pushHost, ready, send, type Device } from "./inbox.js";
 import { schedule } from "./studio.js";
@@ -116,7 +116,7 @@ type TestTicket = {
   halves: Record<string, { sent: number; answered: boolean }>;
 };
 type Round = {
-  liveEngine?:{joined:number[]; startsAt:number|null; inputs:LiveEvent[]};
+  liveEngine?:{joined:number[]; startsAt:number|null; inputs:LiveEvent[]; retry?:number[]};
   tickets?: Record<number, TestTicket>;
   day: number;
   locked: boolean;
@@ -732,7 +732,7 @@ async function change<T>(roomId: string, mutate: (room: Room) => Promise<T | nul
 export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
   app.addHook("onRequest", async (req, reply) => {
     reply.header("Cache-Control", "private, no-store");
-    if (!["/v1/qa/:id","/v1/qa/:id/engine"].includes(req.routeOptions.url) && !owner(req))
+    if (req.routeOptions.url !== "/v1/qa/:id" && req.routeOptions.url !== "/v1/qa/:id/engine" && !owner(req))
       return reply
         .code(403)
         .send({ message: "Owner or admin access required. Check the private admin connection." });
@@ -871,8 +871,8 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
       );
     }
   );
-  const liveExample=splitControl();
-  const liveInput=z.union([z.object({join:z.literal(true)}).strict(),z.object({id,event:inputSchema}).strict()]);
+  const liveExample=privateLiveExample();
+  const liveInput=z.union([z.object({join:z.literal(true)}).strict(),z.object({retry:z.string().datetime()}).strict(),z.object({id,event:inputSchema}).strict()]);
   app.route({
     method:["GET","POST"],
     url:"/v1/qa/:id/engine",
@@ -895,7 +895,7 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
           {blocker:{account_id:peer},blocked:{account_id:auth.accountId}},
         ]},select:{id:true}}))return null;
         const round=current(r);
-        const match=round.liveEngine??{joined:[],startsAt:null,inputs:[]};
+        const match:NonNullable<Round["liveEngine"]>=round.liveEngine??{joined:[],startsAt:null,inputs:[]};
         const now=Date.now();
         if(cmd&&"join" in cmd&&!match.joined.includes(role)){
           match.joined.push(role);
@@ -904,7 +904,17 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
         }
         if(!match.joined.includes(role))return null;
         const tick=match.startsAt===null?0:Math.min(liveExample.maxTicks,Math.max(0,Math.floor((now-match.startsAt)/TICK_MS)));
-        const frame=liveFrame(liveExample,match.inputs.map(x=>x.event),tick);
+        let frame=liveFrame(liveExample,match.inputs.map(x=>x.event),tick);
+        if(cmd&&"retry" in cmd&&frame.result&&match.startsAt!==null && Date.parse(cmd.retry)===match.startsAt){
+          const votes=match.retry??=[];
+          if(!votes.includes(role))votes.push(role);
+          if(votes.length===2){
+            match.inputs=[];
+            match.startsAt=now+2000;
+            match.retry=[];
+            frame=liveFrame(liveExample,[],0);
+          }
+        }
         let accepted:boolean|undefined;
         if(cmd&&"event" in cmd){
           accepted=false;
@@ -915,7 +925,7 @@ export const qaRoutes: FastifyPluginAsyncZod = async (app) => {
           }
         }
         return {waiting:match.startsAt===null,startsAt:match.startsAt===null?null:new Date(match.startsAt).toISOString(),
-          running:match.startsAt!==null&&now>=match.startsAt,frame,role,accepted};
+          running:match.startsAt!==null&&now>=match.startsAt,frame,role,accepted,retryMine:match.retry?.includes(role)??false};
       },req.method==="POST",false);
       return state??reply.code(404).send({message:"Join an active two-account private test first."});
     },

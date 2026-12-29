@@ -15,9 +15,9 @@ import type { FinalCoincidence } from "@oddly/shared";
 import { AgeGateModal } from "@/components/play/AgeGateModal";
 import { api } from "@/lib/api";
 import { setAdultConfirmed } from "@/lib/play-state";
-import { splitControl } from "@oddly/shared/engine";
+import { privateLiveExample } from "@oddly/shared/engine";
 import { LiveRoom } from "../../games/workshop/[id]/LiveRoom";
-const testProject=splitControl();
+const testProject=privateLiveExample();
 type Board = {
   pushKey?: string;
   alerts?: boolean;

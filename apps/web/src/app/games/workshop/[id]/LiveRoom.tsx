@@ -19,6 +19,7 @@ type State = {
   role: number;
   accepted?: boolean;
   running?: boolean;
+  retryMine?: boolean;
 };
 export function LiveRoom({
   attemptId,
@@ -34,6 +35,7 @@ export function LiveRoom({
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState("");
   const [online, setOnline] = useState(true);
+  const [retrying, setRetrying] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null),
     inflight = useRef(false),
     mounted = useRef(true),
@@ -44,9 +46,9 @@ export function LiveRoom({
     downPoint = useRef<{ x: number; y: number } | null>(null),
     pinch = useRef(new PinchTracker());
   async function sync() {
-    if (inflight.current || stopped.current || document.hidden) return;
-    inflight.current = true;
     const next = queue.current[0];
+    if (inflight.current || stopped.current || (!next && document.hidden)) return;
+    inflight.current = true;
     try {
       const r = await fetch(qaEndpoint ?? "/v1/engine/attempts/" + attemptId + "/live", {
         credentials: "include",
@@ -77,7 +79,7 @@ export function LiveRoom({
       setError("");
       if (result.frame.result) {
         queue.current = [];
-        stopped.current = true;
+        stopped.current = !result.retryMine;
       }
     } catch {
       if (mounted.current) {
@@ -119,6 +121,16 @@ export function LiveRoom({
     else if (pending.length < 8) pending.push({ id: crypto.randomUUID(), event });
     void sync();
   }
+  async function retry() {
+    if(!qaEndpoint||!state?.startsAt||retrying)return;
+    setRetrying(true);
+    try{
+      const response=await fetch(qaEndpoint,{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({retry:state.startsAt})});
+      if(!response.ok)throw Error();
+      const next:State=await response.json();
+      setState(next);setError("");setOnline(true);stopped.current=false;
+    }catch{setError("Could not request a retry. Try again.");}finally{setRetrying(false);}
+  }
   const scene = project.scenes.find((s) => s.id === state?.frame.scene);
   return (
     <main className="max-w-4xl mx-auto p-4 sm:p-6 space-y-4 pb-24">
@@ -151,6 +163,12 @@ export function LiveRoom({
               <p>{scene?.instructions}</p>
               <span>{Math.ceil(((project.maxTicks - state.frame.tick) * TICK_MS) / 1000)}s</span>
             </div>
+            {qaEndpoint && !state.frame.result && (
+              <div className="flex flex-wrap items-center gap-3">
+                <button disabled={!ready} className={deskAction+" !bg-mint"} onClick={()=>send({kind:state.role===0?"right":"left"})}>Move my half</button>
+                <p aria-live="polite">Player 1 {state.frame.variables.leftready?"moved":"ready"} · Player 2 {state.frame.variables.rightready?"moved":"ready"}</p>
+              </div>
+            )}
             <canvas
               className="w-full h-auto touch-none border-2 border-ink rounded-m"
               width={WIDTH}
@@ -219,7 +237,7 @@ export function LiveRoom({
                 }
               }}
             />
-            {!state.frame.result && (
+            {!qaEndpoint && !state.frame.result && (
               <div className="flex flex-wrap gap-2">
                 {scene?.rules.some((r) => r.event === "pinch") &&
                   [-20, 20].map((delta) => (
@@ -262,6 +280,9 @@ export function LiveRoom({
                   {state.frame.result.win ? "You solved it together!" : "Round finished"}
                 </h2>
                 <p>Verified shared score {state.frame.result.score}/100</p>
+                {qaEndpoint&&<button className={deskAction+" mt-3"} disabled={retrying||state.retryMine} onClick={()=>void retry()}>
+                  {state.retryMine?"Waiting for your Twin to retry":"Retry private game"}
+                </button>}
               </div>
             )}
           </>

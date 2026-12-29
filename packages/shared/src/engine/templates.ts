@@ -303,3 +303,7 @@ export const splitProof: EngineProof = {
     { kind: "left", tick: 2, actor: 1 },
   ],
 };
+
+export function privateLiveExample(): EngineProject {
+  return { ...splitControl(), maxTicks: 1200 };
+}

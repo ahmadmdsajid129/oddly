@@ -173,6 +173,12 @@ it.each([false, true])(
         await new Promise(resolve=>setTimeout(resolve,180));
         expect((await play(0)).json().frame.result).toMatchObject({win:true,score:100});
         expect((await play(1)).json().frame.result).toMatchObject({win:true,score:100});
+        expect((await play(0,{retry:ready.startsAt})).json()).toMatchObject({retryMine:true,frame:{result:{win:true}}});
+        const again=(await play(1,{retry:ready.startsAt})).json();
+        expect(again.startsAt).not.toBe(ready.startsAt);
+        expect(again.frame.result).toBeNull();
+        expect((await play(0)).json()).toMatchObject({startsAt:again.startsAt,retryMine:false});
+
         await admin("block",{pair:[0,1]});
         expect((await play(0)).statusCode).toBe(404);
         await admin("unblock",{pair:[0,1]});
