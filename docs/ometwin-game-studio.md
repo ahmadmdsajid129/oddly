@@ -71,6 +71,14 @@ The delayed mirror acceptance example uses a Right movement action, a four-tick 
 - **Legacy practice.** Export a Ghost or Perception level from Level Workshop and import it in Game Engine. Ghost openings become a sequential, editable course map. Perception level parameters become five editable short challenges. These are unranked Workshop adaptations. Hidden Twin project exports and Daily Duo recipes import as editable Workshop practice. Studio can approve and publish ranked solo Workshop editions.
 - **AI game designer.** An owner or admin can send a game description to the server’s OpenAI Responses integration. Set `STUDIO_AI_ENABLED=true`, `STUDIO_AI_MODEL` and `OPENAI_API_KEY` on the API service after arranging credentials and budget. Only the submitted description and reference schema examples go to the provider. The bounded, validated JSON result opens as an editable draft. Playtesting, server proof, approval and publication still apply. Local editable templates are available without provider configuration.
 
+### Free local AI on Windows
+
+From the repository root run `pwsh -File .\scripts\studio-local.ps1`, then open [local Game Studio](http://127.0.0.1:3138/studio/engine). The launcher uses the installed Ollama for Windows or a portable `ollama.exe` under `.local-studio/ollama`. It pulls `qwen2.5-coder:1.5b` once (about 1 GB). Ollama binds to loopback, disables cloud features and receives CPU-only requests. No Render configuration or API key is needed. [Ollama for Windows](https://docs.ollama.com/windows)
+
+In the local **AI game designer**, describe a short solo game and select **Generate with local Ollama**. The small model proposes a bounded blueprint for choice, sequence, memory and maze rounds. Studio compiles it into editable native scenes and rules, rejects invalid or unsolvable layouts, and records a verified winning replay. You can add new mechanics in the regular visual editor after generation. If you change the rules, record a fresh winning proof.
+
+Select **Export** in local Studio, then **Import** in the deployed Game Engine. Successful proof validation carries the original proof into the draft. Use Save draft, review, approve and publish through Mission Control when ready. Model inference and prompts stay on this device. Only the JSON you choose to transfer reaches deployed Studio.
+
 ### Ranked Workshop and private live QA
 
 Select **Ranked edition** on a solo project, prove it, save and approve the draft, then publish for a Drop date. An official attempt pins the revision, counts once per account and closes by the next 7 AM IST cutoff. Ranks use the server-replayed score and share a place for equal scores. The player sees their own place and the total verified finishers. Published game rules are visible to the browser, so Workshop ranks measure valid replay performance. Ranked Mind Sprint and rotating Perception editions use their own roadmap.

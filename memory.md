@@ -2,6 +2,14 @@
 
 Project: Oddly v1 | Last updated: 2026-12-29 | Owner: Founder + AI agent
 
+## 2026-12-29 — Phase 3 follow-up: free local Studio AI
+
+The Windows launcher `scripts/studio-local.ps1` starts the local Game Engine on `127.0.0.1:3138` and CPU-only Ollama on `127.0.0.1:11435`. It uses the official signed portable runtime installed in the ignored `.local-studio/ollama` folder and the cached Qwen2.5-Coder 1.5B model. Cloud features are disabled and local generation sends no prompts to Render or an AI provider. Hosted Studio cannot invoke the loopback endpoint.
+
+The local model returns a compact structured blueprint for solo choice, sequence, memory and maze rounds. Studio converts the blueprint into native editable scenes and verifies a winning replay before returning it. Local Export and deployed Import use the same JSON format. Imported proofs are replayed before being accepted. See [local setup](docs/ometwin-game-studio.md#free-local-ai-on-windows).
+
+Verified on the laptop with 0 bytes of GPU memory in use. A Chromium run generated Paper Courier, exported its JSON, imported it into a separate Studio session and edited the game. All 18 targeted unit and regression tests, the admin type check and the production admin build passed.
+
 ## 2026-12-29 — Hidden Twin and Duo imports, ranked editions and live private QA
 
 Game Engine imports normal Hidden Twin Studio JSON and its authored node/grid formats as editable five-stamp practice routes. The retired Mind Flip recipe has no valid legacy verifier. Daily Duo import takes a mechanic and native seed, then builds two editable role boards for circuit, mirror, missing rule or words. These are Workshop adaptations; legacy editions, scores and matching are independent.

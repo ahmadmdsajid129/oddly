@@ -15,6 +15,7 @@ import {
   adaptDuoChallenge,
   adaptHiddenTwin,
   draftFromDescription,
+  validateProject,
   ENGINE_VERSION,
   WIDTH,
   HEIGHT,
@@ -81,6 +82,7 @@ export default function EngineStudio() {
     [duoSeed, setDuoSeed] = useState(12345),
     [dock, setDock] = useState<"standard" | "wide" | "flipped">("standard"),
     [aiAvailable, setAiAvailable] = useState(false),
+    [localAi, setLocalAi] = useState<{ ready: boolean; model: string } | null>(null),
     [generating, setGenerating] = useState(false),
     [past, setPast] = useState<EngineProject[]>([]),
     [future, setFuture] = useState<EngineProject[]>([]);
@@ -93,11 +95,14 @@ export default function EngineStudio() {
     !remote ||
     JSON.stringify([remote.head.document, remote.head.proofs]) !==
       JSON.stringify([project, proofs]);
-  useEffect(() => {
-    request("/generation")
-      .then((d) => setAiAvailable(d.available === true))
-      .catch(() => {});
-  }, []);
+  async function localStatus() {
+    if (location.origin !== "http://127.0.0.1:3138") return null;
+    const response = await fetch("/api/studio-local", { cache: "no-store" }).catch(() => null);
+    if (!response?.ok) return null;
+    const status = await response.json();
+    setLocalAi({ ready: status.ready === true, model: status.model });
+    return status;
+  }
   const refresh = useCallback(async () => {
     try {
       const d = await request();
@@ -108,7 +113,13 @@ export default function EngineStudio() {
     }
   }, []);
   useEffect(() => {
-    void refresh();
+    void localStatus().then((status) => {
+      if (status?.local) return;
+      void refresh();
+      request("/generation")
+        .then((d) => setAiAvailable(d.available === true))
+        .catch(() => {});
+    });
     try {
       const saved = JSON.parse(localStorage.getItem("ometwin-engine-draft-new") ?? "null");
       const parsed = projectSchema.safeParse(saved?.project);
@@ -252,6 +263,12 @@ export default function EngineStudio() {
     }
   }
   async function save(action: "draft" | "approve" | "publish" | "rollback" | "retire") {
+    if (localAi) {
+      setMessage(
+        "This draft is saved on this device. Export JSON, then import it in deployed Studio to publish."
+      );
+      return;
+    }
     setBusy(true);
     try {
       let id = remote?.id;
@@ -297,11 +314,13 @@ export default function EngineStudio() {
   async function validate() {
     setBusy(true);
     try {
-      const r = await request("/validate", { document: project, proofs });
+      const r = localAi
+        ? validateProject(project, proofs)
+        : await request("/validate", { document: project, proofs });
       setMessage(
         r.errors.length
           ? r.errors.join(" · ")
-          : `Server validated ${r.results.length} winning replay(s).`
+          : `${localAi ? "Studio" : "Server"} validated ${r.results.length} winning replay(s).`
       );
     } catch (e) {
       setMessage((e as Error).message);
@@ -339,7 +358,17 @@ export default function EngineStudio() {
         return;
       }
       template(parsed.data);
-      setMessage("Editable scene imported. Record fresh proofs.");
+      const portable = proofsSchema.safeParse(data.proofs);
+      const verified =
+        portable.success &&
+        portable.data.length > 0 &&
+        !validateProject(parsed.data, portable.data).errors.length;
+      if (verified) setProofs(portable.data);
+      setMessage(
+        verified
+          ? "Editable draft imported with verified playtest proof."
+          : "Editable scene imported. Record fresh proofs."
+      );
     } catch (e) {
       setMessage((e as Error).message);
     }
@@ -365,7 +394,7 @@ export default function EngineStudio() {
             Save draft
           </button>
           <button className={button + " !border-mint"} disabled={busy} onClick={validate}>
-            Validate on server
+            {localAi ? "Validate draft" : "Validate on server"}
           </button>
         </div>
       </header>
@@ -988,19 +1017,50 @@ export default function EngineStudio() {
         <div className="space-y-2 border-t border-line pt-3">
           <h3 className="font-bold">AI game designer</h3>
           <p className="text-xs text-tx2">
-            {aiAvailable
-              ? "Generate an original editable project from your description. Test the draft before approval."
-              : "AI provider is offline. Configure the server model and API credentials to enable original AI drafts. Local starter tools remain available."}
+            {localAi
+              ? localAi.ready
+                ? "Qwen runs on this laptop's CPU. Edit your draft here, then export JSON to import it into deployed Studio."
+                : "Ollama or the local model is offline. Start the local Studio launcher, then check again."
+              : aiAvailable
+                ? "Generate an original editable project from your description. Test the draft before approval."
+                : "Use the local Studio launcher to generate drafts on your laptop. Import the exported JSON here when you're ready."}
           </p>
+          {localAi && !localAi.ready && (
+            <button className={button} onClick={() => void localStatus()}>
+              Check Ollama
+            </button>
+          )}
+          {!localAi && !aiAvailable && (
+            <a className={button} href="http://127.0.0.1:3138/studio/engine">
+              Open local Studio
+            </a>
+          )}
           <button
             className={button}
-            disabled={!aiAvailable || generating || prompt.trim().length < 5}
+            disabled={
+              !(localAi ? localAi.ready : aiAvailable) || generating || prompt.trim().length < 5
+            }
             onClick={async () => {
               setGenerating(true);
               try {
-                const data = await request("/generate", { prompt });
-                template(data.document);
-                setMessage("AI draft generated. Review rules and record a winning proof.");
+                if (localAi) {
+                  const r = await fetch("/api/studio-local", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ prompt }),
+                  });
+                  const data = await r.json();
+                  if (!r.ok) throw Error(data.message);
+                  template(data.document);
+                  setProofs(data.proofs);
+                  setMessage(
+                    "Local draft generated and playtested. Edit it or export JSON for deployed Studio."
+                  );
+                } else {
+                  const data = await request("/generate", { prompt });
+                  template(data.document);
+                  setMessage("AI draft generated. Review rules and record a winning proof.");
+                }
               } catch (e) {
                 setMessage((e as Error).message);
               } finally {
@@ -1008,7 +1068,11 @@ export default function EngineStudio() {
               }
             }}
           >
-            {generating ? "Designing game…" : "Generate AI draft"}
+            {generating
+              ? "Designing game…"
+              : localAi
+                ? "Generate with local Ollama"
+                : "Generate AI draft"}
           </button>
         </div>
       </section>

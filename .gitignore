@@ -43,3 +43,6 @@ packages/shared/generated/
 # Turborepo
 .turbo
 
+# Local Studio runtime and model downloads
+.local-studio/
+.next-local-studio/
