@@ -36,6 +36,8 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
   const engagement=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/047_content_engagement.sql"),"utf8")).split(";").map(s=>s.trim()).filter(Boolean);
   if (engagement.shift()!=="BEGIN"||engagement.pop()!=="COMMIT") throw Error("Unexpected engagement SQL wrapper");
   const engine=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/048_game_engine.sql"),"utf8")).replace(/^\uFEFF/,"").split(";").map(s=>s.trim()).filter(Boolean);
+  const engineLive=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/049_engine_live.sql"),"utf8")).split(";").map(s=>s.trim()).filter(Boolean);
+  if(engineLive.shift()!=="BEGIN"||engineLive.pop()!=="COMMIT")throw Error("Unexpected live migration wrapper");
   if(engine.shift()!=="BEGIN"||engine.pop()!=="COMMIT")throw Error("Unexpected engine migration wrapper");
   return db.$transaction(async tx => {
     const [target] = await tx.$queryRaw<{name:string}[]>`SELECT current_database() AS name`;
@@ -103,6 +105,9 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if(engagementClaim) for(const sql of engagement) await tx.$executeRawUnsafe(sql);
     const engineClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('048') ON CONFLICT DO NOTHING");
     if(engineClaim)for(const sql of engine)await tx.$executeRawUnsafe(sql);
+    const liveClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('049') ON CONFLICT DO NOTHING");
+    if(liveClaim)for(const sql of engineLive)await tx.$executeRawUnsafe(sql);
+    await tx.$queryRawUnsafe("SELECT live_started_at,live_inputs,live_result FROM engine_rooms LIMIT 0");
     await tx.$queryRawUnsafe("SELECT revision_id,result FROM engine_attempts LIMIT 0");
     await tx.$queryRawUnsafe("SELECT participants,returned FROM content_engagement_daily LIMIT 0");
     await tx.$queryRawUnsafe("SELECT question_id FROM coincidence_assignments LIMIT 0");

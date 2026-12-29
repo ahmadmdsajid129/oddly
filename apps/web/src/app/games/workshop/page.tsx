@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
-type Game = { id: string; name: string; description: string; mode: "solo" | "duo" };
+type Game = { id: string; name: string; description: string; mode: "solo" | "duo"; live?: boolean };
 export default function WorkshopGames() {
   const [games, setGames] = useState<Game[] | null>(null),
     [error, setError] = useState(false);
@@ -50,7 +50,12 @@ export default function WorkshopGames() {
               <h2 className="font-display text-xl font-extrabold">{g.name}</h2>
               <p className="text-sm">{g.description}</p>
               <span className="font-bold text-sm">
-                {g.mode === "duo" ? "Play with a Twin" : "Play solo"} →
+                {g.live
+                  ? "Play live with a Twin"
+                  : g.mode === "duo"
+                    ? "Play with a Twin"
+                    : "Play solo"}{" "}
+                →
               </span>
             </Link>
           ))}

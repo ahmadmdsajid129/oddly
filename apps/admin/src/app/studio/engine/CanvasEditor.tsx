@@ -18,7 +18,13 @@ import {
   type EngineProof,
   type LiveInput,
 } from "@oddly/shared/engine";
-import { paintEngine, canvasPoint, playEngineSounds } from "@oddly/shared/engine-render";
+import {
+  paintEngine,
+  canvasPoint,
+  playEngineSounds,
+  PinchTracker,
+} from "@oddly/shared/engine-render";
+import { ArtworkProperties, AssetWorkshop } from "./AssetWorkshop";
 import { button, panel, TextField, Select, NumberField, freshId } from "./LogicEditor";
 const directions = ["left", "right", "up", "down", "wait"] as const;
 const nums = [
@@ -79,6 +85,7 @@ export function Inspector({
           Delete
         </button>
       </div>
+      <ArtworkProperties object={o} change={change} />
       <TextField
         label="Object name"
         value={o.name}
@@ -225,9 +232,11 @@ export function CanvasEditor({
   const [preview, setPreview] = useState<{ id: string; x: number; y: number } | null>(null),
     drag = useRef<{ id: string; dx: number; dy: number } | null>(null),
     pointer = useRef<{ x: number; y: number } | null>(null),
-    points = useRef<[number, number][]>([]);
+    points = useRef<[number, number][]>([]),
+    pinch = useRef(new PinchTracker());
   function stop() {
     run.current?.pause();
+    pinch.current.reset();
     run.current = null;
     setFrame(null);
     setRunning(false);
@@ -290,7 +299,7 @@ export function CanvasEditor({
       return;
     }
     stop();
-    const r = new EngineSession(result.project, role, (f) => {
+    const r = new EngineSession(result.project, project.live ? 0 : role, (f) => {
       setFrame(f);
       playEngineSounds(soundContext.current, f.sounds);
       setScrub(null);
@@ -310,13 +319,17 @@ export function CanvasEditor({
     }
   }
   function enqueue(i: LiveInput) {
-    run.current?.enqueue(i);
+    run.current?.enqueue(project.live ? { ...i, actor: role } : i);
   }
   function down(e: React.PointerEvent<HTMLCanvasElement>) {
     const p = canvasPoint(e.currentTarget, e.clientX, e.clientY);
     e.currentTarget.setPointerCapture(e.pointerId);
     pointer.current = p;
     if (frame) {
+      if (e.pointerType === "touch" && pinch.current.down(e.pointerId, p)) {
+        enqueue({ kind: "release", ...p });
+        return;
+      }
       enqueue({ kind: "press", ...p });
       return;
     }
@@ -347,6 +360,11 @@ export function CanvasEditor({
     if (!pointer.current) return;
     const p = canvasPoint(e.currentTarget, e.clientX, e.clientY);
     if (frame) {
+      if (pinch.current.active) {
+        const event = pinch.current.move(e.pointerId, p);
+        if (event) enqueue(event);
+        return;
+      }
       enqueue({ kind: "drag", ...p });
       return;
     }
@@ -366,6 +384,7 @@ export function CanvasEditor({
       start = pointer.current;
     pointer.current = null;
     if (frame) {
+      if (pinch.current.up(e.pointerId)) return;
       enqueue({ kind: "release", ...p });
       if (start && Math.hypot(start.x - p.x, start.y - p.y) < 8) enqueue({ kind: "tap", ...p });
       return;
@@ -550,6 +569,7 @@ export function CanvasEditor({
           onPointerUp={up}
           onPointerCancel={() => {
             pointer.current = null;
+            pinch.current.reset();
             drag.current = null;
             points.current = [];
             setPreview(null);
@@ -603,6 +623,7 @@ export function CanvasEditor({
           ))}
         </div>
       </details>
+      <AssetWorkshop project={project} commit={commit} />
       <div className="border-t border-line pt-3 space-y-2">
         <div className="flex flex-wrap items-end gap-2">
           <Select
@@ -617,7 +638,7 @@ export function CanvasEditor({
                 : [{ value: "0", label: "Solo" }]
             }
             onChange={(v) => {
-              stop();
+              if (!project.live) stop();
               setRole(Number(v));
             }}
           />
@@ -673,6 +694,16 @@ export function CanvasEditor({
         {frame && (
           <>
             <div className="flex flex-wrap gap-2">
+              {scene.rules.some((r) => r.event === "pinch") &&
+                [-20, 20].map((delta) => (
+                  <button
+                    key={delta}
+                    className={button}
+                    onClick={() => enqueue({ kind: "pinch", x: WIDTH / 2, y: HEIGHT / 2, delta })}
+                  >
+                    {delta < 0 ? "Pinch in" : "Pinch out"}
+                  </button>
+                ))}
               {directions.map((k) => (
                 <button key={k} className={button} onClick={() => enqueue({ kind: k })}>
                   {k[0]!.toUpperCase() + k.slice(1)}
@@ -748,7 +779,7 @@ export function CanvasEditor({
         <button
           className={button}
           onClick={() => {
-            const proof = searchShortProof(project, role);
+            const proof = project.live ? null : searchShortProof(project, role);
             if (proof) {
               onProof(proof);
               onMessage("Short winning replay found and recorded. Playtest it before publishing.");
@@ -761,7 +792,7 @@ export function CanvasEditor({
           Search short solutions
         </button>
         <p className="text-xs text-tx2">
-          Winning proofs {proofs.length}/{project.mode === "duo" ? 2 : 1}
+          Winning proofs {proofs.length}/{project.mode === "duo" && !project.live ? 2 : 1}
         </p>
       </div>
     </section>

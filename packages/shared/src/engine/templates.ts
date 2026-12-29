@@ -3,6 +3,7 @@ import {
   newObject,
   newRule,
   literal,
+  input,
   property,
   variable,
   expr,
@@ -236,3 +237,69 @@ export function draftFromDescription(description: string): EngineProject {
   project.description = description.trim().slice(0, 240) || project.description;
   return project;
 }
+
+/** Two roles contribute to a single score on one deterministic board. */
+export function splitControl(): EngineProject {
+  const p = newProject(),
+    scene = p.scenes[0]!;
+  p.name = "Meet in the middle";
+  p.description = "Move each half of the ticket into the shared target.";
+  p.mode = "duo";
+  p.live = true;
+  p.variables = [
+    { id: "leftready", name: "Left ready", initial: 0 },
+    { id: "rightready", name: "Right ready", initial: 0 },
+  ];
+  scene.instructions =
+    "Player one presses Right. Player two presses Left. Both ticket halves need to meet.";
+  scene.objects = [
+    { ...newObject("left"), label: "1", x: 150, y: 250, fill: "violet" },
+    { ...newObject("right"), label: "2", x: 650, y: 250, fill: "coral" },
+    {
+      ...newObject("target", "rectangle"),
+      label: "Meet",
+      x: 400,
+      y: 250,
+      width: 150,
+      height: 100,
+      fill: "mint",
+      layer: 0,
+      interactive: false,
+    },
+  ];
+  scene.rules = [
+    {
+      ...newRule("moveone", "right"),
+      conditions: [{ kind: "compare", left: input("role"), op: "eq", right: literal(0) }],
+      actions: [
+        { kind: "set", target: property("left", "x"), value: expr(literal(365)) },
+        { kind: "set", target: variable("leftready"), value: expr(literal(1)) },
+      ],
+    },
+    {
+      ...newRule("movetwo", "left"),
+      conditions: [{ kind: "compare", left: input("role"), op: "eq", right: literal(1) }],
+      actions: [
+        { kind: "set", target: property("right", "x"), value: expr(literal(435)) },
+        { kind: "set", target: variable("rightready"), value: expr(literal(1)) },
+      ],
+    },
+    {
+      ...newRule("finish", "tick"),
+      conditions: [
+        { kind: "compare", left: variable("leftready"), op: "eq", right: literal(1) },
+        { kind: "compare", left: variable("rightready"), op: "eq", right: literal(1) },
+      ],
+      actions: [{ kind: "finish", win: true, score: literal(100), outcome: literal(1) }],
+    },
+  ];
+  return p;
+}
+export const splitProof: EngineProof = {
+  role: 0,
+  ticks: 2,
+  inputs: [
+    { kind: "right", tick: 1, actor: 0 },
+    { kind: "left", tick: 2, actor: 1 },
+  ],
+};

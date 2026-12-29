@@ -477,7 +477,9 @@ export function LogicEditor({
                 items={eventKinds}
                 onChange={(event) => change({ ...selected, event, target: undefined })}
               />
-              {["tap", "press", "drag", "release", "hold", "swipe"].includes(selected.event) && (
+              {["tap", "press", "drag", "release", "hold", "swipe", "pinch"].includes(
+                selected.event
+              ) && (
                 <Select
                   label="Event object"
                   value={selected.target ?? ""}

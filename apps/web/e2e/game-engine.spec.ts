@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import {
   validateProject,
   delayedMirror,
+  splitControl,
+  liveFrame,
+  type EngineInput,
   replayProject,
   type EngineProject,
   type EngineProof,
@@ -178,4 +181,121 @@ test("published engine game is playable with authoritative replay on the player 
   expect(
     await page.evaluate(() => globalThis.document.documentElement.scrollWidth <= innerWidth)
   ).toBe(true);
+});
+
+test("author a live prototype with AI and advanced artwork controls", async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!process.env.STUDIO_TEST_URL, "Start local Mission Control");
+  await page.route("**/v1/admin/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/generation")) return route.fulfill({ json: { available: true } });
+    if (path.endsWith("/generate"))
+      return route.fulfill({ json: { document: splitControl(), source: "ai" } });
+    if (path.endsWith("/validate")) {
+      const b = route.request().postDataJSON();
+      return route.fulfill({ json: validateProject(b.document, b.proofs) });
+    }
+    if (path.endsWith("/engine"))
+      return route.fulfill({ json: { today: "2026-12-22", projects: [] } });
+    return route.fulfill({ json: {} });
+  });
+  await page.goto(process.env.STUDIO_TEST_URL! + "/studio/engine");
+  await page.getByLabel("Describe a game").fill("Build a live split control puzzle.");
+  await page.getByRole("button", { name: "Generate AI draft" }).click();
+  await expect(page.getByLabel("Game name")).toHaveValue("Meet in the middle");
+  await page.getByLabel("Workspace arrangement").selectOption("flipped");
+  await page.getByRole("button", { name: "+ ellipse", exact: true }).click();
+  await page.getByText("Artwork & masks", { exact: true }).click();
+  await page.getByRole("button", { name: "Flip X", exact: true }).click();
+  await page.getByLabel("Clipping mask").selectOption("ellipse");
+  await page.getByRole("button", { name: "Start paused", exact: true }).click();
+  await page.getByLabel("Playtest role").selectOption("0");
+  await page.getByRole("button", { name: "Right", exact: true }).click();
+  await page.getByRole("button", { name: "Step tick", exact: true }).click();
+  await page.getByLabel("Playtest role").selectOption("1");
+  await page.getByRole("button", { name: "Left", exact: true }).click();
+  await page.getByRole("button", { name: "Step tick", exact: true }).click();
+  await expect(page.getByText(/Win · Score 100/)).toBeVisible();
+  await page.getByRole("button", { name: "Record winning proof" }).click();
+  await page.getByRole("button", { name: "Validate on server" }).click();
+  await expect(page.getByText(/Server validated 1 winning replay/)).toBeVisible();
+  if (isMobile) await page.setViewportSize({ width: 320, height: 850 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("two player screens receive the same live result", async ({ page, context, isMobile }) => {
+  const project = splitControl(),
+    events: EngineInput[] = [],
+    joined = new Set<number>(),
+    second = await context.newPage();
+  let tick = 0;
+  const setup = async (target: typeof page, role: number) => {
+    await target.route("**/v1/**", async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/v1/auth/session")
+        return route.fulfill({
+          json: {
+            authenticated: true,
+            account: { id: "live-player-" + role, displayName: "Live QA" },
+          },
+        });
+      if (path === "/v1/orbits")
+        return route.fulfill({
+          json: { orbits: [{ orbit_id: "live-orbit", status: "active", lane_slug: "everyday" }] },
+        });
+      if (path === "/v1/engine/games/live-game")
+        return route.fulfill({
+          json: { id: "live-game", revision: "live-edition", document: project },
+        });
+      if (path.endsWith("/start")) {
+        joined.add(role);
+        return route.fulfill({
+          json: {
+            id: "attempt-" + role,
+            project: "live-game",
+            revision: "live-edition",
+            document: project,
+            role,
+            day: "2026-12-22",
+            deadlineAt: new Date(Date.now() + 60000).toISOString(),
+            result: null,
+            shared: null,
+          },
+        });
+      }
+      if (path.endsWith("/live")) {
+        if (route.request().method() === "POST") {
+          const body = route.request().postDataJSON();
+          events.push({ ...body.event, tick: ++tick, actor: role });
+        }
+        return route.fulfill({
+          json: {
+            waiting: joined.size < 2,
+            startsAt: joined.size === 2 ? new Date(Date.now() - 1000).toISOString() : null,
+            frame: liveFrame(project, events, tick),
+            role,
+            accepted: true,
+          },
+        });
+      }
+      return route.fulfill({ json: {} });
+    });
+    await target.goto("/games/workshop/live-game");
+    await target.locator("[data-ometwin-launch]").waitFor({ state: "hidden" });
+    await target.getByRole("button", { name: "Twin 1 · everyday" }).click();
+    await target.getByRole("button", { name: "Start game" }).click();
+  };
+  await setup(page, 0);
+  await expect(page.getByText("Waiting for your Twin to join this game.")).toBeVisible();
+  await setup(second, 1);
+  await expect(page.getByText("Live together · Player 1")).toBeVisible();
+  await page.getByRole("button", { name: "right", exact: true }).click();
+  await second.getByRole("button", { name: "left", exact: true }).click();
+  await expect(page.getByText("Verified shared score 100/100")).toBeVisible();
+  await expect(second.getByText("Verified shared score 100/100")).toBeVisible();
+  if (isMobile) await page.setViewportSize({ width: 320, height: 850 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await second.close();
 });

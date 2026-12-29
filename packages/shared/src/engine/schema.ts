@@ -53,6 +53,7 @@ export const eventKinds = [
   "release",
   "hold",
   "swipe",
+  "pinch",
   "left",
   "right",
   "up",
@@ -144,6 +145,19 @@ const object = z
     bounce: integer(0, 100),
     bounded: z.boolean(),
     asset: id.optional(),
+    flipX: z.boolean().optional(),
+    flipY: z.boolean().optional(),
+    mask: z.enum(["rectangle", "ellipse", "triangle"]).optional(),
+    crop: z
+      .object({
+        left: integer(0, 99),
+        top: integer(0, 99),
+        right: integer(1, 100),
+        bottom: integer(1, 100),
+      })
+      .strict()
+      .refine((c) => c.left < c.right && c.top < c.bottom)
+      .optional(),
     group: id.optional(),
   })
   .strict();
@@ -155,6 +169,7 @@ const asset = z.discriminatedUnion("kind", [
       kind: z.literal("path"),
       points: z.array(point).min(2).max(256),
       closed: z.boolean(),
+      smooth: z.boolean().optional(),
     })
     .strict(),
   z
@@ -206,6 +221,7 @@ export const projectSchema = z
     name: z.string().trim().min(2).max(60),
     description: z.string().trim().min(1).max(240),
     mode: z.enum(["solo", "duo"]),
+    live: z.boolean().optional(),
     duoGoal: z
       .object({
         kind: z.enum(["both-win", "same-outcome", "different-outcome", "combined-score"]),
@@ -239,12 +255,27 @@ export const inputSchema = z.discriminatedUnion("kind", [
     .object({
       kind: z.enum(["tap", "press", "drag", "release"]),
       tick: integer(1, MAX_TICKS),
+      actor: integer(0, 1).optional(),
       x: integer(0, WIDTH),
       y: integer(0, HEIGHT),
     })
     .strict(),
   z
-    .object({ kind: z.enum(["left", "right", "up", "down", "wait"]), tick: integer(1, MAX_TICKS) })
+    .object({
+      kind: z.literal("pinch"),
+      tick: integer(1, MAX_TICKS),
+      actor: integer(0, 1).optional(),
+      x: integer(0, WIDTH),
+      y: integer(0, HEIGHT),
+      delta: integer(-100, 100),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.enum(["left", "right", "up", "down", "wait"]),
+      tick: integer(1, MAX_TICKS),
+      actor: integer(0, 1).optional(),
+    })
     .strict(),
 ]);
 export const traceSchema = z.array(inputSchema).max(MAX_INPUTS);
@@ -353,6 +384,7 @@ export function compileProject(value: unknown): {
   const scenes = new Set(p.scenes.map((s) => s.id)),
     vars = new Set(p.variables.map((v) => v.id)),
     assets = new Map(p.assets.map((a) => [a.id, a]));
+  if (p.live && p.mode !== "duo") errors.push("Live games require two players.");
   if (!scenes.has(p.entry)) errors.push("Entry scene is missing.");
   if (p.assets.reduce((sum, a) => sum + (a.kind === "image" ? a.data.length : 0), 0) > 450_000)
     errors.push("Total image assets exceed the project limit.");
@@ -381,7 +413,7 @@ export function compileProject(value: unknown): {
       if (
         r.target &&
         (!objects.has(r.target) ||
-          !["tap", "press", "drag", "release", "hold", "swipe"].includes(r.event))
+          !["tap", "press", "drag", "release", "hold", "swipe", "pinch"].includes(r.event))
       )
         errors.push(`${context}: invalid event target.`);
       for (const c of r.conditions) {

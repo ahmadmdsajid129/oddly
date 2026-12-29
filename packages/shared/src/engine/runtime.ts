@@ -49,6 +49,7 @@ type Context = {
   dx?: number;
   dy?: number;
   heldTicks?: number;
+  actor?: number;
 };
 type Effect =
   | { kind: "set"; target: EngineWritable; value: number }
@@ -99,6 +100,8 @@ export class GameRuntime {
     tick: number;
     fired: boolean;
   } | null = null;
+  private inputActor = 0;
+  private pointers = new Map<number, { held: string | undefined; press: GameRuntime["press"] }>();
   private entering = true;
   private destination: string | undefined;
   private operations = 0;
@@ -128,6 +131,7 @@ export class GameRuntime {
     this.contacts.clear();
     this.held = undefined;
     this.press = null;
+    this.pointers.clear();
     this.localTick = 0;
     this.entering = true;
     this.destination = undefined;
@@ -181,7 +185,7 @@ export class GameRuntime {
           case "sceneTick":
             return this.localTick;
           case "role":
-            return this.role;
+            return ctx.actor ?? this.role;
           case "targetX":
             return this.objects.get(ctx.target ?? "")?.x ?? 0;
           case "targetY":
@@ -403,7 +407,11 @@ export class GameRuntime {
     if (
       inputs.length > 4 ||
       this.inputCount + inputs.length > MAX_INPUTS ||
-      inputs.some((i) => i.tick !== this.elapsed)
+      inputs.some(
+        (i) =>
+          i.tick !== this.elapsed ||
+          (this.project.live ? i.actor === undefined : i.actor !== undefined)
+      )
     ) {
       this.end(false, 0, 0, "invalid");
       return this.frame();
@@ -439,7 +447,22 @@ export class GameRuntime {
     for (const i of inputs) {
       if (this.result || this.destination) break;
       if (!this.spend()) break;
-      if ("x" in i) {
+      this.inputActor = i.actor ?? this.role;
+      if (this.project.live) {
+        const saved = this.pointers.get(this.inputActor);
+        this.held = saved?.held;
+        this.press = saved?.press ?? null;
+      }
+      if (i.kind === "pinch") {
+        this.dispatch({
+          event: "pinch",
+          x: i.x,
+          y: i.y,
+          dx: i.delta,
+          target: hitObject([...this.objects.values()], i.x, i.y)?.id,
+          actor: this.inputActor,
+        });
+      } else if ("x" in i) {
         let target: string | undefined;
         if (i.kind === "press" || i.kind === "tap") {
           target = hitObject([...this.objects.values()], i.x, i.y)?.id;
@@ -468,6 +491,7 @@ export class GameRuntime {
           dx: origin ? i.x - origin.x : 0,
           dy: origin ? i.y - origin.y : 0,
           heldTicks: origin ? this.elapsed - origin.tick : 0,
+          actor: this.inputActor,
         };
         if (origin) {
           origin.lastX = i.x;
@@ -480,21 +504,28 @@ export class GameRuntime {
             this.dispatch({ ...context, event: "swipe" });
         }
         this.dispatch(context);
-      } else this.dispatch({ event: i.kind, x: 0, y: 0 });
+      } else this.dispatch({ event: i.kind, x: 0, y: 0, actor: this.inputActor });
+      if (this.project.live)
+        this.pointers.set(this.inputActor, { held: this.held, press: this.press });
     }
     if (!this.result && !this.destination) {
-      const press = this.press;
-      if (press && !press.fired && this.elapsed - press.tick >= 5) {
-        press.fired = true;
-        this.dispatch({
-          event: "hold",
-          x: press.lastX,
-          y: press.lastY,
-          target: this.held,
-          dx: press.lastX - press.x,
-          dy: press.lastY - press.y,
-          heldTicks: this.elapsed - press.tick,
-        });
+      const pointers = this.project.live
+        ? this.pointers
+        : new Map([[this.role, { held: this.held, press: this.press }]]);
+      for (const [actor, { held, press }] of pointers) {
+        if (press && !press.fired && this.elapsed - press.tick >= 5) {
+          press.fired = true;
+          this.dispatch({
+            event: "hold",
+            x: press.lastX,
+            y: press.lastY,
+            target: held,
+            actor,
+            dx: press.lastX - press.x,
+            dy: press.lastY - press.y,
+            heldTicks: this.elapsed - press.tick,
+          });
+        }
       }
       if (!this.result && !this.destination) this.movement();
       if (!this.result) this.dispatch({ event: "tick", x: 0, y: 0 });
@@ -569,7 +600,7 @@ export function validateProject(value: unknown, proofs: EngineProof[]) {
   const compiled = compileProject(value);
   if (!compiled.project) return { errors: compiled.errors, results: [] };
   const project = compiled.project,
-    required = project.mode === "duo" ? 2 : 1,
+    required = project.mode === "duo" && !project.live ? 2 : 1,
     errors: string[] = [],
     results: EngineResult[] = [];
   for (let role = 0; role < required; role++) {
@@ -579,7 +610,11 @@ export function validateProject(value: unknown, proofs: EngineProof[]) {
       continue;
     }
     const result = replayProject(project, proof);
-    if (!result.valid || !result.frame?.result?.win) {
+    if (
+      !result.valid ||
+      !result.frame?.result?.win ||
+      (project.live && new Set(proof.inputs.map((i) => i.actor)).size !== 2)
+    ) {
       errors.push(`Player ${role + 1} proof does not reach a valid win.`);
       continue;
     }
@@ -645,4 +680,21 @@ export function searchShortProof(project: EngineProject, role = 0): EngineProof 
     }
   }
   return null;
+}
+
+/** Shared authoritative playhead. Live events have server assigned ticks and participant roles. */
+export function liveFrame(
+  project: EngineProject,
+  inputs: EngineInput[],
+  tick: number
+): EngineFrame {
+  const runtime = new GameRuntime(project);
+  let index = 0;
+  for (let t = 1; t <= Math.min(tick, project.maxTicks); t++) {
+    const batch: EngineInput[] = [];
+    while (inputs[index]?.tick === t) batch.push(inputs[index++]!);
+    const frame = runtime.step(batch);
+    if (frame.result) return frame;
+  }
+  return runtime.frame();
 }

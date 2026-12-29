@@ -11,6 +11,11 @@ import {
   replayProject,
   evaluateDuoGoal,
   proofSchema,
+  inputSchema,
+  liveFrame,
+  GameRuntime,
+  MAX_INPUTS,
+  type EngineInput,
   type EngineProject,
   type EngineProof,
   type EngineResult,
@@ -19,6 +24,7 @@ import { prisma } from "../db/client.js";
 import { getAuthAccount } from "../auth/tokens.js";
 import { recordContentSignal } from "../services/content-engagement.js";
 import { membership } from "./conversation.js";
+import { generateStudioDraft, studioAiConfigured } from "../services/studio-ai.js";
 
 type DB = Prisma.TransactionClient;
 type Revision = {
@@ -42,6 +48,9 @@ type Room = {
   orbit_id: string;
   account_a: string;
   account_b: string;
+  live_started_at: Date | null;
+  live_inputs: { id: string; event: EngineInput }[];
+  live_result: EngineResult | null;
 };
 type Attempt = {
   id: string;
@@ -183,6 +192,44 @@ async function roomAuthorized(db: DB, room: Room, account: string) {
 async function getRoom(db: DB, id: string) {
   return (await db.$queryRaw<Room[]>`SELECT * FROM engine_rooms WHERE id=${id}`)[0] ?? null;
 }
+// Bounded process-local replay cache; the database event log and revision remain authoritative.
+const roomReplays = new Map<
+  string,
+  {
+    revision: string;
+    runtime: GameRuntime;
+    cursor: number;
+    lastId?: string;
+    frame: ReturnType<GameRuntime["frame"]>;
+  }
+>();
+function roomFrame(room: Room, project: EngineProject, tick: number) {
+  let replay = roomReplays.get(room.id);
+  if (
+    !replay ||
+    replay.revision !== room.revision_id ||
+    replay.frame.tick > tick ||
+    (replay.cursor > 0 && room.live_inputs[replay.cursor - 1]?.id !== replay.lastId)
+  ) {
+    const runtime = new GameRuntime(project);
+    replay = { revision: room.revision_id, runtime, cursor: 0, frame: runtime.frame() };
+  }
+  for (let t = replay.frame.tick + 1; t <= tick && !replay.frame.result; t++) {
+    const events: EngineInput[] = [];
+    while (room.live_inputs[replay.cursor]?.event.tick === t) {
+      const next = room.live_inputs[replay.cursor++]!;
+      events.push(next.event);
+      replay.lastId = next.id;
+    }
+    replay.frame = replay.runtime.step(events);
+  }
+  roomReplays.delete(room.id);
+  if (!replay.frame.result) {
+    roomReplays.set(room.id, replay);
+    if (roomReplays.size > 128) roomReplays.delete(roomReplays.keys().next().value!);
+  }
+  return replay.frame;
+}
 async function resultView(db: DB, a: Attempt) {
   const record = await revision(db, a.revision_id);
   if (!record) return null;
@@ -238,6 +285,33 @@ export const gameEngineAdminRoutes: FastifyPluginAsyncZod = async (app) => {
     )
       return reply.code(403).send({ message: "Owner or admin required." });
   });
+  app.get("/v1/admin/studio/engine/generation", async () => ({ available: studioAiConfigured() }));
+  app.post(
+    "/v1/admin/studio/engine/generate",
+    { config: { rateLimit: { max: 3, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const parsed = z
+        .object({ prompt: z.string().trim().min(5).max(1500) })
+        .strict()
+        .safeParse(req.body);
+      if (!parsed.success)
+        return reply.code(400).send({ message: "Describe the game in 5–1500 characters." });
+      if (!studioAiConfigured())
+        return reply
+          .code(503)
+          .send({ message: "AI provider is not configured. Local starter tools are available." });
+      try {
+        const document = await generateStudioDraft(parsed.data.prompt);
+        return { document, source: "ai" };
+      } catch (e) {
+        return reply
+          .code(422)
+          .send({
+            message: e instanceof Error ? e.message.slice(0, 400) : "AI draft unavailable.",
+          });
+      }
+    }
+  );
   app.get("/v1/admin/studio/engine", async () => ({
     projects:
       await prisma.$queryRaw`SELECT p.id,p.head,r.document->>'name' AS name,r.action,r.created_at FROM engine_projects p JOIN engine_revisions r ON r.id=p.head ORDER BY r.created_at DESC LIMIT 100`,
@@ -371,7 +445,7 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.get("/v1/engine/games", async () => ({
     games:
-      await prisma.$queryRaw`SELECT p.project_id AS id,r.document->>'name' AS name,r.document->>'description' AS description,r.document->>'mode' AS mode FROM (SELECT DISTINCT ON(project_id) * FROM engine_publications WHERE day<=${today()}::date ORDER BY project_id,day DESC) p JOIN engine_revisions r ON r.id=p.revision_id WHERE p.active AND r.engine_version=${ENGINE_VERSION} ORDER BY r.created_at DESC LIMIT 100`,
+      await prisma.$queryRaw`SELECT p.project_id AS id,r.document->>'name' AS name,r.document->>'description' AS description,r.document->>'mode' AS mode, COALESCE((r.document->>'live')::boolean,false) AS live FROM (SELECT DISTINCT ON(project_id) * FROM engine_publications WHERE day<=${today()}::date ORDER BY project_id,day DESC) p JOIN engine_revisions r ON r.id=p.revision_id WHERE p.active AND r.engine_version=${ENGINE_VERSION} ORDER BY r.created_at DESC LIMIT 100`,
   }));
   app.get("/v1/engine/games/:id", async (req, reply) => {
     const id = uuid.safeParse((req.params as { id: string }).id);
@@ -408,8 +482,9 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
         >`SELECT * FROM engine_attempts WHERE account_id=${account} AND request_id=${cmd.requestId}`;
         if (prior) {
           if (prior.project_id !== project) return failure(409, "Start request already used.");
-          const priorRoom=prior.room_id?await getRoom(db,prior.room_id):null;
-          if((priorRoom?.orbit_id??null)!==(cmd.orbit??null))return failure(409,"Start request already used for another game session.");
+          const priorRoom = prior.room_id ? await getRoom(db, prior.room_id) : null;
+          if ((priorRoom?.orbit_id ?? null) !== (cmd.orbit ?? null))
+            return failure(409, "Start request already used for another game session.");
           const view = await resultView(db, prior);
           return view ?? failure(404, "Game unavailable.");
         }
@@ -452,7 +527,7 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
             const renewed = randomUUID();
             const [fresh] = await db.$queryRaw<
               Attempt[]
-            >`UPDATE engine_attempts SET id=${renewed},request_id=${cmd.requestId},started_at=clock_timestamp(),deadline_at=clock_timestamp()+(${current.document.maxTicks * TICK_MS + 20000}*interval '1 millisecond') WHERE id=${existing.id} RETURNING *`;
+            >`UPDATE engine_attempts SET id=${renewed},request_id=${cmd.requestId},started_at=clock_timestamp(),deadline_at=clock_timestamp()+(${current.document.live ? 86400000 : current.document.maxTicks * TICK_MS + 20000}*interval '1 millisecond') WHERE id=${existing.id} RETURNING *`;
             return (await resultView(db, fresh!)) ?? failure(404, "Orbit unavailable.");
           }
         } else if (!current || current.document.mode !== "solo")
@@ -465,7 +540,7 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
           game = current!;
         const [a] = await db.$queryRaw<
           Attempt[]
-        >`INSERT INTO engine_attempts(id,account_id,project_id,revision_id,room_id,role,day,request_id,deadline_at) VALUES(${attemptId},${account},${project},${game.id},${room?.id ?? null},${role},${date}::date,${cmd.requestId},clock_timestamp()+(${game.document.maxTicks * TICK_MS + 20000}*interval '1 millisecond')) RETURNING *`;
+        >`INSERT INTO engine_attempts(id,account_id,project_id,revision_id,room_id,role,day,request_id,deadline_at) VALUES(${attemptId},${account},${project},${game.id},${room?.id ?? null},${role},${date}::date,${cmd.requestId},clock_timestamp()+(${game.document.live ? 86400000 : game.document.maxTicks * TICK_MS + 20000}*interval '1 millisecond')) RETURNING *`;
         return (await resultView(db, a!)) ?? failure(404, "Game unavailable.");
       });
       if (!("status" in response) && !response.result)
@@ -494,6 +569,99 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
       return { id: view.id, result: view.result, shared: view.shared, deadlineAt: view.deadlineAt };
     return view;
   });
+
+  async function liveState(
+    attemptId: string,
+    account: string,
+    command?: { id: string; event: EngineInput }
+  ) {
+    return prisma.$transaction(async (db) => {
+      const [a] = await db.$queryRaw<
+        Attempt[]
+      >`SELECT * FROM engine_attempts WHERE id=${attemptId} AND account_id=${account}`;
+      if (!a?.room_id) return failure(404, "Room unavailable.");
+      const initial = await getRoom(db, a.room_id);
+      if (!initial) return failure(404, "Room unavailable.");
+      await db.$queryRaw`SELECT id FROM orbits WHERE id=${initial.orbit_id} FOR UPDATE`;
+      const [room] = await db.$queryRaw<
+        Room[]
+      >`SELECT * FROM engine_rooms WHERE id=${initial.id} FOR UPDATE`;
+      if (!room || !(await roomAuthorized(db, room, account)) || !(await adult(db, account)))
+        return failure(404, "Room unavailable.");
+      const rev = await revision(db, room.revision_id);
+      if (!rev?.document.live) return failure(409, "Choose a live game.");
+      const doc = rev.document;
+      const [joined] = await db.$queryRaw<
+        { n: number }[]
+      >`SELECT count(*)::int AS n FROM engine_attempts WHERE room_id=${room.id}`;
+      if (!room.live_started_at && joined?.n === 2) {
+        const [started] = await db.$queryRaw<
+          { live_started_at: Date }[]
+        >`UPDATE engine_rooms SET live_started_at=clock_timestamp()+interval '2 seconds' WHERE id=${room.id} RETURNING live_started_at`;
+        room.live_started_at = started!.live_started_at;
+      }
+      const now = Date.now();
+      if (!room.live_started_at)
+        return { waiting: true, startsAt: null, frame: liveFrame(doc, [], 0), role: a.role };
+      const start = room.live_started_at.getTime();
+      const tick = Math.min(doc.maxTicks, Math.max(0, Math.floor((now - start) / TICK_MS)));
+      const entries = room.live_inputs;
+      let accepted = command ? entries.some((e) => e.id === command.id) : undefined;
+      const frame = roomFrame(room, doc, tick);
+      if (command && !frame.result && now >= start && !entries.some((e) => e.id === command.id)) {
+        const nextTick = Math.max(tick + 1, (entries.at(-1)?.event.tick ?? 0) + 1);
+        // One immutable event per tick, server assigns participant and time. Bound queued future input.
+        if (nextTick <= doc.maxTicks && entries.length < MAX_INPUTS && nextTick <= tick + 4) {
+          entries.push({
+            id: command.id,
+            event: { ...command.event, tick: nextTick, actor: a.role },
+          });
+          accepted = true;
+          await db.$executeRaw`UPDATE engine_rooms SET live_inputs=${JSON.stringify(entries)}::jsonb WHERE id=${room.id}`;
+        }
+      }
+      if (frame.result && !room.live_result) {
+        await db.$executeRaw`UPDATE engine_rooms SET live_result=${JSON.stringify(frame.result)}::jsonb WHERE id=${room.id}`;
+        await db.$executeRaw`UPDATE engine_attempts SET result=${JSON.stringify(frame.result)}::jsonb,inputs=${JSON.stringify(entries.map((e) => e.event))}::jsonb,finished_at=clock_timestamp() WHERE room_id=${room.id} AND result IS NULL`;
+      }
+      return {
+        waiting: false,
+        startsAt: room.live_started_at,
+        running: now >= start,
+        frame,
+        role: a.role,
+        accepted,
+      };
+    });
+  }
+  app.get(
+    "/v1/engine/attempts/:id/live",
+    { config: { rateLimit: { max: 240, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const auth = await getAuthAccount(req),
+        id = uuid.safeParse((req.params as { id: string }).id);
+      if (!auth || !id.success) return reply.code(404).send();
+      const response = await liveState(id.data, auth.accountId);
+      return "status" in response
+        ? reply.code(response.status).send({ message: response.message })
+        : response;
+    }
+  );
+  app.post(
+    "/v1/engine/attempts/:id/live",
+    { config: { rateLimit: { max: 450, timeWindow: "1 minute" } } },
+    async (req, reply) => {
+      const auth = await getAuthAccount(req),
+        id = uuid.safeParse((req.params as { id: string }).id);
+      const input = z.object({ id: uuid, event: inputSchema }).strict().safeParse(req.body);
+      if (!auth || !id.success || !input.success)
+        return reply.code(400).send({ message: "Invalid live input." });
+      const response = await liveState(id.data, auth.accountId, input.data);
+      return "status" in response
+        ? reply.code(response.status).send({ message: response.message })
+        : response;
+    }
+  );
   app.post(
     "/v1/engine/attempts/:id/finish",
     { bodyLimit: 150_000, config: { rateLimit: { max: 30, timeWindow: "1 minute" } } },
@@ -531,6 +699,7 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
         const r = await revision(db, a.revision_id);
         if (!r || r.engine_version !== ENGINE_VERSION)
           return failure(409, "Game revision unavailable.");
+        if (r.document.live) return failure(409, "Live rounds are verified by the room server.");
         const checked = replayProject(r.document, { role: a.role, ...input.data });
         if (!checked.valid || !checked.frame?.result)
           return failure(400, "Replay did not reach a valid finish.");

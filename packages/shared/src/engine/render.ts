@@ -65,7 +65,15 @@ function shape(
         const px = (x / WIDTH) * o.width - w,
           py = (y / HEIGHT) * o.height - h;
         if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
+        else if (a.smooth && i < a.points.length - 1) {
+          const [nx, ny] = a.points[i + 1]!;
+          ctx.quadraticCurveTo(
+            px,
+            py,
+            (px + (nx / WIDTH) * o.width - w) / 2,
+            (py + (ny / HEIGHT) * o.height - h) / 2
+          );
+        } else ctx.lineTo(px, py);
       });
       if (a.closed) ctx.closePath();
       break;
@@ -74,8 +82,20 @@ function shape(
       const a = project.assets.find((a) => a.id === o.asset && a.kind === "image");
       if (a?.kind === "image") {
         const image = loadImage(a.data, onLoad);
-        if (image?.complete && image.naturalWidth) ctx.drawImage(image, -w, -h, o.width, o.height);
-        else ctx.strokeRect(-w, -h, o.width, o.height);
+        if (image?.complete && image.naturalWidth) {
+          const c = o.crop ?? { left: 0, top: 0, right: 100, bottom: 100 };
+          ctx.drawImage(
+            image,
+            (image.naturalWidth * c.left) / 100,
+            (image.naturalHeight * c.top) / 100,
+            (image.naturalWidth * (c.right - c.left)) / 100,
+            (image.naturalHeight * (c.bottom - c.top)) / 100,
+            -w,
+            -h,
+            o.width,
+            o.height
+          );
+        } else ctx.strokeRect(-w, -h, o.width, o.height);
       }
       return;
     }
@@ -126,7 +146,21 @@ export function paintEngine(
       ctx.shadowOffsetX = 3;
       ctx.shadowOffsetY = 3;
     }
+    ctx.save();
+    ctx.scale(o.flipX ? -1 : 1, o.flipY ? -1 : 1);
+    if (o.mask) {
+      ctx.beginPath();
+      if (o.mask === "ellipse") ctx.ellipse(0, 0, o.width / 2, o.height / 2, 0, 0, Math.PI * 2);
+      else if (o.mask === "triangle") {
+        ctx.moveTo(0, -o.height / 2);
+        ctx.lineTo(o.width / 2, o.height / 2);
+        ctx.lineTo(-o.width / 2, o.height / 2);
+        ctx.closePath();
+      } else ctx.rect(-o.width / 2, -o.height / 2, o.width, o.height);
+      ctx.clip();
+    }
     shape(ctx, o, project, options.onImage);
+    ctx.restore();
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 0;
     if (o.label) {
@@ -168,5 +202,52 @@ export function playEngineSounds(context: AudioContext | null, sounds: readonly 
     gain.connect(context.destination);
     oscillator.start(time);
     oscillator.stop(time + 0.14);
+  }
+}
+
+/** Normalized two-pointer deltas, independent of device pixels and browser zoom. */
+export class PinchTracker {
+  private points = new Map<number, { x: number; y: number }>();
+  private distance: number | null = null;
+  down(id: number, point: { x: number; y: number }) {
+    if (this.points.size < 2) this.points.set(id, point);
+    if (this.points.size === 2) {
+      this.distance = this.measure();
+      return true;
+    }
+    return false;
+  }
+  private measure() {
+    const [a, b] = [...this.points.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  }
+  move(id: number, point: { x: number; y: number }) {
+    if (!this.points.has(id)) return null;
+    this.points.set(id, point);
+    if (this.points.size !== 2) return null;
+    const distance = this.measure(),
+      delta = Math.round(distance - (this.distance ?? distance));
+    if (Math.abs(delta) < 4) return null;
+    this.distance = distance;
+    const [a, b] = [...this.points.values()];
+    return {
+      kind: "pinch" as const,
+      x: Math.round((a!.x + b!.x) / 2),
+      y: Math.round((a!.y + b!.y) / 2),
+      delta: Math.max(-100, Math.min(100, delta)),
+    };
+  }
+  get active() {
+    return this.points.size === 2;
+  }
+  up(id: number) {
+    const active = this.active;
+    this.points.delete(id);
+    this.distance = null;
+    return active;
+  }
+  reset() {
+    this.points.clear();
+    this.distance = null;
   }
 }

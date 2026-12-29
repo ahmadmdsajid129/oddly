@@ -2,6 +2,14 @@
 
 Project: Oddly v1 | Last updated: 2026-12-22 | Owner: Founder + AI agent
 
+## 2026-12-22 — Phase 3 Studio extensions
+
+Game Engine supports reusable scene imports, scene duplication, three workspace arrangements, editable vector points and smoothing, artwork flips, masks, percentage cropping and two-finger pinch with button alternatives. The Ghost and Perception Level Workshop can export existing course parameters into editable unranked practice projects. No ranked records change.
+
+Live shared Workshop games use active Orbits, a synchronized start, server-assigned actor/tick, a bounded idempotent input log, durable shared scores, and database-backed reconnect. Migration 049 adds live state to existing rooms. Split-control is available as an editable Studio template with a joint two-role proof. Live snapshots poll while visible. Absolute blocks are enforced throughout. AI game authoring builds editable validated JSON using the optional OpenAI Responses provider and retains the usual approval gates. Production generation requires `STUDIO_AI_ENABLED`, `STUDIO_AI_MODEL` and `OPENAI_API_KEY`; provider contract tests use controlled responses.
+
+Verification passed on both production application builds and four affected-package type checks. Fifteen shared tests, twelve targeted API tests and eight desktop/mobile Chromium checks passed. PostgreSQL coverage included repeatable migration 049, signed two-account live inputs, duplicate request IDs, role/tick spoofing rejection, sealed scores and account-wide blocking. Browser checks passed, including a joint live proof, mask/flip editing, editable AI drafts with provider fixtures and both player screens showing the same result. Direct Hidden Twin and Duo conversion and ranked engine publishing remain follow-up work. Authenticated production QA and a live provider call are unverified. See [Studio extensions](docs/ometwin-game-studio.md#phase-3-studio-extensions).
+
 ## 2026-12-22 — Phase 3 general no-code engine
 
 Mission Control → Playground Studio → **Game Engine** (`/studio/engine`) now creates original declarative 2D games. Scene and object trees, responsive canvas, hand-drawn pencil/line/polygon assets, bounded raster imports, shape tools, group anchors, transform and physics inspector, visual WHEN/IF/DO rules, formula and seeded-random expressions, numeric variables, delayed/repeated actions, fixed-step movement and swept AABB collisions, keyframe timeline, gesture events, local sound cues, custom score and five outcome stamps use one shared versioned runtime. The author has undo/redo, device-local autosave, JSON import/export, editable template starters, conditional scene transitions, private playtests, role selection, breakpoints, tick stepping, state inspection, replay scrubbing, bounded short-solution search and a server-verified proof per role. The starter assistant selects local templates; no external AI provider or model was configured.

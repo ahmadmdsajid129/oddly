@@ -203,6 +203,21 @@ export default function DailyStudio() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
+            className={press}
+            onClick={() => {
+              const url = URL.createObjectURL(
+                new Blob([JSON.stringify({ level }, null, 2)], { type: "application/json" })
+              );
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = level.game + "-level.json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }}
+          >
+            Export to Game Engine
+          </button>
+          <button
             className={press + (data.game === "ghost" ? " bg-s2 text-mint border-mint" : "")}
             aria-pressed={data.game === "ghost"}
             onClick={() => load("ghost", data.day)}

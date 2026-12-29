@@ -9,6 +9,9 @@ import {
   delayedMirror,
   visualChoice,
   visualRotation,
+  splitControl,
+  appendComponent,
+  adaptDailyLevel,
   draftFromDescription,
   ENGINE_VERSION,
   WIDTH,
@@ -72,16 +75,25 @@ export default function EngineStudio() {
     [selected, setSelected] = useState<string | undefined>(),
     [tab, setTab] = useState<"logic" | "variables" | "timeline" | "versions">("logic"),
     [prompt, setPrompt] = useState(""),
+    [dock, setDock] = useState<"standard" | "wide" | "flipped">("standard"),
+    [aiAvailable, setAiAvailable] = useState(false),
+    [generating, setGenerating] = useState(false),
     [past, setPast] = useState<EngineProject[]>([]),
     [future, setFuture] = useState<EngineProject[]>([]);
   const [loadedLocal, setLoadedLocal] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null),
+    componentRef = useRef<HTMLInputElement>(null),
     scene = project.scenes.find((s) => s.id === sceneId) ?? project.scenes[0]!,
     object = scene.objects.find((o) => o.id === selected);
   const dirty =
     !remote ||
     JSON.stringify([remote.head.document, remote.head.proofs]) !==
       JSON.stringify([project, proofs]);
+  useEffect(() => {
+    request("/generation")
+      .then((d) => setAiAvailable(d.available === true))
+      .catch(() => {});
+  }, []);
   const refresh = useCallback(async () => {
     try {
       const d = await request();
@@ -310,7 +322,11 @@ export default function EngineStudio() {
       if (file.size > 700000) throw Error("File too large.");
       const data = JSON.parse(await file.text()),
         parsed = projectSchema.safeParse(data.document ?? data);
-      if (!parsed.success) throw Error("Invalid project format.");
+      if (!parsed.success) {
+        template(adaptDailyLevel(data.level ?? data.document ?? data));
+        setMessage("Legacy daily level imported as editable unranked practice.");
+        return;
+      }
       template(parsed.data);
       setMessage("Editable scene imported. Record fresh proofs.");
     } catch (e) {
@@ -370,14 +386,17 @@ export default function EngineStudio() {
         />
         <Select
           label="Game mode"
-          value={project.mode}
+          value={project.live ? "live" : project.mode}
           items={[
             { value: "solo", label: "Solo" },
             { value: "duo", label: "Asynchronous Twin" },
+            { value: "live", label: "Live shared Twin" },
           ]}
-          onChange={(mode) => commit({ ...project, mode })}
+          onChange={(mode) =>
+            commit({ ...project, mode: mode === "solo" ? "solo" : "duo", live: mode === "live" })
+          }
         />
-        {project.mode === "duo" && (
+        {project.mode === "duo" && !project.live && (
           <>
             <Select
               label="Shared win condition"
@@ -449,8 +468,27 @@ export default function EngineStudio() {
           />
         </div>
       </section>
-      <div className="grid gap-3 xl:grid-cols-[190px_minmax(0,1fr)_240px] 2xl:grid-cols-[220px_minmax(0,1fr)_270px] items-start">
-        <aside className="space-y-3 min-w-0">
+      <div className="flex flex-wrap gap-2 items-end">
+        <Select
+          label="Workspace arrangement"
+          value={dock}
+          items={[
+            { value: "standard", label: "Standard" },
+            { value: "wide", label: "Wide canvas" },
+            { value: "flipped", label: "Inspector left" },
+          ]}
+          onChange={setDock}
+        />
+      </div>
+      <div
+        className={
+          "grid gap-3 items-start " +
+          (dock === "wide"
+            ? "xl:grid-cols-[150px_minmax(0,1fr)_190px]"
+            : "xl:grid-cols-[190px_minmax(0,1fr)_240px] 2xl:grid-cols-[220px_minmax(0,1fr)_270px]")
+        }
+      >
+        <aside className={"space-y-3 min-w-0 " + (dock === "flipped" ? "xl:order-3" : "")}>
           <section className={panel}>
             <div className="flex justify-between gap-1 items-center">
               <h2 className="font-bold">Scenes</h2>
@@ -481,6 +519,54 @@ export default function EngineStudio() {
                 {s.id === project.entry ? "▶" : "○"} {s.name}
               </button>
             ))}
+            <button className={button + " w-full"} onClick={() => componentRef.current?.click()}>
+              Import reusable component
+            </button>
+            <input
+              ref={componentRef}
+              hidden
+              type="file"
+              accept=".json,application/json"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (!file) return;
+                try {
+                  if (file.size > 700000) throw Error("Component file exceeds project limits.");
+                  const raw = JSON.parse(await file.text());
+                  const component = projectSchema.parse(raw.document ?? raw);
+                  const result = appendComponent(
+                    project,
+                    component,
+                    "c" + crypto.randomUUID().replace(/-/g, "").slice(0, 8)
+                  );
+                  commit(result.document);
+                  setSceneId(result.entry);
+                  setSelected(undefined);
+                  setMessage("Component imported. Connect its entry scene using a Scene action.");
+                } catch (error) {
+                  setMessage((error as Error).message.slice(0, 400));
+                }
+              }}
+            />
+            <button
+              className={button + " w-full"}
+              disabled={project.scenes.length >= 8}
+              onClick={() => {
+                const clone = structuredClone(scene);
+                const old = clone.id;
+                clone.id = freshId("scene");
+                clone.name = (clone.name + " copy").slice(0, 50);
+                for (const rule of clone.rules)
+                  for (const action of rule.actions)
+                    if (action.kind === "scene" && action.scene === old) action.scene = clone.id;
+                commit({ ...project, scenes: [...project.scenes, clone] });
+                setSceneId(clone.id);
+                setSelected(undefined);
+              }}
+            >
+              Duplicate scene
+            </button>
             <TextField
               label="Scene name"
               value={scene.name}
@@ -522,49 +608,53 @@ export default function EngineStudio() {
               ))}
           </section>
         </aside>
-        <CanvasEditor
-          project={project}
-          scene={scene}
-          selected={selected}
-          select={setSelected}
-          commit={commit}
-          proofs={proofs}
-          onProof={(proof) => {
-            setProofs((p) => [...p.filter((x) => x.role !== proof.role), proof]);
-            setMessage(`Winning proof recorded for player ${proof.role + 1}.`);
-          }}
-          onMessage={setMessage}
-        />
-        <Inspector
-          o={object}
-          s={scene}
-          p={project}
-          change={editObject}
-          duplicate={() => {
-            if (object && scene.objects.length < 48) {
-              const clone = {
-                ...object,
-                id: freshId("object"),
-                name: (object.name + " copy").slice(0, 40),
-                x: Math.min(WIDTH, object.x + 20),
-                y: Math.min(HEIGHT, object.y + 20),
-                group: undefined,
-              };
-              editScene({ objects: [...scene.objects, clone] });
-              setSelected(clone.id);
-            }
-          }}
-          remove={() => {
-            if (object) {
-              editScene({
-                objects: scene.objects
-                  .filter((o) => o.id !== object.id)
-                  .map((o) => (o.group === object.id ? { ...o, group: undefined } : o)),
-              });
-              setSelected(undefined);
-            }
-          }}
-        />
+        <div className={dock === "flipped" ? "xl:order-2 min-w-0" : "min-w-0"}>
+          <CanvasEditor
+            project={project}
+            scene={scene}
+            selected={selected}
+            select={setSelected}
+            commit={commit}
+            proofs={proofs}
+            onProof={(proof) => {
+              setProofs((p) => [...p.filter((x) => x.role !== proof.role), proof]);
+              setMessage(`Winning proof recorded for player ${proof.role + 1}.`);
+            }}
+            onMessage={setMessage}
+          />
+        </div>
+        <div className={dock === "flipped" ? "xl:order-1 min-w-0" : "min-w-0"}>
+          <Inspector
+            o={object}
+            s={scene}
+            p={project}
+            change={editObject}
+            duplicate={() => {
+              if (object && scene.objects.length < 48) {
+                const clone = {
+                  ...object,
+                  id: freshId("object"),
+                  name: (object.name + " copy").slice(0, 40),
+                  x: Math.min(WIDTH, object.x + 20),
+                  y: Math.min(HEIGHT, object.y + 20),
+                  group: undefined,
+                };
+                editScene({ objects: [...scene.objects, clone] });
+                setSelected(clone.id);
+              }
+            }}
+            remove={() => {
+              if (object) {
+                editScene({
+                  objects: scene.objects
+                    .filter((o) => o.id !== object.id)
+                    .map((o) => (o.group === object.id ? { ...o, group: undefined } : o)),
+                });
+                setSelected(undefined);
+              }
+            }}
+          />
+        </div>
       </div>
       <section className={panel}>
         <div className="flex flex-wrap gap-2">
@@ -820,6 +910,9 @@ export default function EngineStudio() {
           >
             Two-player template
           </button>
+          <button className={button} onClick={() => template(splitControl())}>
+            Live split control
+          </button>
           <Link href="/studio" className={button}>
             Hidden Twin editions
           </Link>
@@ -829,7 +922,7 @@ export default function EngineStudio() {
         </div>
         <div className="flex flex-wrap gap-2 items-end">
           <div className="flex-1 min-w-[180px]">
-            <TextField label="Describe a game" value={prompt} max={240} onChange={setPrompt} />
+            <TextField label="Describe a game" value={prompt} max={1500} onChange={setPrompt} />
           </div>
           <button
             className={button}
@@ -839,9 +932,32 @@ export default function EngineStudio() {
             Create editable starter
           </button>
         </div>
-        <p className="text-xs text-tx2">
-          Local template assistant. Edit the generated rules and artwork before publishing.
-        </p>
+        <div className="space-y-2 border-t border-line pt-3">
+          <h3 className="font-bold">AI game designer</h3>
+          <p className="text-xs text-tx2">
+            {aiAvailable
+              ? "Generate an original editable project from your description. Test the draft before approval."
+              : "AI provider is offline. Configure the server model and API credentials to enable original AI drafts. Local starter tools remain available."}
+          </p>
+          <button
+            className={button}
+            disabled={!aiAvailable || generating || prompt.trim().length < 5}
+            onClick={async () => {
+              setGenerating(true);
+              try {
+                const data = await request("/generate", { prompt });
+                template(data.document);
+                setMessage("AI draft generated. Review rules and record a winning proof.");
+              } catch (e) {
+                setMessage((e as Error).message);
+              } finally {
+                setGenerating(false);
+              }
+            }}
+          >
+            {generating ? "Designing game…" : "Generate AI draft"}
+          </button>
+        </div>
       </section>
     </main>
   );

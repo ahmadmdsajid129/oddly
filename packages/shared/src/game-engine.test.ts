@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
+import { defaultLevel } from "./daily-games";
 import {
   GameRuntime,
+  splitControl,
+  splitProof,
+  liveFrame,
+  appendComponent,
+  adaptDailyLevel,
   replayProject,
   validateProject,
   compileProject,
@@ -25,12 +31,90 @@ import {
 } from "./engine/index.js";
 
 describe("Declarative Studio engine", () => {
-  it("keeps 200 independently replayed player attempts deterministic and isolated",()=>{
-    const runs=Array.from({length:200},(_,i)=>i%2===0?[delayedMirror(),mirrorProof] as const:[visualChoice(),choiceProof] as const);
-    const timings:number[]=[];
-    for(const [project,proof] of runs){const start=performance.now();const result=replayProject(project,proof);timings.push(performance.now()-start);expect(result.valid&&result.frame?.result?.win).toBe(true);}
-    timings.sort((a,b)=>a-b);
-    console.info(`Engine replay sample: 200 independent attempts, p95 ${timings[189]!.toFixed(3)} ms`);
+  it("converts legacy Ghost and Perception course parameters into valid editable practice", () => {
+    for (const game of ["ghost", "perception"] as const) {
+      const project = adaptDailyLevel(defaultLevel(game, 12345));
+      expect(compileProject(project).errors).toEqual([]);
+      let tick = 0;
+      const inputs = project.scenes.flatMap((scene) => {
+        tick += Math.max(0, ...scene.timeline.map((key) => key.tick));
+        return scene.rules.map((rule) => {
+          const button = scene.objects.find((object) => object.id === rule.target)!;
+          return { kind: "tap" as const, x: button.x, y: button.y, tick: ++tick };
+        });
+      });
+      expect(replayProject(project, { role: 0, ticks: tick, inputs }).frame?.result?.win).toBe(true);
+    }
+  });
+  it("imports reusable graph components with isolated references and replays pinch input", () => {
+    const first = visualChoice(),
+      second = delayedMirror(),
+      added = appendComponent(first, second, "puzzle");
+    expect(added.document.scenes).toHaveLength(2);
+    expect(compileProject(added.document).errors).toEqual([]);
+    const replay = { ...added.document, entry: added.entry };
+    expect(replayProject(replay, mirrorProof).valid).toBe(true);
+    const p = newProject(),
+      s = p.scenes[0]!;
+    s.rules = [
+      {
+        ...newRule("pinch", "pinch"),
+        conditions: [{ kind: "compare", left: input("dx"), op: "gte", right: literal(20) }],
+        actions: [{ kind: "finish", win: true, score: literal(100), outcome: literal(0) }],
+      },
+    ];
+    expect(
+      replayProject(p, {
+        role: 0,
+        ticks: 1,
+        inputs: [{ kind: "pinch", tick: 1, x: 400, y: 250, delta: 25 }],
+      }).valid
+    ).toBe(true);
+  });
+  it("requires both authenticated actor roles for the live split-control project", () => {
+    const p = splitControl();
+    expect(validateProject(p, [splitProof]).errors).toEqual([]);
+    expect(
+      liveFrame(
+        p,
+        [
+          { kind: "left", tick: 1, actor: 0 },
+          { kind: "right", tick: 2, actor: 1 },
+        ],
+        2
+      ).result
+    ).toBeNull();
+    expect(liveFrame(p, splitProof.inputs, 2).result).toMatchObject({ win: true, score: 100 });
+    expect(
+      validateProject(p, [
+        { ...splitProof, inputs: splitProof.inputs.map((i) => ({ ...i, actor: 0 })) },
+      ]).errors.length
+    ).toBeGreaterThan(0);
+    expect(
+      replayProject(visualChoice(), {
+        ...choiceProof,
+        inputs: choiceProof.inputs.map((i) => ({ ...i, actor: 1 })),
+      }).valid
+    ).toBe(false);
+  });
+
+  it("keeps 200 independently replayed player attempts deterministic and isolated", () => {
+    const runs = Array.from({ length: 200 }, (_, i) =>
+      i % 2 === 0
+        ? ([delayedMirror(), mirrorProof] as const)
+        : ([visualChoice(), choiceProof] as const)
+    );
+    const timings: number[] = [];
+    for (const [project, proof] of runs) {
+      const start = performance.now();
+      const result = replayProject(project, proof);
+      timings.push(performance.now() - start);
+      expect(result.valid && result.frame?.result?.win).toBe(true);
+    }
+    timings.sort((a, b) => a - b);
+    console.info(
+      `Engine replay sample: 200 independent attempts, p95 ${timings[189]!.toFixed(3)} ms`
+    );
   });
   it("executes an authored delayed mirror with exact delayed capture, collisions, score and stamp", () => {
     const p = delayedMirror(),

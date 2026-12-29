@@ -6,6 +6,8 @@ import {
   mirrorProof,
   visualChoice,
   choiceProof,
+  splitControl,
+  splitProof,
   type EngineProject,
   type EngineProof,
 } from "@oddly/shared/engine";
@@ -168,8 +170,47 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         score: 100,
         bothWon: true,
       });
+      const live = await publish(splitControl(), [splitProof]);
+      const liveStart = "/v1/engine/games/" + live.id + "/start";
+      const liveA = (await call(liveStart, headers[0]!, { requestId: randomUUID(), orbit })).json();
+      const pathA = "/v1/engine/attempts/" + liveA.id + "/live";
+      expect((await call(pathA, headers[0]!)).json().waiting).toBe(true);
+      const liveB = (await call(liveStart, headers[1]!, { requestId: randomUUID(), orbit })).json();
+      const pathB = "/v1/engine/attempts/" + liveB.id + "/live";
+      expect((await call(pathB, headers[2]!)).statusCode).toBe(404);
+      const ready = (await call(pathB, headers[1]!)).json();
+      expect(ready.waiting).toBe(false);
+      expect((await call(pathA, headers[0]!)).json().startsAt).toBe(ready.startsAt);
+      await new Promise((resolve) => setTimeout(resolve, 2200));
+      // Caller tries spoofing role and tick; the room assigns both.
+      const eventId = randomUUID();
+      const spoofed = { id: eventId, event: { kind: "left", tick: 1, actor: 1 } };
+      expect((await call(pathA, headers[0]!, spoofed)).json().accepted).toBe(true);
+      expect((await call(pathA, headers[0]!, spoofed)).json().accepted).toBe(true);
+      expect(
+        (
+          await call(pathA, headers[0]!, { id: randomUUID(), event: { kind: "right", tick: 1 } })
+        ).json().accepted
+      ).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 160));
+      const left = (await call(pathB, headers[1]!)).json();
+      expect(left.frame.variables).toMatchObject({ leftready: 1, rightready: 0 });
+      expect(
+        (
+          await call(pathB, headers[1]!, { id: randomUUID(), event: { kind: "left", tick: 1 } })
+        ).json().accepted
+      ).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 160));
+      const won = (await call(pathA, headers[0]!)).json();
+      expect(won.frame.result).toMatchObject({ win: true, score: 100 });
+      expect((await call(pathB, headers[1]!)).json().frame.result).toEqual(won.frame.result);
+      const ledger = await db.$queryRaw<
+        { live_inputs: unknown[] }[]
+      >`SELECT live_inputs FROM engine_rooms WHERE project_id=${live.id}`;
+      expect(ledger[0]!.live_inputs).toHaveLength(3);
       await db.block.create({ data: { blocker_id: players[0]!, blocked_id: players[1]! } });
       expect((await call(`/v1/engine/attempts/${a.id}`, headers[0]!)).statusCode).toBe(404);
+      expect((await call(pathA, headers[0]!)).statusCode).toBe(404);
       expect(
         (await call(duoStart, headers[1]!, { requestId: randomUUID(), orbit })).statusCode
       ).toBe(404);

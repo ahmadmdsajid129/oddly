@@ -17,7 +17,13 @@ import {
   type EngineResult,
   type LiveInput,
 } from "@oddly/shared/engine";
-import { paintEngine, canvasPoint, playEngineSounds } from "@oddly/shared/engine-render";
+import { LiveRoom } from "./LiveRoom";
+import {
+  paintEngine,
+  canvasPoint,
+  playEngineSounds,
+  PinchTracker,
+} from "@oddly/shared/engine-render";
 
 type Published = { id: string; revision: string; document: EngineProject };
 type Attempt = {
@@ -74,6 +80,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
   const session = useRef<EngineSession | null>(null),
     canvas = useRef<HTMLCanvasElement>(null),
     pointer = useRef<{ x: number; y: number } | null>(null),
+    pinch = useRef(new PinchTracker()),
     requestId = useRef<string | null>(null),
     sending = useRef(false),
     dragPoint = useRef<{ x: number; y: number } | null>(null);
@@ -188,6 +195,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     session.current?.pause();
     setAttempt(a);
     setProof(null);
+    if (a.document.live) return;
     const checkpointKey = `oddly_engine_checkpoint_${a.id}`;
     let run: EngineSession;
     const make = () =>
@@ -287,6 +295,8 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     dragPoint.current = p;
     enqueue({ kind: "drag", ...p });
   }
+  if (attempt?.document.live)
+    return <LiveRoom key={attempt.id} attemptId={attempt.id} project={attempt.document} />;
   return (
     <main className="max-w-4xl mx-auto p-4 sm:p-6 space-y-5 pb-24">
       <header className="flex flex-wrap items-center gap-2">
@@ -337,7 +347,11 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
               <h2 className="font-bold text-xl">{scene?.instructions}</h2>
               <p className="text-sm text-muted">
                 A verified, unranked workshop game.{" "}
-                {doc.mode === "duo" ? "Your Twin can play later." : "Try it in your own time."}
+                {doc.live
+                  ? "Both Twins join the same live board."
+                  : doc.mode === "duo"
+                    ? "Your Twin can play later."
+                    : "Try it in your own time."}
               </p>
               <button
                 className={deskAction + " !bg-mint"}
@@ -380,9 +394,21 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                     const p = canvasPoint(e.currentTarget, e.clientX, e.clientY);
                     pointer.current = p;
                     e.currentTarget.setPointerCapture(e.pointerId);
+                    if (e.pointerType === "touch" && pinch.current.down(e.pointerId, p)) {
+                      enqueue({ kind: "release", ...p });
+                      return;
+                    }
                     enqueue({ kind: "press", ...p });
                   }}
                   onPointerMove={(e) => {
+                    if (pinch.current.active) {
+                      const event = pinch.current.move(
+                        e.pointerId,
+                        canvasPoint(e.currentTarget, e.clientX, e.clientY)
+                      );
+                      if (event) enqueue(event);
+                      return;
+                    }
                     if (pointer.current)
                       enqueue({
                         kind: "drag",
@@ -393,12 +419,14 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                     const p = canvasPoint(e.currentTarget, e.clientX, e.clientY),
                       initial = pointer.current;
                     pointer.current = null;
+                    if (pinch.current.up(e.pointerId)) return;
                     enqueue({ kind: "release", ...p });
                     if (initial && Math.hypot(initial.x - p.x, initial.y - p.y) < 8)
                       enqueue({ kind: "tap", ...p });
                   }}
                   onPointerCancel={() => {
                     pointer.current = null;
+                    pinch.current.reset();
                     enqueue({ kind: "release", x: 0, y: 0 });
                   }}
                   onKeyDown={(e) => {
@@ -421,6 +449,18 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
               {!frame.result && (
                 <>
                   <div className="flex flex-wrap gap-2">
+                    {scene?.rules.some((r) => r.event === "pinch") &&
+                      [-20, 20].map((delta) => (
+                        <button
+                          key={delta}
+                          className={deskAction}
+                          onClick={() =>
+                            enqueue({ kind: "pinch", x: WIDTH / 2, y: HEIGHT / 2, delta })
+                          }
+                        >
+                          {delta < 0 ? "Pinch in" : "Pinch out"}
+                        </button>
+                      ))}
                     {directions.map((k) => (
                       <button className={deskAction} key={k} onClick={() => enqueue({ kind: k })}>
                         {k[0]!.toUpperCase() + k.slice(1)}

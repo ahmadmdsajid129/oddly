@@ -30,7 +30,7 @@ export class EngineSession {
   enqueue(event: LiveInput) {
     if (this.current.result) return;
     const last = this.pending.at(-1);
-    if (event.kind === "drag" && last?.kind === "drag")
+    if (event.kind === "drag" && last?.kind === "drag" && last.actor === event.actor)
       this.pending[this.pending.length - 1] = event;
     else if (this.pending.length < 4) this.pending.push(event);
   }
