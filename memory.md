@@ -8,7 +8,7 @@ The Windows launcher `scripts/studio-local.ps1` starts the local Game Engine on 
 
 The local model returns a compact structured blueprint for solo choice, sequence, memory and maze rounds. Studio converts the blueprint into native editable scenes and verifies a winning replay before returning it. Local Export and deployed Import use the same JSON format. Imported proofs are replayed before being accepted. See [local setup](docs/ometwin-game-studio.md#free-local-ai-on-windows).
 
-Verified on the laptop with 0 bytes of GPU memory in use. A Chromium run generated Paper Courier, exported its JSON, imported it into a separate Studio session and edited the game. All 18 targeted unit and regression tests, the admin type check and the production admin build passed.
+Verified on the laptop with 0 bytes of GPU memory in use. A Chromium run generated Paper Courier, exported its JSON, imported it into a separate local Studio session and edited the game. A second Chromium run imported the same file into deployed Studio, replayed its proof and edited its title without publishing. All 18 targeted unit and regression tests, the admin type check and the production admin build passed.
 
 ## 2026-12-29 — Hidden Twin and Duo imports, ranked editions and live private QA
 
