@@ -14,6 +14,7 @@ import {
   adaptDailyLevel,
   adaptDuoChallenge,
   adaptHiddenTwin,
+  paperStudioTemplate,
   draftFromDescription,
   validateProject,
   ENGINE_VERSION,
@@ -437,11 +438,17 @@ export default function EngineStudio() {
               ...project,
               mode: mode === "solo" ? "solo" : "duo",
               ranked: mode === "solo" ? project.ranked : false,
+              edition: mode === "solo" ? project.edition : undefined,
               live: mode === "live",
             })
           }
         />
         {project.mode === "solo" && (
+          <Select label="Publish to" value={project.edition ?? "workshop"}
+            items={[{ value: "workshop", label: "Workshop" }, { value: "sprint", label: "Mind Sprint daily" }, { value: "perception", label: "Twin Perception daily" }]}
+            onChange={(edition) => commit({ ...project, edition: edition === "workshop" ? undefined : (edition as "sprint" | "perception") })} />
+        )}
+        {project.mode === "solo" && !project.edition && (
           <label className="min-h-11 flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -981,6 +988,8 @@ export default function EngineStudio() {
           <button className={button} onClick={() => template(visualChoice())}>
             Odd symbol
           </button>
+          <button className={button} onClick={() => template(paperStudioTemplate("sprint", duoSeed))}>Mind Sprint edition</button>
+          <button className={button} onClick={() => template(paperStudioTemplate("perception", duoSeed + 1))}>Twin Perception edition</button>
           <button className={button} onClick={() => template(visualRotation())}>
             Paper rotation
           </button>

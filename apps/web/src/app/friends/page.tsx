@@ -442,6 +442,9 @@ function FriendsInner() {
           <p className="text-sm text-muted">Five picks. Two familiar minds.</p>
         </div>
       </header>
+      <Link href="/games/mind-sprint" className={deskAction + " !bg-sun"}>
+        Race a friend in Mind Sprint <ArrowRight size={18} />
+      </Link>
       {error && (
         <div role="alert" className={paper + " !bg-coral/20 text-sm font-bold"}>
           {error}

@@ -209,6 +209,7 @@ const scene = z
     id,
     name: z.string().trim().min(1).max(50),
     instructions: z.string().trim().min(1).max(240),
+    flash: z.string().trim().min(1).max(80).optional(),
     background: z.enum(inkTokens),
     objects: z.array(object).max(48),
     rules: z.array(rule).max(64),
@@ -223,6 +224,7 @@ export const projectSchema = z
     mode: z.enum(["solo", "duo"]),
     live: z.boolean().optional(),
     ranked: z.boolean().optional(),
+    edition: z.enum(["sprint", "perception"]).optional(),
     duoGoal: z
       .object({
         kind: z.enum(["both-win", "same-outcome", "different-outcome", "combined-score"]),

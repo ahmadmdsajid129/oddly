@@ -132,6 +132,12 @@ Share cards use actual verified result data, anonymized names and both users' sh
 
 ## Twin Perception
 
+Phase 4 connects the Game Engine to both daily competitions. In Studio, load a Mind Sprint or Twin Perception edition template and edit its five scenes. Each scene needs two to six labeled tap choices and exactly one winning rule. Add canvas artwork, descriptive instructions and an optional memory clue. Approve the revision and schedule a Drop date. After the date passes, the edition can also be selected for private challenges. An official edition stays pinned once the first player starts. Studio projects intended for these editions are excluded from the public Workshop catalogue to keep their solutions private.
+
+The built-in rotation picks five of six families, draws from 30 puzzle templates and stores one server-generated board per game per Drop. Daily ranks use accuracy with shared competition ranks for ties. Private timed Mind Sprint compares correct counts, then server-measured time outside a 750 ms tolerance. A player has 30 seconds per timed round, and a late selection scores zero for that round. Live races begin with a shared six-second countdown after both players are ready. Accuracy-only and Twin Prediction modes remove the time tiebreaker. Prediction scores count correct guesses about the actual choices a Twin sealed.
+
+Perception accuracy compares answers with the puzzle targets. Sync compares the two players' answers using exact agreement or normalized distance for ordered choices. Daily Sync requires separate consent for that Orbit and edition. Private race cards require both players' permission and omit answers and identifiers. Two friends can separately consent to a Friend Orbit after a completed race, subject to the existing Orbit limit, blocks and chat unlock.
+
 Five ranked mini-games rotate every 7 AM IST from an expandable 30–50 mechanic library. All users in a ranked edition receive the same five puzzle revisions and conditions. Weekly/daily scheduling selects new mechanics and levels from approved content, with bounded repetition. Keep archived attempts on their original scoring versions.
 
 | Mode | Experience |

@@ -599,6 +599,10 @@ export function CanvasEditor({
           max={240}
           onChange={(instructions) => updateScene({ instructions })}
         />
+        {project.edition && (
+          <TextField label="Memory clue (optional)" value={scene.flash ?? ""} max={80}
+            onChange={(flash) => updateScene({ flash: flash || undefined })} />
+        )}
         <Select
           label="Canvas paper"
           value={scene.background}

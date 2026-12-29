@@ -14,6 +14,13 @@ export default function GamesPage() {
       <div className="grid sm:grid-cols-2 gap-5">
         {[
           {
+            id: "mind-sprint",
+            title: "Mind Sprint",
+            icon: "ticketHunt" as const,
+            desc: "Five quick puzzles. Race a friend live or each play whenever you're free.",
+            fill: "bg-coral/20",
+          },
+          {
             id: "workshop",
             title: "Workshop games",
             icon: "ticketHunt" as const,
@@ -35,7 +42,7 @@ export default function GamesPage() {
             fill: "bg-lavender",
           },
           {
-            id: "twin-perception",
+            id: "perception-daily",
             title: "Twin Perception",
             icon: "passport" as const,
             desc: "Five quick tests of how you see the world.",

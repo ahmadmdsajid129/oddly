@@ -37,6 +37,8 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
   if (engagement.shift()!=="BEGIN"||engagement.pop()!=="COMMIT") throw Error("Unexpected engagement SQL wrapper");
   const engine=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/048_game_engine.sql"),"utf8")).replace(/^\uFEFF/,"").split(";").map(s=>s.trim()).filter(Boolean);
   const engineLive=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/049_engine_live.sql"),"utf8")).split(";").map(s=>s.trim()).filter(Boolean);
+  const paper=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/051_paper_competition.sql"),"utf8")).split(";").map(s=>s.trim()).filter(Boolean);
+  const paperPredictions=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/052_paper_predictions.sql"),"utf8")).split(";").map(s=>s.trim()).filter(Boolean);
   if(engineLive.shift()!=="BEGIN"||engineLive.pop()!=="COMMIT")throw Error("Unexpected live migration wrapper");
   if(engine.shift()!=="BEGIN"||engine.pop()!=="COMMIT")throw Error("Unexpected engine migration wrapper");
   return db.$transaction(async tx => {
@@ -109,6 +111,11 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if(liveClaim)for(const sql of engineLive)await tx.$executeRawUnsafe(sql);
     const rankClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('050') ON CONFLICT DO NOTHING");
     if(rankClaim)await tx.$executeRawUnsafe("CREATE INDEX IF NOT EXISTS engine_ranked_result ON engine_attempts(revision_id,day) WHERE result IS NOT NULL");
+    const paperClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('051') ON CONFLICT DO NOTHING");
+    if(paperClaim)for(const sql of paper)await tx.$executeRawUnsafe(sql);
+    const predictionClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('052') ON CONFLICT DO NOTHING");
+    if(predictionClaim)for(const sql of paperPredictions)await tx.$executeRawUnsafe(sql);
+    await tx.$queryRawUnsafe("SELECT score,round_at,guesses FROM paper_runs LIMIT 0");
     await tx.$queryRawUnsafe("SELECT live_started_at,live_inputs,live_result FROM engine_rooms LIMIT 0");
     await tx.$queryRawUnsafe("SELECT revision_id,result FROM engine_attempts LIMIT 0");
     await tx.$queryRawUnsafe("SELECT participants,returned FROM content_engagement_daily LIMIT 0");

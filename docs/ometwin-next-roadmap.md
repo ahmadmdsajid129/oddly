@@ -1,6 +1,6 @@
 # OmeTwin — next development roadmap
 
-Date: 2026-12-21. Status: Phases 1 and 2 implemented and locally verified. Phase 3 general no-code engine delivered as the first versioned authoring/runtime release; expanded with advanced artwork, portable components, shared live play and configurable AI authoring. Workshop ranked publishing and editable legacy adapters are implemented. Ranked Mind Sprint and Perception rotation remain Phase 4. Phase 1 Render API and Vercel player release verified for commit `21681a2`. Phase 2 Render API and Vercel player release verified for commit `8da0413`, including the public health, avatar route and Content Radar page. Authenticated production QA and continued moderation model evaluation remain open. Existing features and their verification records are in [memory.md](../memory.md) and the [PDF-derived roadmap](ghost-twin-roadmap.md).
+Date: 2026-12-21. Phases 1–4 are implemented. Phase 4 adds ranked Mind Sprint and Twin Perception, private live and asynchronous competition, and Friend Orbit consent. See [memory.md](../memory.md) for verification and production status and the [PDF-derived roadmap](ghost-twin-roadmap.md) for remaining scope. Phase 5 covers content intelligence.
 
 ## Product direction
 
@@ -35,15 +35,15 @@ Engineering means the coding agent. Founder means the content owner and release 
 | ENG-02 | Scene canvas, drawings/assets, layers, object properties, input and responsive preview | Engineering | ENG-01 | Artwork cropping, clipping masks, flips, smooth paths and point editing. Three workspace arrangements and normalized pinch input. |
 | ENG-03 | Visual rules, variables, timers, formulas, physics, animations, reusable components and debugger | Engineering | ENG-01, ENG-02 | Delayed mirror, groups, timeline and replay debugger. Projects can be imported as namespaced, reusable scene graphs. |
 | ENG-04 | Puzzle generator, scoring, multiplayer primitives, validation, simulator, publish, rollback and AI-assisted editable prototypes | Engineering | ENG-03 | Solo, asynchronous and live shared Workshop games. Server proofs and scheduled publishing. Configurable OpenAI draft generation, pending production credentials. |
-| MS-01 | Mind Sprint secure friend and Orbit invitations, identical pinned challenges, sealed attempts and server timings | Engineering | ENG-01, ENG-02 | TODO |
-| MS-02 | Live/asynchronous race UI, accuracy-first scoring, rematches, accessible modes and consent-based share cards | Engineering | MS-01, ENG-04 | TODO |
-| PE-01 | Generalized Perception game schemas, 30–50 mechanic library and authoring templates | Engineering | ENG-04 | TODO |
-| PE-02 | Five-game daily rotation, fair ranked edition, practice, private results and pair comparisons | Engineering | PE-01 | TODO |
+| MS-01 | Mind Sprint secure friend and Orbit invitations, identical pinned challenges, sealed attempts and server timings | Engineering | ENG-01, ENG-02 | Implemented |
+| MS-02 | Live/asynchronous race UI, accuracy-first scoring, rematches, accessible modes and consent-based share cards | Engineering | MS-01, ENG-04 | Implemented |
+| PE-01 | Generalized Perception game schemas, 30–50 mechanic library and authoring templates | Engineering | ENG-04 | Implemented with 30 puzzle templates across six families |
+| PE-02 | Five-game daily rotation, fair ranked edition, practice, private results and pair comparisons | Engineering | PE-01 | Implemented |
 | ML-01 | Aggregations, reproducible datasets, baseline challenge/demand forecasts and owner insights | Engineering | DATA-01 | TODO |
 | ML-02 | Model training, calibration, registry, shadow evaluation, drift and admin recommendations | Engineering | ML-01 | TODO |
 | ML-03 | Policy-controlled automatic scheduling of approved content, deterministic fallback and override/rollback | Engineering | ML-02, FC-02, ENG-04 | TODO |
 | ML-04 | Optional discovery recommendations, notification timing, content integrity, capacity and moderation/cheat assistance | Engineering | ML-02, CS-02 | TODO |
-| FR-01 | Per-game friend links and separately consented Friend Orbits, revocation and capacity controls | Engineering | CS-02 | TODO |
+| FR-01 | Per-game friend links and separately consented Friend Orbits, revocation and capacity controls | Engineering | CS-02 | Implemented |
 | DU-01 | Shared co-streaks, feedback and private subject-level Sync, existing Duo/Orbit integration and consolidated Games hub | Engineering | TP-02 | TODO |
 | CR-01 | Crowd Guess and Odd Pick refinements, settled aggregates and private scores | Engineering | DATA-01 | TODO |
 | PR-01 | Private Twin Party and Friends Room, joins/reconnect, host handoff and sealed rounds | Engineering | CS-02, ENG-04 | TODO |

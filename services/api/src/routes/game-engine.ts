@@ -4,6 +4,7 @@ import { z } from "zod";
 import { dropOpensAt, getTwinDay, offsetDate, type Prisma } from "@oddly/shared";
 import {
   ENGINE_VERSION,
+  authoredPaperEdition,
   TICK_MS,
   projectSchema,
   proofsSchema,
@@ -390,6 +391,8 @@ export const gameEngineAdminRoutes: FastifyPluginAsyncZod = async (app) => {
           proofs = old.proofs;
         }
         if (cmd.action === "approve" || cmd.action === "publish" || cmd.action === "rollback") {
+          if (doc.edition && !authoredPaperEdition(doc))
+            return failure(400, "An edition needs five solo scenes, each with labeled options and exactly one winning tap.");
           const result = validateProject(doc, proofs);
           if (result.errors.length) return failure(400, result.errors.join(" ").slice(0, 500));
           if (!imagesValid(doc)) return failure(400, "Invalid artwork.");
@@ -412,6 +415,13 @@ export const gameEngineAdminRoutes: FastifyPluginAsyncZod = async (app) => {
           >`SELECT active FROM engine_publications WHERE project_id=${projectId} AND day=${cmd.day}::date`;
           if (cmd.action === "publish" && cmd.day === now && sameDay)
             return failure(409, "Today's publication history is pinned.");
+          if (doc.edition && cmd.action !== "retire") {
+            await db.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtext(${`paper-edition:${doc.edition}`}),hashtext(${cmd.day}))`;
+            const [pinned] = await db.$queryRaw<{ day: Date }[]>`SELECT day FROM paper_editions WHERE kind=${doc.edition} AND day=${cmd.day}::date`;
+            if (pinned) return failure(409, "Players have started this edition. Schedule a future day.");
+            const [scheduled] = await db.$queryRaw<{ id: string }[]>`SELECT p.project_id id FROM engine_publications p JOIN engine_revisions r ON r.id=p.revision_id WHERE p.active AND p.day=${cmd.day}::date AND r.document->>'edition'=${doc.edition} AND p.project_id<>${projectId} LIMIT 1`;
+            if (scheduled) return failure(409, "This date already has a scheduled edition. Choose another day.");
+          }
         }
         const next = randomUUID();
         await db.$executeRaw`INSERT INTO engine_revisions(id,project_id,parent_id,action,document,proofs,engine_version,actor,note) VALUES(${next},${projectId},${head.id},${cmd.action},${JSON.stringify(doc)}::jsonb,${JSON.stringify(proofs)}::jsonb,${ENGINE_VERSION},${actor},${cmd.note})`;
@@ -443,13 +453,13 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
   });
   app.get("/v1/engine/games", async () => ({
     games:
-      await prisma.$queryRaw`SELECT p.project_id AS id,r.document->>'name' AS name,r.document->>'description' AS description,r.document->>'mode' AS mode, COALESCE((r.document->>'live')::boolean,false) AS live, COALESCE((r.document->>'ranked')::boolean,false) AS ranked FROM (SELECT DISTINCT ON(project_id) * FROM engine_publications WHERE day<=${today()}::date ORDER BY project_id,day DESC) p JOIN engine_revisions r ON r.id=p.revision_id WHERE p.active AND r.engine_version=${ENGINE_VERSION} ORDER BY r.created_at DESC LIMIT 100`,
+      await prisma.$queryRaw`SELECT p.project_id AS id,r.document->>'name' AS name,r.document->>'description' AS description,r.document->>'mode' AS mode, COALESCE((r.document->>'live')::boolean,false) AS live, COALESCE((r.document->>'ranked')::boolean,false) AS ranked FROM (SELECT DISTINCT ON(project_id) * FROM engine_publications WHERE day<=${today()}::date ORDER BY project_id,day DESC) p JOIN engine_revisions r ON r.id=p.revision_id WHERE p.active AND r.engine_version=${ENGINE_VERSION} AND NOT (r.document ? 'edition') ORDER BY r.created_at DESC LIMIT 100`,
   }));
   app.get("/v1/engine/games/:id", async (req, reply) => {
     const id = uuid.safeParse((req.params as { id: string }).id);
     if (!id.success) return reply.code(404).send();
     const pub = await published(prisma, id.data);
-    if (!pub) return reply.code(404).send({ message: "Game unavailable." });
+    if (!pub || pub.document.edition) return reply.code(404).send({ message: "Game unavailable." });
     if (await getAuthAccount(req))
       await recordContentSignal(req, {
         surface: "engine",
@@ -490,6 +500,7 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
         let current = await published(db, project, date),
           room: Room | null = null,
           role = 0;
+        if (current?.document.edition) return failure(404, "Game unavailable.");
         if (cmd.orbit) {
           const member = await membership(db, cmd.orbit, account);
           if (!member) return failure(404, "Orbit unavailable.");
