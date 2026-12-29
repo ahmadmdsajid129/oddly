@@ -10,6 +10,8 @@ Twin Perception rotates five puzzles from 30 templates across six puzzle familie
 
 Verified locally with PostgreSQL and Redis, shared engine tests, desktop and mobile Chromium fixtures, and an editable Studio export. A 200-account burst produced one pinned daily edition, and 100 live rooms produced one shared countdown per pair. Sample p95 was 1.25 s for simultaneous daily starts and 1.66 s for live readiness, with a sampled heap increase of 13 MiB per burst. These are laptop measurements. Authenticated production gameplay, push delivery and WAN timing calibration remain open.
 
+Production commit `510da43` served both game pages with HTTP 200 and exposed the new edition templates in Mission Control. Render reported healthy with schema revision 52. The previous Chrome and Brave QA sessions both required fresh sign-in, so this release check did not create a production race or send a push notification.
+
 ## 2026-12-29 — Phase 3 follow-up: free local Studio AI
 
 The Windows launcher `scripts/studio-local.ps1` starts the local Game Engine on `127.0.0.1:3138` and CPU-only Ollama on `127.0.0.1:11435`. It uses the official signed portable runtime installed in the ignored `.local-studio/ollama` folder and the cached Qwen2.5-Coder 1.5B model. Cloud features are disabled and local generation sends no prompts to Render or an AI provider. Hosted Studio cannot invoke the loopback endpoint.
