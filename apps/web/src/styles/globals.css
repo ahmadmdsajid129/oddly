@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  /* Typography Variables (next/font/google Bricolage Grotesque + Instrument Sans) */
+  /* Typography Variables (local Bricolage Grotesque + Instrument Sans) */
   --font-bricolage: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-instrument: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-inter: var(--font-instrument);

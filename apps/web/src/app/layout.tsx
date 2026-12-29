@@ -1,18 +1,18 @@
 import { PlayerSurface } from "./PlayerSurface";
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "../styles/globals.css";
 
-const bricolage = Bricolage_Grotesque({
-  subsets: ["latin"],
-  weight: ["600", "700", "800"],
+const bricolage = localFont({
+  src: "./fonts/bricolage-grotesque-latin.woff2",
+  weight: "600 800",
   display: "swap",
   variable: "--font-bricolage",
 });
 
-const instrument = Instrument_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const instrument = localFont({
+  src: "./fonts/instrument-sans-latin.woff2",
+  weight: "400 600",
   display: "swap",
   variable: "--font-instrument",
 });
