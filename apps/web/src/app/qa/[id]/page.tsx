@@ -79,6 +79,7 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
     [idx, jump] = useState(-1);
   const [answers, answer] = useState<AnswerPayload[]>([]);
   const [chatText, setChatText] = useState("");
+  const [safetyNotice, setSafetyNotice] = useState("");
   const [ageRequired, setAgeRequired] = useState(false);
   const [ageOpen, setAgeOpen] = useState(false);
   const [under18, setUnder18] = useState(false);
@@ -89,17 +90,18 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
   const account = auth.account?.id;
   const { connected, subscribe } = useChatLive();
   const call = useCallback(
-    async (action = "join", extra = {}): Promise<void> => {
-      if (!account) return;
+    async (action = "join", extra = {}): Promise<boolean> => {
+      if (!account) return false;
       if (writing.current) {
         if (action === "join") refreshPending.current = true;
-        return;
+        return false;
       }
       const v = ++seq.current;
       if (action !== "join") {
         writing.current = true;
         setBusy(true);
       }
+      if (action === "message") setSafetyNotice("");
       try {
         const res = await fetch("/v1/qa/" + params.id, {
           method: "POST",
@@ -110,13 +112,17 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
           signal: AbortSignal.timeout(20000),
         });
         const data = await res.json();
-        if (v !== seq.current) return;
+        if (v !== seq.current) return false;
         if (!res.ok) {
           if (action === "join") set(undefined);
           setAgeRequired(
             res.status === 403 &&
               (data.code === "AGE_CONFIRMATION_REQUIRED" || /age check/i.test(data.message ?? ""))
           );
+          if (action === "message" && data.code === "QA_CHAT_SAFETY") {
+            setSafetyNotice(data.message);
+            return false;
+          }
           throw Error(data.message || "Refresh the private run.");
         }
         if (day.current !== data.day || action === "submit") {
@@ -127,8 +133,10 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
         set(data);
         setAgeRequired(false);
         fail("");
+        return true;
       } catch (e) {
         if (v === seq.current) fail(e instanceof Error ? e.message : "Try again.");
+        return false;
       } finally {
         if (action !== "join") {
           writing.current = false;
@@ -146,6 +154,7 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
     set(undefined);
     setAgeRequired(false);
     setUnder18(false);
+    setSafetyNotice("");
     answer([]);
 
     jump(-1);
@@ -187,22 +196,41 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
     };
   }, [call, account, connected]);
   const [testNote, setNote] = useState("");
+  const [testingPush, setTestingPush] = useState(false);
+  const pushTimer = useRef<ReturnType<typeof setTimeout> | undefined>();
   useEffect(() => {
     const receive = (e: MessageEvent) => {
-      if (e.data?.room === "/qa/" + params.id && typeof e.data?.notice === "string")
+      if (e.data?.room === "/qa/" + params.id && typeof e.data?.notice === "string") {
+        clearTimeout(pushTimer.current);
         setNote("Browser displayed: " + e.data.notice);
+      }
     };
     navigator.serviceWorker?.addEventListener("message", receive);
-    return () => navigator.serviceWorker?.removeEventListener("message", receive);
+    return () => {
+      clearTimeout(pushTimer.current);
+      navigator.serviceWorker?.removeEventListener("message", receive);
+    };
   }, [params.id]);
   async function testPush() {
-    if (!b?.pushKey) return;
+    if (!b?.pushKey || testingPush || writing.current) return;
+    clearTimeout(pushTimer.current);
+    setTestingPush(true);
     try {
-      setNote("Waiting for browser confirmation...");
+      setNote("Preparing a test notification…");
       const sub = await browserSubscription(b.pushKey);
-      await call("pushTest", { device: sub.toJSON() });
+      setNote("Waiting for browser confirmation…");
+      pushTimer.current = setTimeout(() => {
+        setNote("No browser confirmation yet. Check notification settings, then retry.");
+      }, 25000);
+      if (!(await call("pushTest", { device: sub.toJSON() }))) {
+        clearTimeout(pushTimer.current);
+        setNote("The test notification could not be sent. Please retry.");
+      }
     } catch {
+      clearTimeout(pushTimer.current);
       setNote("Unable to subscribe. Check notification permission in your browser.");
+    } finally {
+      setTestingPush(false);
     }
   }
   const tickets = b?.tickets;
@@ -235,15 +263,16 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
       }}>Join private live game</Button>}
       {account && b?.pushKey && (
         <div className="basis-full flex flex-wrap gap-2 items-center text-sm">
-          <Button variant="secondary" size="sm" disabled={busy} onClick={testPush}>
+          <Button variant="secondary" size="sm" disabled={busy || testingPush} onClick={testPush}>
             {b.alerts ? "Send test push" : "Enable QA alerts and test"}
           </Button>
           {b.alerts && (
             <Button
               variant="secondary"
               size="sm"
-              disabled={busy}
+              disabled={busy || testingPush}
               onClick={() => {
+                clearTimeout(pushTimer.current);
                 setNote("");
                 void call("pushOff");
               }}
@@ -514,6 +543,7 @@ export default function PrivateDrop({ params }: { params: { id: string } }) {
                 </div>
               )}
               {b.safetyRestriction&&(b.safetyRestriction.permanent||b.safetyRestriction.untilDay>b.day)&&<p role="alert" className="text-sm font-bold">Private test restriction · {b.safetyRestriction.permanent?"Permanent":`Until private day ${b.safetyRestriction.untilDay}`} · {b.safetyRestriction.strikes} simulated strikes.</p>}
+              {safetyNotice && <p role="alert" className="text-sm font-bold">{safetyNotice}</p>}
               {b.trustLevel === 2 && !b.safetyRestriction?.permanent && !(b.safetyRestriction&&b.safetyRestriction.untilDay>b.day) && (
                 <form
                   className="flex flex-wrap gap-2"

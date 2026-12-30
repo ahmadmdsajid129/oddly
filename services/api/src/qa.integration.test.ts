@@ -335,6 +335,16 @@ it.each([false, true])(
             await pages[1-index].reload();
             await pages[1-index].getByText(note,{exact:false}).last().waitFor({timeout:15000});
           }
+          const moderationCase="I will make your life miserable";
+          await pages[1].getByLabel("QA message").fill(moderationCase);
+          await pages[1].getByRole("button",{name:"Send QA message"}).click();
+          const reviewNotice=pages[1].getByText("Private QA ML review hold; no confirmed strike.");
+          await reviewNotice.waitFor({timeout:10000});
+          await pages[1].getByRole("button",{name:"Refresh",exact:true}).click();
+          await reviewNotice.waitFor({timeout:10000});
+          await pages[0].reload();
+          await pages[0].getByLabel("QA message").waitFor({timeout:15000});
+          expect(await pages[0].getByText(moderationCase,{exact:true}).count()).toBe(0);
         }finally{await browser.close()}
       }
       const held=await act(1,"message",{day:3,messageKind:"text",messageValue:"I will make your life miserable"},409);

@@ -2,6 +2,12 @@
 
 Project: Oddly v1 | Last updated: 2026-12-30 | Owner: Founder + AI agent
 
+## 2026-12-30 — Production QA follow-up
+
+The Windows session inventory exposed both signed-in browser windows, but state capture timed out in Chrome and Brave after the founder foregrounded them and after a control reset. The prior production admission and ready checks still stand. The party reveal, actual browser push receipt and a live moderation decision remain open.
+
+Private QA displays failed test sends and times out when a browser receipt is missing. Moderation holds stay visible beside chat after a refresh. The web production build and eight focused local checks passed, including two signed test accounts in desktop and mobile Chromium, a persistent model-only hold with no peer delivery, and the four-account party reveal.
+
 ## 2026-12-30 — Perception catalogue, game rankings and seasons
 
 Twin Perception now uses 36 distinct seeded puzzle rules across six families. Five rotate per Drop, and each appears five times per 36 Drops. Ranked editions stay pinned, and the new catalogue also feeds practice, private challenges, rematches and editable Studio templates. Mind Sprint keeps its established catalogue and scoring.
