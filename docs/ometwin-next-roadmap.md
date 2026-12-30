@@ -37,7 +37,7 @@ Engineering means the coding agent. Founder means the content owner and release 
 | ENG-04 | Puzzle generator, scoring, multiplayer primitives, validation, simulator, publish, rollback and AI-assisted editable prototypes | Engineering | ENG-03 | Solo, asynchronous and live shared Workshop games. Server proofs and scheduled publishing. Configurable OpenAI draft generation, pending production credentials. |
 | MS-01 | Mind Sprint secure friend and Orbit invitations, identical pinned challenges, sealed attempts and server timings | Engineering | ENG-01, ENG-02 | Implemented |
 | MS-02 | Live/asynchronous race UI, accuracy-first scoring, rematches, accessible modes and consent-based share cards | Engineering | MS-01, ENG-04 | Implemented |
-| PE-01 | Generalized Perception game schemas, 30–50 mechanic library and authoring templates | Engineering | ENG-04 | Implemented with 30 puzzle templates across six families |
+| PE-01 | Generalized Perception game schemas, 30–50 mechanic library and authoring templates | Engineering | ENG-04 | Implemented with 36 distinct seeded puzzle rules, a balanced rotation and editable Studio templates |
 | PE-02 | Five-game daily rotation, fair ranked edition, practice, private results and pair comparisons | Engineering | PE-01 | Implemented |
 | ML-01 | Aggregations, reproducible datasets, baseline challenge/demand forecasts and owner insights | Engineering | DATA-01 | Implemented |
 | ML-02 | Model training, calibration, registry, shadow evaluation, drift and admin recommendations | Engineering | ML-01 | Implemented with serving gates |
@@ -49,8 +49,8 @@ Engineering means the coding agent. Founder means the content owner and release 
 | PR-01 | Private Twin Party and Friends Room, joins/reconnect, host handoff and sealed rounds | Engineering | CS-02, ENG-04 | Implemented |
 | PR-02 | Party game catalogue, scorecards, rematches, Party Hour and opt-in notifications | Engineering | PR-01 | Implemented |
 | CO-01 | Live cooperative split-control, complementary clue and rhythm games | Engineering | PR-01, ENG-04 | Implemented |
-| LG-01 | Founder decision on optional rankings/seasons, eligibility, privacy and moderation policy | Founder | PR-02, MS-02 | TODO |
-| LG-02 | If approved, eligible weekly rankings and four-week seasons with cosmetic rewards | Engineering | LG-01 | TODO |
+| LG-01 | Founder decision on optional rankings/seasons, eligibility, privacy and moderation policy | Founder | PR-02, MS-02 | Approved 2026-12-30 |
+| LG-02 | Eligible weekly rankings and four-week seasons with cosmetic rewards | Engineering | LG-01 | Implemented for opt-in solo and mutually opted-in Duo scores |
 | QA-01 | Local isolated PostgreSQL, concurrency, migration and shared runtime tests at each milestone, browser desktop/mobile and load tests | QA | Continuous | TODO |
 | QA-02 | Private production sign-in with two accounts, and four for parties, deployed migrations and end-to-end flow | QA | Applicable feature tasks, QA-01 | TODO |
 
@@ -61,7 +61,7 @@ Engineering means the coding agent. Founder means the content owner and release 
 3. **Engine foundation** — ENG-01 through ENG-04 in increments. Demonstrate a genuinely new delayed-mirror game authored entirely through Studio before calling the general engine complete. Keep current Hidden Twin, Ghost Twin, Perception and Duo experiences playable.
 4. **Competitive and perception games** — MS-01/02, PE-01/02 and FR-01. Begin with verified daily and asynchronous attempts, then live racing.
 5. **Content intelligence** — ML-01 through ML-04 as sufficient real data becomes available. Run model recommendations in shadow mode before delegating publishing decisions. Approved inventory and schedule constraints govern every publication.
-6. **Social play** — DU-01, CR-01, PR-01/02 and CO-01. Implement private rooms before any larger social discovery. Rankings and seasons require separate founder approval.
+6. **Social play** — DU-01, CR-01, PR-01/02 and CO-01. Private rooms preceded the separately approved game rankings and seasons.
 
 QA-01 and QA-02 apply throughout. A task remains open until its applicable checks pass. Pending production verification is recorded separately from local results.
 

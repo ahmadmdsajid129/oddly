@@ -29,6 +29,7 @@ export default function GamesPage() {
         <nav className="mt-4 flex flex-wrap gap-2" aria-label="Shared games">
           <Link href="/games/duo" className={deskAction}>Daily Duo Challenge</Link>
           <Link href="/friends" className={deskAction}>Friend Compare</Link>
+          <Link href="/games/rankings" className={deskAction}>Rankings & seasons</Link>
         </nav>
       </section>
       <h2 className="font-display text-xl font-extrabold">Daily games and practice</h2>

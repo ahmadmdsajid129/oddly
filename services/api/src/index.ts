@@ -59,7 +59,7 @@ process.on("SIGINT", () => shutdownApi("SIGINT"));
 const start = async () => {
   if (process.env.RENDER_SERVICE_ID === "srv-dcfokd0473hc73dauo7g") {
     const { migratePairing } = await import("./db/pairing-migration.js");
-    console.log("[Oddly] Pairing, Orbit and content migrations 024-056", await migratePairing(prisma, "oddly_db"));
+    console.log("[Oddly] Pairing, Orbit and content migrations 024-057", await migratePairing(prisma, "oddly_db"));
     try {
       const { configurePush } = await import("./notifications/vapid.js");
       await configurePush(prisma);
@@ -101,8 +101,10 @@ const start = async () => {
       if (!isShuttingDown) setTimeout(pruneConversation, 24 * 60 * 60 * 1000).unref();
     };
     void pruneConversation();
+    const { settleGameSeasons } = await import("./services/game-seasons.js");
     const rollup = async () => {
       try { await rollupDueContentEngagement(prisma); } catch { console.error("Content engagement rollup will retry"); }
+      try { await settleGameSeasons(prisma); } catch { console.error("Game season settlement will retry"); }
       try { await runContentIntelligence(prisma); } catch (err) { console.error("Content Radar job will retry", err instanceof Error ? err.message : "unknown error"); }
       if (!isShuttingDown) setTimeout(rollup, 15 * 60_000).unref();
     };

@@ -65,13 +65,14 @@ Oddly is a daily game where you answer 5 quick questions in a lane you pick, and
 - **Twin Globe:** Interactive 3D WebGL globe (`TwinGlobeCanvas.tsx`) with a flat SVG fallback (`TwinGlobeMapFlat.tsx`), delayed display, regions with $\ge 20$ players (`privacy.k_anonymity_min_size` = 20), labelled as replay of aggregate data, never invented arcs. (See `§19` for approved upgrades `GL-01`–`GL-14`.)
 - **Super twin:** Matched as twin in 2+ lanes on the same day (or mean $S \ge 0.80$ across 2+ lanes).
 - **Bonus rounds (D6):** Additive tie-breaker; never replaces locked twin. Offered when tie group $\ge 3$ (`bonus.min_tie_size` = 3) and needs $\ge 3$ participants (`bonus.min_participants` = 3). Closes and computes at 07:01 IST.
-- **Collector badges (D8):** Private by default, opt-in sharing. Rarity % shown only when real population $\ge 500$; otherwise "Early badge". No leaderboards in v1 (D9).
+- **Collector badges (D8):** Private by default, opt-in sharing. Rarity % shown only when real population $\ge 500$; otherwise "Early badge".
+- **Game rankings (founder-approved 2026-12-30):** Signed adults can opt in to pseudonymous rankings for official Mind Sprint, Twin Perception and mutually opted-in Daily Duo scores. Boards require the configured privacy floor and exclude blocked accounts. Rankings cover settled scores only. Four-week seasons award private cosmetic stamps, and opting out removes scores from standings.
 
 ### 0.4 Privacy, Safety, Parked & Roadmap
 - **DPDP & Safety:** 18+ server-confirmed; $k \ge 20$; absolute bidirectional blocks; report categories reviewable by admin; `DELETE /v1/me` and `POST /v1/me/export` cover ALL tables; deletion removes account and raw answers while keeping only anonymised aggregates *(default, founder may change)*. Privacy (`/privacy`) and Terms (`/terms`) currently display a `"Draft policy ... lawyer review required"` notice (launch blocker `U0.16` / `NX-21`).
 - **Admin MVP (`/admin`):** An orphan `"Mission Control (MVP)"` page exists at `/admin` (`apps/web/src/app/admin/page.tsx`) supporting lane status toggle, lane kill-switch, and report review; it has **no** Drop calendar, question editor, or CSV/JSON import. (Full admin app is in `apps/admin`.)
 - **Parked (flag OFF, not v1):** Oddly Deck, Friend-invite Orbit, Meme Lab (footer link on `/` to `/memes/new` is a known bug `U0.08`), ML ranker, Premium.
-- **Not in v1 (Roadmap Only):** profiles, additional games, party rooms, leaderboards, own AI, advertising, native apps (each requires a docs-only design stage first; see §17).
+- **Not in v1 (Roadmap Only):** profiles, additional games, party rooms, own AI, advertising, native apps (each requires a docs-only design stage first; see §17). The approved game rankings have the limited opt-in scope in §0.3.
 
 ### 0.5 Open founder decisions (defaults in force)
 | # | Question | Default in force |
