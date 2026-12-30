@@ -2,6 +2,16 @@
 
 Project: Oddly v1 | Last updated: 2026-12-30 | Owner: Founder + AI agent
 
+## 2026-12-30 — Perception catalogue, game rankings and seasons
+
+Twin Perception now uses 36 distinct seeded puzzle rules across six families. Five rotate per Drop, and each appears five times per 36 Drops. Ranked editions stay pinned, and the new catalogue also feeds practice, private challenges, rematches and editable Studio templates. Mind Sprint keeps its established catalogue and scoring.
+
+Games → Rankings & seasons adds anonymous opt-in Top 50 boards for Mind Sprint, Twin Perception and Daily Duo. Only settled official attempts count, Duo requires mutual opt-in, and account blocks and privacy floors apply at read time. Four-week seasons begin on Mondays at 7 AM IST, with private stamps for participation, improvement and shared play. Migration 057, export/erasure and the existing API scheduler cover the release. No paid service is required. Weekly skill cohorts and geography-specific boards remain future expansions.
+
+Production QA with the two founder-approved Google accounts reached host approval, two distinct seats and both Ready states in Chrome and Brave. Opening a private invite while already on the party desk required a reload. The fix listens for hash navigation and is covered by a browser regression test. Production VAPID readiness returned configured. Browser control timed out before the two-account reveal, browser delivery and moderation could be confirmed. The isolated four-account party, private QA push dispatch and moderation checks passed.
+
+Passed four shared catalogue tests, 13 targeted API and model checks, and 10 Chromium desktop/mobile checks. API and worker type checks and both production frontend builds passed. The separately gated load and Studio browser checks were skipped.
+
 ## 2026-12-30 — Phase 6: Social play
 
 Games now links to Private Parties, Duo Challenges and Friend Compare. Twin Party seats up to four from the creator’s existing Orbit circle. Friends Room seats up to six with an expiring link and host approval. Both have sealed rounds, reconnect and host handoff, account-wide block enforcement, allowlisted table notes, mutual rematches and anonymous scorecard download after every active player consents. Rooms expire after two hours.

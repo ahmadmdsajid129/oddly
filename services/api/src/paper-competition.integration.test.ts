@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { getTwinDay, offsetDate } from "@oddly/shared";
-import { paperStudioTemplate, type PaperItem } from "@oddly/shared/engine";
+import { paperStudioTemplate, perceptionMechanics, type PaperItem } from "@oddly/shared/engine";
 import { prisma as db } from "./db/client.js";
 import { migratePairing } from "./db/pairing-migration.js";
 import { buildServer } from "./server.js";
@@ -59,6 +59,13 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
           headers: headers[user],
           ...(body ? { method: "POST", payload: body } : {}),
         });
+      const practice = await call("/start", 0, {kind:"perception",mode:"practice"});
+      expect(practice.statusCode,practice.body).toBe(200);
+      const [practiceRun] = await db.$queryRaw<{items:PaperItem[]}[]>`
+        SELECT items FROM paper_runs WHERE id=${practice.json().id}`;
+      const catalog = new Set(perceptionMechanics.map(mechanic=>mechanic.id));
+      expect(practiceRun?.items).toHaveLength(5);
+      expect(practiceRun?.items.every(item=>item.mechanic && catalog.has(item.mechanic))).toBe(true);
       const studio = "/v1/admin/studio/engine";
       const admin = {
         "x-admin-id": "paper-qa",
