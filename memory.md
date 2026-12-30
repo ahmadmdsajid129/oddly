@@ -1,6 +1,14 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2026-12-29 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2026-12-30 | Owner: Founder + AI agent
+
+## 2026-12-30 — Phase 5: Content Intelligence
+
+Content Radar now has creator recommendations, ranked round difficulty, inventory and operations, publishing controls and a model registry. The existing API/worker runs bounded CPU jobs for consented analytics. Four probability targets and a completion-time forecast use temporal and unseen-content holdouts, baseline comparison and calibration gates. Snapshot fingerprints support reproduction. Consent withdrawal invalidates prior snapshots and queues affected aggregates. Migrations 053–054 enable the feature.
+
+Production policy starts in shadow mode. Curated scheduling can publish only approved, validated Studio game revisions into future slots. Administrators can pause, hold or roll back future releases. Learned scheduling needs eligible evidence and falls back to curated rules. Final Coincidence preserves approval, language, reserve, unseen eligibility and immutable assignments. Optional game discovery requires personalization consent. Timing, capacity and integrity signals are advisory and do not change notification settings or sanctions. No paid model API or hosting is required.
+
+Local verification passed the model replay and held-out gates, both production builds, API/worker type checks and six isolated PostgreSQL/Redis regressions. The fixture included 1,000 approved prompts plus drafts and retired items, overlapping reservations near exhaustion, consent withdrawal with and without content events, and 200 simultaneous game starts with 100 shared live countdowns. Fixture data demonstrates behavior and does not establish production prediction quality.
 
 ## 2026-12-29 — Phase 4: Mind Sprint and rotating Twin Perception
 

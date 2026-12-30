@@ -1,6 +1,6 @@
 # OmeTwin — next development roadmap
 
-Date: 2026-12-21. Phases 1–4 are implemented. Phase 4 adds ranked Mind Sprint and Twin Perception, private live and asynchronous competition, and Friend Orbit consent. See [memory.md](../memory.md) for verification and production status and the [PDF-derived roadmap](ghost-twin-roadmap.md) for remaining scope. Phase 5 covers content intelligence.
+Date: 2026-12-21. Phases 1–5 are implemented. Content Intelligence starts in shadow mode and waits for eligible evidence before serving forecasts. See [memory.md](../memory.md) for verification and production status and the [PDF-derived roadmap](ghost-twin-roadmap.md) for remaining scope. Phase 6 covers social play.
 
 ## Product direction
 
@@ -39,10 +39,10 @@ Engineering means the coding agent. Founder means the content owner and release 
 | MS-02 | Live/asynchronous race UI, accuracy-first scoring, rematches, accessible modes and consent-based share cards | Engineering | MS-01, ENG-04 | Implemented |
 | PE-01 | Generalized Perception game schemas, 30–50 mechanic library and authoring templates | Engineering | ENG-04 | Implemented with 30 puzzle templates across six families |
 | PE-02 | Five-game daily rotation, fair ranked edition, practice, private results and pair comparisons | Engineering | PE-01 | Implemented |
-| ML-01 | Aggregations, reproducible datasets, baseline challenge/demand forecasts and owner insights | Engineering | DATA-01 | TODO |
-| ML-02 | Model training, calibration, registry, shadow evaluation, drift and admin recommendations | Engineering | ML-01 | TODO |
-| ML-03 | Policy-controlled automatic scheduling of approved content, deterministic fallback and override/rollback | Engineering | ML-02, FC-02, ENG-04 | TODO |
-| ML-04 | Optional discovery recommendations, notification timing, content integrity, capacity and moderation/cheat assistance | Engineering | ML-02, CS-02 | TODO |
+| ML-01 | Aggregations, reproducible datasets, baseline challenge/demand forecasts and owner insights | Engineering | DATA-01 | Implemented |
+| ML-02 | Model training, calibration, registry, shadow evaluation, drift and admin recommendations | Engineering | ML-01 | Implemented with serving gates |
+| ML-03 | Policy-controlled automatic scheduling of approved content, deterministic fallback and override/rollback | Engineering | ML-02, FC-02, ENG-04 | Implemented for ranked Studio editions and the approved Final Coincidence pool |
+| ML-04 | Optional discovery recommendations, notification timing, content integrity, capacity and moderation/cheat assistance | Engineering | ML-02, CS-02 | Implemented as opt-in discovery and operator advisories |
 | FR-01 | Per-game friend links and separately consented Friend Orbits, revocation and capacity controls | Engineering | CS-02 | Implemented |
 | DU-01 | Shared co-streaks, feedback and private subject-level Sync, existing Duo/Orbit integration and consolidated Games hub | Engineering | TP-02 | TODO |
 | CR-01 | Crowd Guess and Odd Pick refinements, settled aggregates and private scores | Engineering | DATA-01 | TODO |

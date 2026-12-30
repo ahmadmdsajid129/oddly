@@ -3,9 +3,23 @@ import { getTwinDay } from "@oddly/shared";
 import { prisma } from "../db/client.js";
 import { resolveAuthenticatedPlayer } from "../auth/player-auth.js";
 import { DegradationManager } from "../resilience/degradation.js";
+import { ENGINE_VERSION, type EditionKind } from "@oddly/shared/engine";
+
+export async function paperContentKey(kind: EditionKind, day: string) {
+  const [edition] = await prisma.$queryRaw<{ revision_id: string | null }[]>`
+    SELECT revision_id FROM paper_editions WHERE kind=${kind} AND day=${day}::date
+    UNION ALL
+    SELECT r.id FROM engine_publications p JOIN engine_revisions r ON r.id=p.revision_id
+    WHERE p.active AND p.day=${day}::date AND r.engine_version=${ENGINE_VERSION} AND r.document->>'edition'=${kind}
+      AND NOT EXISTS(SELECT 1 FROM paper_editions WHERE kind=${kind} AND day=${day}::date)
+    LIMIT 1`;
+  return edition?.revision_id
+    ? `paper:${edition.revision_id}`
+    : `paper:builtin:${(Date.parse(day)/86400000+(kind==="sprint"?59:0))%30}`;
+}
 
 type Surface =
-  "drop" | "coincidence" | "ghost" | "perception" | "hidden" | "duo" | "friend" | "navigation" | "engine";
+  "drop" | "coincidence" | "ghost" | "perception" | "hidden" | "duo" | "friend" | "navigation" | "engine" | "sprint";
 type Mode = "daily" | "orbit" | "practice" | "friend" | "navigation";
 type Signal = {
   surface: Surface;
@@ -14,6 +28,7 @@ type Signal = {
   stage: "exposed" | "started" | "completed" | "shared" | "replayed";
   durationMs?: number;
   accuracy?: number;
+  day?: string;
 };
 
 // Called only with verified server facts. One row per consenting participant, day and revision.
@@ -27,7 +42,7 @@ export async function recordContentSignal(
     if ((await DegradationManager.getLevel()) >= 2) return;
     const player = await resolveAuthenticatedPlayer(req);
     if (!player || (expectedPlayer && player.id !== expectedPlayer)) return;
-    const day = getTwinDay(new Date());
+    const day = signal.day ?? getTwinDay(new Date());
     const { surface, content, mode, stage } = signal;
     const duration =
       signal.durationMs == null

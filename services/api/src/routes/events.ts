@@ -233,6 +233,7 @@ export const eventsRoutes: FastifyPluginAsyncZod = async (app) => {
             },
             update: {
               withdrawn_at: null,
+              granted_at: now,
               policy_version,
               updated_at: now,
             },

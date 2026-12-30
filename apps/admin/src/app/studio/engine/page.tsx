@@ -448,6 +448,11 @@ export default function EngineStudio() {
             items={[{ value: "workshop", label: "Workshop" }, { value: "sprint", label: "Mind Sprint daily" }, { value: "perception", label: "Twin Perception daily" }]}
             onChange={(edition) => commit({ ...project, edition: edition === "workshop" ? undefined : (edition as "sprint" | "perception") })} />
         )}
+        {project.edition && (
+          <Select label="Puzzle category" value={project.category ?? "mixed"}
+            items={["mixed", "logic", "memory", "spatial", "observation"]}
+            onChange={(category) => commit({ ...project, category: category as EngineProject["category"] })} />
+        )}
         {project.mode === "solo" && !project.edition && (
           <label className="min-h-11 flex items-center gap-2 text-sm">
             <input

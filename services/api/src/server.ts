@@ -1,6 +1,7 @@
 import { gameEngineAdminRoutes, gameEnginePlayerRoutes } from "./routes/game-engine.js";
 import { paperCompetitionRoutes } from "./routes/paper-competition.js";
 import { contentEngagementRoutes, adminContentEngagementRoutes } from "./routes/content-engagement.js";
+import { contentIntelligenceAdminRoutes } from "./routes/content-intelligence.js";
 import {studioRoutes} from "./routes/studio.js";
 import {adminCoincidenceRoutes} from "./routes/admin-coincidence.js";
 import {inboxRoutes} from "./routes/inbox.js";
@@ -404,6 +405,7 @@ export async function buildServer(
   await app.register(adminCoincidenceRoutes);
   await app.register(contentEngagementRoutes);
   await app.register(adminContentEngagementRoutes);
+  await app.register(contentIntelligenceAdminRoutes);
   await app.register(qaRoutes);
   await app.register(worldRoutes);
   await app.register(cardsRoutes);

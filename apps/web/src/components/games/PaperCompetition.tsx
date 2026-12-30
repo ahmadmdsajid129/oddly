@@ -191,6 +191,7 @@ export function PaperCompetition({ kind }: { kind: EditionKind }) {
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [ratedRun, setRatedRun] = useState<string>();
   const [comparison, setComparison] = useState<Comparison>();
   const [compareDay, setCompareDay] = useState("");
   const acting = useRef(false);
@@ -205,10 +206,10 @@ export function PaperCompetition({ kind }: { kind: EditionKind }) {
     }
   }, []);
   const load = useCallback(async () => {
-    const data = await request<Desk>();
+    const data = await request<Desk>(`?catalog=${kind}`);
     setDesk(data);
     setAuthRequired(false);
-  }, []);
+  }, [kind]);
   const readRoom = useCallback(
     async (id: string, signal?: AbortSignal) => {
       const r = await request<Room>(`/rooms/${id}`);
@@ -773,6 +774,18 @@ export function PaperCompetition({ kind }: { kind: EditionKind }) {
             <p>
               {active.rank.settled ? "Final" : "Current"} private rank · #{active.rank.place}
             </p>
+          )}
+          {active.rank && !active.rank.settled && ratedRun!==active.id && (
+            <fieldset className="flex flex-wrap gap-2">
+              <legend className="mb-2 font-bold">How much did you enjoy it?</legend>
+              {[1,2,3,4,5].map((rating)=><button key={rating} disabled={busy} className={deskAction}
+                aria-label={`Rate ${rating} out of 5`} onClick={()=>void act(async()=>{
+                  const response=await fetch("/v1/content-engagement",{method:"POST",headers:{"Content-Type":"application/json"},
+                    body:JSON.stringify({action:"paper-rating",game:kind,rating})});
+                  setRatedRun(active.id);
+                  setNotice(response.ok ? "Rating saved." : "This rating could not be recorded.");
+                })}>{rating}</button>)}
+            </fieldset>
           )}
           <button
             className={deskAction}

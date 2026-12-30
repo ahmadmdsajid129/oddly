@@ -5,6 +5,8 @@ export async function rollupContentEngagement(db: PrismaClient, day: string) {
   // Raw participant rows are retained for 30 days; published facts have no identifiers.
   await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(470047, (${day}::date - date '2000-01-01')::int)::text`;
+    const [dirty] = await tx.$queryRaw<{ queued_at: string }[]>`
+      SELECT queued_at::text FROM radar_dirty_days WHERE day=${day}::date`;
     await tx.$executeRaw`DELETE FROM content_engagement_daily WHERE day=${day}::date`;
     await tx.$executeRaw`
       WITH next_day_people AS (
@@ -38,11 +40,15 @@ export async function rollupContentEngagement(db: PrismaClient, day: string) {
       FROM people LEFT JOIN next_day_people USING(participant) GROUP BY surface,content_key,mode HAVING count(*)>=20`;
     await tx.$executeRaw`DELETE FROM content_engagement WHERE day < current_date - 30`;
     await tx.$executeRaw`INSERT INTO content_engagement_runs(day,as_of_day) VALUES(${day}::date,${getTwinDay(new Date())}::date) ON CONFLICT(day) DO UPDATE SET as_of_day=excluded.as_of_day,finished_at=now()`;
+    if (dirty) await tx.$executeRaw`DELETE FROM radar_dirty_days WHERE day=${day}::date AND queued_at=${dirty.queued_at}::timestamptz`;
   });
 }
 
 export async function rollupDueContentEngagement(db: PrismaClient, now = new Date()) {
   const today = getTwinDay(now);
+  const dirty = await db.$queryRaw<{ day: string }[]>`
+    SELECT day::text FROM radar_dirty_days WHERE day<${today}::date ORDER BY day LIMIT 6`;
+  for (const { day } of dirty) await rollupContentEngagement(db, day);
   if (now.getTime() < dropOpensAt(today).getTime() + 15 * 60_000) return;
   const days = [offsetDate(today, -2), offsetDate(today, -1)];
   const existing = await db.$queryRaw<

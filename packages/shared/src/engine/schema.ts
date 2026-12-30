@@ -225,6 +225,7 @@ export const projectSchema = z
     live: z.boolean().optional(),
     ranked: z.boolean().optional(),
     edition: z.enum(["sprint", "perception"]).optional(),
+    category: z.enum(["mixed", "logic", "memory", "spatial", "observation"]).optional(),
     duoGoal: z
       .object({
         kind: z.enum(["both-win", "same-outcome", "different-outcome", "combined-score"]),

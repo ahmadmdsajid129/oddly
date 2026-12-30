@@ -76,3 +76,4 @@ export * from "./tickets";
 export * from "./final-coincidence.js";
 
 export * from "./content-engagement-rollup.js";
+export * from "./content-intelligence.js";

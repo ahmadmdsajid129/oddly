@@ -39,14 +39,25 @@ export async function assignCoincidence(
       preferences[0]!.coincidence_language === preferences[1]!.coincidence_language
         ? preferences[0]!.coincidence_language
         : "en";
-    const seek = async (language: string, reserve: boolean, after: boolean) => {
+    // Keep a deterministic exploration share and preserve language, reserve and unseen rules.
+    const [forecast] = /^[0-9a-b]$/i.test(orbitId.slice(-1)) ? await db.$queryRaw<{ topic: string }[]>`
+      SELECT candidate.value->>'family' AS topic
+      FROM radar_policy policy JOIN radar_privacy p ON p.singleton
+      JOIN radar_runs r ON r.epoch=p.epoch
+      CROSS JOIN LATERAL jsonb_array_elements(r.report->'recommendations') candidate(value)
+      WHERE policy.mode='model' AND r.version='radar-1'
+        AND r.day>=((clock_timestamp() AT TIME ZONE 'Asia/Kolkata')-interval '7 hours')::date-2
+        AND candidate.value->>'surface'='coincidence' AND jsonb_typeof(candidate.value->'shadowComplete')='number'
+      ORDER BY r.day DESC,(candidate.value->>'shadowComplete')::numeric DESC,candidate.value->>'family' LIMIT 1 FOR SHARE OF policy,p` : [];
+    const seek = async (language: string, reserve: boolean, after: boolean, topic?:string) => {
       const [candidate] = await db.$queryRaw<
         CoincidencePrompt[]
-      >`SELECT q.id,q.prompt,q.option_a,q.option_b FROM coincidence_questions q WHERE q.status='approved' AND q.activated_at<=now() AND q.language=${language} AND q.reserve=${reserve} AND (CASE WHEN ${after} THEN q.id>=${orbitId} ELSE q.id<${orbitId} END) AND NOT EXISTS (SELECT 1 FROM coincidence_exposures e WHERE e.question_id=q.id AND e.account_id IN (${account},${peer})) ORDER BY q.id LIMIT 1 FOR SHARE OF q`;
+      >`SELECT q.id,q.prompt,q.option_a,q.option_b FROM coincidence_questions q WHERE q.status='approved' AND q.activated_at<=now() AND q.language=${language} AND q.reserve=${reserve} AND (${topic??null}::text IS NULL OR q.topic=${topic??null}) AND (CASE WHEN ${after} THEN q.id>=${orbitId} ELSE q.id<${orbitId} END) AND NOT EXISTS (SELECT 1 FROM coincidence_exposures e WHERE e.question_id=q.id AND e.account_id IN (${account},${peer})) ORDER BY q.id LIMIT 1 FOR SHARE OF q`;
       return candidate;
     };
     for (const language of new Set([preferred, "en"])) {
       question =
+        (forecast ? (await seek(language, false, true, forecast.topic)) ?? (await seek(language, false, false, forecast.topic)) : null) ??
         (await seek(language, false, true)) ??
         (await seek(language, false, false)) ??
         (await seek(language, true, true)) ??

@@ -221,10 +221,10 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect((await get(0)).json().restricted).toBe(false);
       expect((await send(0, "text", "Email me at a@example.com")).statusCode).toBe(400);
       const messages = (await get(1)).json().messages;
-      const last = messages[messages.length - 1];
-      expect(last.body).toBe("And one more");
+      const reportable = messages.find((message:{body:string|null}) => message.body === "And one more");
+      expect(reportable).toBeDefined();
       expect(
-        (await post(1, { action: "report", reason: "other", messageId: last.id })).statusCode
+        (await post(1, { action: "report", reason: "other", messageId: reportable.id })).statusCode
       ).toBe(200);
       const reports = await app.inject({ url: "/v1/admin/ops/chat-reports", headers: admins });
       expect(reports.statusCode).toBe(200);

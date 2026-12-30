@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 type Row = {
   day: string;
@@ -29,6 +30,7 @@ const labels: Record<string, string> = {
   friend: "Friend Compare",
   navigation: "Me navigation",
   engine: "Studio games",
+  sprint: "Mind Sprint",
 };
 const fields = [
   ["exposed", "Presented"],
@@ -75,6 +77,9 @@ export default function ContentRadar() {
         <p className="text-tx2">
           Settled, consented engagement. New daily summaries arrive after 7:15 AM IST.
         </p>
+        <Link href="/content-radar/intelligence" className={control+" mt-3 inline-flex items-center"}>
+          Forecasts and publishing
+        </Link>
       </header>
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid gap-1">

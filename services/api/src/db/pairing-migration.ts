@@ -39,6 +39,8 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
   const engineLive=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/049_engine_live.sql"),"utf8")).split(";").map(s=>s.trim()).filter(Boolean);
   const paper=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/051_paper_competition.sql"),"utf8")).split(";").map(s=>s.trim()).filter(Boolean);
   const paperPredictions=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/052_paper_predictions.sql"),"utf8")).split(";").map(s=>s.trim()).filter(Boolean);
+  const intelligence=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/053_content_intelligence.sql"),"utf8")).split("-- next").map(s=>s.trim()).filter(Boolean);
+  const radarConsent=(await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/054_radar_consent_invalidation.sql"),"utf8")).split("-- next").map(s=>s.trim()).filter(Boolean);
   if(engineLive.shift()!=="BEGIN"||engineLive.pop()!=="COMMIT")throw Error("Unexpected live migration wrapper");
   if(engine.shift()!=="BEGIN"||engine.pop()!=="COMMIT")throw Error("Unexpected engine migration wrapper");
   return db.$transaction(async tx => {
@@ -115,6 +117,11 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
     if(paperClaim)for(const sql of paper)await tx.$executeRawUnsafe(sql);
     const predictionClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('052') ON CONFLICT DO NOTHING");
     if(predictionClaim)for(const sql of paperPredictions)await tx.$executeRawUnsafe(sql);
+    const intelligenceClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('053') ON CONFLICT DO NOTHING");
+    if(intelligenceClaim)for(const sql of intelligence)await tx.$executeRawUnsafe(sql);
+    const radarConsentClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('054') ON CONFLICT DO NOTHING");
+    if(radarConsentClaim)for(const sql of radarConsent)await tx.$executeRawUnsafe(sql);
+    await tx.$queryRawUnsafe("SELECT fingerprint,epoch FROM radar_runs LIMIT 0");
     await tx.$queryRawUnsafe("SELECT score,round_at,guesses FROM paper_runs LIMIT 0");
     await tx.$queryRawUnsafe("SELECT live_started_at,live_inputs,live_result FROM engine_rooms LIMIT 0");
     await tx.$queryRawUnsafe("SELECT revision_id,result FROM engine_attempts LIMIT 0");

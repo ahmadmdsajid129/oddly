@@ -17,7 +17,7 @@ import { prisma } from "../db/client.js";
 import { getAuthAccount } from "../auth/tokens.js";
 import { getOrbitConfig } from "../config/orbit.config.js";
 import { membership } from "./conversation.js";
-import { recordContentSignal } from "../services/content-engagement.js";
+import { paperContentKey, recordContentSignal } from "../services/content-engagement.js";
 
 type DB = Prisma.TransactionClient;
 type Mode = "async" | "live" | "calm" | "predict";
@@ -53,6 +53,7 @@ type Run = {
   answers: (number | null)[];
   guesses: number[] | null;
   round_at: Date;
+  started_at: Date;
   finish_by: Date;
   elapsed: number;
   score: number | null;
@@ -326,7 +327,13 @@ export const paperCompetitionRoutes: FastifyPluginAsyncZod = async (app) => {
               AND revision.document->'scenes'=r.document->'scenes')
         ORDER BY p.day DESC,r.id LIMIT 20`,
     ]);
-    return { today: today(), rooms, history, editions };
+    const day = today();
+    const offered = kind.safeParse((req.query as { catalog?: string }).catalog);
+    if (offered.success) {
+      const content = await paperContentKey(offered.data, day).catch(() => null);
+      if (content) await recordContentSignal(req, { surface:offered.data,content,mode:"daily",stage:"exposed",day });
+    }
+    return { today: day, rooms, history, editions };
   });
 
   app.post("/v1/paper/start", rate, async (req, reply) => {
@@ -347,11 +354,11 @@ export const paperCompetitionRoutes: FastifyPluginAsyncZod = async (app) => {
           Run[]
         >`SELECT * FROM paper_runs WHERE account_id=${account} AND kind=${game} AND day=${day}::date`;
         const items = await dailyEdition(db, game, day);
-        if (prior) return hydrated(prior, items, now, true);
+        if (prior) return { view: hydrated(prior, items, now, true), started: null };
         const [run] = await db.$queryRaw<Run[]>`
           INSERT INTO paper_runs(id,account_id,kind,day,round_at,finish_by)
           VALUES(${randomUUID()},${account},${game},${day}::date,${new Date(now)},${dropOpensAt(offsetDate(day, 1))}) RETURNING *`;
-        return hydrated(run!, items, now, true);
+        return { view: hydrated(run!, items, now, true), started: day };
       }
       await db.$executeRaw`DELETE FROM paper_runs WHERE account_id=${account} AND items IS NOT NULL AND finish_by<now()-interval '1 day'`;
       const [{ n } = { n: 0 }] = await db.$queryRaw<
@@ -362,9 +369,14 @@ export const paperCompetitionRoutes: FastifyPluginAsyncZod = async (app) => {
       const [run] = await db.$queryRaw<Run[]>`
         INSERT INTO paper_runs(id,account_id,kind,items,round_at,finish_by)
         VALUES(${randomUUID()},${account},${game},${JSON.stringify(items)}::jsonb,${new Date(now)},${new Date(now + DAY)}) RETURNING *`;
-      return hydrated(run!, items, now, true);
+      return { view: hydrated(run!, items, now, true), started: null };
     }, transactionBudget);
-    return "status" in result ? reply.code(result.status).send(result) : result;
+    if ("status" in result) return reply.code(result.status).send(result);
+    if (result.started) {
+      const content = await paperContentKey(game,result.started).catch(()=>null);
+      if (content) await recordContentSignal(req,{ surface:game,content,mode:"daily",stage:"started",day:result.started });
+    }
+    return result.view;
   });
 
   app.post("/v1/paper/rooms", rate, async (req, reply) => {
@@ -552,7 +564,9 @@ export const paperCompetitionRoutes: FastifyPluginAsyncZod = async (app) => {
         SELECT (1+count(*))::int place FROM paper_runs WHERE kind=${run.kind} AND day=${day}::date AND score>${run.score}`;
       rank = { place: counts!.place, settled: day < today() };
     }
-    return { ...visible, score: run.score, rank, kind: run.kind };
+    return { ...visible, score: run.score, rank, kind: run.kind, day,
+      elapsedMs: run.finished_at && run.finished_at >= run.started_at
+        ? run.finished_at.getTime()-run.started_at.getTime() : undefined };
   }
 
   app.get("/v1/paper/runs/:id", async (req, reply) => {
@@ -630,13 +644,16 @@ export const paperCompetitionRoutes: FastifyPluginAsyncZod = async (app) => {
     }, transactionBudget);
     if (!response) return reply.code(404).send(fail(404, "Attempt unavailable."));
     if ("status" in response) return reply.code(response.status).send(response);
-    if (response.complete && "rank" in response && response.rank && "kind" in response && response.kind === "perception")
-      await recordContentSignal(req, {
-        surface: "perception",
-        content: `paper-v1:${today()}`,
-        mode: "daily",
-        stage: "completed",
+    if (response.complete && "rank" in response && response.rank && "kind" in response &&
+      (response.kind==="sprint" || response.kind==="perception") && "day" in response &&
+      typeof response.day==="string" && "score" in response && typeof response.score==="number") {
+      const content = await paperContentKey(response.kind,response.day).catch(()=>null);
+      if (content) await recordContentSignal(req, {
+        surface: response.kind, content, mode: "daily", stage: "completed", day:response.day,
+        accuracy: response.kind==="sprint" ? response.score*20 : response.score,
+        durationMs: "elapsedMs" in response && typeof response.elapsedMs==="number" ? response.elapsedMs : undefined,
       });
+    }
     return response;
   });
 

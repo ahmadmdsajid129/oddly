@@ -5,7 +5,7 @@ test("Content Radar shows only settled measurements and handles an empty cohort"
   isMobile,
 }) => {
   test.skip(!process.env.STUDIO_TEST_URL, "Start the local admin production build");
-  const root = process.env.STUDIO_TEST_URL!;
+  const root = new URL(process.env.STUDIO_TEST_URL!).origin;
   await page.route("**/v1/admin/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname !== "/v1/admin/content-engagement") return route.fulfill({ json: {} });
