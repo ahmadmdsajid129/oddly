@@ -2,6 +2,14 @@
 
 Project: Oddly v1 | Last updated: 2026-12-30 | Owner: Founder + AI agent
 
+## 2026-12-30 — Phase 6: Social play
+
+Games now links to Private Parties, Duo Challenges and Friend Compare. Twin Party seats up to four from the creator’s existing Orbit circle. Friends Room seats up to six with an expiring link and host approval. Both have sealed rounds, reconnect and host handoff, account-wide block enforcement, allowlisted table notes, mutual rematches and anonymous scorecard download after every active player consents. Rooms expire after two hours.
+
+The nine games include Crossed Pencils, Paper Navigator and Echo Beat with server-validated replay. Party Hour opens a rotating three-round private edition for 20 minutes at 9 PM IST by default. Opt-in reminders reuse the existing inbox and game push channel. Daily Drop Crowd Guess and Odd Pick lock before reveal and score only settled, eligible aggregate data. Duo adds private ratings alongside its co-streak and private subject Sync. Migrations 055–056 run through the existing API startup path. There are no new paid services. Rankings and seasons are still founder-gated.
+
+Verified locally with 20 shared tests, five API checks against isolated PostgreSQL and Redis, six desktop/mobile browser checks, API and worker type checks and the production web build. The four-account party check exercised admission, sealing, scoring, co-op, host handoff, blocking, expiry and Party Hour. Browser tests used fixtures. Signed-in production gameplay and browser push delivery were outside those results.
+
 ## 2026-12-30 — Phase 5: Content Intelligence
 
 Content Radar now has creator recommendations, ranked round difficulty, inventory and operations, publishing controls and a model registry. The existing API/worker runs bounded CPU jobs for consented analytics. Four probability targets and a completion-time forecast use temporal and unseen-content holdouts, baseline comparison and calibration gates. Snapshot fingerprints support reproduction. Consent withdrawal invalidates prior snapshots and queues affected aggregates. Migrations 053–054 enable the feature.
