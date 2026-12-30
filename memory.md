@@ -10,6 +10,8 @@ The nine games include Crossed Pencils, Paper Navigator and Echo Beat with serve
 
 Verified locally with 20 shared tests, five API checks against isolated PostgreSQL and Redis, six desktop/mobile browser checks, API and worker type checks and the production web build. The four-account party check exercised admission, sealing, scoring, co-op, host handoff, blocking, expiry and Party Hour. Browser tests used fixtures. Signed-in production gameplay and browser push delivery were outside those results.
 
+Production release `d9101db` served the party desk with HTTP 200. Render reported schema revision 56, its liveness and readiness checks returned 200, and the party API rejected anonymous access with HTTP 401.
+
 ## 2026-12-30 — Phase 5: Content Intelligence
 
 Content Radar now has creator recommendations, ranked round difficulty, inventory and operations, publishing controls and a model registry. The existing API/worker runs bounded CPU jobs for consented analytics. Four probability targets and a completion-time forecast use temporal and unseen-content holdouts, baseline comparison and calibration gates. Snapshot fingerprints support reproduction. Consent withdrawal invalidates prior snapshots and queues affected aggregates. Migrations 053–054 enable the feature.
