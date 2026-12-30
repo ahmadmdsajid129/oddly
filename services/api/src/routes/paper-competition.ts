@@ -6,7 +6,7 @@ import {
   ENGINE_VERSION,
   authoredPaperEdition,
   paperAccuracy,
-  paperEdition,
+  competitiveEdition,
   paperSync,
   sprintWinner,
   type EngineProject,
@@ -119,7 +119,7 @@ async function dailyEdition(db: DB, game: EditionKind, day: string) {
     ORDER BY r.created_at DESC,r.id LIMIT 1`;
   const items =
     (release && authoredPaperEdition(release.document)) ||
-    paperEdition(daySeed(day) + (game === "sprint" ? 59 : 0), randomInt(1, 2147483647));
+    competitiveEdition(game, daySeed(day) + (game === "sprint" ? 59 : 0), randomInt(1, 2147483647));
   [stored] = await db.$queryRaw<{ items: PaperItem[] }[]>`
     INSERT INTO paper_editions(kind,day,revision_id,items) VALUES(${game},${day}::date,${release?.id ?? null},${JSON.stringify(items)}::jsonb)
     ON CONFLICT(kind,day) DO UPDATE SET day=excluded.day RETURNING items`;
@@ -365,7 +365,7 @@ export const paperCompetitionRoutes: FastifyPluginAsyncZod = async (app) => {
         { n: number }[]
       >`SELECT count(*)::int n FROM paper_runs WHERE account_id=${account} AND items IS NOT NULL AND round_at>now()-interval '1 hour'`;
       if (n >= 20) return fail(429, "Take a break before starting more practice rounds.");
-      const items = paperEdition(randomInt(1, 2147483647));
+      const items = competitiveEdition(game, randomInt(1, 2147483647));
       const [run] = await db.$queryRaw<Run[]>`
         INSERT INTO paper_runs(id,account_id,kind,items,round_at,finish_by)
         VALUES(${randomUUID()},${account},${game},${JSON.stringify(items)}::jsonb,${new Date(now)},${new Date(now + DAY)}) RETURNING *`;
@@ -405,7 +405,7 @@ export const paperCompetitionRoutes: FastifyPluginAsyncZod = async (app) => {
       if (orbit && !peer) return fail(404, "Orbit unavailable.");
       const id = randomUUID(),
         secret = orbit ? null : randomBytes(32).toString("base64url");
-      let items = paperEdition(randomInt(1, 2147483647));
+      let items = competitiveEdition(game, randomInt(1, 2147483647));
       if (edition) {
         const [release] = await db.$queryRaw<{ document: EngineProject }[]>`
           SELECT r.document FROM engine_publications p JOIN engine_revisions r ON r.id=p.revision_id
@@ -522,7 +522,7 @@ export const paperCompetitionRoutes: FastifyPluginAsyncZod = async (app) => {
           if (r.host_rematch && r.guest_rematch && !r.rematch) {
             if (!r.guest) return fail(409, "Wait for your opponent first.");
             const next = randomUUID(),
-              replays = paperEdition(randomInt(1, 2147483647));
+              replays = competitiveEdition(r.kind, randomInt(1, 2147483647));
             await db.$executeRaw`INSERT INTO paper_rooms(id,orbit_id,host,guest,kind,mode,items,expires_at)
               VALUES(${next},${r.orbit_id},${r.host},${r.guest},${r.kind},${r.mode},${JSON.stringify(replays)}::jsonb,${new Date(now + 7 * DAY)})`;
             r.rematch = next;

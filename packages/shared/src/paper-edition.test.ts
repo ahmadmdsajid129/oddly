@@ -4,6 +4,8 @@ import {
   generatePaperItem,
   paperAccuracy,
   paperEdition,
+  perceptionEdition,
+  perceptionMechanics,
   paperMechanics,
   paperStudioTemplate,
   paperSync,
@@ -12,6 +14,26 @@ import {
 } from "./engine";
 
 describe("competitive paper editions", () => {
+  it("rotates 36 distinct Perception mechanics and pinpoints one answer per seeded puzzle", () => {
+    const counts = new Map<string, number>();
+    const invalid: string[] = [];
+    for (let day = 0; day < 36; day++) {
+      const edition = perceptionEdition(day, 31415);
+      expect(edition).toEqual(perceptionEdition(day, 31415));
+      expect(authoredPaperEdition(projectSchema.parse(paperStudioTemplate("perception", day)))).toHaveLength(5);
+      for (const item of edition) counts.set(item.mechanic!, (counts.get(item.mechanic!) ?? 0) + 1);
+      for (let seed = 1; seed <= 1000; seed++) {
+        for (const item of perceptionEdition(day, seed * 1679)) {
+          if (new Set(item.options).size !== 4 || item.options.length !== 4 || !item.options[item.correct])
+            invalid.push(item.mechanic!);
+        }
+      }
+    }
+    expect(invalid).toEqual([]);
+    expect(counts.size).toBe(perceptionMechanics.length);
+    expect(perceptionMechanics).toHaveLength(36);
+    expect([...counts.values()]).toEqual(Array(36).fill(5));
+  });
   it("generates 1,000 valid instances per template and balances mechanics over a cycle", () => {
     const counts = new Map<string, number>();
     for (let day = 0; day < 30; day++) {

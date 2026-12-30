@@ -728,7 +728,7 @@ export function PaperCompetition({ kind }: { kind: EditionKind }) {
               <h2 id={roundHeading} className="font-display text-xl font-extrabold">
                 Remember this
               </h2>
-              <p className="text-center text-3xl" role="status">
+              <p className="whitespace-pre-line text-center text-xl sm:text-3xl" role="status">
                 {active.question.flash}
               </p>
             </>

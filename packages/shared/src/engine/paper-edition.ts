@@ -6,9 +6,11 @@ import {
   type EngineProject,
   type EngineScene,
 } from "./schema";
+import { perceptionEdition } from "./perception-mechanics";
 
 export type EditionKind = "sprint" | "perception";
 export type PaperItem = {
+  mechanic?: string;
   name: string;
   prompt: string;
   options: string[];
@@ -178,6 +180,12 @@ export function paperEdition(seed: number, variantSeed = seed) {
     );
 }
 
+export function competitiveEdition(kind: EditionKind, seed: number, variantSeed = seed) {
+  return kind === "perception"
+    ? perceptionEdition(seed, variantSeed)
+    : paperEdition(seed, variantSeed);
+}
+
 export function paperAccuracy(items: PaperItem[], answers: (number | null)[]) {
   return Math.round(
     (100 *
@@ -264,7 +272,7 @@ export function paperStudioTemplate(kind: EditionKind, seed: number): EngineProj
   p.description =
     "Five illustrated or written choices. Give exactly one option in each scene a winning Tap rule.";
   p.edition = kind;
-  p.scenes = paperEdition(seed).map((item, i) => {
+  p.scenes = competitiveEdition(kind, seed).map((item, i) => {
     const s = {
       ...newProject().scenes[0]!,
       id: `round${i + 1}`,
