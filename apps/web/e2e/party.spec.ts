@@ -2,6 +2,16 @@ import { expect, test } from "@playwright/test";
 
 test.use({ reducedMotion: "reduce" });
 
+test("an invite opened from the party desk fills the code without a reload", async ({ page }) => {
+  await page.route("**/v1/parties", route => route.fulfill({json:{rooms:[],capacity:6,hour:21,reminder:false}}));
+  await page.goto("/games/party");
+  const request = page.getByRole("button", { name: "Request a seat" });
+  await expect(request).toBeDisabled();
+  await page.evaluate(() => { location.hash = "#invite=" + "a".repeat(32); });
+  await expect(request).toBeEnabled();
+  await expect(page.getByLabel("Invitation code or link")).toHaveValue("a".repeat(32));
+});
+
 test("a private room reveals sealed picks and downloads a consented scorecard", async ({
   page,
   isMobile,

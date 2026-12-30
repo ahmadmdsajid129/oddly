@@ -458,9 +458,16 @@ export function PartyDesk() {
   );
   useEffect(() => {
     if (!roomId) {
-      const link = new URLSearchParams(location.hash.slice(1)).get("invite");
-      if (link && /^[\w-]{32}$/.test(link)) setJoin(link);
+      const readInvite = () => {
+        const link = new URLSearchParams(location.hash.slice(1)).get("invite");
+        if (link && /^[\w-]{32}$/.test(link)) setJoin(link);
+      };
+      readInvite();
+      window.addEventListener("hashchange", readInvite);
+      return () => window.removeEventListener("hashchange", readInvite);
     }
+  }, [roomId]);
+  useEffect(() => {
     try {
       setInvite(roomId ? (sessionStorage.getItem(`party-invite:${roomId}`) ?? "") : "");
     } catch {}
