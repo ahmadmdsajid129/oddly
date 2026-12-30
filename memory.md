@@ -8,7 +8,9 @@ Content Radar now has creator recommendations, ranked round difficulty, inventor
 
 Production policy starts in shadow mode. Curated scheduling can publish only approved, validated Studio game revisions into future slots. Administrators can pause, hold or roll back future releases. Learned scheduling needs eligible evidence and falls back to curated rules. Final Coincidence preserves approval, language, reserve, unseen eligibility and immutable assignments. Optional game discovery requires personalization consent. Timing, capacity and integrity signals are advisory and do not change notification settings or sanctions. No paid model API or hosting is required.
 
-Local verification passed the model replay and held-out gates, both production builds, API/worker type checks and six isolated PostgreSQL/Redis regressions. The fixture included 1,000 approved prompts plus drafts and retired items, overlapping reservations near exhaustion, consent withdrawal with and without content events, and 200 simultaneous game starts with 100 shared live countdowns. Fixture data demonstrates behavior and does not establish production prediction quality.
+Local verification passed 19 shared tests, six isolated PostgreSQL/Redis tests, nine desktop/mobile browser checks, both production builds and API/worker type checks. Fixtures covered model promotion and an attributed publication, 1,000 approved prompts plus drafts and retired items, overlapping reservations near exhaustion, consent withdrawal with and without content events, and 200 simultaneous game starts with 100 shared live countdowns. Fixtures demonstrate behavior and do not establish production prediction quality.
+
+Production commit `ec7de4a` served the new Mission Control page. Render reported schema revision 54 with a fresh Radar snapshot, and anonymous admin access returned 403. API liveness and readiness returned 200. Both Daily Drop lanes reported resting, so the separate daily-game readiness endpoint returned 503 while still confirming Radar readiness. Production publishing policy was left in its default shadow mode.
 
 ## 2026-12-29 — Phase 4: Mind Sprint and rotating Twin Perception
 

@@ -215,6 +215,31 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         await db.$queryRaw`SELECT day FROM engine_publications WHERE project_id=${approved.project} AND day=${tomorrow}::date AND active`
       ).toEqual([]);
 
+      // Inject an evaluated artifact only in the isolated database to exercise the serving path.
+      const forecastProject = await addProject("approve", 24);
+      await db.$executeRaw`
+        UPDATE radar_runs
+        SET artifact=jsonb_set(artifact,'{start}',
+          (artifact->'start') || '{"healthy":true,"weights":{"bias":1,"surface:sprint":1}}'::jsonb),
+          report=jsonb_set(report,'{recommendations,0,family}','"logic"'::jsonb)
+        WHERE day=${current}::date`;
+      const gate = (await call()).json();
+      expect(gate.candidateUsable).toBe(true);
+      expect(
+        (
+          await call({
+            action: "policy",
+            mode: "model",
+            revision: gate.policy.revision,
+            reason: "Exercise the evaluated model gate",
+          })
+        ).statusCode
+      ).toBe(200);
+      await runContentIntelligence(db, now);
+      const [forecasted] = await db.$queryRaw<{ model_fingerprint: string | null }[]>`
+        SELECT model_fingerprint FROM radar_slots WHERE project_id=${forecastProject.project} AND status='published'`;
+      expect(forecasted?.model_fingerprint).toBe(gate.evaluatedModel);
+
       await db.analyticsId.delete({ where: { analytics_id: pseudonyms[0] } });
       expect(await activeRadarModels(db, current)).toBeNull();
       expect((await call()).json().registry).toEqual([]);
