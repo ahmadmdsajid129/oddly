@@ -53,7 +53,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
           lane_id: lane,
           drop_date: date,
           opens_at: date,
-          closes_at: new Date(+date + 86400000),
+          closes_at: new Date(Date.now() + 86400000),
           status: "closed",
         },
       });
@@ -64,7 +64,8 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
           lane_id: lane,
           position: i + 1,
           type: "text" as const,
-          payload: {},
+          format: "pick1",
+          payload: { options: [{ value:"A", label:"Tea" }, { value:"B", label:"Coffee" }] },
         })),
       });
       await db.submission.createMany({
@@ -102,6 +103,9 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect((await go(drop, a, "why")).statusCode).toBe(200);
       await go(drop, b, "why", 1);
       expect((await go(drop, a, "reaction")).statusCode).toBe(200);
+      expect((await go(drop, a, "crowd_guess")).statusCode).toBe(200);
+      expect((await go(drop, a, "odd_pick")).statusCode).toBe(200);
+      expect((await go(drop, a)).json().games.find((g:{kind:string})=>g.kind==="crowd_guess").result).toContain("Waiting");
       await db.answerStat.createMany({
         data: questions.flatMap((question_id, i) =>
           (i ? ["A"] : ["A", "B"]).map((value) => ({
@@ -115,12 +119,16 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         ),
       });
       await db.drop.update({ where: { id: drop }, data: { pairing_locked_at: new Date() } });
+      expect((await go(drop, b, "crowd_guess")).statusCode).toBe(409);
+      expect((await go(drop, b, "odd_pick")).statusCode).toBe(409);
       await go(drop, a, "crowd", 10);
       const rounds = (await go(drop, a, "mystery", 0)).json().games as {
         kind: string;
         result: string;
       }[];
       expect(rounds.find((g) => g.kind === "crowd")?.result).toContain("50%");
+      expect(rounds.find((g) => g.kind === "crowd_guess")?.result).toContain("/100");
+      expect(rounds.find((g) => g.kind === "odd_pick")?.result).toContain("Tied least-picked");
       expect(rounds.find((g) => g.kind === "mystery")?.result).toContain("Question 1");
       expect((await app.inject({ url: "/v1/discovery/weekend" })).statusCode).toBe(200);
       await db.orbit.create({

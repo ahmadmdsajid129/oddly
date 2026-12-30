@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./atlas": "./src/atlas.ts",
     "./duo": "./src/duo.ts",
+    "./party": "./src/party.ts",
     "./engine": "./src/engine/index.ts",
     "./engine-render": "./src/engine/render.ts",
     "./daily-games": "./src/daily-games.ts",

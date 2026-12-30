@@ -27,6 +27,7 @@ const messages = {
   friend_compare_ready: ["Your friend's five picks are ready to reveal.", "/friends"],
   paper_invite: ["Your Twin sent you a private game challenge.", "/games"],
   paper_result: ["Your private game result is ready.", "/games"],
+  party_hour: ["Party Hour is open. Start a private room with your circle.", "/games/party"],
 };
 type News = {
   id: string;
@@ -168,7 +169,7 @@ export const inboxRoutes: FastifyPluginAsyncZod = async (app) => {
   });
 };
 export type Device = { endpoint: string; keys: { auth: string; p256dh: string } };
-type PushContext = { room: string; body: string } | { orbit: string; body: string } | { comparison: string; body: string } | { gameRef:string;body:string } | { duoRef:string;body:string } | { paperRef:string;body:string };
+type PushContext = { room: string; body: string } | { orbit: string; body: string } | { comparison: string; body: string } | { gameRef:string;body:string } | { duoRef:string;body:string } | { paperRef:string;body:string } | { partyHour:true;body:string };
 export async function send(subscription: Device, id: string, context?: PushContext) {
   const { webpush } = require("@oddly/worker/src/push/vapid.ts");
   const qa = context && "room" in context ? context : undefined;
@@ -183,7 +184,7 @@ export async function send(subscription: Device, id: string, context?: PushConte
       title: chat ? "OmeTwin · Chat" : "OmeTwin",
       body: context?.body ?? "A new note is waiting in your inbox.",
       tag: chat ? `ot-chat-${chat.orbit}` : "ot-" + id,
-      url: paper ? paperUrl(paper.paperRef) : duo ? duoUrl(duo.duoRef) : qa ? "/qa/" + qa.room : chat ? `/orbit/${chat.orbit}#conversation` : friend ? `/friends?id=${friend.comparison}` : game ? `/games/${game.gameRef.split(":")[1] === "ghost" ? "ghost-twin" : "twin-perception"}?orbit=${game.gameRef.split(":")[0]}&day=${game.gameRef.split(":")[2]}` : "/?inbox=1",
+      url: context && "partyHour" in context ? "/games/party" : paper ? paperUrl(paper.paperRef) : duo ? duoUrl(duo.duoRef) : qa ? "/qa/" + qa.room : chat ? `/orbit/${chat.orbit}#conversation` : friend ? `/friends?id=${friend.comparison}` : game ? `/games/${game.gameRef.split(":")[1] === "ghost" ? "ghost-twin" : "twin-perception"}?orbit=${game.gameRef.split(":")[0]}&day=${game.gameRef.split(":")[2]}` : "/?inbox=1",
       channel: chat ? "chat" : "drop_live",
     }),
     {
@@ -202,7 +203,7 @@ export async function flushInbox(dispatch = send, now = new Date()) {
   const jobs = await db.$queryRaw<(Device & { recipient: string; id: string; attempts: number; kind: string; ref: string })[]>`
  WITH batch AS (
  SELECT n.id,d.endpoint,d.keys FROM ot_news n JOIN ot_devices d ON d.recipient=n.recipient AND d.enabled AND d.drop_enabled
- WHERE n.due<=now() AND n.created>now()-interval '24 hours' AND n.seen IS NULL AND n.attempts<5
+ WHERE n.due<=now() AND (n.kind<>'party_hour' OR EXISTS(SELECT 1 FROM party_reminders r WHERE r.account_id=n.recipient)) AND n.created>now()-interval '24 hours' AND n.seen IS NULL AND n.attempts<5
  AND n.kind NOT IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked')
  AND NOT EXISTS(SELECT 1 FROM ot_news o WHERE o.recipient=n.recipient AND o.id<n.id AND o.attempts<5 AND o.due IS NOT NULL AND o.created>now()-interval '24 hours' AND o.kind NOT IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked'))
  AND (SELECT count(*) FROM ot_news x WHERE x.recipient=n.recipient AND x.delivered>now()-interval '24 hours' AND x.kind NOT IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked'))<2
@@ -213,12 +214,12 @@ export async function flushInbox(dispatch = send, now = new Date()) {
     jobs.map(async (j) => {
       const visible = await db.$queryRaw<
         unknown[]
-        >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND d.drop_enabled AND n.seen IS NULL AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))  AND (n.kind<>'daily_game_ready' OR EXISTS(SELECT 1 FROM orbits o JOIN daily_game_sharing a ON a.orbit_id=o.id AND a.account_id=n.recipient AND a.enabled JOIN daily_game_sharing b ON b.orbit_id=o.id AND b.account_id=n.peer AND b.enabled AND b.game=a.game WHERE o.id=split_part(n.ref,':',1) AND o.status='active' AND a.game=split_part(n.ref,':',2)))  AND (n.kind NOT LIKE 'duo_%' OR EXISTS(SELECT 1 FROM duo_challenges d JOIN orbits o ON o.id=d.orbit_id WHERE d.orbit_id=split_part(n.ref,':',1) AND d.day::text=split_part(n.ref,':',2) AND d.round::text=split_part(n.ref,':',3) AND o.status='active' AND d.day>=floor((extract(epoch FROM clock_timestamp())-5400)/86400)::int-90 AND ((d.account_a=n.recipient AND d.account_b=n.peer) OR (d.account_b=n.recipient AND d.account_a=n.peer)) AND (n.kind<>'duo_rematch' OR (d.completed_at>now()-interval '48 hours' AND ((d.account_a=n.peer AND d.rematch_a IS NOT NULL AND d.rematch_b IS NULL) OR (d.account_b=n.peer AND d.rematch_b IS NOT NULL AND d.rematch_a IS NULL)))))) AND (n.kind NOT IN ('paper_invite','paper_result') OR EXISTS(SELECT 1 FROM paper_rooms p WHERE p.id=split_part(n.ref,':',1) AND p.revoked_at IS NULL AND p.expires_at>now() AND (p.orbit_id IS NULL OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=p.orbit_id AND o.status='active')) AND (p.friend_orbit IS NULL OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=p.friend_orbit AND o.status='active')))) AND (n.kind<>'friend_compare_ready' OR EXISTS(SELECT 1 FROM friend_comparisons f WHERE f.id=n.ref AND f.revoked_at IS NULL AND f.completed_at IS NOT NULL))`;
+        >`SELECT 1 FROM ot_visible n JOIN ot_devices d ON n.recipient=d.recipient WHERE n.id=${j.id}::bigint AND d.endpoint=${j.endpoint} AND d.enabled AND d.drop_enabled AND n.seen IS NULL AND (n.kind<>'party_hour' OR EXISTS(SELECT 1 FROM party_reminders r WHERE r.account_id=n.recipient)) AND (n.kind NOT IN ('studio_half','studio_complete') OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=split_part(n.ref,':',1) AND o.status='active'))  AND (n.kind<>'daily_game_ready' OR EXISTS(SELECT 1 FROM orbits o JOIN daily_game_sharing a ON a.orbit_id=o.id AND a.account_id=n.recipient AND a.enabled JOIN daily_game_sharing b ON b.orbit_id=o.id AND b.account_id=n.peer AND b.enabled AND b.game=a.game WHERE o.id=split_part(n.ref,':',1) AND o.status='active' AND a.game=split_part(n.ref,':',2)))  AND (n.kind NOT LIKE 'duo_%' OR EXISTS(SELECT 1 FROM duo_challenges d JOIN orbits o ON o.id=d.orbit_id WHERE d.orbit_id=split_part(n.ref,':',1) AND d.day::text=split_part(n.ref,':',2) AND d.round::text=split_part(n.ref,':',3) AND o.status='active' AND d.day>=floor((extract(epoch FROM clock_timestamp())-5400)/86400)::int-90 AND ((d.account_a=n.recipient AND d.account_b=n.peer) OR (d.account_b=n.recipient AND d.account_a=n.peer)) AND (n.kind<>'duo_rematch' OR (d.completed_at>now()-interval '48 hours' AND ((d.account_a=n.peer AND d.rematch_a IS NOT NULL AND d.rematch_b IS NULL) OR (d.account_b=n.peer AND d.rematch_b IS NOT NULL AND d.rematch_a IS NULL)))))) AND (n.kind NOT IN ('paper_invite','paper_result') OR EXISTS(SELECT 1 FROM paper_rooms p WHERE p.id=split_part(n.ref,':',1) AND p.revoked_at IS NULL AND p.expires_at>now() AND (p.orbit_id IS NULL OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=p.orbit_id AND o.status='active')) AND (p.friend_orbit IS NULL OR EXISTS(SELECT 1 FROM orbits o WHERE o.id=p.friend_orbit AND o.status='active')))) AND (n.kind<>'friend_compare_ready' OR EXISTS(SELECT 1 FROM friend_comparisons f WHERE f.id=n.ref AND f.revoked_at IS NULL AND f.completed_at IS NOT NULL))`;
       let sent = false,
         retry = false;
       if (visible.length && pushHost(j.endpoint))
         try {
-          await dispatch({ endpoint: j.endpoint, keys: j.keys }, j.id, isPaperNews(j.kind) ? {paperRef:j.ref,body:messages[j.kind][0]} : isDuoNews(j.kind) ? {duoRef:j.ref,body:messages[j.kind][0]} : j.kind === "friend_compare_ready" ? { comparison:j.ref, body:messages.friend_compare_ready[0] } : j.kind === "daily_game_ready" ? { gameRef:j.ref, body:messages.daily_game_ready[0] } : undefined);
+          await dispatch({ endpoint: j.endpoint, keys: j.keys }, j.id, j.kind==="party_hour" ? {partyHour:true,body:messages.party_hour[0]} : isPaperNews(j.kind) ? {paperRef:j.ref,body:messages[j.kind][0]} : isDuoNews(j.kind) ? {duoRef:j.ref,body:messages[j.kind][0]} : j.kind === "friend_compare_ready" ? { comparison:j.ref, body:messages.friend_compare_ready[0] } : j.kind === "daily_game_ready" ? { gameRef:j.ref, body:messages.daily_game_ready[0] } : undefined);
           sent = true;
         } catch (err) {
           if ([404, 410].includes((err as { statusCode: number }).statusCode))

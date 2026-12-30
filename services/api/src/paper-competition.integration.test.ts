@@ -19,7 +19,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
     const app = await buildServer({ logger: false, underPressure: false });
     expect((await app.inject({ url: "/v1/game-health" })).json()).toMatchObject({
       schemaReady: true,
-      schemaRevision: 54,
+      schemaRevision: 56,
     });
     const [owner, friend, other] = Array.from({ length: 3 }, randomUUID) as [
       string,

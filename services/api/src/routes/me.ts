@@ -264,6 +264,8 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
             content_engagement:z.array(z.any()),
             studio_game_attempts:z.array(z.any()),
             paper_game_attempts:z.array(z.any()),
+            private_parties:z.array(z.any()),
+            duo_feedback:z.array(z.any()),
             coincidence_language:z.string().nullable(),
             chat_sanctions:z.array(z.any()),
             chat_violations:z.array(z.any()),
@@ -417,6 +419,8 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         orbit_chat_preferences: accountId ? await prisma.$queryRaw<unknown[]>`SELECT orbit_id,text_consent,nudge_day,strikes,muted_until,banned FROM orbit_chat_preferences WHERE account_id=${accountId}`:[],
         studio_game_attempts:accountId ? await prisma.$queryRaw<unknown[]>`SELECT project_id,revision_id,role,day::text,result,inputs,started_at,finished_at FROM engine_attempts WHERE account_id=${accountId}`:[],
         paper_game_attempts:accountId ? await prisma.$queryRaw<unknown[]>`SELECT kind,day::text,answers,score,elapsed,finished_at FROM paper_runs WHERE account_id=${accountId}`:[],
+        private_parties:accountId ? await prisma.$queryRaw<unknown[]>`SELECT m.room_id,r.kind,m.seat,m.status,m.sharing,r.expires_at FROM party_members m JOIN party_rooms r ON r.id=m.room_id WHERE m.account_id=${accountId} AND r.expires_at>now()`:[],
+        duo_feedback:accountId ? await prisma.$queryRaw<unknown[]>`SELECT orbit_id,day,rating FROM duo_feedback WHERE account_id=${accountId}`:[],
         content_engagement: await prisma.$queryRaw<unknown[]>`SELECT day::text,surface,content_key,mode,exposed_at,started_at,completed_at,shared_at,replayed_at,duration_band,accuracy_band,feedback FROM content_engagement e JOIN analytics_ids a USING(analytics_id) WHERE a.player_id=ANY(${playerIds}::text[]) ORDER BY day DESC`,
         coincidence_exposures: accountId ? await prisma.$queryRaw<unknown[]>`SELECT q.prompt,q.option_a,q.option_b,e.reserved_at,e.seen_at FROM coincidence_exposures e JOIN coincidence_questions q ON q.id=e.question_id WHERE e.account_id=${accountId}`:[],
         coincidence_language: accountId ? (await prisma.$queryRaw<{coincidence_language:string}[]>`SELECT coincidence_language FROM accounts WHERE id=${accountId}`)[0]?.coincidence_language??null:null,
@@ -597,6 +601,11 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
         await prisma.$executeRaw`DELETE FROM paper_rooms WHERE host=${accountId} OR guest=${accountId}`;
         await prisma.$executeRaw`DELETE FROM paper_runs WHERE account_id=${accountId}`;
         await prisma.$executeRaw`DELETE FROM paper_pair_consent WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM party_rooms WHERE creator=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM party_members WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM party_reminders WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM duo_feedback WHERE account_id=${accountId}`;
+        await prisma.$executeRaw`DELETE FROM ot_news WHERE recipient=${accountId} AND kind='party_hour'`;
         await prisma.$executeRaw`DELETE FROM daily_game_sharing WHERE account_id=${accountId}`;
         await prisma.$executeRaw`DELETE FROM friend_comparisons WHERE owner_account=${accountId} OR guest_account=${accountId}`;
         await prisma.$executeRaw`DELETE FROM ot_news WHERE (recipient=${accountId} OR peer=${accountId}) AND kind IN ('chat_message','chat_nudge','coincidence_waiting','chat_unlocked','friend_compare_ready','daily_game_ready','duo_half','duo_complete','duo_rematch','duo_rematch_ready')`;

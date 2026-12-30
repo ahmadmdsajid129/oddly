@@ -132,6 +132,9 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       const summary = (await get(0)).json();
       expect(summary.dailyFinishes).toBe(1);
       expect(summary.streak).toBe(1);
+      expect((await post(0, { action: "feedback", day: today, rating: 5 })).json().feedback).toBe(5);
+      expect((await get(1)).json().feedback).toBeNull();
+      expect((await post(0, { action: "feedback", day: today, rating: null })).json().feedback).toBeNull();
       expect(summary.history.filter((r: { score: number }) => r.score === 100)).toHaveLength(4);
       expect(
         (await post(0, { action: "rematch", day: today, enabled: true })).json().rematch.mine

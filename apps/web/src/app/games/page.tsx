@@ -11,8 +11,27 @@ export default function GamesPage() {
         </Link>
         <h1 className="font-display text-3xl font-extrabold">The game desk</h1>
       </header>
-      <p>Daily games to play in your own time.</p>
+      <p>Daily games, private challenges and puzzles to share.</p>
       <RadarPick />
+      <section className="rounded-l border-[2.5px] border-ink bg-lavender p-5 shadow-sticker">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <DeskSketch kind="orbit" className="size-14 -rotate-6" />
+            <div>
+              <h2 className="font-display text-2xl font-extrabold">Play together</h2>
+              <p>Invite your circle, seal your picks and see how the table thinks.</p>
+            </div>
+          </div>
+          <Link href="/games/party" className={deskAction + " !bg-sun"}>
+            Open a private party <ArrowRight size={18} />
+          </Link>
+        </div>
+        <nav className="mt-4 flex flex-wrap gap-2" aria-label="Shared games">
+          <Link href="/games/duo" className={deskAction}>Daily Duo Challenge</Link>
+          <Link href="/friends" className={deskAction}>Friend Compare</Link>
+        </nav>
+      </section>
+      <h2 className="font-display text-xl font-extrabold">Daily games and practice</h2>
       <div className="grid sm:grid-cols-2 gap-5">
         {[
           {
@@ -28,13 +47,6 @@ export default function GamesPage() {
             icon: "ticketHunt" as const,
             desc: "Discover new authored puzzles, solo or with your Twin.",
             fill: "bg-coral/20",
-          },
-          {
-            id: "duo",
-            title: "Daily Duo Challenge",
-            icon: "orbit" as const,
-            desc: "Solve two parts of a daily puzzle together, whenever you are online.",
-            fill: "bg-mint/30",
           },
           {
             id: "ghost-twin",

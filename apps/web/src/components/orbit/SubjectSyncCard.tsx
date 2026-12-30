@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Lock, Sparkles, Compass } from "lucide-react";
+import { Lock, Compass } from "lucide-react";
 import { clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { api } from "@/lib/api";
@@ -18,7 +18,6 @@ export interface SubjectSyncCardProps {
 
 export function SubjectSyncCard({ orbitId, className }: SubjectSyncCardProps) {
   const [syncItems, setSyncItems] = useState<OrbitSubjectSyncItem[]>([]);
-  const [minThreshold, setMinThreshold] = useState<number>(5);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [hasError, setHasError] = useState<boolean>(false);
 
@@ -31,7 +30,6 @@ export function SubjectSyncCard({ orbitId, className }: SubjectSyncCardProps) {
         const res = await api.orbits.subjectSync(orbitId);
         if (isMounted && res && res.ok) {
           setSyncItems(res.sync_items || []);
-          setMinThreshold(res.min_shared_threshold || 5);
         }
       } catch {
         if (isMounted) setHasError(true);
@@ -91,16 +89,12 @@ export function SubjectSyncCard({ orbitId, className }: SubjectSyncCardProps) {
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-cream border border-ink text-[11px] font-display font-extrabold text-ink">
-          <Sparkles className="w-3 h-3 text-violet" />
-          <span>Rule 19 Zero-Leak</span>
-        </div>
       </div>
 
       {/* Sync Rows */}
       <div className="space-y-3">
         {syncItems.map((item) => {
-          const isUnlocked = item.status === "unlocked";
+          const isUnlocked = item.status === "unlocked" && item.agreement_percentage !== null;
           const label =
             item.label_i18n?.en ||
             item.tag_key.charAt(0).toUpperCase() + item.tag_key.slice(1);
@@ -139,23 +133,20 @@ export function SubjectSyncCard({ orbitId, className }: SubjectSyncCardProps) {
                   <div className="h-3 w-full bg-paper border border-ink rounded-pill overflow-hidden relative">
                     <div
                       className="h-full bg-violet transition-all duration-500 rounded-pill"
-                      style={{ width: `${Math.min(100, Math.max(5, pct))}%` }}
+                      style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                     />
                   </div>
                   <div className="mt-1 flex items-center justify-between text-[11px] font-display font-bold text-muted">
                     <span>
                       Agreed on {item.agreement_count} of {item.shared_questions} questions
                     </span>
-                    <span>k ≥ {minThreshold}</span>
                   </div>
                 </div>
               ) : (
                 <div className="text-[11px] font-display font-medium text-muted flex items-center gap-1.5 pt-0.5">
                   <span>🔒</span>
                   <span>
-                    Play {Math.max(1, minThreshold - item.shared_questions)} more drop
-                    {Math.max(1, minThreshold - item.shared_questions) === 1 ? "" : "s"}{" "}
-                    together to unlock {label} sync ({item.shared_questions}/{minThreshold})
+                    More shared answers will unlock {label} Sync.
                   </span>
                 </div>
               )}

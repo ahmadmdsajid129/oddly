@@ -19,6 +19,7 @@ import { sendOrbitNotification } from "../notifications/orbit-push.js";
 import { getOrbitConfig } from "../config/orbit.config.js";
 import { prisma } from "../db/client.js";
 import { accountRestriction } from "../db/chat-safety.js";
+import { membership } from "./conversation.js";
 import {
   todayDropDate,
   DEFAULT_TRIAL_PROMPTS,
@@ -287,8 +288,8 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const { id } = req.params;
-      const orbit = await OrbitsRepository.getOrbitForPlayer(id, player.id);
-      if (!orbit) {
+      const member = player.accountId ? await membership(prisma,id,player.accountId) : null;
+      if (!member) {
         return reply.status(404).send({
           ok: false,
           error: "ORBIT_NOT_FOUND",
@@ -297,15 +298,15 @@ export const orbitsRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const orbitConfig = await getOrbitConfig();
-      const syncItems = await OrbitsRepository.getSubjectSyncForOrbit(
-        orbit.id,
-        player.id,
+      const syncItems = orbitConfig.tasteSyncEnabled ? await OrbitsRepository.getSubjectSyncForOrbit(
+        member.orbit.id,
+        member.mine.id,
         orbitConfig.tasteSyncMinShared
-      );
+      ) : [];
 
       return reply.send({
         ok: true,
-        orbit_id: orbit.id,
+        orbit_id: member.orbit.id,
         min_shared_threshold: orbitConfig.tasteSyncMinShared,
         sync_items: syncItems,
       });

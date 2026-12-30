@@ -4,6 +4,7 @@ import { AntiTwinRepository } from "../db/antitwin.repo.js";
 import { prisma as db } from "../db/client.js";
 import { requireSignedSessionPlayerId } from "./results.js";
 import type { StoredAnswer } from "@oddly/shared";
+import { crowdForecasts, distributionScore, leastPicked } from "@oddly/shared/party";
 
 const dayMs = 86400000;
 export const sixth = [
@@ -389,8 +390,32 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
       add("sixth", "The sixth question", prompt, options);
       const questions = sub.drop.questions;
       const number = (q: string) => questions.findIndex((x) => x.id === q) + 1;
+      const existingPlays = await db.discoveryPlay.findMany({
+        where: { scope, player_id: { in: other ? [me, other] : [me] } },
+      });
       const crowd = mine.find((a) => typeof a.value === "string" && number(a.question_id) > 0);
-      if (crowd)
+      const candidates = z.array(z.object({value:z.string(),label:z.string()})).min(2).max(4);
+      const group = questions.flatMap(q=>{
+        if(q.format!=="pick1" && q.format!=="scene")return [];
+        const raw=q.payload as {options?:unknown;illustrations?:unknown};
+        const parsed=candidates.safeParse(raw?.options??raw?.illustrations??q.options);
+        if(!parsed.success||new Set(parsed.data.map(o=>o.value)).size!==parsed.data.length)return [];
+        return [{question:q.id,position:q.position,options:parsed.data}];
+      })[0];
+      const forecasts = crowdForecasts(group?.options.length??0);
+      const forecastClosed = Boolean(sub.drop.pairing_locked_at) || now >= +sub.drop.closes_at;
+      const isGroupPrediction = input?.kind === "crowd_guess" || input?.kind === "odd_pick";
+      const alreadyPlayed = (kind: string) => existingPlays.some(p => p.player_id === me && p.kind === kind);
+      if (forecastClosed && isGroupPrediction && !alreadyPlayed(input.kind))
+        return reply.code(409).send({ error: "The prediction window has closed." });
+      if(group){
+        if (!forecastClosed || alreadyPlayed("crowd_guess"))
+          add("crowd_guess","Crowd Guess",`How will the lane split on question ${group.position}?`,
+            forecasts.map(f=>group.options.map((o,i)=>`${o.label} ${f[i]}%`).join(" · ")));
+        if (!forecastClosed || alreadyPlayed("odd_pick"))
+          add("odd_pick","Odd Pick",`Which choice will be least picked on question ${group.position}?`,group.options.map(o=>o.label));
+      }
+      if (crowd && (!group || input?.kind==="crowd" || existingPlays.some(p=>p.player_id===me&&p.kind==="crowd")))
         add(
           "crowd",
           "Predict the crowd",
@@ -430,9 +455,7 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
             );
         }
       }
-      const whyRows = await db.discoveryPlay.findMany({
-        where: { scope, kind: "why", player_id: { in: other ? [me, other] : [me] } },
-      });
+      const whyRows = existingPlays.filter(p=>p.kind==="why");
       if (other && whyRows.length === 2)
         add("reaction", "Your reaction", "How did their explanation land?", [
           "Makes sense",
@@ -441,9 +464,9 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
           "Fair enough",
         ]);
       if (!(await record(scope))) return reply.code(400).send();
-      const plays = await db.discoveryPlay.findMany({
+      const plays = input ? await db.discoveryPlay.findMany({
         where: { scope, player_id: { in: other ? [me, other] : [me] } },
-      });
+      }) : existingPlays;
       pairData(games, plays, me, scope);
       for (const game of games) {
         if (game.choice === undefined) continue;
@@ -451,11 +474,26 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
           game.result = sub.drop.pairing_locked_at
             ? "Your pick is saved. No mutual pair this round."
             : "Sealed until the final pairing and both picks are in.";
-        if (["mystery", "crowd", "world", "opposite"].includes(game.kind))
+        if (["mystery", "crowd", "crowd_guess", "odd_pick", "world", "opposite"].includes(game.kind))
           game.result = "Saved. Waiting for enough players and the final result.";
       }
       if (sub.drop.pairing_locked_at && count >= k) {
         const stats = await db.answerStat.findMany({ where: { drop_id: id } });
+        if(group){
+          const counts=group.options.map(o=>stats.find(row=>row.question_id===group.question&&row.value===o.value)?.count??0);
+          if(counts.reduce((n,c)=>n+c,0)>=k){
+            const forecast=games.find(g=>g.kind==="crowd_guess");
+            if(forecast?.choice!==undefined&&forecasts[forecast.choice]){
+              const score=distributionScore(forecasts[forecast.choice]!,counts);
+              if(score!==null)forecast.result=`Your crowd forecast scored ${score}/100.`;
+            }
+            const odd=games.find(g=>g.kind==="odd_pick");
+            if(odd?.choice!==undefined){
+              const least=leastPicked(counts);
+              odd.result=`${least.includes(odd.choice)?"You found a least-picked option.":"The crowd went another way."} ${least.length>1?"Tied least-picked":"Least picked"} · ${least.map(i=>group.options[i]!.label).join(" · ")}`;
+            }
+          }
+        }
         const prediction = games.find((g) => g.kind === "crowd");
         if (prediction?.choice !== undefined && crowd) {
           const stat = stats.find(

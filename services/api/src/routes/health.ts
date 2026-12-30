@@ -19,8 +19,8 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
     try {
       const revision = await prisma.$queryRaw<{ ready:boolean; radarFresh:boolean }[]>`
         WITH checked AS (
-          SELECT d.pairing_locked_at, s.rhythm, a.drop_id, p.choice, c.expression_key, r.guesses, m.fingerprint
-          FROM drops d, submissions s, anti_twin_results a, discovery_plays p, orbit_stickers c, paper_runs r, radar_runs m LIMIT 0
+          SELECT d.pairing_locked_at, s.rhythm, a.drop_id, p.choice, c.expression_key, r.guesses, m.fingerprint, rooms.edition_day
+          FROM drops d, submissions s, anti_twin_results a, discovery_plays p, orbit_stickers c, paper_runs r, radar_runs m, party_rooms rooms LIMIT 0
         )
         SELECT to_regprocedure('radar_forget_identity()') IS NOT NULL AS ready,
           EXISTS(SELECT 1 FROM radar_runs m JOIN radar_privacy p ON p.epoch=m.epoch
@@ -32,7 +32,7 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
         select: { _count: { select: {questions:true} } },
       });
       const ok = drops.some(d => d._count.questions === 5);
-      return reply.code(ok ? 200 : 503).send({ ok, timestamp, schemaReady:true, schemaRevision:54, radarFresh:revision[0].radarFresh });
+      return reply.code(ok ? 200 : 503).send({ ok, timestamp, schemaReady:true, schemaRevision:56, radarFresh:revision[0].radarFresh });
     } catch {
       return reply.code(503).send({ ok:false, timestamp });
     }

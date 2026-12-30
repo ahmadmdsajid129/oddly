@@ -1,6 +1,6 @@
 # OmeTwin — next development roadmap
 
-Date: 2026-12-21. Phases 1–5 are implemented. Content Intelligence starts in shadow mode and waits for eligible evidence before serving forecasts. See [memory.md](../memory.md) for verification and production status and the [PDF-derived roadmap](ghost-twin-roadmap.md) for remaining scope. Phase 6 covers social play.
+Date: 2026-12-21. Phases 1–6 are implemented. Content Intelligence starts in shadow mode and waits for eligible evidence before serving forecasts. See [memory.md](../memory.md) for verification and production status and the [PDF-derived roadmap](ghost-twin-roadmap.md) for remaining scope.
 
 ## Product direction
 
@@ -44,11 +44,11 @@ Engineering means the coding agent. Founder means the content owner and release 
 | ML-03 | Policy-controlled automatic scheduling of approved content, deterministic fallback and override/rollback | Engineering | ML-02, FC-02, ENG-04 | Implemented for ranked Studio editions and the approved Final Coincidence pool |
 | ML-04 | Optional discovery recommendations, notification timing, content integrity, capacity and moderation/cheat assistance | Engineering | ML-02, CS-02 | Implemented as opt-in discovery and operator advisories |
 | FR-01 | Per-game friend links and separately consented Friend Orbits, revocation and capacity controls | Engineering | CS-02 | Implemented |
-| DU-01 | Shared co-streaks, feedback and private subject-level Sync, existing Duo/Orbit integration and consolidated Games hub | Engineering | TP-02 | TODO |
-| CR-01 | Crowd Guess and Odd Pick refinements, settled aggregates and private scores | Engineering | DATA-01 | TODO |
-| PR-01 | Private Twin Party and Friends Room, joins/reconnect, host handoff and sealed rounds | Engineering | CS-02, ENG-04 | TODO |
-| PR-02 | Party game catalogue, scorecards, rematches, Party Hour and opt-in notifications | Engineering | PR-01 | TODO |
-| CO-01 | Live cooperative split-control, complementary clue and rhythm games | Engineering | PR-01, ENG-04 | TODO |
+| DU-01 | Shared co-streaks, feedback and private subject-level Sync, existing Duo/Orbit integration and consolidated Games hub | Engineering | TP-02 | Implemented |
+| CR-01 | Crowd Guess and Odd Pick refinements, settled aggregates and private scores | Engineering | DATA-01 | Implemented |
+| PR-01 | Private Twin Party and Friends Room, joins/reconnect, host handoff and sealed rounds | Engineering | CS-02, ENG-04 | Implemented |
+| PR-02 | Party game catalogue, scorecards, rematches, Party Hour and opt-in notifications | Engineering | PR-01 | Implemented |
+| CO-01 | Live cooperative split-control, complementary clue and rhythm games | Engineering | PR-01, ENG-04 | Implemented |
 | LG-01 | Founder decision on optional rankings/seasons, eligibility, privacy and moderation policy | Founder | PR-02, MS-02 | TODO |
 | LG-02 | If approved, eligible weekly rankings and four-week seasons with cosmetic rewards | Engineering | LG-01 | TODO |
 | QA-01 | Local isolated PostgreSQL, concurrency, migration and shared runtime tests at each milestone, browser desktop/mobile and load tests | QA | Continuous | TODO |

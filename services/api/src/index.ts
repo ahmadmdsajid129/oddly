@@ -59,7 +59,7 @@ process.on("SIGINT", () => shutdownApi("SIGINT"));
 const start = async () => {
   if (process.env.RENDER_SERVICE_ID === "srv-dcfokd0473hc73dauo7g") {
     const { migratePairing } = await import("./db/pairing-migration.js");
-    console.log("[Oddly] Pairing, Orbit and content migrations 024-054", await migratePairing(prisma, "oddly_db"));
+    console.log("[Oddly] Pairing, Orbit and content migrations 024-056", await migratePairing(prisma, "oddly_db"));
     try {
       const { configurePush } = await import("./notifications/vapid.js");
       await configurePush(prisma);
@@ -79,7 +79,9 @@ const start = async () => {
     };
     void tick();
     const {flushInbox,flushChatInbox}=await import("./routes/inbox.js");
+    const {runPartyHour}=await import("./services/party-hour.js");
     const deliver=async()=>{
+      try {await runPartyHour(prisma)} catch{console.error("Party Hour scheduling will retry")}
       try {await flushInbox()} catch{console.error("Inbox delivery will retry")}
       if(!isShuttingDown)setTimeout(deliver,30000).unref()
     }
@@ -94,6 +96,7 @@ const start = async () => {
         await prisma.$executeRaw`DELETE FROM orbit_stickers WHERE message_kind='text' AND created_at < now()-interval '30 days'`;
         await prisma.$executeRaw`DELETE FROM orbit_chat_reports WHERE created_at < now()-interval '90 days'`;
         await prisma.$executeRaw`UPDATE account_chat_violations SET evidence=NULL WHERE created_at<now()-interval '90 days' AND evidence IS NOT NULL`;
+        await prisma.$executeRaw`DELETE FROM party_rooms WHERE expires_at<now()`;
       } catch { console.error("Conversation retention will retry"); }
       if (!isShuttingDown) setTimeout(pruneConversation, 24 * 60 * 60 * 1000).unref();
     };

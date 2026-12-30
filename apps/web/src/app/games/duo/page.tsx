@@ -45,6 +45,7 @@ type Challenge = {
   history: History[];
   streak: number;
   dailyFinishes: number;
+  feedback?: number|null;
   rematch: {
     available: boolean;
     mine: boolean;
@@ -382,6 +383,12 @@ function DuoInner() {
                       </div>
                     </div>
                     <DuoReveal result={data.result} side={data.side} />
+                    {data.round===0&&<fieldset className="flex flex-wrap items-center gap-2">
+                      <legend className="mb-2 font-bold">Rate this challenge privately</legend>
+                      {[1,2,3,4,5].map(rating=><button key={rating} disabled={busy} aria-label={`Rate Duo ${rating} out of 5`} aria-pressed={data.feedback===rating}
+                        className={deskAction+(data.feedback===rating?" !bg-sun":"")}
+                        onClick={()=>void action({action:"feedback",day:data.day,rating:data.feedback===rating?null:rating})}>{rating}</button>)}
+                    </fieldset>}
                   </div>
                 ) : data.mine !== null ? (
                   <div className="text-center space-y-3 py-5">

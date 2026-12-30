@@ -58,6 +58,7 @@ const body = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.literal("rematch"), day: z.number().int(), enabled: z.boolean() }).strict(),
+  z.object({ action: z.literal("feedback"), day:z.number().int(), rating:z.number().int().min(1).max(5).nullable() }).strict(),
 ]);
 const orbitId = z.string().uuid();
 const rematchWindow = 48 * 60 * 60 * 1000;
@@ -113,6 +114,8 @@ async function state(db: DB, member: Member, account: string, day: number, round
     { total: number; streak: number }[]
   >`WITH ranked AS (SELECT day,row_number() OVER(ORDER BY day DESC)::int AS n FROM duo_challenges WHERE orbit_id=${row.orbit_id} AND version=${DUO_VERSION} AND account_a=${row.account_a} AND account_b=${row.account_b} AND round=0 AND on_time AND day<=${today}), anchor AS (SELECT CASE WHEN max(day)=${today} THEN ${today} ELSE ${today - 1} END AS day FROM ranked) SELECT count(*)::int AS total,count(*) FILTER(WHERE ranked.day=anchor.day-ranked.n+1)::int AS streak FROM ranked CROSS JOIN anchor`;
   const rematch = round === 0 ? await select(db, row.orbit_id, day, 1) : null;
+  const [ownFeedback] = row.result && round===0 ? await db.$queryRaw<{rating:number}[]>`
+    SELECT rating FROM duo_feedback WHERE orbit_id=${row.orbit_id} AND account_id=${account} AND day=${day}` : [];
   return {
     id: row.id,
     day,
@@ -130,6 +133,7 @@ async function state(db: DB, member: Member, account: string, day: number, round
     history,
     streak: progress?.streak ?? 0,
     dailyFinishes: progress?.total ?? 0,
+    feedback:ownFeedback?.rating??null,
     rematch:
       round === 0 && row.completed_at
         ? {
@@ -194,10 +198,16 @@ export const duoRoutes: FastifyPluginAsyncZod = async (app) => {
         if (cmd.day < earliest(member, today) || cmd.day > today)
           return { error: "CHALLENGE_UNAVAILABLE" };
         const index = side(member, account);
-        const original = await ensure(db, member, cmd.day, activeRound);
+        const original = cmd.action==="feedback" ? await select(db,id.data,cmd.day,0) : await ensure(db, member, cmd.day, activeRound);
         if (!original) return { error: "CHALLENGE_UNAVAILABLE" };
         const row = await select(db, id.data, cmd.day, activeRound, true);
         if (!row || !owned(row, member)) return { error: "CHALLENGE_UNAVAILABLE" };
+        if(cmd.action==="feedback"){
+          if(!row.result)return {error:"CHALLENGE_UNAVAILABLE"};
+          if(cmd.rating===null)await db.$executeRaw`DELETE FROM duo_feedback WHERE orbit_id=${id.data} AND account_id=${account} AND day=${cmd.day}`;
+          else await db.$executeRaw`INSERT INTO duo_feedback(orbit_id,account_id,day,rating) VALUES(${id.data},${account},${cmd.day},${cmd.rating}) ON CONFLICT(orbit_id,account_id,day) DO UPDATE SET rating=excluded.rating`;
+          return {ok:true};
+        }
         if (cmd.action === "submit") {
           const existing = index === 0 ? row.input_a : row.input_b;
           if (existing !== null) return { ok: true };
