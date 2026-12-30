@@ -12,6 +12,8 @@ Production QA with the two founder-approved Google accounts reached host approva
 
 Passed four shared catalogue tests, 13 targeted API and model checks, and 10 Chromium desktop/mobile checks. API and worker type checks and both production frontend builds passed. The separately gated load and Studio browser checks were skipped.
 
+Production release `eacfafd` served the Rankings & seasons page with HTTP 200. Render reported migration 057 and healthy liveness/readiness. Anonymous party and ranking requests returned 401, and the public VAPID readiness endpoint confirmed configuration.
+
 ## 2026-12-30 — Phase 6: Social play
 
 Games now links to Private Parties, Duo Challenges and Friend Compare. Twin Party seats up to four from the creator’s existing Orbit circle. Friends Room seats up to six with an expiring link and host approval. Both have sealed rounds, reconnect and host handoff, account-wide block enforcement, allowlisted table notes, mutual rematches and anonymous scorecard download after every active player consents. Rooms expire after two hours.
