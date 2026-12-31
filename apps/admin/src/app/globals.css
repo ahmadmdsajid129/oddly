@@ -165,6 +165,61 @@ body {
     cursor: pointer;
     padding-inline-end: 1.4rem;
   }
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    .admin-shell select:not([multiple]):not([size]),
+    .admin-shell select:not([multiple]):not([size])::picker(select) {
+      appearance: base-select;
+    }
+
+    .admin-shell select:not([multiple]):not([size])::picker(select) {
+      margin-block: 0.35rem;
+      padding: 0.3rem;
+      max-inline-size: calc(100vw - 2rem);
+      background: var(--s1);
+      color: var(--tx);
+      border: var(--outline);
+      border-radius: var(--radius-s);
+      box-shadow: var(--shadow-card);
+    }
+
+    .admin-shell select:not([multiple]):not([size]):not(:disabled) {
+      padding-inline-end: 0.75rem;
+    }
+
+    .admin-shell select:not([multiple]):not([size])::picker-icon {
+      color: var(--violet);
+    }
+
+    .admin-shell select:not([multiple]):not([size]) option {
+      min-block-size: 44px;
+      padding: 0.45rem 0.65rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      border-radius: var(--radius-s);
+    }
+
+    .admin-shell select:not([multiple]):not([size]) option:checked {
+      background: var(--s3);
+      font-weight: 700;
+    }
+
+    .admin-shell select:not([multiple]):not([size]) option:is(:hover, :focus-visible) {
+      background: var(--sun);
+    }
+  }
+
+  @container (min-width: 36rem) {
+    .studio-week {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @container (min-width: 69rem) {
+    .studio-week {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+  }
+
   .admin-shell :where(textarea) {
     resize: vertical;
   }
@@ -211,10 +266,21 @@ body {
 
   .admin-nav-item {
     position: relative;
-    min-height: 44px;
+    min-height: var(--row-h);
     border: 1px solid transparent;
     border-radius: var(--radius-s);
     transition: background-color var(--dur-ui) var(--ease-out);
+  }
+  .admin-nav-icon {
+    background: var(--s2);
+    color: var(--tx);
+  }
+  .admin-nav-item[aria-current="page"] .admin-nav-icon {
+    background: var(--sun);
+    border: var(--outline-thin);
+  }
+  [data-density="compact"] .admin-nav-item {
+    padding-block: 0;
   }
   .admin-nav-item[aria-current="page"] {
     background: var(--s3);

@@ -9,6 +9,7 @@ import {
   Calendar,
   CheckSquare,
   Clock,
+  ChevronRight,
   Crosshair,
   FileCode,
   Flag,
@@ -231,8 +232,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     "System",
   ];
 
-  const toggleDensity = () => {
-    const next = density === "default" ? "compact" : "default";
+  const changeDensity = (next: typeof density) => {
     setDensity(next);
     try {
       localStorage.setItem("adm_density", next);
@@ -254,6 +254,94 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   };
 
   const isDemo = process.env.NEXT_PUBLIC_ADMIN_DEMO === "1" && process.env.NODE_ENV !== "production";
+
+  const workspaceControls = (
+    <div className="min-w-0 space-y-3">
+      <div className="min-w-0 rounded-control border border-line-strong bg-bg p-2.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="rounded-control border border-line-strong bg-s3 px-1.5 py-0.5 font-mono text-xs font-bold">
+            {process.env.NODE_ENV === "production" ? "PROD" : "DEV"}
+          </span>
+          {session && <span className="text-xs font-semibold capitalize text-tx2">{session.role}</span>}
+        </div>
+        {session && (
+          <div className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+            <span className="text-xs font-semibold leading-snug [overflow-wrap:anywhere]">{session.email}</span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Sign out"
+              title="Sign out"
+              className="admin-action grid place-items-center hover:bg-s3 hover:text-danger-tx"
+            >
+              <LogOut aria-hidden="true" className="size-4" />
+            </button>
+          </div>
+        )}
+      </div>
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5 text-xs font-semibold text-tx2">Display density</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {(["default", "compact"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className="admin-action px-1 text-xs font-semibold"
+              aria-pressed={density === option}
+              onClick={() => changeDensity(option)}
+            >
+              {option === "default" ? "Comfortable" : "Compact"}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    </div>
+  );
+
+  function renderNavigation(mobile = false) {
+    const iconOnly = collapsed && !mobile;
+    return (
+      <nav
+        aria-label="Admin sections"
+        className={mobile ? "min-h-[88px] flex-1 space-y-4 overflow-y-auto px-1 py-2" : "min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4"}
+      >
+        {groups.map((group) => {
+          const items = visibleNav.filter((item) => item.group === group);
+          if (!items.length) return null;
+          return (
+            <div key={group} className="space-y-1">
+              {!iconOnly && group !== "top" && (
+                <h2 className="px-2.5 py-1 font-mono text-xs font-semibold uppercase tracking-wider text-tx3">
+                  {group}
+                </h2>
+              )}
+              {items.map((item) => {
+                const Icon = ICON_MAP[item.href] || LayoutDashboard;
+                const active = activeItem.href === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={iconOnly ? item.label : undefined}
+                    aria-label={iconOnly ? item.label : undefined}
+                    aria-current={active ? "page" : undefined}
+                    onClick={mobile ? () => setMobileMenuOpen(false) : undefined}
+                    className={`admin-nav-item flex items-center gap-2.5 px-2 py-1.5 text-sm font-medium text-tx2 ${iconOnly ? "justify-center" : ""}`}
+                  >
+                    <span className="admin-nav-icon grid size-7 shrink-0 place-items-center rounded-control">
+                      <Icon className="size-4" />
+                    </span>
+                    {!iconOnly && <span className="min-w-0 flex-1 leading-tight [overflow-wrap:anywhere]">{item.label}</span>}
+                    {!iconOnly && active && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-violet" />}
+                  </Link>
+                );
+              })}
+            </div>
+          );
+        })}
+      </nav>
+    );
+  }
 
   return (
     <ToastProvider>
@@ -287,77 +375,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
 
-          <nav aria-label="Admin sections" className="flex-1 overflow-y-auto py-4 px-3 space-y-4">
-            {groups.map((grp) => {
-              const items = visibleNav.filter((i) => i.group === grp);
-              if (items.length === 0) return null;
-              return (
-                <div key={grp} className="space-y-1">
-                  {grp !== "top" && !collapsed && (
-                    <div className="px-2.5 py-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-tx3">
-                      {grp}
-                    </div>
-                  )}
-                  {items.map((item) => {
-                    const Icon = ICON_MAP[item.href] || LayoutDashboard;
-                    const active = activeItem.href === item.href;
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        title={item.label}
-                        aria-current={active ? "page" : undefined}
-                        className={`admin-nav-item px-2.5 py-1.5 flex items-center gap-2.5 text-xs font-medium text-tx2 ${collapsed ? "justify-center" : ""}`}
-                      >
-                        <Icon className={`w-4 h-4 shrink-0 ${active ? "text-violet" : ""}`} />
-                        {!collapsed && <span className="leading-tight">{item.label}</span>}
-                      </Link>
-                    );
-                  })}
-                </div>
-              );
-            })}
-          </nav>
-
-          {/* Rail Footer */}
-          <div className="p-2.5 border-t border-line space-y-2 text-xs">
-            {!collapsed && (
-              <div className="flex items-center justify-between gap-2 px-1">
-                <span
-                  className={`px-2 py-0.5 rounded-control font-mono text-[10px] font-bold ${
-                    process.env.NODE_ENV === "production"
-                      ? "bg-coral/20 text-danger-tx border border-coral/35"
-                      : "bg-mint/15 text-mint border border-mint/30"
-                  }`}
-                >
-                  {process.env.NODE_ENV === "production" ? "PROD" : "DEV"}
-                </span>
-                <button
-                  type="button"
-                  onClick={toggleDensity}
-                  className="text-[11px] font-mono text-tx2 hover:text-tx"
-                >
-                  {density === "compact" ? "Compact" : "Default"}
-                </button>
-              </div>
-            )}
-            {session && !collapsed && (
-              <div className="px-1 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="truncate text-[11px] font-medium text-tx">{session.email}</div>
-                  <div className="text-[10px] font-mono text-tx3 uppercase">{session.role}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  aria-label="Sign out"
-                  className="admin-action grid place-items-center hover:bg-s3 hover:text-danger-tx"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-          </div>
+          {renderNavigation()}
+          {!collapsed && (
+            <div className="shrink-0 border-t border-line p-3">{workspaceControls}</div>
+          )}
         </aside>
 
         {/* Main Column */}
@@ -379,10 +400,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               >
                 <Menu className="w-4 h-4" />
               </button>
-              <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs truncate">
+              <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs">
                 <span className="text-tx3 hidden sm:inline">{activeItem.group === "top" ? "Workspace" : activeItem.group}</span>
                 <span className="text-tx3 hidden sm:inline">/</span>
-                <span className="font-display text-sm font-extrabold text-tx truncate">{activeItem.label}</span>
+                <span className="min-w-0 font-display text-sm font-extrabold leading-tight text-tx">{activeItem.label}</span>
               </nav>
             </div>
 
@@ -443,9 +464,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             aria-label="Admin navigation"
             onCancel={event => { event.preventDefault(); setMobileMenuOpen(false); }}
             onClick={event => { if (event.target === event.currentTarget) setMobileMenuOpen(false); }}>
-            <div className="p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-display font-bold text-sm text-tx">Navigation</span>
+            <div className="flex max-h-[80dvh] flex-col p-4">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line pb-3">
+                <div className="flex min-w-0 items-center gap-2"><BrandTile /><span className="font-display text-base font-bold">Mission Control</span></div>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
@@ -455,20 +476,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <nav className="grid grid-cols-1 gap-1 px-1">
-                {visibleNav.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    aria-current={activeItem.href === item.href ? "page" : undefined}
-                    className="admin-nav-item px-3 flex items-center justify-between text-sm font-medium text-tx"
-                  >
-                    <span>{item.label}</span>
-                    <span className="text-[11px] text-tx3">{item.group}</span>
-                  </Link>
-                ))}
-              </nav>
+              {renderNavigation(true)}
+              <div className="shrink-0 border-t border-line pt-3">{workspaceControls}</div>
             </div>
           </dialog>
         )}

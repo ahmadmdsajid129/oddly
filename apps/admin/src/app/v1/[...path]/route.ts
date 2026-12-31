@@ -10,7 +10,8 @@ async function proxyToApi(
   const apiBase = (process.env.API_URL || "http://localhost:4000").replace(/\/+$/, "");
   const segments = context.params.path || [];
   const joinedPath = segments.join("/");
-  const targetUrl = `${apiBase}/v1/${joinedPath}${req.nextUrl.search}`;
+  const upstreamPath = req.method === "GET" && joinedPath === "health" ? "/health" : `/v1/${joinedPath}`;
+  const targetUrl = `${apiBase}${upstreamPath}${req.nextUrl.search}`;
 
   const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value;
   const session = verifyAdminSession(token);

@@ -2,6 +2,12 @@
 
 Project: Oddly v1 | Last updated: 2026-12-31 | Owner: Founder + AI agent
 
+## 2026-12-31 — Mission Control responsive audit
+
+Reviewed the 23 tabs available to the signed-in production admin on desktop and at a 440px mobile viewport, including both Studio workspaces. The owner-only Admins & Roles tab is covered by the local owner fixture. The sidebar now wraps long account addresses, keeps sign-out beside the identity and provides persistent Comfortable and Compact controls on desktop and in the mobile menu. Both menus share grouped navigation. Supported browsers render styled select menus, the Game Engine puts the canvas above object insertion, and the Playground timeline adapts to workspace width and wraps puzzle titles.
+
+Corrected the Mission Control liveness proxy to target the API's root health endpoint. This fixes the header's false Unavailable state and restores the clock's server-time reference.
+
 ## 2026-12-31 — Mission Control redesign
 
 All admin sections now share a cream paper workspace, ink outlines and pressed controls from the approved UI tokens. Violet marks primary actions, sun marks selections, and coral marks dangerous actions. Reworked the navigation rail, mobile menu, workspace search, Drop clock, tables, forms, sliders, status chips, drawers and dialogs. Search has keyboard navigation and restores focus. Studio has a shared workspace switcher and distinct authoring, canvas, inspector and release areas. The Game Engine groups advanced project settings so the canvas is easier to reach.

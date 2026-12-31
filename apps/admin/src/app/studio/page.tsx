@@ -341,7 +341,7 @@ export default function Studio() {
       <StudioTabs active="/studio" />
       <nav
         aria-label="Puzzle timeline"
-        className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3 pb-1"
+        className="studio-week grid grid-cols-2 gap-3 pb-1"
       >
         {games.map((v, i) => {
           const Icon = icons[v.kind] ?? Blocks;
@@ -351,20 +351,20 @@ export default function Studio() {
               aria-pressed={index === i}
               onClick={() => select(i)}
               className={
-                "admin-action text-left p-3 min-w-0 " +
+                "admin-action flex min-w-0 flex-col p-3 text-left " +
                 (i === index ? "bg-sun" : "hover:bg-s3")
               }
             >
-              <span className="flex items-center justify-between font-mono uppercase text-xs text-tx2">
+              <span className="flex w-full items-center justify-between gap-1 font-mono uppercase text-xs text-tx2">
                 <span>
                   {names[i]} {ticketDate(data.start + i).slice(-2)}
                 </span>
-                <Icon size={22} className={inks[v.kind % 4]} />
+                <Icon size={22} className={"shrink-0 " + inks[v.kind % 4]} />
               </span>
-              <strong className="block truncate my-2 text-sm" title={v.title}>
+              <strong className="block my-2 text-sm leading-snug [overflow-wrap:anywhere]" title={v.title}>
                 {v.title || "Untitled"}
               </strong>
-              <span className="flex items-center gap-1 font-mono text-xs text-tx2">
+              <span className="mt-auto flex w-full items-center gap-1 font-mono text-xs text-tx2">
                 {[1, 2, 3].map((n) => (
                   <span
                     key={n}

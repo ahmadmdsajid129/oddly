@@ -512,11 +512,11 @@ export function CanvasEditor({
           Snap
         </label>
       </div>
-      <div className="flex flex-wrap gap-2 pb-1">
+      <div role="group" aria-label="Drawing tools" className="flex flex-wrap gap-2 pb-1">
         {(["select", "pencil", "line", "polygon", "eraser"] as const).map((t) => (
           <button
             key={t}
-            className={button + " !px-2"}
+            className={button + " !px-2 capitalize"}
             aria-pressed={tool === t}
             onClick={() => {
               stop();
@@ -526,31 +526,6 @@ export function CanvasEditor({
             {t}
           </button>
         ))}
-        {(["rectangle", "ellipse", "triangle", "star", "line", "text", "button"] as const).map(
-          (shape) => (
-            <button
-              key={shape}
-              className={button + " !px-2"}
-              disabled={scene.objects.length >= 48}
-              onClick={() => addObject(shape)}
-            >
-              + {shape}
-            </button>
-          )
-        )}
-        <button className={button} onClick={() => upload.current?.click()}>
-          + image
-        </button>
-        <input
-          hidden
-          type="file"
-          accept="image/png,image/jpeg"
-          ref={upload}
-          onChange={(e) => {
-            if (e.target.files?.[0]) void addImage(e.target.files[0]);
-            e.target.value = "";
-          }}
-        />
       </div>
       <div
         className={
@@ -593,6 +568,36 @@ export function CanvasEditor({
             }
           }}
         />
+      </div>
+      <div role="group" aria-label="Add to canvas" className="space-y-2 rounded-control border border-line-strong bg-bg p-3">
+        <h3 className="text-sm font-bold">Add to canvas</h3>
+        <div className="flex flex-wrap gap-2">
+            {(["rectangle", "ellipse", "triangle", "star", "line", "text", "button"] as const).map(
+              (shape) => (
+                <button
+                  key={shape}
+                  className={button + " !px-2"}
+                  disabled={scene.objects.length >= 48}
+                  onClick={() => addObject(shape)}
+                >
+                  + {shape}
+                </button>
+              )
+            )}
+            <button className={button} onClick={() => upload.current?.click()}>
+              + image
+            </button>
+            <input
+              hidden
+              type="file"
+              accept="image/png,image/jpeg"
+              ref={upload}
+              onChange={(e) => {
+                if (e.target.files?.[0]) void addImage(e.target.files[0]);
+                e.target.value = "";
+              }}
+            />
+        </div>
       </div>
       <div className="grid sm:grid-cols-2 gap-2">
         <TextField

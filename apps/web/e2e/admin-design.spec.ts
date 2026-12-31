@@ -10,12 +10,13 @@ test("Mission Control applies its workspace design to every tab", async ({
   const url = process.env.STUDIO_TEST_URL;
   test.skip(!url, "Start local Mission Control");
   test.setTimeout(150_000);
-  if (isMobile) await page.setViewportSize({ width: 320, height: 740 });
+  await page.setViewportSize(isMobile ? { width: 320, height: 740 } : { width: 1024, height: 720 });
   const start = ticketDay(Date.parse("2027-01-04T02:00:00Z"));
+  const email = "long-mission-control-owner-address@workspace.example.test";
   const metric = { value: 0, delta: "", sparkline: [], not_built: false };
   await page.route("**/api/auth/session", (route) =>
     route.fulfill({
-      json: { authenticated: true, session: { email: "owner@example.test", role: "owner" } },
+      json: { authenticated: true, session: { email, role: "owner" } },
     })
   );
   await page.route("**/v1/health", (route) =>
@@ -85,6 +86,10 @@ test("Mission Control applies its workspace design to every tab", async ({
       .getByRole("navigation", { name: "Studio workspaces" })
       .getByRole("link", { name: "Game Engine", exact: true })
   ).toHaveAttribute("aria-current", "page");
+  const canvas = page.getByRole("img", { name: "Game canvas" });
+  const objects = page.getByRole("group", { name: "Add to canvas" });
+  await expect(canvas).toBeVisible();
+  expect((await canvas.boundingBox())!.y).toBeLessThan((await objects.boundingBox())!.y);
   const primary = page.getByRole("button", { name: "Validate on server" });
   await expect(primary).toHaveCSS("box-shadow", /4px 4px 0px/);
   await trigger.click();
@@ -113,14 +118,33 @@ test("Mission Control applies its workspace design to every tab", async ({
     expect(layout.light, item.href).toBe(true);
     expect(layout.overflow, item.href).toBeLessThanOrEqual(1);
   }
+  const verifyControls = async (scope: typeof page | ReturnType<typeof page.getByRole>) => {
+    const account = scope.getByText(email, { exact: true });
+    const signOut = scope.getByRole("button", { name: "Sign out" });
+    await expect(account).toBeVisible();
+    const [identity, button] = await Promise.all([account.boundingBox(), signOut.boundingBox()]);
+    expect(identity!.x + identity!.width).toBeLessThan(button!.x);
+    expect(button!.width).toBeGreaterThanOrEqual(44);
+    expect(await account.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    const density = scope.getByRole("group", { name: "Display density" });
+    await density.getByRole("button", { name: "Compact" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-density", "compact");
+    await expect(density.getByRole("button", { name: "Compact" })).toHaveAttribute("aria-pressed", "true");
+  };
   if (isMobile) {
     await expect(page.getByRole("link", { name: "Operator inbox (0 items)", exact: true })).toBeVisible();
     const menu = page.getByRole("button", { name: "Open navigation menu" });
     await menu.click();
     const nav = page.getByRole("dialog", { name: "Admin navigation" });
+    await expect(nav.getByRole("heading", { name: "People", exact: true })).toBeVisible();
+    await verifyControls(nav);
     await expect(nav.getByRole("link", { name: /Text Safety Queue/ })).toBeVisible();
     await nav.getByRole("link", { name: /Text Safety Queue/ }).click();
     await expect(page).toHaveURL(/\/moderation$/);
     await expect(nav).toBeHidden();
+  } else {
+    await verifyControls(page);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Compact", exact: true })).toHaveAttribute("aria-pressed", "true");
   }
 });
