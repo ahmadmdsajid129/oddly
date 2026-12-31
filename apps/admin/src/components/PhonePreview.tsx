@@ -13,7 +13,7 @@ export function PhonePreview({ question }: { question: PreviewQuestion }) {
   return (
     <div
       data-testid="phone-preview-frame"
-      className="w-[340px] mx-auto rounded-[28px] border-[4px] border-cream/80 bg-cream text-ink p-5 shadow-xl space-y-4"
+      className="admin-sheet w-full max-w-[340px] mx-auto bg-cream text-ink p-5 space-y-4"
     >
       <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted">
         <span className="px-2 py-0.5 rounded-full bg-lavender border border-ink">{question.lane}</span>

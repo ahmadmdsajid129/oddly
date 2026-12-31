@@ -11,7 +11,7 @@ export function Card({
 }) {
   return (
     <section
-      className={`rounded-card bg-s1 border border-line p-4 sm:p-5 ${className}`}
+      className={`admin-sheet min-w-0 p-4 sm:p-5 ${className}`}
     >
       {children}
     </section>
@@ -77,23 +77,19 @@ export function KpiCard({
   notBuilt?: boolean;
 }) {
   return (
-    <div className="rounded-card bg-s1 border border-line p-4 flex flex-col justify-between gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-tx2 truncate">{label}</span>
-        {delta && !notBuilt && (
-          <span className="font-mono text-[11px] tabular-nums text-tx3">{delta}</span>
-        )}
-      </div>
-      <div className="flex items-end justify-between gap-2">
+    <div className="admin-sheet min-w-0 p-4 flex flex-col justify-between gap-3">
+      <span className="text-xs font-semibold text-tx2">{label}</span>
+      <div className="flex items-end justify-between flex-wrap gap-2">
         <span
           className={`font-display font-bold tabular-nums ${
-            notBuilt ? "text-sm text-tx3" : "text-2xl text-tx"
+            notBuilt ? "text-sm text-tx3" : "text-[clamp(1.6rem,3cqw,2.45rem)] leading-none tracking-tight text-tx"
           }`}
         >
           {notBuilt ? "Not built" : value}
         </span>
-        {sparkline && !notBuilt && <Sparkline points={sparkline} />}
+        {sparkline && sparkline.length > 1 && !notBuilt && <Sparkline points={sparkline} color="var(--violet)" width={60} />}
       </div>
+      {delta && !notBuilt && <span className="font-mono text-[11px] text-tx2">{delta}</span>}
     </div>
   );
 }

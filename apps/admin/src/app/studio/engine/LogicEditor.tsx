@@ -22,8 +22,8 @@ import {
 export const field =
   "w-full min-w-0 min-h-11 rounded-control border border-line-strong bg-s2 px-2 text-sm text-tx";
 export const button =
-  "min-h-11 px-3 inline-flex items-center justify-center gap-2 rounded-control border border-line-strong bg-s2 text-sm font-bold hover:border-mint disabled:opacity-40 disabled:cursor-not-allowed";
-export const panel = "min-w-0 rounded-card border border-line bg-s1 p-3 space-y-3";
+  "admin-action px-3 inline-flex items-center justify-center gap-2 text-sm font-bold hover:bg-s3";
+export const panel = "admin-sheet min-w-0 p-3 sm:p-4 space-y-3";
 export const freshId = (prefix: string) =>
   prefix + crypto.randomUUID().replace(/-/g, "").slice(0, 10);
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {

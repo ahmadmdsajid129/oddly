@@ -48,7 +48,7 @@ import {
   graphError,
   type Graph,
 } from "@oddly/shared/tickets";
-import Link from "next/link";
+import { StudioTabs } from "@/components/shell/StudioTabs";
 import React, { useEffect, useState } from "react";
 import {
   week,
@@ -105,8 +105,8 @@ const stamp = (n: number) =>
   });
 const field = "min-h-[44px] p-2 rounded-md border border-line text-tx w-full bg-bg mt-1";
 const press =
-  "min-h-[44px] min-w-[44px] inline-flex justify-center items-center gap-2 rounded-chip border border-line-strong px-2 font-bold text-sm hover:border-mint disabled:opacity-40 disabled:cursor-not-allowed active:translate-y-0.5";
-const card = "p-4 rounded-card bg-s1 border border-line space-y-3 text-sm";
+  "admin-action inline-flex justify-center items-center gap-2 px-3 font-bold text-sm hover:bg-s3";
+const card = "admin-sheet p-4 space-y-3 text-sm";
 const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const url = "/v1/admin/studio";
 export default function Studio() {
@@ -292,16 +292,14 @@ export default function Studio() {
     ["publish", "Publish week", Rocket],
   ] as const;
   return (
-    <div className="space-y-4 text-tx">
+    <div className="space-y-5 text-tx">
       <header className="flex flex-wrap gap-3 items-center">
         <div className="mr-auto">
-          <div className="flex items-center gap-2 font-mono text-xs text-mint uppercase tracking-widest">
+          <div className="flex items-center gap-2 font-mono text-xs text-tx2 uppercase tracking-wide mb-2">
             <Blocks size={18} /> Hidden Twin / {dirty ? "Modified" : (last?.action ?? "Automatic")}{" "}
             {last && "#" + last.id}
           </div>
           <h1 className="font-display text-3xl font-bold">Playground Studio</h1>
-          <Link href="/studio/engine" className={press+" mt-2 bg-s2 text-mint"}>Open no-code game engine</Link>
-          <Link href="/studio/daily" className={press+" mt-2 bg-s2 text-mint"}>Ghost Twin &amp; Twin Perception level workshop</Link>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -340,9 +338,10 @@ export default function Studio() {
           </button>
         )}
       </header>
+      <StudioTabs active="/studio" />
       <nav
         aria-label="Puzzle timeline"
-        className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2"
+        className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3 pb-1"
       >
         {games.map((v, i) => {
           const Icon = icons[v.kind] ?? Blocks;
@@ -352,8 +351,8 @@ export default function Studio() {
               aria-pressed={index === i}
               onClick={() => select(i)}
               className={
-                "text-left p-3 rounded-control border transition-colors hover:border-mint min-w-0 " +
-                (i === index ? "bg-s3 border-mint" : "bg-s1 border-line")
+                "admin-action text-left p-3 min-w-0 " +
+                (i === index ? "bg-sun" : "hover:bg-s3")
               }
             >
               <span className="flex items-center justify-between font-mono uppercase text-xs text-tx2">
@@ -510,8 +509,8 @@ export default function Studio() {
         />
       )}
       <div className={"grid gap-4 " + (focus ? "" : "lg:grid-cols-[minmax(0,1fr)_320px]")}>
-        <section className="rounded-card overflow-hidden border border-line-strong bg-s1 flex flex-col">
-          <div className="flex flex-wrap items-center gap-1 p-2 border-b border-line">
+        <section className="admin-sheet overflow-hidden flex flex-col min-w-0">
+          <div className="flex flex-wrap items-center gap-2 p-3 border-b border-line bg-s3">
             <strong className="mr-auto flex gap-2 items-center text-sm px-2">
               <Play size={16} className="text-mint" />
               Playtest &middot; {names[index]}
@@ -548,7 +547,7 @@ export default function Studio() {
               <ExternalLink size={17} />
             </a>
           </div>
-          <div className="relative grid place-items-center bg-bg py-4 px-1 sm:px-4 flex-1">
+          <div className="relative grid place-items-center bg-bg py-6 px-2 sm:px-5 flex-1">
             <svg
               aria-hidden="true"
               className="absolute inset-0 w-full h-full text-line-strong pointer-events-none"
@@ -608,7 +607,7 @@ export default function Studio() {
                 </button>
                 <dialog
                   ref={library}
-                  className="bg-bg text-tx border border-line-strong rounded-card p-4 w-full max-w-3xl m-auto backdrop:bg-bg"
+                  className="admin-dialog p-4 w-[calc(100%_-_2rem)] max-w-3xl m-auto"
                 >
                   <div className="flex justify-between items-center mb-3">
                     <div>
@@ -759,7 +758,7 @@ export default function Studio() {
           {controls.map(([a, label, Icon], i) => (
             <button
               key={a}
-              className={press + (i === 0 ? " bg-mint text-bg" : i === 1 ? " bg-s3" : "")}
+              className={press + (i === 0 ? " admin-action-primary" : i === 1 ? " bg-s3" : "")}
               disabled={
                 busy ||
                 duplicate ||

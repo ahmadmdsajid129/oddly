@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Instrument_Sans, JetBrains_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Inter, JetBrains_Mono } from "next/font/google";
 import { AdminShell } from "@/components/shell/AdminShell";
+import "../../../../packages/ui-tokens/src/tokens.css";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
@@ -9,7 +10,7 @@ const bricolage = Bricolage_Grotesque({
   variable: "--font-display",
 });
 
-const instrument = Instrument_Sans({
+const inter = Inter({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-sans",
@@ -22,8 +23,8 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Oddly Mission Control",
-  description: "Independent Admin Host for Oddly Operations",
+  title: "OmeTwin Mission Control",
+  description: "Operations and creative tools for OmeTwin",
   robots: {
     index: false,
     follow: false,
@@ -35,9 +36,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${bricolage.variable} ${instrument.variable} ${jetbrains.variable}`}
+      className={`${bricolage.variable} ${inter.variable} ${jetbrains.variable}`}
     >
-      <body className="min-h-screen bg-bg text-tx font-sans antialiased">
+      <body className="admin-shell min-h-screen bg-bg text-tx font-sans antialiased">
         <AdminShell>{children}</AdminShell>
       </body>
     </html>

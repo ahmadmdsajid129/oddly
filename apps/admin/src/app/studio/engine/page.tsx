@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Redo2, Undo2 } from "lucide-react";
+import { StudioTabs } from "@/components/shell/StudioTabs";
 import {
   newProject,
   newScene,
@@ -375,34 +377,34 @@ export default function EngineStudio() {
     }
   }
   return (
-    <main className="min-w-0 space-y-4 pb-8">
+    <div className="min-w-0 space-y-5 pb-8">
       <header className="flex gap-3 flex-wrap justify-between items-center">
         <div>
-          <Link href="/studio" className="text-mint text-sm min-h-11 inline-flex items-center">
-            ← Playground Studio
-          </Link>
           <h1 className="font-display text-3xl font-bold">Game engine</h1>
           <p className="text-sm text-tx2">Build playable scenes with visual rules.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className={button} disabled={!past.length} onClick={undo}>
-            Undo
+          <button className={button + " !px-2 sm:!px-3"} disabled={!past.length} onClick={undo} aria-label="Undo">
+            <Undo2 size={16} aria-hidden="true" /> <span className="hidden sm:inline">Undo</span>
           </button>
-          <button className={button} disabled={!future.length} onClick={redo}>
-            Redo
+          <button className={button + " !px-2 sm:!px-3"} disabled={!future.length} onClick={redo} aria-label="Redo">
+            <Redo2 size={16} aria-hidden="true" /> <span className="hidden sm:inline">Redo</span>
           </button>
-          <button className={button} disabled={busy} onClick={() => save("draft")}>
+          <button className={button + " bg-s3"} disabled={busy} onClick={() => save("draft")}>
             Save draft
           </button>
-          <button className={button + " !border-mint"} disabled={busy} onClick={validate}>
+          <button className={button + " admin-action-primary"} disabled={busy} onClick={validate}>
             {localAi ? "Validate draft" : "Validate on server"}
           </button>
         </div>
       </header>
-      <p role="status" className="text-sm text-tx2 min-h-6">
-        {message ||
-          `${remote?.head.action ?? "Local draft"}${dirty ? " · unsaved" : ""} · Engine v${ENGINE_VERSION}`}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <StudioTabs active="/studio/engine" />
+        <p role="status" className="border-l-[3px] border-violet bg-s3 px-3 py-2 text-sm">
+          {message ||
+            `${remote?.head.action ?? "Local draft"}${dirty ? " · unsaved" : ""} · Engine v${ENGINE_VERSION}`}
+        </p>
+      </div>
       <section className={panel + " grid sm:grid-cols-2 xl:grid-cols-4 gap-3 !space-y-0"}>
         <Select
           label="Project"
@@ -448,6 +450,11 @@ export default function EngineStudio() {
             items={[{ value: "workshop", label: "Workshop" }, { value: "sprint", label: "Mind Sprint daily" }, { value: "perception", label: "Twin Perception daily" }]}
             onChange={(edition) => commit({ ...project, edition: edition === "workshop" ? undefined : (edition as "sprint" | "perception") })} />
         )}
+        <details className="col-span-full">
+          <summary className="inline-flex cursor-pointer min-h-11 items-center gap-2 font-semibold text-sm text-violet">
+            Project settings
+          </summary>
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-2">
         {project.edition && (
           <Select label="Puzzle category" value={project.category ?? "mixed"}
             items={["mixed", "logic", "memory", "spatial", "observation"]}
@@ -513,7 +520,9 @@ export default function EngineStudio() {
           max={2147483647}
           onChange={(seed) => commit({ ...project, seed })}
         />
-        <div className="flex flex-wrap items-end gap-2">
+          </div>
+        </details>
+        <div className="col-span-full flex flex-wrap items-end gap-3 border-t border-line pt-3">
           <button className={button} onClick={exportFile}>
             Export
           </button>
@@ -523,6 +532,18 @@ export default function EngineStudio() {
           <button className={button} onClick={restoreLocal}>
             Restore draft
           </button>
+          <div className="sm:ml-auto">
+            <Select
+              label="Workspace arrangement"
+              value={dock}
+              items={[
+                { value: "standard", label: "Standard" },
+                { value: "wide", label: "Wide canvas" },
+                { value: "flipped", label: "Inspector left" },
+              ]}
+              onChange={setDock}
+            />
+          </div>
           <input
             type="file"
             hidden
@@ -535,27 +556,15 @@ export default function EngineStudio() {
           />
         </div>
       </section>
-      <div className="flex flex-wrap gap-2 items-end">
-        <Select
-          label="Workspace arrangement"
-          value={dock}
-          items={[
-            { value: "standard", label: "Standard" },
-            { value: "wide", label: "Wide canvas" },
-            { value: "flipped", label: "Inspector left" },
-          ]}
-          onChange={setDock}
-        />
-      </div>
       <div
         className={
-          "grid gap-3 items-start " +
+          "grid gap-4 items-start " +
           (dock === "wide"
             ? "xl:grid-cols-[150px_minmax(0,1fr)_190px]"
             : "xl:grid-cols-[190px_minmax(0,1fr)_240px] 2xl:grid-cols-[220px_minmax(0,1fr)_270px]")
         }
       >
-        <aside className={"space-y-3 min-w-0 " + (dock === "flipped" ? "xl:order-3" : "")}>
+        <aside aria-label="Scene and object library" className={"space-y-4 min-w-0 order-2 " + (dock === "flipped" ? "xl:order-3" : "xl:order-1")}>
           <section className={panel}>
             <div className="flex justify-between gap-1 items-center">
               <h2 className="font-bold">Scenes</h2>
@@ -575,9 +584,8 @@ export default function EngineStudio() {
             {project.scenes.map((s) => (
               <button
                 key={s.id}
-                className={
-                  button + " w-full justify-start " + (s.id === scene.id ? "!border-mint" : "")
-                }
+                className={button + " w-full !justify-start text-left break-words"}
+                aria-pressed={s.id === scene.id}
                 onClick={() => {
                   setSceneId(s.id);
                   setSelected(undefined);
@@ -675,7 +683,7 @@ export default function EngineStudio() {
               ))}
           </section>
         </aside>
-        <div className={dock === "flipped" ? "xl:order-2 min-w-0" : "min-w-0"}>
+        <div className="order-1 xl:order-2 min-w-0">
           <CanvasEditor
             project={project}
             scene={scene}
@@ -690,7 +698,7 @@ export default function EngineStudio() {
             onMessage={setMessage}
           />
         </div>
-        <div className={dock === "flipped" ? "xl:order-1 min-w-0" : "min-w-0"}>
+        <div className={`order-3 min-w-0 ${dock === "flipped" ? "xl:order-1" : "xl:order-3"}`}>
           <Inspector
             o={object}
             s={scene}
@@ -728,7 +736,8 @@ export default function EngineStudio() {
           {(["logic", "variables", "timeline", "versions"] as const).map((k) => (
             <button
               key={k}
-              className={button + " " + (tab === k ? "!border-mint" : "")}
+              className={button}
+              aria-pressed={tab === k}
               onClick={() => setTab(k)}
             >
               {k[0]!.toUpperCase() + k.slice(1)}
@@ -1090,6 +1099,6 @@ export default function EngineStudio() {
           </button>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

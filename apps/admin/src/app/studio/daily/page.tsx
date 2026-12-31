@@ -25,6 +25,7 @@ import {
   type DailyLevel,
 } from "@oddly/shared/daily-games";
 import { GhostEditor, PerceptionEditor, press, panel, field } from "./LevelEditors";
+import { StudioTabs } from "@/components/shell/StudioTabs";
 type Game = DailyLevel["game"];
 type Revision = {
   id: string;
@@ -194,12 +195,9 @@ export default function DailyStudio() {
   return (
     <div className="text-tx space-y-4 min-w-0">
       <header className="flex flex-wrap gap-3 items-center">
-        <Link href="/studio" className={press} aria-label="Back to Hidden Twin Studio">
-          <ArrowLeft size={18} />
-        </Link>
         <div className="mr-auto">
-          <p className="text-xs font-mono text-mint">PLAYGROUND STUDIO / DAILY GAMES</p>
           <h1 className="font-display text-3xl font-bold">Level workshop</h1>
+          <p className="mt-1 text-sm text-tx2">Author and preview each daily edition.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
@@ -218,7 +216,7 @@ export default function DailyStudio() {
             Export to Game Engine
           </button>
           <button
-            className={press + (data.game === "ghost" ? " bg-s2 text-mint border-mint" : "")}
+            className={press}
             aria-pressed={data.game === "ghost"}
             onClick={() => load("ghost", data.day)}
             disabled={busy}
@@ -226,7 +224,7 @@ export default function DailyStudio() {
             Ghost Twin
           </button>
           <button
-            className={press + (data.game === "perception" ? " bg-s2 text-mint border-mint" : "")}
+            className={press}
             aria-pressed={data.game === "perception"}
             onClick={() => load("perception", data.day)}
             disabled={busy}
@@ -235,6 +233,7 @@ export default function DailyStudio() {
           </button>
         </div>
       </header>
+      <StudioTabs active="/studio/daily" />
       <section className={panel}>
         <div className="flex flex-wrap items-center gap-2">
           <button

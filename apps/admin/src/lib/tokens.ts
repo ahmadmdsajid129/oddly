@@ -2,24 +2,8 @@
  * @file tokens.ts
  * @package @oddly/admin
  *
- * Control Room dark design tokens & WCAG contrast ratio helper.
+ * WCAG contrast ratio helper for the admin design checks.
  */
-
-export const CONTROL_ROOM_TOKENS = {
-  bg: "#0F0D2E",
-  s1: "#17154A",
-  s2: "#201D5C",
-  s3: "#2A2670",
-  tx: "#F4F1FF",
-  tx2: "#A9A3D6",
-  tx3: "#7C76B0",
-  violet: "#8B6CFF",
-  mint: "#3DDBB0",
-  coral: "#FF6B5E",
-  dangerTx: "#FF5D7A",
-  sun: "#FFD23F",
-  lilac: "#CDBFFF",
-} as const;
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace("#", "");

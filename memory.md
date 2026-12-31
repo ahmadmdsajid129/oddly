@@ -1,6 +1,12 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2026-12-30 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2026-12-31 | Owner: Founder + AI agent
+
+## 2026-12-31 — Mission Control redesign
+
+All admin sections now share a cream paper workspace, ink outlines and pressed controls from the approved UI tokens. Violet marks primary actions, sun marks selections, and coral marks dangerous actions. Reworked the navigation rail, mobile menu, workspace search, Drop clock, tables, forms, sliders, status chips, drawers and dialogs. Search has keyboard navigation and restores focus. Studio has a shared workspace switcher and distinct authoring, canvas, inspector and release areas. The Game Engine groups advanced project settings so the canvas is easier to reach.
+
+The admin production build, 17 admin tests, 17 shared design-token tests and 12 desktop/mobile browser checks passed. The browser suite opened all 24 navigation routes at desktop and 320px mobile sizes and exercised game authoring and publishing with isolated fixtures.
 
 ## 2026-12-30 — Production QA follow-up
 

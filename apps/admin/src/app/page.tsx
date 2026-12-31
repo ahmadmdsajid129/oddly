@@ -281,7 +281,7 @@ export default function TodayMissionControlPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="admin-heading flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold text-tx">Today</h1>
           <p className="text-xs text-tx2">
@@ -299,11 +299,7 @@ export default function TodayMissionControlPage() {
 
       {/* Row 1: Drop Clock Hero */}
       <CoincidenceInventoryAlert />
-      <DropClockHero
-        fillRatio={
-          overview ? Math.min(1, (overview.kpis.players_today.value || 1) / 2000) : 0.25
-        }
-      />
+      <DropClockHero />
 
       {loading && !overview ? (
         <div className="grid grid-cols-2 lg:grid-cols-6 gap-4">
@@ -320,7 +316,7 @@ export default function TodayMissionControlPage() {
       ) : overview ? (
         <>
           {/* Row 2: 6 KPI Tiles */}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-4">
             <KpiCard
               label="Players today"
               value={overview.kpis.players_today.value.toLocaleString()}

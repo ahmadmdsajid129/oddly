@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
@@ -9,11 +9,14 @@ import {
   Calendar,
   CheckSquare,
   Clock,
+  Crosshair,
   FileCode,
   Flag,
   HelpCircle,
   LayoutDashboard,
   Layers,
+  ScanLine,
+  Workflow,
   Menu,
   MessageSquareWarning,
   PanelLeftClose,
@@ -35,6 +38,7 @@ import { ADMIN_NAV_ITEMS, canViewNavRoute, type NavRouteItem } from "@/lib/nav";
 import { getDropClockState, syncAdminServerClock } from "@/lib/server-clock";
 import type { AdminSession } from "@/lib/auth";
 import { Button, Chip, Dialog, Kbd, PulseDot, ToastProvider } from "@/components/kit";
+import { brandClips, brandShape } from "@oddly/ui-tokens";
 
 const CommandPalette = dynamic(() => import("./CommandPalette"), { ssr: false });
 
@@ -42,8 +46,12 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   "/": LayoutDashboard,
   "/drops": Calendar,
   "/runbook": CheckSquare,
-  "/qa": CheckSquare,
+  "/qa": ScanLine,
   "/studio": Layers,
+  "/studio/engine": Workflow,
+  "/studio/daily": Crosshair,
+  "/coincidence": Sparkles,
+  "/content-radar": Activity,
   "/incidents": ShieldAlert,
   "/questions": FileCode,
   "/import": Upload,
@@ -60,6 +68,24 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   "/team": Users,
   "/health": Activity,
 };
+
+function BrandTile() {
+  const id = useId();
+  return (
+    <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-control bg-bg border border-line-strong">
+      <svg className="size-8" viewBox="0 0 100 100">
+        <defs>{brandClips.map((path, index) => <clipPath id={id + index} key={path}><path d={path} /></clipPath>)}</defs>
+        {["var(--violet)", "var(--coral)"].map((fill, index) => (
+          <path key={fill} d={brandShape} fill={fill} fillRule="evenodd" clipPath={`url(#${id + index})`} />
+        ))}
+      </svg>
+    </span>
+  );
+}
+
+function matchesRoute(pathname: string, href: string) {
+  return pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
+}
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!target || typeof target !== "object") return false;
@@ -78,9 +104,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [clock, setClock] = useState<ReturnType<typeof getDropClockState> | null>(null);
-  const [healthStatus, setHealthStatus] = useState<"ok" | "danger">("ok");
-  const [inboxCount, setInboxCount] = useState<number>(0);
+  const [healthStatus, setHealthStatus] = useState<"ok" | "danger" | "stale">("stale");
+  const [inboxCount, setInboxCount] = useState<number | null>(null);
   const gChordRef = useRef<number>(0);
+  const mobileNav = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = mobileNav.current;
+    if (!mobileMenuOpen || !dialog) return;
+    const previous = document.activeElement;
+    dialog.showModal();
+    return () => {
+      if (dialog.open) dialog.close();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     try {
@@ -173,9 +211,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const activeItem = useMemo(() => {
     return (
-      ADMIN_NAV_ITEMS.find((i) =>
-        i.href === "/" ? pathname === "/" : pathname.startsWith(i.href)
-      ) ?? { href: pathname, label: "Mission Control", group: "top" as const }
+      ADMIN_NAV_ITEMS.filter(item => matchesRoute(pathname, item.href))
+        .sort((a, b) => b.href.length - a.href.length)[0] ??
+      { href: pathname, label: "Mission Control", group: "top" as const }
     );
   }, [pathname]);
 
@@ -224,20 +262,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <aside
           aria-label="Admin navigation"
           className={`hidden md:flex flex-col shrink-0 border-r border-line bg-s1 sticky top-0 h-screen transition-[width] duration-150 ${
-            collapsed ? "w-[68px]" : "w-[244px]"
+            collapsed ? "w-[76px]" : "w-[248px]"
           }`}
         >
-          <div className="h-14 px-3 border-b border-line flex items-center justify-between gap-2">
-            {!collapsed && (
-              <Link href="/" className="font-display font-bold text-sm text-tx truncate">
-                Oddly Control
-              </Link>
-            )}
+          <div className={`min-h-20 px-3 border-b border-line flex items-center justify-between gap-2 ${collapsed ? "flex-col py-3" : ""}`}>
+            <Link href="/" aria-label="OmeTwin Mission Control home" className="flex items-center gap-2.5 min-w-0">
+              <BrandTile />
+              {!collapsed && <span className="min-w-0">
+                <strong className="block font-display font-extrabold text-lg leading-none tracking-tight">OmeTwin</strong>
+                <span className="block mt-1 text-xs font-medium text-tx2">Mission Control</span>
+              </span>}
+            </Link>
             <button
               type="button"
               onClick={toggleRail}
               aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="min-w-[32px] min-h-[32px] rounded-[8px] hover:bg-s2 flex items-center justify-center text-tx2 hover:text-tx"
+              className="admin-action hover:bg-s3 grid place-items-center shrink-0"
             >
               {collapsed ? (
                 <PanelLeftOpen className="w-4 h-4" />
@@ -247,34 +287,30 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
 
-          <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-4">
+          <nav aria-label="Admin sections" className="flex-1 overflow-y-auto py-4 px-3 space-y-4">
             {groups.map((grp) => {
               const items = visibleNav.filter((i) => i.group === grp);
               if (items.length === 0) return null;
               return (
                 <div key={grp} className="space-y-1">
                   {grp !== "top" && !collapsed && (
-                    <div className="px-2.5 text-[10px] font-semibold uppercase tracking-wider text-tx3">
+                    <div className="px-2.5 py-1 text-[11px] font-mono font-semibold uppercase tracking-wider text-tx3">
                       {grp}
                     </div>
                   )}
                   {items.map((item) => {
                     const Icon = ICON_MAP[item.href] || LayoutDashboard;
-                    const active =
-                      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                    const active = activeItem.href === item.href;
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
                         title={item.label}
-                        className={`min-h-[34px] px-2.5 py-1.5 rounded-[8px] flex items-center gap-2.5 text-xs font-medium transition-colors ${
-                          active
-                            ? "bg-s3 text-tx border border-line-strong"
-                            : "text-tx2 hover:text-tx hover:bg-s2"
-                        } ${collapsed ? "justify-center" : ""}`}
+                        aria-current={active ? "page" : undefined}
+                        className={`admin-nav-item px-2.5 py-1.5 flex items-center gap-2.5 text-xs font-medium text-tx2 ${collapsed ? "justify-center" : ""}`}
                       >
-                        <Icon className="w-4 h-4 shrink-0" />
-                        {!collapsed && <span className="truncate">{item.label}</span>}
+                        <Icon className={`w-4 h-4 shrink-0 ${active ? "text-violet" : ""}`} />
+                        {!collapsed && <span className="leading-tight">{item.label}</span>}
                       </Link>
                     );
                   })}
@@ -288,7 +324,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             {!collapsed && (
               <div className="flex items-center justify-between gap-2 px-1">
                 <span
-                  className={`px-2 py-0.5 rounded-[6px] font-mono text-[10px] font-bold ${
+                  className={`px-2 py-0.5 rounded-control font-mono text-[10px] font-bold ${
                     process.env.NODE_ENV === "production"
                       ? "bg-coral/20 text-danger-tx border border-coral/35"
                       : "bg-mint/15 text-mint border border-mint/30"
@@ -315,7 +351,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={handleLogout}
                   aria-label="Sign out"
-                  className="p-1.5 rounded-[8px] hover:bg-s2 text-tx2 hover:text-danger-tx"
+                  className="admin-action grid place-items-center hover:bg-s3 hover:text-danger-tx"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                 </button>
@@ -333,20 +369,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           )}
 
           {/* Top Bar */}
-          <header className="sticky top-0 z-30 h-14 bg-s1/90 backdrop-blur-md border-b border-line px-4 flex items-center justify-between gap-3">
+          <header className="sticky top-0 z-30 min-h-[68px] bg-s1 border-b border-line-strong px-3 sm:px-5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
-                className="md:hidden min-w-[44px] min-h-[44px] rounded-control bg-s2 border border-line flex items-center justify-center text-tx"
+                className="admin-action md:hidden grid place-items-center shrink-0 hover:bg-s3"
               >
                 <Menu className="w-4 h-4" />
               </button>
               <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs truncate">
-                <span className="text-tx3 hidden sm:inline">Control</span>
+                <span className="text-tx3 hidden sm:inline">{activeItem.group === "top" ? "Workspace" : activeItem.group}</span>
                 <span className="text-tx3 hidden sm:inline">/</span>
-                <span className="font-display font-bold text-tx truncate">{activeItem.label}</span>
+                <span className="font-display text-sm font-extrabold text-tx truncate">{activeItem.label}</span>
               </nav>
             </div>
 
@@ -354,11 +390,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
-                className="min-h-[34px] px-2.5 rounded-[8px] bg-s2 border border-line hover:border-line-strong text-xs text-tx2 flex items-center gap-2"
+                aria-label="Search Mission Control"
+                className="admin-action bg-bg hover:bg-s3 px-2.5 lg:w-56 text-xs text-tx2 flex items-center justify-center lg:justify-start gap-2"
               >
                 <Search className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Jump...</span>
-                <Kbd>⌘K</Kbd>
+                <span className="hidden lg:inline mr-auto">Search workspace</span>
+                <span className="hidden lg:inline"><Kbd>Ctrl K</Kbd></span>
               </button>
 
               <Chip className="hidden lg:inline-flex tabular-nums" title={clock ? `Local: ${clock.localLabel}` : "Syncing clock"}>
@@ -370,67 +407,70 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <Link
                 href="/health"
                 aria-label="System health"
-                className="min-h-[34px] px-2.5 rounded-[8px] bg-s2 border border-line flex items-center"
+                className="admin-action hidden sm:flex px-2.5 items-center justify-center gap-1.5 hover:bg-s3"
               >
-                <PulseDot status={healthStatus} />
+                <PulseDot status={healthStatus} label={healthStatus === "ok" ? "Healthy" : healthStatus === "danger" ? "Unavailable" : "Checking"} />
               </Link>
 
               <Link
                 href="/"
-                aria-label={`Operator inbox (${inboxCount} items)`}
-                className="min-h-[34px] px-2.5 rounded-[8px] bg-s2 border border-line flex items-center gap-1.5 text-xs text-tx2 hover:text-tx"
+                aria-label={inboxCount === null ? "Operator inbox" : `Operator inbox (${inboxCount} items)`}
+                className="admin-action px-2.5 flex items-center justify-center gap-1.5 text-xs hover:bg-s3"
               >
                 <Bell className="w-3.5 h-3.5" />
-                <span className="font-mono tabular-nums">{inboxCount}</span>
+                {inboxCount !== null && <span className="font-mono tabular-nums">{inboxCount}</span>}
               </Link>
 
               <button
                 type="button"
                 onClick={() => setHelpOpen(true)}
                 aria-label="Keyboard shortcuts help"
-                className="hidden sm:inline-flex min-w-[34px] min-h-[34px] rounded-[8px] bg-s2 border border-line items-center justify-center text-tx2 hover:text-tx"
+                className="admin-action hidden sm:inline-flex items-center justify-center hover:bg-s3"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
               </button>
             </div>
           </header>
 
-          <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto">
+          <main className="admin-workspace flex-1 min-w-0 p-4 sm:p-6 xl:p-8 max-w-[1560px] w-full mx-auto">
             {children}
           </main>
         </div>
 
         {/* Mobile Bottom-Sheet Navigation (<768px) */}
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end bg-bg/80 backdrop-blur-xs">
-            <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
-            <div className="rounded-t-card bg-s1 border-t border-line-strong max-h-[75vh] overflow-y-auto p-4 space-y-3">
+          <dialog ref={mobileNav} className="admin-dialog md:hidden mt-auto mb-0 w-full max-w-none max-h-[82dvh] rounded-b-none p-0"
+            aria-label="Admin navigation"
+            onCancel={event => { event.preventDefault(); setMobileMenuOpen(false); }}
+            onClick={event => { if (event.target === event.currentTarget) setMobileMenuOpen(false); }}>
+            <div className="p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="font-display font-bold text-sm text-tx">Navigation</span>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
                   aria-label="Close navigation menu"
-                  className="min-w-[44px] min-h-[44px] flex items-center justify-center text-tx2"
+                  className="admin-action flex items-center justify-center hover:bg-s3"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <div className="grid grid-cols-1 gap-1">
+              <nav className="grid grid-cols-1 gap-1 px-1">
                 {visibleNav.map((item) => (
                   <Link
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="min-h-[44px] px-3 rounded-control bg-s2/60 border border-line flex items-center justify-between text-sm font-medium text-tx"
+                    aria-current={activeItem.href === item.href ? "page" : undefined}
+                    className="admin-nav-item px-3 flex items-center justify-between text-sm font-medium text-tx"
                   >
                     <span>{item.label}</span>
                     <span className="text-[11px] text-tx3">{item.group}</span>
                   </Link>
                 ))}
-              </div>
+              </nav>
             </div>
-          </div>
+          </dialog>
         )}
 
         <CommandPalette

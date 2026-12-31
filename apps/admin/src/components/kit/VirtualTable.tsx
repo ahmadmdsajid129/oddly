@@ -12,14 +12,14 @@ export interface ColumnDef<T> {
 
 /**
  * Windowed VirtualTable keeping DOM rows <= 60 regardless of row count.
- * Supports 40px (default) and 32px (compact) density via rowHeightPx.
+ * Uses 48px default rows and a 44px minimum hit area.
  */
 export function VirtualTable<T>({
   rows,
   columns,
   rowKey,
   onRowClick,
-  rowHeightPx = 40,
+  rowHeightPx = 48,
   viewportHeightPx = 440,
 }: {
   rows: T[];
@@ -32,10 +32,11 @@ export function VirtualTable<T>({
   const containerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [focusedIdx, setFocusedIdx] = useState<number>(-1);
+  const height = Math.max(44, rowHeightPx);
 
   const overscan = 6;
-  const visibleCount = Math.ceil(viewportHeightPx / rowHeightPx);
-  const startIdx = Math.max(0, Math.floor(scrollTop / rowHeightPx) - overscan);
+  const visibleCount = Math.ceil(viewportHeightPx / height);
+  const startIdx = Math.max(0, Math.floor(scrollTop / height) - overscan);
   const endIdx = Math.min(rows.length, startIdx + visibleCount + overscan * 2);
 
   const visibleRows = useMemo(
@@ -43,9 +44,9 @@ export function VirtualTable<T>({
     [rows, startIdx, endIdx]
   );
 
-  const totalHeight = rows.length * rowHeightPx;
-  const topPad = startIdx * rowHeightPx;
-  const bottomPad = Math.max(0, totalHeight - endIdx * rowHeightPx);
+  const totalHeight = rows.length * height;
+  const topPad = startIdx * height;
+  const bottomPad = Math.max(0, totalHeight - endIdx * height);
 
   return (
     <div
@@ -64,10 +65,10 @@ export function VirtualTable<T>({
       }}
       tabIndex={0}
       style={{ maxHeight: viewportHeightPx }}
-      className="overflow-auto rounded-card border border-line bg-s1 outline-none"
+      className="admin-sheet min-w-0 overflow-auto"
     >
       <table className="w-full border-collapse text-left text-xs">
-        <thead className="sticky top-0 z-10 bg-s2 border-b border-line">
+        <thead className="sticky top-0 z-10 bg-s3 border-b border-line">
           <tr>
             {columns.map((col) => (
               <th
@@ -95,7 +96,7 @@ export function VirtualTable<T>({
               <tr
                 key={rowKey(row)}
                 onClick={() => onRowClick?.(row)}
-                style={{ height: rowHeightPx }}
+                style={{ height }}
                 className={`border-b border-line/60 transition-colors ${
                   onRowClick ? "cursor-pointer hover:bg-s3/60" : ""
                 } ${isFocused ? "bg-s3" : ""}`}

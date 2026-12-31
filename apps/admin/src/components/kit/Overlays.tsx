@@ -42,12 +42,12 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto rounded-control border px-4 py-3 text-xs font-medium shadow-lg ${
+            className={`admin-sheet pointer-events-auto px-4 py-3 text-xs font-medium ${
               t.kind === "danger"
                 ? "bg-s2 border-coral/40 text-danger-tx"
                 : t.kind === "ok"
-                ? "bg-s2 border-mint/40 text-mint"
-                : "bg-s2 border-line-strong text-tx"
+                  ? "bg-s2 border-mint/40 text-mint"
+                  : "bg-s2 border-line-strong text-tx"
             }`}
           >
             {t.message}
@@ -61,6 +61,21 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 /* ------------------------------------------------------------------ */
 /* Drawer (Esc to close + focus restore)                               */
 /* ------------------------------------------------------------------ */
+function useModal(open: boolean) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!open || !element) return;
+    const previous = document.activeElement;
+    element.showModal();
+    return () => {
+      if (element.open) element.close();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [open]);
+  return ref;
+}
+
 export function Drawer({
   open,
   onClose,
@@ -74,36 +89,25 @@ export function Drawer({
   subtitle?: string;
   children: React.ReactNode;
 }) {
-  const prevFocus = useRef<HTMLElement | null>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    prevFocus.current = document.activeElement as HTMLElement | null;
-    panelRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      prevFocus.current?.focus?.();
-    };
-  }, [open, onClose]);
+  const panelRef = useModal(open);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-bg/70 backdrop-blur-xs">
-      <div className="flex-1" onClick={onClose} aria-hidden="true" />
-      <aside
-        ref={panelRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="w-full max-w-lg bg-s1 border-l border-line-strong h-full flex flex-col outline-none"
-      >
+    <dialog
+      ref={panelRef}
+      aria-modal="true"
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className="admin-dialog p-0 mr-0 my-0 max-h-none h-[100dvh] w-full max-w-lg rounded-none"
+    >
+      <div className="h-full min-h-0 flex flex-col">
         <header className="flex items-start justify-between gap-3 p-5 border-b border-line">
           <div>
             <h2 className="font-display text-lg font-bold text-tx">{title}</h2>
@@ -119,8 +123,8 @@ export function Drawer({
           </button>
         </header>
         <div className="flex-1 overflow-y-auto p-5 space-y-4">{children}</div>
-      </aside>
-    </div>
+      </div>
+    </dialog>
   );
 }
 
@@ -138,25 +142,25 @@ export function Dialog({
   title: string;
   children: React.ReactNode;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  const dialog = useModal(open);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-bg/75 backdrop-blur-xs">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        className="w-full max-w-lg rounded-card bg-s1 border border-line-strong p-5 space-y-4"
-      >
+    <dialog
+      ref={dialog}
+      aria-modal="true"
+      aria-label={title}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className="admin-dialog w-[calc(100%_-_2rem)] max-w-lg p-0"
+    >
+      <div className="p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-lg font-bold text-tx">{title}</h2>
           <button
@@ -170,7 +174,7 @@ export function Dialog({
         </div>
         {children}
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -202,9 +206,7 @@ export function DiffDialog({
         </div>
         <div className="rounded-control bg-bg border border-line p-3 space-y-1 overflow-x-auto">
           <div className="text-[11px] text-tx3 uppercase">After</div>
-          <pre className="text-mint whitespace-pre-wrap">
-            {JSON.stringify(after, null, 2)}
-          </pre>
+          <pre className="text-mint whitespace-pre-wrap">{JSON.stringify(after, null, 2)}</pre>
         </div>
       </div>
       <div className="flex justify-end gap-2 pt-2">
@@ -218,4 +220,3 @@ export function DiffDialog({
     </Dialog>
   );
 }
-

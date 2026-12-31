@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const studioUrl = process.env.STUDIO_TEST_URL;
+const studioPort = studioUrl ? new URL(studioUrl).port || "3138" : "3138";
+
 export default defineConfig({
   testDir: "./e2e",
   timeout: 60 * 1000,
@@ -37,12 +40,11 @@ export default defineConfig({
       reuseExistingServer: true,
       timeout: 120 * 1000,
     },
-    ...(process.env.STUDIO_TEST_URL
+    ...(studioUrl
       ? [
           {
-            command:
-              "node ../admin/node_modules/next/dist/bin/next start ../admin --hostname 127.0.0.1 --port 3138",
-            url: "http://127.0.0.1:3138/studio",
+            command: `node ../admin/node_modules/next/dist/bin/next start ../admin --hostname 127.0.0.1 --port ${studioPort}`,
+            url: new URL("/studio", studioUrl).href,
             reuseExistingServer: true,
             timeout: 120000,
           },

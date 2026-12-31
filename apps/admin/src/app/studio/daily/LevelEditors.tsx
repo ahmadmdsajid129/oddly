@@ -11,8 +11,8 @@ import {
 } from "@oddly/shared/daily-games";
 import { Plus, Trash2, Copy, ChevronLeft, ChevronRight } from "lucide-react";
 export const press =
-  "min-h-11 min-w-11 inline-flex items-center justify-center gap-2 rounded-chip border border-line-strong px-3 text-sm font-bold hover:border-mint disabled:opacity-40 disabled:cursor-not-allowed active:translate-y-0.5";
-export const panel = "bg-s1 border border-line rounded-card p-3 sm:p-4 space-y-3 min-w-0";
+  "admin-action inline-flex items-center justify-center gap-2 px-3 text-sm font-bold hover:bg-s3";
+export const panel = "admin-sheet p-3 sm:p-4 space-y-3 min-w-0";
 export const field = "min-h-11 rounded-md border border-line bg-bg text-tx px-2 w-full";
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, Math.round(v)));
 function NumberField({

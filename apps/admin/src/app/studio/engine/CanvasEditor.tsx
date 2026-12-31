@@ -81,7 +81,7 @@ export function Inspector({
     <section className={panel}>
       <div className="flex justify-between items-center">
         <h2 className="font-bold text-mint">Inspector</h2>
-        <button className={button} onClick={remove}>
+        <button className={button + " admin-action-danger"} onClick={remove}>
           Delete
         </button>
       </div>
@@ -497,11 +497,12 @@ export function CanvasEditor({
   const view = frame && scrub !== null ? (run.current?.inspect(scrub) ?? frame) : frame;
   return (
     <section className={panel}>
-      <div className="flex flex-wrap justify-between gap-2 items-center">
-        <h2 className="font-bold">{frame ? "PLAYTEST" : "CANVAS"} · 800 × 500</h2>
+      <div className="flex flex-wrap justify-between gap-3 items-center border-b border-line pb-3">
+        <h2 className="font-bold text-base">{frame ? "Playtest" : "Canvas"} <span className="font-mono text-xs text-tx2">800 × 500</span></h2>
         <button
           className={button}
           aria-label="Toggle mobile preview"
+          aria-pressed={phone}
           onClick={() => setPhone(!phone)}
         >
           {phone ? "Desktop" : "Phone"}
@@ -511,11 +512,12 @@ export function CanvasEditor({
           Snap
         </label>
       </div>
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-2 pb-1">
         {(["select", "pencil", "line", "polygon", "eraser"] as const).map((t) => (
           <button
             key={t}
-            className={button + " !px-2 " + (tool === t ? "!border-mint" : "")}
+            className={button + " !px-2"}
+            aria-pressed={tool === t}
             onClick={() => {
               stop();
               setTool(t);
@@ -552,7 +554,7 @@ export function CanvasEditor({
       </div>
       <div
         className={
-          "mx-auto border border-line-strong rounded-control overflow-hidden " +
+          "mx-auto border-2 border-tx rounded-control bg-bg overflow-hidden " +
           (phone ? "max-w-[360px]" : "w-full")
         }
       >

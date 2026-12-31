@@ -1,5 +1,9 @@
 # Oddly Admin Panel: "Mission Control"
 
+## Current visual system
+
+The OmeTwin admin workspace uses the shared cream, paper and ink tokens. Main actions are violet with white text. Secondary actions use paper, risky actions use coral, and selected options use sun. Controls lift on hover and press flat on activation, with visible keyboard focus and reduced-motion support. Tables, settings, search, drawers, and every operator section share this system. Studio uses the same controls around distinct canvas, navigator, inspector, and release areas. This replaces the dark visual direction in the original spec below. Roles and operational workflows continue to follow the rest of the spec.
+
 <!-- visual:start admin-priority-legend -->
 | Priority | SLA / Weight | Scope | Focus Areas |
 |---|---|---|---|

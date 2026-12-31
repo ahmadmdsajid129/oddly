@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, ArrowRight, X } from "lucide-react";
 import { ADMIN_NAV_ITEMS, canViewNavRoute } from "@/lib/nav";
@@ -18,18 +18,30 @@ export default function CommandPalette({
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [recent, setRecent] = useState<Array<{ id: string; label: string; hint: string; href: string }>>([]);
+  const [selection, setSelection] = useState(0);
+  const [recent, setRecent] = useState<
+    Array<{ id: string; label: string; hint: string; href: string }>
+  >([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const listId = useId();
 
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      try {
-        const raw = window.localStorage.getItem("oddly_admin_cmd_recent");
-        if (raw) setRecent(JSON.parse(raw));
-      } catch {}
-      setTimeout(() => inputRef.current?.focus(), 20);
-    }
+    const current = dialog.current;
+    if (!open || !current) return;
+    setQuery("");
+    setSelection(0);
+    try {
+      const raw = window.localStorage.getItem("oddly_admin_cmd_recent");
+      if (raw) setRecent(JSON.parse(raw));
+    } catch {}
+    const previous = document.activeElement;
+    if (!current.open) current.showModal();
+    inputRef.current?.focus();
+    return () => {
+      if (current.open) current.close();
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
   }, [open]);
 
   const navigateTo = (item: { id: string; label: string; hint: string; href: string }) => {
@@ -43,18 +55,26 @@ export default function CommandPalette({
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const base = ADMIN_NAV_ITEMS.filter((it) => !role || canViewNavRoute(role, it)).map(
-      (it) => ({
-        id: it.href,
-        label: it.label,
-        hint: it.group,
-        href: it.href,
-      })
-    );
+    const base = ADMIN_NAV_ITEMS.filter((it) => !role || canViewNavRoute(role, it)).map((it) => ({
+      id: it.href,
+      label: it.label,
+      hint: it.group,
+      href: it.href,
+    }));
 
     const actions = [
-      { id: "act-create-q", label: "Create question", hint: "Action · Content", href: "/questions?new=1" },
-      { id: "act-degradation", label: "Enable degradation mode", hint: "Action · Step-up", href: "/incidents" },
+      {
+        id: "act-create-q",
+        label: "Create question",
+        hint: "Action · Content",
+        href: "/questions?new=1",
+      },
+      {
+        id: "act-degradation",
+        label: "Enable degradation mode",
+        hint: "Action · Step-up",
+        href: "/incidents",
+      },
       { id: "act-audit", label: "Inspect audit log", hint: "Action · System", href: "/audit" },
       { id: "act-health", label: "Check system health", hint: "Action · System", href: "/health" },
     ];
@@ -88,7 +108,9 @@ export default function CommandPalette({
       });
     }
 
-    const combined = [...actions, ...base];
+    const canVisit = (href: string) => base.some((item) => item.href === href.split("?")[0]);
+    const allowed = recent.filter((item) => canVisit(item.href));
+    const combined = [...actions.filter((action) => canVisit(action.href)), ...base];
     const filtered = q
       ? combined.filter(
           (b) =>
@@ -96,62 +118,102 @@ export default function CommandPalette({
             b.hint.toLowerCase().includes(q) ||
             b.href.toLowerCase().includes(q)
         )
-      : [...recent.map((r) => ({ ...r, hint: `Recent · ${r.hint}` })), ...base].slice(0, 8);
+      : [
+          ...allowed.map((r) => ({ ...r, hint: `Recent · ${r.hint}` })),
+          ...base.filter((item) => !allowed.some((r) => r.href === item.href)),
+        ].slice(0, 8);
 
-    return [...dynamic, ...filtered].slice(0, 10);
+    return [...dynamic.filter((item) => canVisit(item.href)), ...filtered].slice(0, 10);
   }, [query, role, recent]);
 
   if (!open) return null;
+  const index = Math.min(selection, items.length - 1);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-bg/75 backdrop-blur-xs">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Command palette"
-        className="w-full max-w-xl rounded-card bg-s1 border border-line-strong shadow-2xl overflow-hidden"
-      >
-        <div className="flex items-center gap-2.5 px-4 py-3 border-b border-line">
-          <Search className="w-4 h-4 text-tx3 shrink-0" />
+    <dialog
+      ref={dialog}
+      aria-modal="true"
+      aria-label="Command palette"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      className="admin-dialog p-0 w-[calc(100%_-_2rem)] max-w-xl m-auto mt-[min(14vh,7rem)] overflow-visible"
+    >
+      <div className="rounded-card overflow-hidden bg-s1">
+        <div className="flex items-center gap-2.5 p-4 border-b border-line bg-bg">
+          <Search className="w-5 h-5 text-violet shrink-0" />
           <input
             ref={inputRef}
+            role="combobox"
+            aria-label="Search workspace"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={index >= 0 ? `${listId}-${index}` : undefined}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setSelection(0);
+              setQuery(e.target.value);
+            }}
             onKeyDown={(e) => {
-              if (e.key === "Escape") onClose();
-              if (e.key === "Enter" && items[0]) {
-                navigateTo(items[0]);
+              if (e.key === "Escape") {
+                e.preventDefault();
+                onClose();
+              }
+              if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
+                e.preventDefault();
+                const next =
+                  (index + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+                setSelection(next);
+                document.getElementById(`${listId}-${next}`)?.scrollIntoView({ block: "nearest" });
+              }
+              if (e.key === "Enter" && items[index]) {
+                e.preventDefault();
+                navigateTo(items[index]!);
               }
             }}
-            placeholder="Jump to route, date (2026-12-20), or ID prefix..."
-            className="flex-1 bg-transparent text-sm text-tx placeholder:text-tx3 outline-none"
+            placeholder="Find a tab, Drop date, or ID prefix"
+            className="flex-1 min-w-0 text-sm"
           />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close palette"
-            className="p-1 text-tx3 hover:text-tx"
+            className="admin-action shrink-0 grid place-items-center hover:bg-s3"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <ul className="max-h-80 overflow-y-auto divide-y divide-line/60">
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Matching destinations"
+          className="max-h-[50dvh] overflow-y-auto p-3 space-y-2"
+        >
           {items.length === 0 ? (
-            <li className="px-4 py-6 text-center text-xs text-tx3">
+            <li role="presentation" className="px-4 py-6 text-center text-sm text-tx3">
               No matching routes or IDs.
             </li>
           ) : (
-            items.map((item) => (
-              <li key={item.id}>
+            items.map((item, optionIndex) => (
+              <li key={item.id} role="presentation">
                 <button
                   type="button"
+                  id={`${listId}-${optionIndex}`}
+                  role="option"
+                  aria-selected={optionIndex === index}
+                  tabIndex={-1}
                   onClick={() => navigateTo(item)}
-                  className="w-full px-4 py-2.5 flex items-center justify-between text-left hover:bg-s2 transition-colors text-xs"
+                  className="admin-action w-full px-3 py-2 flex items-center gap-2 justify-between text-left hover:bg-s3 text-xs"
                 >
                   <div>
-                    <span className="font-medium text-tx">{item.label}</span>
-                    <span className="ml-2 text-tx3">{item.hint}</span>
+                    <span className="block font-semibold text-tx">{item.label}</span>
+                    <span className="block text-tx">{item.hint}</span>
                   </div>
                   <ArrowRight className="w-3.5 h-3.5 text-tx3" />
                 </button>
@@ -160,14 +222,15 @@ export default function CommandPalette({
           )}
         </ul>
 
-        <footer className="px-4 py-2 bg-s2/60 border-t border-line flex items-center justify-between text-[11px] text-tx3">
+        <footer className="px-4 py-3 bg-bg border-t border-line flex flex-wrap items-center gap-2 text-xs text-tx2">
           <span>
             <Kbd>Enter</Kbd> open &middot; <Kbd>Esc</Kbd> close
           </span>
-          <span>Step-up actions still confirm before executing</span>
+          <span>
+            <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
+          </span>
         </footer>
       </div>
-    </div>
+    </dialog>
   );
 }
-

@@ -29,19 +29,19 @@ const STATUS_MAP: Record<
   { cls: string; Icon: React.ComponentType<{ className?: string }> }
 > = {
   ok: {
-    cls: "bg-mint/10 text-mint border-mint/30",
+    cls: "bg-mint/25 text-tx border-line-strong",
     Icon: CheckCircle2,
   },
   warn: {
-    cls: "bg-sun/10 text-sun border-sun/30",
+    cls: "bg-sun/40 text-tx border-line-strong",
     Icon: AlertTriangle,
   },
   danger: {
-    cls: "bg-coral/15 text-danger-tx border-coral/35",
+    cls: "bg-coral/20 text-danger-tx border-line-strong",
     Icon: XCircle,
   },
   info: {
-    cls: "bg-violet/15 text-lilac border-violet/35",
+    cls: "bg-s3 text-tx border-line-strong",
     Icon: Info,
   },
   neutral: {
@@ -108,7 +108,7 @@ export function LaneGlyph({
 
 export function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-flex items-center justify-center px-1.5 py-0.5 min-w-[20px] rounded-[5px] bg-s2 border border-line-strong font-mono text-[11px] text-tx2">
+    <kbd className="inline-flex items-center justify-center px-1.5 py-0.5 min-w-[20px] rounded-control bg-bg border border-line-strong font-mono text-[11px] text-tx2">
       {children}
     </kbd>
   );

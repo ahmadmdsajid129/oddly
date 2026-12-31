@@ -27,6 +27,7 @@ export const ADMIN_NAV_ITEMS: NavRouteItem[] = [
   { href: "/runbook", label: "Daily Runbook", group: "Operate", roles: ALL_ROLES },
   { href:"/studio/engine",label:"Game Engine",group:"Content",roles:["owner","admin"] },
   { href:"/studio",label:"Playground Studio",group:"Content",roles:["owner","admin"] },
+  { href:"/studio/daily",label:"Daily Level Workshop",group:"Content",roles:["owner","admin"] },
   { href:"/content-radar",label:"Content Radar",group:"Content",roles:["owner","admin"] },
   { href:"/coincidence",label:"Final Coincidence Questions",group:"Content",roles:["owner","admin"] },
   { href: "/qa", label: "Test Playground", group: "Operate", roles: ["owner","admin"] },
