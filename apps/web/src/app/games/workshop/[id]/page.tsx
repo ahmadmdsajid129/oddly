@@ -11,6 +11,8 @@ import {
   HEIGHT,
   TICK_MS,
   EngineSession,
+  InkGesture,
+  inkLength,
   type EngineFrame,
   type EngineProject,
   type EngineProof,
@@ -81,7 +83,9 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     [orbits, setOrbits] = useState<{ orbit_id: string; lane_slug?: string }[]>([]),
     [proof, setProof] = useState<EngineProof | null>(null),
     [replays, setReplays] = useState<WorkshopReplaysData | null>(null),
+    [drawing, setDrawing] = useState(false),
     [dragObject, setDragObject] = useState<string | null>(null);
+  const inkGesture = useRef(new InkGesture());
   const session = useRef<EngineSession | null>(null),
     canvas = useRef<HTMLCanvasElement>(null),
     pointer = useRef<{ x: number; y: number } | null>(null),
@@ -172,7 +176,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
   }, [account, storageKey]);
   function paint() {
     if (!canvas.current || !frame || !attempt) return;
-    paintEngine(canvas.current, attempt.document, frame, { onImage: paint });
+    paintEngine(canvas.current, attempt.document, frame, { onImage: paint, drawing: inkGesture.current.points });
   }
   useEffect(() => {
     paint();
@@ -212,6 +216,8 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     setAttempt(a);
     setProof(null);
     setReplays(null);
+    setDrawing(false);
+    inkGesture.current.cancel();
     if (a.document.live || Date.now() >= Date.parse(a.deadlineAt)) return;
     const checkpointKey = `oddly_engine_checkpoint_${a.id}`;
     let run: EngineSession;
@@ -465,6 +471,17 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   {Math.max(0, Math.ceil(((doc.maxTicks - frame.tick) * TICK_MS) / 1000))}s
                 </span>
               </div>
+              {frame.ink && !frame.result && (
+                <div className="flex flex-wrap items-center gap-3 my-3">
+                  <button className={deskAction} aria-pressed={drawing} onClick={() => {
+                    inkGesture.current.cancel();
+                    setDrawing(!drawing);
+                    setError("");
+                  }}>Draw ramps</button>
+                  <p className="text-sm">{frame.ink.remaining} ink · {frame.ink.strokes.length}/{scene?.inkBoard?.strokes} strokes used</p>
+                  {drawing && <p className="w-full text-sm">Draw on the board. Flat lines and gentle slopes catch falling pieces.</p>}
+                </div>
+              )}
               <div className="border-2 border-ink rounded-m overflow-hidden">
                 <canvas
                   width={WIDTH}
@@ -476,6 +493,10 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   className="w-full h-auto touch-none select-none block"
                   onPointerDown={(e) => {
                     const p = canvasPoint(e.currentTarget, e.clientX, e.clientY);
+                    if (drawing && frame.ink) {
+                      if (inkGesture.current.start(e.pointerId, p)) e.currentTarget.setPointerCapture(e.pointerId);
+                      return;
+                    }
                     pointer.current = p;
                     e.currentTarget.setPointerCapture(e.pointerId);
                     if (e.pointerType === "touch" && pinch.current.down(e.pointerId, p)) {
@@ -485,6 +506,11 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                     enqueue({ kind: "press", ...p });
                   }}
                   onPointerMove={(e) => {
+                    if (drawing && frame.ink) {
+                      inkGesture.current.move(e.pointerId, canvasPoint(e.currentTarget, e.clientX, e.clientY));
+                      paint();
+                      return;
+                    }
                     if (pinch.current.active) {
                       const event = pinch.current.move(
                         e.pointerId,
@@ -502,6 +528,16 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   onPointerUp={(e) => {
                     const p = canvasPoint(e.currentTarget, e.clientX, e.clientY),
                       initial = pointer.current;
+                    if (drawing && frame.ink) {
+                      const points = inkGesture.current.finish(e.pointerId, p);
+                      const length = inkLength(points);
+                      if (length >= 16 && length <= frame.ink.remaining && frame.ink.strokes.length < (scene?.inkBoard?.strokes ?? 0)) {
+                        enqueue({ kind: "draw", points });
+                        setError("");
+                      } else if (length >= 16) setError("That ramp exceeds your remaining ink or strokes.");
+                      paint();
+                      return;
+                    }
                     pointer.current = null;
                     if (pinch.current.up(e.pointerId)) return;
                     enqueue({ kind: "release", ...p });
@@ -509,6 +545,11 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                       enqueue({ kind: "tap", ...p });
                   }}
                   onPointerCancel={() => {
+                    if (drawing && frame.ink) {
+                      inkGesture.current.cancel();
+                      paint();
+                      return;
+                    }
                     pointer.current = null;
                     pinch.current.reset();
                     enqueue({ kind: "release", x: 0, y: 0 });

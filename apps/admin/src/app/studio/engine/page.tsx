@@ -20,6 +20,7 @@ import {
   draftFromDescription,
   validateProject,
   workshopCollection,
+  inkDelivery,
   workshopProofs,
   inspectProofSeeds,
   ENGINE_VERSION,
@@ -840,6 +841,24 @@ export default function EngineStudio() {
         )}
         {tab === "physics" && (
           <div className="space-y-3">
+            <section className="space-y-2 rounded-control border border-line p-3">
+              <h3 className="font-bold">Player-drawn ramps</h3>
+              <p className="text-sm text-tx2">Drawn lines catch falling physics pieces. The Draw event runs when the game accepts a stroke.</p>
+              <button className={button} disabled={!!project.live && !scene.inkBoard} aria-pressed={!!scene.inkBoard}
+                onClick={() => editScene({ inkBoard: scene.inkBoard ? undefined : { strokes: 2, length: 560, thickness: 10 } })}>
+                {scene.inkBoard ? "Disable drawn ramps" : "Enable drawn ramps"}
+              </button>
+              {scene.inkBoard && (
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <NumberField label="Stroke allowance" min={1} max={4} value={scene.inkBoard.strokes}
+                    onChange={(strokes) => editScene({ inkBoard: { ...scene.inkBoard!, strokes } })} />
+                  <NumberField label="Ink length" min={40} max={1100} value={scene.inkBoard.length}
+                    onChange={(length) => editScene({ inkBoard: { ...scene.inkBoard!, length } })} />
+                  <NumberField label="Ink thickness" min={4} max={20} value={scene.inkBoard.thickness}
+                    onChange={(thickness) => editScene({ inkBoard: { ...scene.inkBoard!, thickness } })} />
+                </div>
+              )}
+            </section>
             <h3 className="font-bold">Spring links</h3>
             <p className="text-sm text-tx2">Connect a physics object to an anchor. Adjust length, strength and damping, then playtest the response.</p>
             {(scene.springs ?? []).map((spring, index) => {
@@ -1082,6 +1101,9 @@ export default function EngineStudio() {
           </button>
           <button className={button} onClick={() => template(visualChoice())}>
             Odd symbol
+          </button>
+          <button className={button} onClick={() => { setRemote(null); template(inkDelivery()); }}>
+            Ink delivery
           </button>
           <button className={button} onClick={() => template(paperStudioTemplate("sprint", duoSeed))}>Mind Sprint edition</button>
           <button className={button} onClick={() => template(paperStudioTemplate("perception", duoSeed + 1))}>Twin Perception edition</button>

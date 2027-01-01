@@ -110,8 +110,8 @@ function shape(
 export function paintEngine(
   canvas: HTMLCanvasElement,
   project: EngineProject,
-  frame: Pick<EngineFrame, "scene" | "objects">,
-  options: { selected?: string; grid?: boolean; onImage?: () => void } = {}
+  frame: Pick<EngineFrame, "scene" | "objects" | "ink">,
+  options: { selected?: string; grid?: boolean; onImage?: () => void; drawing?: readonly { x: number; y: number }[] } = {}
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -128,6 +128,24 @@ export function paintEngine(
         ctx.arc(x, y, 1.2, 0, Math.PI * 2);
         ctx.fill();
       }
+  }
+  if (scene?.inkBoard) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = scene.inkBoard.thickness;
+    ctx.strokeStyle = colors.violet;
+    const stroke = (points: readonly { x: number; y: number }[]) => {
+      if (points.length < 2) return;
+      ctx.beginPath();
+      ctx.moveTo(points[0]!.x, points[0]!.y);
+      for (const point of points.slice(1)) ctx.lineTo(point.x, point.y);
+      ctx.stroke();
+    };
+    for (const points of frame.ink?.strokes ?? []) stroke(points);
+    ctx.globalAlpha = 0.55;
+    if (options.drawing) stroke(options.drawing);
+    ctx.restore();
   }
   for (const o of [...frame.objects].sort((a, b) => a.layer - b.layer)) {
     if (!o.visible && !options.grid) continue;

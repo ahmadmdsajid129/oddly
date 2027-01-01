@@ -1,11 +1,59 @@
-import { expect, test } from "@playwright/test";
-import { validateProject, workshopCollection, WORKSHOP_LEVELS, type EngineProject, type EngineProof } from "@oddly/shared/engine";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { inkDelivery, validateProject, workshopCollection, WORKSHOP_LEVELS, type EngineProject, type EngineProof } from "@oddly/shared/engine";
 
 const games = workshopCollection.map((g) => ({ id: g.id, document: g.create() }));
 const catalogue = games.map(({ id, document }) => ({
   id, name: document.name, description: document.description, mode: document.mode,
   soloPractice: true, shareReplay: true, levels: WORKSHOP_LEVELS,
 }));
+
+async function drawRamp(page: Page, canvas: Locator, isMobile: boolean) {
+  await canvas.scrollIntoViewIfNeeded();
+  const bounds = (await canvas.boundingBox())!;
+  const from = { x: bounds.x + bounds.width * 180 / 800, y: bounds.y + bounds.height * 205 / 500 };
+  const to = { x: bounds.x + bounds.width * 620 / 800, y: bounds.y + bounds.height * 405 / 500 };
+  if (isMobile) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [to] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+  } else {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+  }
+}
+
+test("build a working ink ramp on desktop and mobile", async ({ page, isMobile }) => {
+  const id = games[0]!.id;
+  await page.addInitScript(() => {
+    localStorage.setItem("oddly_adult_confirmed", "true");
+    localStorage.setItem("oddly-play-store", JSON.stringify({ state: { adultConfirmed: true }, version: 0 }));
+  });
+  await page.route(`**/v1/engine/games/${id}`, (route) => route.fulfill({ json: { id, revision: id, document: inkDelivery() } }));
+  await page.goto(`/games/workshop/${id}`);
+  await page.getByRole("button", { name: "Play solo", exact: true }).click();
+  await page.getByRole("button", { name: "Draw ramps", exact: true }).click();
+  await drawRamp(page, page.getByRole("img", { name: "Playable puzzle canvas" }), isMobile);
+  await expect(page.getByText("Practice score 100/100")).toBeVisible();
+});
+
+test("Studio can tune and playtest a player-drawn ramp", async ({ page, isMobile }) => {
+  test.skip(!process.env.STUDIO_TEST_URL, "Start local Mission Control");
+  await page.route(/\/v1\/admin\/studio\/engine(?:[/?]|$)/, (route) => route.fulfill({ json: { projects: [], today: "2027-01-01" } }));
+  await page.goto(process.env.STUDIO_TEST_URL! + "/studio/engine");
+  await page.getByRole("button", { name: "Ink delivery", exact: true }).click();
+  await page.getByRole("button", { name: "Physics", exact: true }).click();
+  await expect(page.getByLabel("Ink length")).toHaveValue("560");
+  await page.getByLabel("Ink length").fill("610");
+  await page.getByRole("button", { name: "Playtest", exact: true }).click();
+  await page.getByRole("button", { name: "Draw ramps", exact: true }).click();
+  await drawRamp(page, page.getByRole("img", { name: "Game canvas", exact: true }), isMobile);
+  await expect(page.getByText("Win · Score 100 · Stamp 1")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record winning proof" })).toBeEnabled();
+});
 
 test("the three Workshop originals play five levels, with one featured on Today", async ({ page, isMobile }) => {
   test.setTimeout(110000);

@@ -6,6 +6,8 @@ Project: Oddly v1 | Last updated: 2027-01-01 | Owner: Founder + AI agent
 
 Each original now has five editable levels. One Trip Only introduces repeat saves and an upright bag that tries to make you flinch. The Museum Hates Labels changes the exhibit and moves labels after the first correct guess. Don’t Wake the House mimics the quiet signal and ends with a two-step sound puzzle. The release advances untouched launch editions only. Saved Studio edits and pinned attempt revisions retain their existing versions. Shared tests verify all five levels, both seats, eight seeds and the two false-cue branches. The isolated PostgreSQL test verified the five-level upgrade and preserved edits and revision history.
 
+Studio Physics adds player-drawn ramps with configurable ink length, width and stroke allowance. A Draw rule fires on accepted strokes. The same bounded input replay drives collision and draws the ink again for each Twin. Ink Delivery is an editable example in the template library. Desktop mouse and mobile touch passed in both Studio and the player build. Current drawn ink is static ramp geometry for 2D games and asynchronous Twins.
+
 ## 2027-01-01 — Workshop originals and visual mechanics
 
 Game Engine now has editable level numbers, spring links, containment conditions, on-screen reactions, accessible live captions and bounded replay moments. Studio can replay a winning proof across eight seeds and show which versions fail. The same deterministic runtime verifies attempts and plays back Twin runs.

@@ -12,6 +12,34 @@ import {
   type EngineProof,
 } from "./schema";
 
+export function inkDelivery(): EngineProject {
+  const game = newProject(), scene = game.scenes[0]!;
+  game.name = "Ink delivery";
+  game.description = "Draw a paper ramp and send a loose bead into its delivery slot.";
+  game.mode = "duo";
+  game.soloPractice = true;
+  game.shareReplay = true;
+  game.maxTicks = 600;
+  scene.instructions = "Draw a gentle ramp from underneath the bead toward the delivery slot. The bead drops when your first stroke lands.";
+  scene.inkBoard = { strokes: 2, length: 560, thickness: 10 };
+  scene.objects = [
+    { ...newObject("bead"), name: "Waiting bead", label: "•", x: 230, y: 100, width: 36, height: 36,
+      fill: "sun", physics: true, gravity: 5, visible: 0, layer: 4 },
+    { ...newObject("delivery", "rectangle"), name: "Delivery slot", label: "Deliver here", x: 545, y: 350,
+      width: 115, height: 74, fill: "mint", interactive: false },
+    { ...newObject("label", "text"), name: "Release marker", label: "Bead drops here ↓", x: 230, y: 50,
+      width: 210, height: 32, fill: "ink", interactive: false },
+  ];
+  scene.rules = [
+    { ...newRule("release", "draw"), actions: [{ kind: "set", target: property("bead", "visible"), value: expr(literal(1)) }] },
+    { ...newRule("deliver", "tick"), conditions: [{ kind: "overlap", a: "bead", b: "delivery", expected: true }],
+      actions: [{ kind: "finish", win: true, score: literal(100), outcome: literal(0) }] },
+    { ...newRule("lost", "tick"), conditions: [{ kind: "compare", left: property("bead", "y"), op: "gte", right: literal(475) }],
+      actions: [{ kind: "finish", win: false, score: literal(0), outcome: literal(0) }] },
+  ];
+  return game;
+}
+
 /** Editable examples composed solely from public scene primitives. */
 export function delayedMirror(): EngineProject {
   const p = newProject(),

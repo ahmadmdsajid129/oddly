@@ -7,6 +7,7 @@ export const HEIGHT = 500;
 export const MAX_TICKS = 1200;
 export const MAX_INPUTS = 1200;
 export const MAX_OPERATIONS = 150_000;
+export const MAX_INK_POINTS = 16;
 const integer = (min: number, max: number) => z.number().int().min(min).max(max);
 const id = z.string().regex(/^[a-z][a-z0-9_-]{0,39}$/);
 const number = integer(-100_000, 100_000);
@@ -54,6 +55,7 @@ export const eventKinds = [
   "hold",
   "swipe",
   "pinch",
+  "draw",
   "left",
   "right",
   "up",
@@ -217,6 +219,7 @@ const scene = z
     flash: z.string().trim().min(1).max(80).optional(),
     level: integer(1, 8).optional(),
     background: z.enum(inkTokens),
+    inkBoard: z.object({ strokes: integer(1, 4), length: integer(40, 1100), thickness: integer(4, 20) }).strict().optional(),
     objects: z.array(object).max(48),
     rules: z.array(rule).max(64),
     springs: z.array(z.object({
@@ -266,7 +269,11 @@ export type EngineWritable = z.infer<typeof writable>;
 export type EngineExpression = z.infer<typeof expression>;
 export type EngineAsset = z.infer<typeof asset>;
 export type EngineEvent = (typeof eventKinds)[number];
+const inkPoint = z.object({ x: integer(0, WIDTH), y: integer(0, HEIGHT) }).strict();
+export type InkPoint = z.infer<typeof inkPoint>;
 export const inputSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("draw"), tick: integer(1, MAX_TICKS), actor: integer(0, 1).optional(),
+    points: z.array(inkPoint).min(2).max(MAX_INK_POINTS) }).strict(),
   z
     .object({
       kind: z.enum(["tap", "press", "drag", "release"]),
@@ -402,6 +409,7 @@ export function compileProject(value: unknown): {
     assets = new Map(p.assets.map((a) => [a.id, a]));
   if (p.ranked && p.mode !== "solo") errors.push("Ranked editions require solo play.");
   if (p.live && p.mode !== "duo") errors.push("Live games require two players.");
+  if (p.live && p.scenes.some((scene) => scene.inkBoard)) errors.push("Live rooms do not support drawn ramps yet.");
   if ((p.soloPractice || p.shareReplay) && (p.mode !== "duo" || p.live))
     errors.push("Solo practice and shared replay are available for asynchronous Twin games.");
   if (p.featured && p.edition) errors.push("Only Workshop games can be featured.");

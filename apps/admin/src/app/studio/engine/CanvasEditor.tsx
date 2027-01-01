@@ -11,6 +11,8 @@ import {
   compileProject,
   searchShortProof,
   EngineSession,
+  InkGesture,
+  inkLength,
   type EngineProject,
   type EngineScene,
   type EngineObject,
@@ -233,6 +235,8 @@ export function CanvasEditor({
     [role, setRole] = useState(0),
     [scrub, setScrub] = useState<number | null>(null),
     [breakpoint, setBreakpoint] = useState("");
+  const [drawing, setDrawing] = useState(false);
+  const inkGesture = useRef(new InkGesture());
   const [preview, setPreview] = useState<{ id: string; x: number; y: number } | null>(null),
     drag = useRef<{ id: string; dx: number; dy: number } | null>(null),
     pointer = useRef<{ x: number; y: number } | null>(null),
@@ -283,6 +287,7 @@ export function CanvasEditor({
       selected: frame ? undefined : selected,
       grid: !frame,
       onImage: paint,
+      drawing: inkGesture.current.points,
     });
     const ctx = canvas.current.getContext("2d");
     if (!frame && ctx && points.current.length > 1) {
@@ -303,6 +308,8 @@ export function CanvasEditor({
       return;
     }
     stop();
+    setDrawing(false);
+    inkGesture.current.cancel();
     const r = new EngineSession(result.project, project.live ? 0 : role, (f) => {
       setFrame(f);
       playEngineSounds(soundContext.current, f.sounds);
@@ -327,6 +334,10 @@ export function CanvasEditor({
   }
   function down(e: React.PointerEvent<HTMLCanvasElement>) {
     const p = canvasPoint(e.currentTarget, e.clientX, e.clientY);
+    if (drawing && frame?.ink) {
+      if (inkGesture.current.start(e.pointerId, p)) e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
     pointer.current = p;
     if (frame) {
@@ -361,6 +372,11 @@ export function CanvasEditor({
     drag.current = { id: hit.id, dx: hit.x - p.x, dy: hit.y - p.y };
   }
   function move(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (drawing && frame?.ink) {
+      inkGesture.current.move(e.pointerId, canvasPoint(e.currentTarget, e.clientX, e.clientY));
+      paint();
+      return;
+    }
     if (!pointer.current) return;
     const p = canvasPoint(e.currentTarget, e.clientX, e.clientY);
     if (frame) {
@@ -386,6 +402,12 @@ export function CanvasEditor({
   function up(e: React.PointerEvent<HTMLCanvasElement>) {
     const p = canvasPoint(e.currentTarget, e.clientX, e.clientY),
       start = pointer.current;
+    if (drawing && frame?.ink) {
+      const points = inkGesture.current.finish(e.pointerId, p);
+      if (inkLength(points) >= 16) enqueue({ kind: "draw", points });
+      paint();
+      return;
+    }
     pointer.current = null;
     if (frame) {
       if (pinch.current.up(e.pointerId)) return;
@@ -549,6 +571,8 @@ export function CanvasEditor({
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={() => {
+            inkGesture.current.cancel();
+            if (drawing && frame?.ink) { paint(); return; }
             pointer.current = null;
             pinch.current.reset();
             drag.current = null;
@@ -573,6 +597,15 @@ export function CanvasEditor({
           }}
         />
       </div>
+      {frame?.ink && !frame.result && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button className={button} aria-pressed={drawing} onClick={() => {
+            inkGesture.current.cancel();
+            setDrawing(!drawing);
+          }}>Draw ramps</button>
+          <span className="text-sm">{frame.ink.remaining} ink left</span>
+        </div>
+      )}
       <div role="group" aria-label="Add to canvas" className="space-y-2 rounded-control border border-line-strong bg-bg p-3">
         <h3 className="text-sm font-bold">Add to canvas</h3>
         <div className="flex flex-wrap gap-2">

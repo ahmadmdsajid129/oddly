@@ -17,7 +17,9 @@ import {
   type EngineWritable,
   type EngineExpression,
   type EngineCondition,
+  type InkPoint,
 } from "./schema";
+import { inkLength } from "./ink";
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, Math.trunc(value)));
@@ -42,6 +44,7 @@ export type EngineFrame = {
   pending: number;
   sounds: string[];
   operations: number;
+  ink?: { strokes: readonly (readonly InkPoint[])[]; remaining: number };
 };
 type Context = {
   event: EngineEvent;
@@ -99,6 +102,8 @@ export class GameRuntime {
   private contacts = new Set<string>();
   private history: EngineTrace[] = [];
   private sounds: string[] = [];
+  private inkStrokes: InkPoint[][] = [];
+  private inkRemaining = 0;
   private random: number;
   private held: string | undefined;
   private press: {
@@ -137,6 +142,8 @@ export class GameRuntime {
     this.scene = this.scenes.get(id)!;
     this.objects = new Map(this.scene.objects.map((o) => [o.id, { ...o }]));
     this.queue = [];
+    this.inkStrokes = [];
+    this.inkRemaining = this.scene.inkBoard?.length ?? 0;
     this.contacts.clear();
     this.held = undefined;
     this.press = null;
@@ -433,6 +440,28 @@ export class GameRuntime {
             collision = true;
           }
         }
+        if (axis === "y" && o[velocity] >= 0 && this.scene.inkBoard && this.inkStrokes.length) {
+          let floor = Infinity, slope = 0;
+          for (const points of this.inkStrokes) for (let i = 1; i < points.length; i++) {
+            if (!this.spend()) return;
+            const a = points[i - 1]!, b = points[i]!, dx = b.x - a.x, dy = b.y - a.y;
+            // Vertical and overly steep marks do not make a walkable ramp.
+            if (Math.abs(dx) < Math.max(4, Math.abs(dy))) continue;
+            if (o.x < Math.min(a.x, b.x) || o.x > Math.max(a.x, b.x)) continue;
+            const gradient = dy / dx;
+            const surface = a.y + (o.x - a.x) * gradient - this.scene.inkBoard.thickness / 2 - half;
+            const stepTolerance = Math.abs(o.vx * gradient) + 1;
+            if (old <= surface + stepTolerance && o.y >= surface && surface < floor) {
+              floor = surface;
+              slope = gradient;
+            }
+          }
+          if (Number.isFinite(floor)) {
+            o.y = clamp(floor, lower, upper);
+            if (!collision) o.vx = clamp(o.vx + Math.round(slope * o.gravity), -100, 100);
+            collision = true;
+          }
+        }
         if (collision) o[velocity] = Math.trunc((-o[velocity] * o.bounce) / 100);
         else o[velocity] = Math.trunc((o[velocity] * (100 - o.friction)) / 100);
       }
@@ -492,7 +521,16 @@ export class GameRuntime {
         this.held = saved?.held;
         this.press = saved?.press ?? null;
       }
-      if (i.kind === "pinch") {
+      if (i.kind === "draw") {
+        const board = this.scene.inkBoard;
+        const length = inkLength(i.points);
+        const first = i.points[0];
+        if (board && first && this.inkStrokes.length < board.strokes && length >= 16 && length <= this.inkRemaining) {
+          this.inkStrokes.push(i.points.map((point) => ({ ...point })));
+          this.inkRemaining -= length;
+          this.dispatch({ event: "draw", x: first.x, y: first.y, actor: this.inputActor });
+        }
+      } else if (i.kind === "pinch") {
         this.dispatch({
           event: "pinch",
           x: i.x,
@@ -585,6 +623,7 @@ export class GameRuntime {
       pending: this.queue.length,
       sounds: [...this.sounds],
       operations: this.operations,
+      ...(this.scene.inkBoard ? { ink: { strokes: [...this.inkStrokes], remaining: this.inkRemaining } } : {}),
     };
   }
 }
@@ -759,6 +798,7 @@ export function admitLiveInput(
   maxTicks: number
 ) {
   if (entries.some((e) => e.id === command.id)) return { accepted: true, entry: null };
+  if (command.event.kind === "draw") return { accepted: false, entry: null };
   const next = Math.max(tick + 1, (entries.at(-1)?.event.tick ?? 0) + 1);
   if (next > maxTicks || next > tick + 4 || entries.length >= MAX_INPUTS)
     return { accepted: false, entry: null };
