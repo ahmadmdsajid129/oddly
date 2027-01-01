@@ -20,7 +20,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   const [showPushPrompt, setShowPushPrompt] = useState(false);
   const pathname = usePathname();
   const { isLoginModalOpen } = useAuth();
-  const inWorkshopGame = pathname.startsWith("/games/workshop/");
+  const inWorkshopGame = pathname.startsWith("/games/workshop/") || pathname === "/games/party";
 
   useEffect(() => {
     // 1. In production, register service worker at /sw.js

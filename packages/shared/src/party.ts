@@ -11,6 +11,7 @@ export const partyGames = [
   "axis",
   "navigator",
   "echo",
+  "race",
 ] as const;
 export type PartyGame = (typeof partyGames)[number];
 

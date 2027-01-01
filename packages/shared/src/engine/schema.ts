@@ -117,6 +117,7 @@ export const condition = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("overlap"), a: id, b: id, expected: z.boolean() }).strict(),
   z.object({ kind: z.literal("contact"), a: id, b: id, expected: z.boolean() }).strict(),
   z.object({ kind: z.literal("inside"), a: id, b: id, expected: z.boolean() }).strict(),
+  z.object({ kind: z.literal("inkOverlap"), object: id, expected: z.boolean() }).strict(),
 ]);
 export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set"), target: writable, value: expression }).strict(),
@@ -228,7 +229,10 @@ const scene = z
     level: integer(1, 8).optional(),
     background: z.enum(inkTokens),
     volume: z.boolean().optional(),
-    inkBoard: z.object({ strokes: integer(1, 4), length: integer(40, 1100), thickness: integer(4, 20) }).strict().optional(),
+    inkBoard: z.object({ strokes: integer(1, 4), length: integer(40, 1100), thickness: integer(4, 20),
+      moving: z.object({ gravity: integer(0, 8), bounce: integer(0, 80), spin: integer(-12, 12), drift: integer(-12, 12).optional() }).strict().optional(),
+      ceiling: integer(30, HEIGHT).optional(),
+    }).strict().optional(),
     objects: z.array(object).max(48),
     rules: z.array(rule).max(64),
     springs: z.array(z.object({
@@ -247,6 +251,7 @@ export const projectSchema = z
     soloPractice: z.boolean().optional(),
     shareReplay: z.boolean().optional(),
     featured: z.boolean().optional(),
+    partyRace: z.boolean().optional(),
     ranked: z.boolean().optional(),
     edition: z.enum(["sprint", "perception"]).optional(),
     category: z.enum(["mixed", "logic", "memory", "spatial", "observation"]).optional(),
@@ -418,6 +423,7 @@ export function compileProject(value: unknown): {
     assets = new Map(p.assets.map((a) => [a.id, a]));
   if (p.ranked && p.mode !== "solo") errors.push("Ranked editions require solo play.");
   if (p.live && p.mode !== "duo") errors.push("Live games require two players.");
+  if (p.partyRace && (p.live || p.edition)) errors.push("Party races need an independent Workshop board.");
   if (p.live && p.scenes.some((scene) => scene.inkBoard)) errors.push("Live rooms do not support drawn ramps yet.");
   if (p.live && p.scenes.some((scene) => scene.volume)) errors.push("Live rooms do not support 3D stages yet.");
   if (p.scenes.some((scene) => scene.volume && scene.inkBoard)) errors.push("Drawn ramps require a 2D stage.");
@@ -466,6 +472,8 @@ export function compileProject(value: unknown): {
         if (c.kind === "compare") {
           ref(c.left, context);
           ref(c.right, context);
+        } else if (c.kind === "inkOverlap") {
+          if (!s.inkBoard?.moving || !objects.has(c.object)) errors.push(`${context}: an ink collision needs moving ink and a scene object.`);
         } else if (!objects.has(c.a) || !objects.has(c.b) || c.a === c.b)
           errors.push(`${context}: invalid collision objects.`);
       }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { GameRuntime, inkDelivery, inputSchema, validateProject, type EngineInput } from "./engine";
+import { GameRuntime, inkCutouts, inkDelivery, inputSchema, validateProject, type EngineInput } from "./engine";
 
 it("turns a drawn ramp into deterministic geometry and verifies a winning replay", () => {
   const game = inkDelivery();
@@ -25,4 +25,21 @@ it("enforces stroke budgets and bounds on untrusted replay inputs", () => {
   runtime.step([{ kind: "draw", tick: 3, points: [start, { x: 150, y: 300 }] }]);
   expect(runtime.frame().ink).toMatchObject({ remaining: 70, strokes: [[start, { x: 130, y: 300 }]] });
   expect(inputSchema.safeParse({ kind: "draw", tick: 1, points: Array.from({ length: 17 }, () => start) }).success).toBe(false);
+});
+
+it("keeps the shape's drawn contour while the piece drifts, spins and enters the chute", () => {
+  const game = inkCutouts();
+  const runtime = new GameRuntime(game);
+  runtime.step([{ kind: "draw", tick: 1, points: [{ x: 425, y: 405 }, { x: 463, y: 435 }] }]);
+  expect(runtime.frame().ink?.placed).toBe(0);
+  const event: EngineInput = { kind: "draw", tick: 2, points: [
+    { x: 360, y: 105 }, { x: 408, y: 128 }, { x: 399, y: 164 }, { x: 366, y: 146 }, { x: 360, y: 105 },
+  ] };
+  const initial = runtime.step([event]).ink?.strokes[0];
+  for (let i = 0; i < 100 && !runtime.frame().result; i++) runtime.step();
+  const finished = runtime.frame();
+  expect(finished.ink?.strokes[0]).toHaveLength(event.points.length);
+  expect(finished.ink?.strokes[0]).not.toEqual(initial);
+  expect(finished.result?.win).toBe(true);
+  expect(validateProject(game, [0, 1].map((role) => ({ role, ticks: finished.tick, inputs: [event] }))).errors).toEqual([]);
 });

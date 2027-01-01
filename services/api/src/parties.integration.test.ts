@@ -6,6 +6,76 @@ import { signAccessToken } from "./auth/tokens.js";
 import { buildServer } from "./server.js";
 import { partyHourDay, runPartyHour } from "./services/party-hour.js";
 import { partyHourGames } from "@oddly/shared/party";
+import { todayDropDate } from "@oddly/shared";
+import { depthDelivery, ENGINE_VERSION, GameRuntime, type EngineInput } from "@oddly/shared/engine";
+
+it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
+  "runs one verified race for eight approved players and keeps the ninth out", async () => {
+    const database = new URL(process.env.DATABASE_URL!).pathname.slice(1);
+    if (!/^oddly_pairing_qa(?:_\d+)?$/.test(database)) throw Error("Isolated database required");
+    await migratePairing(db, database);
+    const app = await buildServer({ logger: false, underPressure: false });
+    const accounts = Array.from({ length: 9 }, randomUUID), players = accounts.map(() => randomUUID());
+    const project = randomUUID(), revision = randomUUID();
+    const document = { ...depthDelivery(), partyRace: true };
+    const runtime = new GameRuntime(document);
+    const trace = (["forward", "forward", "forward", "right", "right", "right", "right", "right", "right", "right"] as const)
+      .map((kind, index) => ({ kind, tick: index + 1 }));
+    for (const event of trace) runtime.step([event]);
+    const ticks = runtime.frame().result!.tick, inputs: EngineInput[] = trace.filter((event) => event.tick <= ticks);
+    try {
+      await db.account.createMany({ data: accounts.map((id) => ({ id, email_hash: id, google_sub: id, display_name: "Race QA" })) });
+      await db.player.createMany({ data: players.map((id, index) => ({ id, did: id, account_id: accounts[index]!, age_confirmed_at: new Date(), region: "IN", age_band: "18-24" })) });
+      await db.$executeRaw`INSERT INTO engine_projects(id) VALUES(${project})`;
+      await db.$executeRaw`INSERT INTO engine_revisions(id,project_id,action,document,proofs,engine_version,actor)
+        VALUES(${revision},${project},'publish',${JSON.stringify(document)}::jsonb,'[]'::jsonb,${ENGINE_VERSION},'party-qa')`;
+      await db.$executeRaw`UPDATE engine_projects SET head=${revision} WHERE id=${project}`;
+      await db.$executeRaw`INSERT INTO engine_publications(project_id,day,revision_id,active) VALUES(${project},${todayDropDate()}::date,${revision},true)`;
+      const auth = await Promise.all(accounts.map((accountId) => signAccessToken({ accountId, emailHash: accountId, displayName: "QA" })));
+      const call = (user: number, path = "", payload?: object) => app.inject({
+        url: "/v1/parties" + path, headers: { authorization: `Bearer ${auth[user]}` },
+        remoteAddress: `127.5.0.${user + 1}`, ...(payload ? { method: "POST", payload } : {}),
+      });
+      const created = await call(0, "", { action: "create", kind: "friends" });
+      expect(created.statusCode, created.body).toBe(200);
+      const { id, token } = created.json(), room = "/" + id;
+      expect((await call(0, room)).json().capacity).toBe(8);
+      for (let user = 1; user < 8; user++) {
+        expect((await call(user, "", { action: "join", token })).statusCode).toBe(200);
+        expect((await call(0, room, { action: "approve", seat: user + 1 })).statusCode).toBe(200);
+      }
+      expect((await call(8, "", { action: "join", token })).statusCode).toBe(409);
+      expect((await call(0, "/races")).json().games).toContainEqual({ id: project, name: document.name });
+      const ready = await Promise.all(accounts.slice(0, 8).map((_, user) => call(user, room, { action: "ready", enabled: true })));
+      expect(ready.every((response) => response.statusCode === 200)).toBe(true);
+      const start = await call(0, room, { action: "start", game: "race", project });
+      expect(start.statusCode, start.body).toBe(200);
+      expect(start.json().current.players).toBe(8);
+      expect((await call(0, room + "/race")).statusCode).toBe(409);
+      expect((await call(8, room + "/race")).statusCode).toBe(404);
+      await db.$executeRaw`UPDATE party_rounds SET opens_at=clock_timestamp()-interval '3 seconds' WHERE room_id=${id}`;
+      expect((await call(7, room + "/race")).json().document).toEqual(document);
+      const finish = { action: "finish-race", match: 1, round: 1, ticks, inputs };
+      expect((await call(0, room, { ...finish, inputs: [] })).statusCode).toBe(400);
+      const winner = await call(7, room, finish);
+      expect(winner.json().current.finishers).toMatchObject([{ seat: 8, place: 1 }]);
+      expect((await call(0, room, { action: "skip" })).statusCode).toBe(409);
+      expect((await call(7, room, finish)).json().current.finishers).toEqual(winner.json().current.finishers);
+      const others = await Promise.all(accounts.slice(0, 7).map((_, user) => call(user, room, finish)));
+      expect(others.every((response) => response.statusCode === 200)).toBe(true);
+      const final = (await call(4, room)).json();
+      expect(final.phase).toBe("reveal");
+      expect(final.current.result.scores).toHaveLength(8);
+      expect(final.current.result.scores[0]).toMatchObject({ seat: 8, place: 1, points: 100 });
+    } finally {
+      await db.account.deleteMany({ where: { id: { in: accounts } } });
+      await db.$executeRaw`DELETE FROM engine_publications WHERE project_id=${project}`;
+      await db.$executeRaw`DELETE FROM engine_revisions WHERE project_id=${project}`;
+      await db.$executeRaw`DELETE FROM engine_projects WHERE id=${project}`;
+      await app.close();
+    }
+  }, 60000,
+);
 
 it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
   "runs a private four-account party through approval, seals, co-op, handoff, blocks and expiry",
@@ -40,8 +110,8 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       await db.orbit.createMany({
         data: orbits.map((id, i) => ({
           id,
-          player_a_id: players[0]!,
-          player_b_id: players[i + 1]!,
+          player_a_id: [players[0]!, players[i + 1]!].sort()[0]!,
+          player_b_id: [players[0]!, players[i + 1]!].sort()[1]!,
           started_on: new Date(),
         })),
       });

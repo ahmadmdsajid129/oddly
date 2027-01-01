@@ -132,6 +132,11 @@ export async function migratePairing(db: PrismaClient, expectedDatabase: string)
       for(const sql of rankings.split(";").map(s=>s.trim()).filter(Boolean))await tx.$executeRawUnsafe(sql);
     }
     await tx.$queryRawUnsafe("SELECT account_id,stamp FROM game_season_stamps LIMIT 0");
+    const raceClaim=await tx.$executeRawUnsafe("INSERT INTO oddly_schema_updates(revision) VALUES ('058') ON CONFLICT DO NOTHING");
+    if(raceClaim){
+      const races=await readFile(resolve(__dirname,"../../../../packages/shared/prisma/migrations/058_party_races.sql"),"utf8");
+      for(const sql of races.split(";").map(s=>s.trim()).filter(Boolean))await tx.$executeRawUnsafe(sql);
+    }
     await tx.$queryRawUnsafe("SELECT phase,invite_hash,edition_day FROM party_rooms LIMIT 0");
     await tx.$queryRawUnsafe("SELECT fingerprint,epoch FROM radar_runs LIMIT 0");
     await tx.$queryRawUnsafe("SELECT score,round_at,guesses FROM paper_runs LIMIT 0");

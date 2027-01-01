@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { MAX_TICKS, replayProject, TICK_MS, traceSchema } from "@oddly/shared/engine";
 import {
   PARTY_VERSION,
   PARTY_PHRASES,
@@ -35,6 +36,8 @@ import {
   buildBoard,
   editionNumber,
   HOST_GRACE,
+  raceChoices,
+  raceDocument,
 } from "../services/party-state.js";
 
 const uuid = z.string().uuid(),
@@ -54,8 +57,11 @@ const command = z.discriminatedUnion("action", [
       action: z.literal("start"),
       game: z.enum(partyGames),
       partial: z.boolean().optional(),
+      project: uuid.optional(),
     })
     .strict(),
+  z.object({ action: z.literal("finish-race"), match: z.number().int().min(1), round: z.number().int().min(1),
+    ticks: z.number().int().min(1).max(MAX_TICKS), inputs: traceSchema }).strict(),
   z
     .object({
       action: z.literal("answer"),
@@ -109,6 +115,28 @@ export const partyRoutes: FastifyPluginAsyncZod = async (app) => {
       >`SELECT EXISTS(SELECT 1 FROM party_reminders WHERE account_id=${player.account}) enabled`,
     ]);
     return { rooms, ...settings, reminder: reminder?.enabled ?? false };
+  });
+  app.get("/v1/parties/races", async (req, reply) => {
+    if (!(await identity(req))) return reply.code(401).send(fail(401, "Sign in to see Party races."));
+    return { games: (await raceChoices(prisma)).map(({ id, name }) => ({ id, name })) };
+  });
+  app.get("/v1/parties/:id/race", async (req, reply) => {
+    const player = await identity(req), id = uuid.safeParse((req.params as { id: string }).id);
+    if (!player || !id.success) return reply.code(404).send(fail(404, "This race is unavailable."));
+    const out = await prisma.$transaction(async (db) => {
+      const room = await lookup(db, id.data, player.account);
+      if (!room || room.phase !== "play") return fail(404, "This race is unavailable.");
+      const state = await reconcile(db, room, player.account);
+      const mine = active(state).find((member) => member.account_id === player.account);
+      const round = await currentRound(db, room);
+      if (!mine || !round?.board.race || round.status !== "open" || !round.roster.includes(mine.seat))
+        return fail(404, "This race is unavailable.");
+      if (state.now < +round.opens_at || state.now >= +round.closes_at)
+        return fail(409, "The race board opens with the start signal.");
+      const document = await raceDocument(db, round.board.race);
+      return document ? { document, match: round.match_no, round: round.round_no } : fail(404, "This board is unavailable.");
+    }, rules);
+    return "status" in out ? reply.code(out.status).send(out) : out;
   });
   app.post(
     "/v1/parties",
@@ -245,7 +273,7 @@ export const partyRoutes: FastifyPluginAsyncZod = async (app) => {
         return fail(403, "Only the host can do that.");
       const round = r.phase === "lobby" ? undefined : await currentRound(db, r);
       const rows =
-        round && (r.phase === "play" || c.action === "answer" || c.action === "move")
+        round && (r.phase === "play" || c.action === "answer" || c.action === "move" || c.action === "finish-race")
           ? await inputs(db, s, round)
           : [];
       if (round && r.phase === "play") await advanceClock(db, s, round, rows);
@@ -319,11 +347,13 @@ export const partyRoutes: FastifyPluginAsyncZod = async (app) => {
           return fail(409, "Two or more online players must all be ready in the lobby.");
         const game = scheduled?.[r.round_no] ?? c.game;
         const seed = day === null ? undefined : day * 67 + r.round_no * 13 + r.match_no;
-        const seats = players.map((m) => m.seat),
-          board = buildBoard(game, !!c.partial, seed);
+        const seats = players.map((m) => m.seat);
+        const selected = game === "race" && c.project ? (await raceChoices(db, c.project))[0] : undefined;
+        if (game === "race" && !selected) return fail(404, "Choose a published Workshop race.");
+        const board = game === "race" ? { name: selected!.name, prompt: "Finish the same course before the other seats.", options: [], race: selected!.revision } : buildBoard(game, !!c.partial, seed);
         const coop = isCoGame(game),
           opens = s.now + (game === "echo" ? 6000 : 3500),
-          closes = Math.min(r.expires_at.getTime(), opens + (game === "echo" ? 8500 : 60000));
+          closes = Math.min(r.expires_at.getTime(), opens + (game === "echo" ? 8500 : game === "race" ? 90000 : 60000));
         if (closes - opens < 8000) return fail(409, "This room is nearly out of time.");
         r.round_no++;
         const offset = (r.round_no - 1) % seats.length;
@@ -333,7 +363,7 @@ export const partyRoutes: FastifyPluginAsyncZod = async (app) => {
           VALUES(${r.id},${r.match_no},${r.round_no},${PARTY_VERSION},${game},${JSON.stringify(board)}::jsonb,${roster}::smallint[],${new Date(opens)},${new Date(closes)})`;
         await db.$executeRaw`UPDATE party_rooms SET round_no=${r.round_no} WHERE id=${r.id}`;
         await phase(db, s, "play");
-      } else if (c.action === "answer" || c.action === "move") {
+      } else if (c.action === "answer" || c.action === "move" || c.action === "finish-race") {
         if (
           !round ||
           round.version !== PARTY_VERSION ||
@@ -344,7 +374,7 @@ export const partyRoutes: FastifyPluginAsyncZod = async (app) => {
           return fail(409, "Refresh to play the current round.");
         const prior = rows.find((i) => i.seat === mine.seat),
           elapsed = s.now - round.opens_at.getTime();
-        if (c.action === "answer" && prior) return view(db, s, account);
+        if ((c.action === "answer" || c.action === "finish-race") && prior) return view(db, s, account);
         if (
           c.action === "move" &&
           Array.isArray(prior?.value) &&
@@ -358,10 +388,18 @@ export const partyRoutes: FastifyPluginAsyncZod = async (app) => {
         )
           return fail(409, "This round is outside its play window.");
         let value: Input["value"];
-        if (c.action === "answer") {
+        if (c.action === "finish-race") {
+          if (round.game !== "race" || !round.board.race || c.ticks * TICK_MS > elapsed + TICK_MS)
+            return fail(400, "Only a completed run from this race can score.");
+          const document = await raceDocument(db, round.board.race);
+          const verified = document && replayProject(document, { role: 0, ticks: c.ticks, inputs: c.inputs });
+          if (!verified || !verified.valid || !verified.frame?.result?.win)
+            return fail(400, "Finish the course to record a race time.");
+          value = { race: true };
+        } else if (c.action === "answer") {
           const size = round.board.options.length;
           if (
-            isCoGame(round.game) ||
+            isCoGame(round.game) || round.game === "race" ||
             c.choice >= size ||
             (round.game === "crowd" && !validDistribution(c.distribution, size)) ||
             (["odd", "prediction"].includes(round.game) && (c.guess == null || c.guess >= size))
@@ -390,6 +428,8 @@ export const partyRoutes: FastifyPluginAsyncZod = async (app) => {
           ON CONFLICT(room_id,match_no,round_no,account_id) DO UPDATE SET value=excluded.value,submitted_at=excluded.submitted_at`;
       } else if (c.action === "skip" || c.action === "finish" || c.action === "next") {
         if (r.phase === "finished") return fail(409, "This room has finished.");
+        if (c.action !== "next" && round?.game === "race" && round.status === "open" && rows.length)
+          return fail(409, "This race already has a finisher. Let the table finish this round.");
         if (c.action === "skip") {
           if (!round || round.status !== "open")
             return fail(409, "Only an open round can be skipped.");

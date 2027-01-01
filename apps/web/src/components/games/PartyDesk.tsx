@@ -17,6 +17,8 @@ import { AgeGateModal } from "@/components/play/AgeGateModal";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 import { api } from "@/lib/api";
 import { setAdultConfirmed } from "@/lib/play-state";
+import type { EngineProject } from "@oddly/shared/engine";
+import { PartyRaceBoard } from "./PartyRaceBoard";
 
 type Kind = "friends" | "twins";
 type Phase = "lobby" | "play" | "reveal" | "finished";
@@ -51,10 +53,12 @@ type Round = {
   flash: string | null;
   predicts: string | null;
   live: Live | null;
+  finishers?: { seat: number; ms: number; place: number }[];
   result: null | {
     shared: number | null;
     played: number;
-    scores: { seat: number; points: number | null; ms: number | null }[];
+    scores: { seat: number; points: number | null; ms: number | null; place?: number }[];
+    unfinished?: number[];
     counts?: number[];
     solution?: string;
   };
@@ -99,11 +103,13 @@ const games: Record<PartyGame, { name: string; tip: string }> = {
   axis: { name: "Crossed Pencils", tip: "Two players move one pencil, one axis each." },
   navigator: { name: "Paper Navigator", tip: "One player reads the map. The other moves." },
   echo: { name: "Echo Beat", tip: "Two players catch alternating visual beats." },
+  race: { name: "Workshop Race", tip: "Everyone gets the same board. The first verified finish wins." },
 };
 const sheet = "rounded-l border-[2.5px] border-ink bg-paper p-4 shadow-sticker sm:p-6";
 const field = "min-h-11 min-w-0 rounded-m border-2 border-ink bg-paper px-3 py-2 text-ink";
 const seat = (number: number) => `Seat ${number}`;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+const raceTime = (ms: number) => `${(ms / 1000).toFixed(3)} s`;
 const directions = { left: ArrowLeft, right: ArrowRight, up: ArrowUp, down: ArrowDown };
 const presets: Record<string, string> = { ...PARTY_STICKERS, ...PARTY_PHRASES };
 
@@ -422,6 +428,11 @@ export function PartyDesk() {
     [invite, setInvite] = useState("");
   const [game, setGame] = useState<PartyGame>("cohesion"),
     [partial, setPartial] = useState(false);
+  const [raceOptions, setRaceOptions] = useState<{ id: string; name: string }[]>([]);
+  const [raceProject, setRaceProject] = useState("");
+  const [raceBoard, setRaceBoard] = useState<{ document: EngineProject; key: string }>();
+  const [raceError, setRaceError] = useState("");
+  const [raceRetry, setRaceRetry] = useState(0);
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(""),
     [error, setError] = useState("");
@@ -434,6 +445,36 @@ export function PartyDesk() {
   const live = Boolean(round?.live);
   const schedule = room?.edition != null ? partyHourGames(room.edition) : null;
   const scheduledGame = schedule?.[(room?.next ?? 1) - 1];
+  const raceKey = room?.phase === "play" && round?.game === "race" ? `${roomId}:${room.seat}:${round.match}:${round.round}` : "";
+  const canLoadRace = !!raceKey && !!round?.eligible && !round.submitted && clock + offset >= round.opens && clock + offset < round.closes;
+  const chooseRace = !!room?.host && room.phase === "lobby" && game === "race" && !scheduledGame;
+  useEffect(() => {
+    if (!chooseRace) return;
+    const controller = new AbortController();
+    void request<{ games: { id: string; name: string }[] }>("/races", undefined, controller.signal).then(({ games }) => {
+      if (controller.signal.aborted) return;
+      setRaceOptions(games);
+      setRaceProject((old) => games.some((item) => item.id === old) ? old : games[0]?.id ?? "");
+    }).catch(() => { if (!controller.signal.aborted) setRaceOptions([]); });
+    return () => controller.abort();
+  }, [chooseRace]);
+  useEffect(() => {
+    if (!canLoadRace || !roomId) return;
+    const controller = new AbortController();
+    setRaceError("");
+    let timer: number | undefined;
+    const load = (retry: boolean) => {
+      void request<{ document: EngineProject; match: number; round: number }>(`/${roomId}/race`, undefined, controller.signal).then(({ document, match, round }) => {
+        if (!controller.signal.aborted && raceKey.endsWith(`:${match}:${round}`)) setRaceBoard({ document, key: raceKey });
+      }).catch((error) => {
+        if (controller.signal.aborted) return;
+        if (retry && error.status === 409) timer = window.setTimeout(() => load(false), 300);
+        else setRaceError(error.message);
+      });
+    };
+    load(true);
+    return () => { controller.abort(); if (timer !== undefined) window.clearTimeout(timer); };
+  }, [canLoadRace, raceKey, roomId, raceRetry]);
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       const marker = ++serial.current;
@@ -503,14 +544,14 @@ export function PartyDesk() {
       }
     };
     // Waiting and idle rooms need fewer requests. One in-flight read per tab.
-    const timer = window.setInterval(() => void sync(), live ? 700 : inPlay ? 1250 : 4000);
+    const timer = window.setInterval(() => void sync(), live ? 700 : raceKey ? 1750 : inPlay ? 1250 : 4000);
     document.addEventListener("visibilitychange", sync);
     return () => {
       controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [alive, roomId, inPlay, live, refresh]);
+  }, [alive, roomId, inPlay, live, raceKey, refresh]);
   useEffect(() => {
     const timer = window.setInterval(() => setClock(Date.now()), inPlay ? 250 : 2500);
     return () => window.clearInterval(timer);
@@ -867,6 +908,14 @@ export function PartyDesk() {
                         </select>
                       </label>
                       <p>{games[game].tip}</p>
+                      {game === "race" && (
+                        <label className="grid gap-1 font-bold">Workshop course
+                          <select className={field} value={raceProject} onChange={(e) => setRaceProject(e.target.value)}>
+                            {!raceOptions.length && <option value="">No published race courses</option>}
+                            {raceOptions.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+                          </select>
+                        </label>
+                      )}
                     </>
                   )}
                   {(scheduledGame ?? game) === "navigator" && (
@@ -902,10 +951,11 @@ export function PartyDesk() {
                     className={deskAction + " !bg-sun"}
                     disabled={
                       busy ||
+                      (!scheduledGame && game === "race" && !raceProject) ||
                       room.members.length < 2 ||
                       room.members.some((m) => !m.ready || !m.online)
                     }
-                    onClick={() => action({ action: "start", game, partial })}
+                    onClick={() => action({ action: "start", game, partial, ...(!scheduledGame && game === "race" ? { project: raceProject } : {}) })}
                   >
                     Start round
                   </button>
@@ -917,7 +967,7 @@ export function PartyDesk() {
             <section className={sheet + " space-y-4"} aria-labelledby="party-round">
               <div className="flex flex-wrap justify-between gap-2">
                 <h2 id="party-round" className="font-display text-2xl font-extrabold">
-                  {games[round.game].name}
+                  {round.game === "race" ? round.name : games[round.game].name}
                 </h2>
                 <p>
                   {now < round.opens
@@ -953,8 +1003,19 @@ export function PartyDesk() {
                   }
                 />
               )}
+              {round.game === "race" && !!round.finishers?.length && (
+                <ol aria-label="Race standings" className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold">
+                  {round.finishers.map((finish) => <li key={finish.seat}>#{finish.place} {seat(finish.seat)} · {raceTime(finish.ms)}</li>)}
+                </ol>
+              )}
+              {canLoadRace && (raceBoard?.key === raceKey ? (
+                <PartyRaceBoard key={raceKey} document={raceBoard.document} raceKey={raceKey} busy={busy}
+                  submit={({ ticks, inputs }) => action({ action: "finish-race", match: round.match, round: round.round, ticks, inputs })} />
+              ) : raceError ? (
+                <div><p role="status">{raceError}</p><button className={deskAction} onClick={() => setRaceRetry((value) => value + 1)}>Retry course</button></div>
+              ) : <p role="status">Opening the course…</p>)}
               {round.submitted ? (
-                <p role="status">Pick sealed. Waiting for your table.</p>
+                <p role="status">{round.game === "race" ? "Finish verified. The clock is still running for the other seats." : "Pick sealed. Waiting for your table."}</p>
               ) : (
                 !round.live &&
                 round.eligible &&
@@ -973,7 +1034,7 @@ export function PartyDesk() {
               {room.host && (
                 <button
                   className={deskAction}
-                  disabled={busy}
+                  disabled={busy || !!round.finishers?.length}
                   onClick={() => action({ action: "skip" })}
                 >
                   Skip without scoring
@@ -995,10 +1056,11 @@ export function PartyDesk() {
               <ul className="space-y-1">
                 {round.result?.scores.map((s) => (
                   <li key={s.seat}>
-                    {seat(s.seat)} · {s.points === null ? "No comparison" : `${s.points} points`}
-                    {s.ms !== null ? ` · ${seconds(s.ms)}` : ""}
+                    {s.place !== undefined ? `#${s.place} ` : ""}{seat(s.seat)} · {s.points === null ? "No comparison" : `${s.points} points`}
+                    {s.ms !== null ? ` · ${s.place === undefined ? seconds(s.ms) : raceTime(s.ms)}` : ""}
                   </li>
                 ))}
+                {round.result?.unfinished?.map((id) => <li key={id}>{seat(id)} · Did not finish</li>)}
               </ul>
               {room.host && room.next <= (schedule?.length ?? 8) && (
                 <button
@@ -1093,7 +1155,7 @@ export function PartyDesk() {
             {room.host && room.phase !== "finished" && (
               <button
                 className={deskAction}
-                disabled={busy}
+                disabled={busy || (room.phase === "play" && !!round?.finishers?.length)}
                 onClick={() => action({ action: "finish" })}
               >
                 Finish game

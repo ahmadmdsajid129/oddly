@@ -73,6 +73,30 @@ export function depthDelivery(): EngineProject {
   return game;
 }
 
+export function inkCutouts(): EngineProject {
+  const game = newProject(), scene = game.scenes[0]!;
+  game.name = "Catch the Cutout";
+  game.description = "Draw an odd shape above the chute and let it tumble through before your ink runs out.";
+  game.mode = "duo";
+  game.soloPractice = true;
+  game.shareReplay = true;
+  game.partyRace = true;
+  game.maxTicks = 800;
+  scene.instructions = "Draw above the dotted line. Your shape will drift right and spin. Get a piece into the mint chute.";
+  scene.inkBoard = { strokes: 3, length: 750, thickness: 10, ceiling: 205, moving: { gravity: 3, spin: 3, bounce: 32, drift: 2 } };
+  scene.objects = [
+    { ...newObject("shelf_a", "rectangle"), name: "Left shelf", label: "Shelf", x: 210, y: 270,
+      width: 175, height: 25, fill: "coral", solid: true, interactive: false },
+    { ...newObject("shelf_b", "rectangle"), name: "Right shelf", label: "Shelf", x: 605, y: 265,
+      width: 155, height: 25, fill: "coral", solid: true, interactive: false },
+    { ...newObject("chute", "rectangle"), name: "Mint chute", label: "Chute", x: 440, y: 420,
+      width: 110, height: 54, fill: "mint", interactive: false },
+  ];
+  scene.rules = [{ ...newRule("chute", "tick"), conditions: [{ kind: "inkOverlap", object: "chute", expected: true }],
+    actions: [{ kind: "finish", win: true, score: literal(100), outcome: literal(0) }] }];
+  return game;
+}
+
 /** Editable examples composed solely from public scene primitives. */
 export function delayedMirror(): EngineProject {
   const p = newProject(),

@@ -136,6 +136,16 @@ export function paintEngine(
   }
   if (scene?.inkBoard) {
     ctx.save();
+    if (scene.inkBoard.ceiling && scene.inkBoard.ceiling < HEIGHT) {
+      ctx.strokeStyle = colors.violet;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([9, 7]);
+      ctx.beginPath();
+      ctx.moveTo(0, scene.inkBoard.ceiling);
+      ctx.lineTo(WIDTH, scene.inkBoard.ceiling);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.lineWidth = scene.inkBoard.thickness;

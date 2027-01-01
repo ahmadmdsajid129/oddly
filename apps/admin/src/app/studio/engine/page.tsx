@@ -21,6 +21,7 @@ import {
   validateProject,
   workshopCollection,
   inkDelivery,
+  inkCutouts,
   depthDelivery,
   workshopProofs,
   inspectProofSeeds,
@@ -459,6 +460,7 @@ export default function EngineStudio() {
               ranked: mode === "solo" ? project.ranked : false,
               edition: mode === "solo" ? project.edition : undefined,
               live: mode === "live",
+              partyRace: mode === "live" ? undefined : project.partyRace,
               soloPractice: mode === "duo" ? project.soloPractice : undefined,
               shareReplay: mode === "duo" ? project.shareReplay : undefined,
             })
@@ -467,7 +469,7 @@ export default function EngineStudio() {
         {project.mode === "solo" && (
           <Select label="Publish to" value={project.edition ?? "workshop"}
             items={[{ value: "workshop", label: "Workshop" }, { value: "sprint", label: "Mind Sprint daily" }, { value: "perception", label: "Twin Perception daily" }]}
-            onChange={(edition) => commit({ ...project, edition: edition === "workshop" ? undefined : (edition as "sprint" | "perception"), featured: edition === "workshop" ? project.featured : undefined })} />
+            onChange={(edition) => commit({ ...project, edition: edition === "workshop" ? undefined : (edition as "sprint" | "perception"), featured: edition === "workshop" ? project.featured : undefined, partyRace: edition === "workshop" ? project.partyRace : undefined })} />
         )}
         <details className="col-span-full">
           <summary className="inline-flex cursor-pointer min-h-11 items-center gap-2 font-semibold text-sm text-violet">
@@ -494,6 +496,13 @@ export default function EngineStudio() {
             <input type="checkbox" checked={!!project.featured}
               onChange={(e) => commit({ ...project, featured: e.target.checked })} />
             Eligible for the rotating Today feature
+          </label>
+        )}
+        {!project.edition && !project.live && (
+          <label className="min-h-11 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={project.partyRace ?? !!project.featured}
+              onChange={(e) => commit({ ...project, partyRace: e.target.checked })} />
+            Offer this board as a Workshop Race
           </label>
         )}
         {project.mode === "duo" && !project.live && (
@@ -859,12 +868,27 @@ export default function EngineStudio() {
               </button>
               {scene.inkBoard && (
                 <div className="grid gap-2 sm:grid-cols-3">
+                  <Select label="Ink physics" value={scene.inkBoard.moving ? "moving" : "ramps"}
+                    items={[{ value: "ramps", label: "Fixed ramps" }, { value: "moving", label: "Moving freeform shapes" }]}
+                    onChange={(mode) => editScene({ inkBoard: { ...scene.inkBoard!, moving: mode === "moving" ? { gravity: 3, bounce: 30, spin: 3 } : undefined } })} />
                   <NumberField label="Stroke allowance" min={1} max={4} value={scene.inkBoard.strokes}
                     onChange={(strokes) => editScene({ inkBoard: { ...scene.inkBoard!, strokes } })} />
                   <NumberField label="Ink length" min={40} max={1100} value={scene.inkBoard.length}
                     onChange={(length) => editScene({ inkBoard: { ...scene.inkBoard!, length } })} />
                   <NumberField label="Ink thickness" min={4} max={20} value={scene.inkBoard.thickness}
                     onChange={(thickness) => editScene({ inkBoard: { ...scene.inkBoard!, thickness } })} />
+                  <NumberField label="Drawing area height" min={30} max={500} value={scene.inkBoard.ceiling ?? 500}
+                    onChange={(ceiling) => editScene({ inkBoard: { ...scene.inkBoard!, ceiling } })} />
+                  {scene.inkBoard.moving && <>
+                    <NumberField label="Ink gravity" min={0} max={8} value={scene.inkBoard.moving.gravity}
+                      onChange={(gravity) => editScene({ inkBoard: { ...scene.inkBoard!, moving: { ...scene.inkBoard!.moving!, gravity } } })} />
+                    <NumberField label="Ink bounce" min={0} max={80} value={scene.inkBoard.moving.bounce}
+                      onChange={(bounce) => editScene({ inkBoard: { ...scene.inkBoard!, moving: { ...scene.inkBoard!.moving!, bounce } } })} />
+                    <NumberField label="Ink spin" min={-12} max={12} value={scene.inkBoard.moving.spin}
+                      onChange={(spin) => editScene({ inkBoard: { ...scene.inkBoard!, moving: { ...scene.inkBoard!.moving!, spin } } })} />
+                    <NumberField label="Ink drift" min={-12} max={12} value={scene.inkBoard.moving.drift ?? 0}
+                      onChange={(drift) => editScene({ inkBoard: { ...scene.inkBoard!, moving: { ...scene.inkBoard!.moving!, drift } } })} />
+                  </>}
                 </div>
               )}
             </section>
@@ -1113,6 +1137,9 @@ export default function EngineStudio() {
           </button>
           <button className={button} onClick={() => { setRemote(null); template(inkDelivery()); }}>
             Ink delivery
+          </button>
+          <button className={button} onClick={() => { setRemote(null); template(inkCutouts()); }}>
+            Catch the Cutout
           </button>
           <button className={button} onClick={() => { setRemote(null); template(depthDelivery()); }}>
             The third aisle

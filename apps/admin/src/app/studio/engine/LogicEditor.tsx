@@ -343,6 +343,7 @@ function ActionEditor({
   );
 }
 function makeCondition(kind: EngineCondition["kind"], s: EngineScene): EngineCondition {
+  if (kind === "inkOverlap") return { kind, object: s.objects[0]?.id ?? "missing", expected: true };
   return kind === "compare"
     ? { kind, left: input("role"), op: "eq", right: literal(0) }
     : { kind, a: s.objects[0]?.id ?? "missing", b: s.objects[1]?.id ?? "missing", expected: true };
@@ -368,7 +369,7 @@ function ConditionEditor({
           <Select
             label="Condition"
             value={c.kind}
-            items={["compare", "overlap", "contact", "inside"]}
+            items={s.inkBoard?.moving || c.kind === "inkOverlap" ? ["compare", "overlap", "contact", "inside", { value: "inkOverlap", label: "Moving ink overlaps object" }] : ["compare", "overlap", "contact", "inside"]}
             onChange={(k) => set(makeCondition(k, s))}
           />
         </div>
@@ -401,8 +402,12 @@ function ConditionEditor({
         </div>
       ) : (
         <div className="grid sm:grid-cols-3 gap-2">
-          <Select label="Object A" value={c.a} items={options} onChange={(a) => set({ ...c, a })} />
-          <Select label="Object B" value={c.b} items={options} onChange={(b) => set({ ...c, b })} />
+          {c.kind === "inkOverlap" ? (
+            <Select label="Target object" value={c.object} items={options} onChange={(object) => set({ ...c, object })} />
+          ) : <>
+            <Select label="Object A" value={c.a} items={options} onChange={(a) => set({ ...c, a })} />
+            <Select label="Object B" value={c.b} items={options} onChange={(b) => set({ ...c, b })} />
+          </>}
           <Select
             label="Expected"
             value={c.expected ? "yes" : "no"}

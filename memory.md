@@ -2,6 +2,12 @@
 
 Project: Oddly v1 | Last updated: 2027-01-01 | Owner: Founder + AI agent
 
+## 2027-01-01 — Eight-seat Workshop races and moving ink
+
+Friends Rooms seat up to eight including the host. The host approves invitations and starts a Workshop Race once seats are ready. Everyone plays the same pinned board on a shared countdown, with one verified finish per seat and live standings ordered by server receipt time. Players can retry a failed run before the room clock expires. Studio exposes a Workshop Race publishing option. The three featured originals are eligible by default. Twin Parties still seat up to four and the existing shared-board Orbit games still have two roles. Migration 058 raises the friends-room cap without changing existing rooms. Race state uses existing Party polling and PostgreSQL with no new hosting.
+
+Studio Physics supports moving freeform strokes with gravity, spin, drift, bounce, an optional drawing boundary and a moving-ink overlap rule. Players see the original outline in motion. Collision uses a bounded convex outline to keep server replays deterministic. Catch the Cutout is an editable example. PostgreSQL integration verified the eighth seat, ninth-seat rejection, pinned board, invalid replay rejection, duplicate finish, winner order and sealed reveal. The scoped release passed 23 shared tests, three PostgreSQL integration cases and 24 desktop/mobile browser checks. Both app builds passed.
+
 ## 2027-01-01 — Workshop levels four and five
 
 Each original now has five editable levels. One Trip Only introduces repeat saves and an upright bag that tries to make you flinch. The Museum Hates Labels changes the exhibit and moves labels after the first correct guess. Don’t Wake the House mimics the quiet signal and ends with a two-step sound puzzle. The release advances untouched launch editions only. Saved Studio edits and pinned attempt revisions retain their existing versions. Shared tests verify all five levels, both seats, eight seeds and the two false-cue branches. The isolated PostgreSQL test verified the five-level upgrade and preserved edits and revision history.

@@ -478,9 +478,9 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                     inkGesture.current.cancel();
                     setDrawing(!drawing);
                     setError("");
-                  }}>Draw ramps</button>
+                  }}>{scene?.inkBoard?.moving ? "Draw moving shapes" : "Draw ramps"}</button>
                   <p className="text-sm">{frame.ink.remaining} ink · {frame.ink.strokes.length}/{scene?.inkBoard?.strokes} strokes used</p>
-                  {drawing && <p className="w-full text-sm">Draw on the board. Flat lines and gentle slopes catch falling pieces.</p>}
+                  {drawing && <p className="w-full text-sm">{scene?.inkBoard?.moving ? "Draw a shape and release to set it in motion." : "Draw on the board. Flat lines and gentle slopes catch falling pieces."}</p>}
                 </div>
               )}
               <div className="border-2 border-ink rounded-m overflow-hidden">
@@ -532,7 +532,8 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                     if (drawing && frame.ink) {
                       const points = inkGesture.current.finish(e.pointerId, p);
                       const length = inkLength(points);
-                      if (length >= 16 && length <= frame.ink.remaining && frame.ink.strokes.length < (scene?.inkBoard?.strokes ?? 0)) {
+                      if (points.some((point) => point.y > (scene?.inkBoard?.ceiling ?? HEIGHT))) setError("Draw above the dotted line.");
+                      else if (length >= 16 && length <= frame.ink.remaining && frame.ink.placed < (scene?.inkBoard?.strokes ?? 0)) {
                         enqueue({ kind: "draw", points });
                         setError("");
                       } else if (length >= 16) setError("That ramp exceeds your remaining ink or strokes.");

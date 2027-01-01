@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
-import type { Prisma } from "@oddly/shared";
-import { generatePaperItem } from "@oddly/shared/engine";
+import { todayDropDate, type Prisma } from "@oddly/shared";
+import { ENGINE_VERSION, generatePaperItem, type EngineProject } from "@oddly/shared/engine";
 import {
   partyPrompts,
   distributionScore,
@@ -46,6 +46,7 @@ type Board = {
   correct?: number;
   flash?: string;
   partial?: boolean;
+  race?: string;
 };
 type Round = {
   match_no: number;
@@ -60,7 +61,7 @@ type Round = {
 };
 export type Input = {
   seat: number;
-  value: Omit<PartyAnswer, "seat" | "ms"> | PartyEvent[];
+  value: Omit<PartyAnswer, "seat" | "ms"> | PartyEvent[] | { race: true };
   submitted_at: Date;
 };
 type State = { room: Room; members: Member[]; now: number };
@@ -78,9 +79,25 @@ export async function partySettings(db: DB) {
     return Number.isInteger(v) && v >= min && v <= max ? v : fallback;
   };
   return {
-    capacity: read("party.friends_capacity", 6, 2, 6),
+    capacity: read("party.friends_capacity", 8, 2, 8),
     hour: read("party.hour_ist", 21, 7, 21),
   };
+}
+export async function raceChoices(db: DB, project: string | null = null) {
+  return db.$queryRaw<{ id: string; name: string; revision: string }[]>`
+    SELECT p.project_id AS id,r.document->>'name' AS name,r.id AS revision
+    FROM (SELECT DISTINCT ON(project_id) * FROM engine_publications
+      WHERE day<=${todayDropDate()}::date AND (${project}::text IS NULL OR project_id=${project})
+      ORDER BY project_id,day DESC) p JOIN engine_revisions r ON r.id=p.revision_id
+    WHERE p.active AND r.engine_version=${ENGINE_VERSION} AND NOT (r.document ? 'edition')
+      AND COALESCE(r.document->>'live','false')<>'true'
+      AND COALESCE(r.document->>'partyRace',r.document->>'featured','false')='true'
+    ORDER BY r.document->>'name' LIMIT 40`;
+}
+export async function raceDocument(db: DB, revision: string) {
+  const [entry] = await db.$queryRaw<{ document: EngineProject }[]>`
+    SELECT document FROM engine_revisions WHERE id=${revision} AND engine_version=${ENGINE_VERSION}`;
+  return entry?.document;
 }
 export async function inCircle(db: DB, host: string, account: string) {
   const [row] = await db.$queryRaw<{ ok: boolean }[]>`
@@ -222,6 +239,14 @@ const target = (r: Round, seat: number) =>
   r.roster[(r.roster.indexOf(seat) + 1) % r.roster.length]!;
 function roundResult(r: Round, rows: Input[], seats: number[]) {
   if (r.status !== "sealed") return null;
+  if (r.game === "race") {
+    const finishes = raceFinishes(r, rows);
+    return {
+      shared: null, played: finishes.length,
+      scores: finishes.map(({ seat, ms, place }) => ({ seat, ms, place, points: 110 - place * 10 })),
+      unfinished: r.roster.filter((seat) => seats.includes(seat) && !finishes.some((entry) => entry.seat === seat)),
+    };
+  }
   if (isCoGame(r.game)) {
     if (r.roster.some((seat) => !seats.includes(seat))) return null;
     const result = partyReplay(r.game, r.roster, events(rows));
@@ -232,7 +257,7 @@ function roundResult(r: Round, rows: Input[], seats: number[]) {
     };
   }
   const picks: PartyAnswer[] = rows.flatMap((i) =>
-    Array.isArray(i.value)
+    Array.isArray(i.value) || !("choice" in i.value)
       ? []
       : [
           {
@@ -267,6 +292,16 @@ function roundResult(r: Round, rows: Input[], seats: number[]) {
       ? { solution: r.board.options[r.board.correct!] }
       : {}),
   };
+}
+function raceFinishes(r: Round, rows: Input[]) {
+  const order = rows.filter(({ value }) => !Array.isArray(value) && "race" in value)
+    .map(({ seat, submitted_at }) => ({ seat, ms: Math.max(0, submitted_at.getTime() - r.opens_at.getTime()) }))
+    .sort((a, b) => a.ms - b.ms || a.seat - b.seat);
+  let place = 1;
+  return order.map((entry, i) => {
+    if (i && entry.ms > order[i - 1]!.ms) place = i + 1;
+    return { ...entry, place };
+  });
 }
 async function card(db: DB, s: State, match = s.room.match_no) {
   const rounds = await db.$queryRaw<
@@ -363,6 +398,7 @@ export async function view(db: DB, s: State, account: string) {
           ? label(target(round, mine.seat))
           : null,
       live,
+      ...(game === "race" ? { finishers: raceFinishes(round, rows) } : {}),
       result: roundResult(
         round,
         rows,
@@ -405,7 +441,7 @@ export async function view(db: DB, s: State, account: string) {
         : [],
   };
 }
-export function buildBoard(game: PartyGame, partial: boolean, seed?: number): Board {
+export function buildBoard(game: Exclude<PartyGame, "race">, partial: boolean, seed?: number): Board {
   if (isCoGame(game))
     return {
       name: { axis: "Crossed Pencils", navigator: "Paper Navigator", echo: "Echo Beat" }[game],

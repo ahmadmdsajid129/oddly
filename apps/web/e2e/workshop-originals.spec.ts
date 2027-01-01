@@ -53,6 +53,12 @@ test("Studio can tune and playtest a player-drawn ramp", async ({ page, isMobile
   await drawRamp(page, page.getByRole("img", { name: "Game canvas", exact: true }), isMobile);
   await expect(page.getByText("Win · Score 100 · Stamp 1")).toBeVisible();
   await expect(page.getByRole("button", { name: "Record winning proof" })).toBeEnabled();
+  await page.getByRole("button", { name: "Catch the Cutout", exact: true }).click();
+  await expect(page.getByLabel("Ink physics")).toHaveValue("moving");
+  await expect(page.getByLabel("Drawing area height")).toHaveValue("205");
+  await expect(page.getByLabel("Ink drift")).toHaveValue("2");
+  await page.getByText("Project settings", { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Offer this board as a Workshop Race" })).toBeChecked();
 });
 
 test("author an isometric room and use depth controls to reach the goal", async ({ page, isMobile }) => {

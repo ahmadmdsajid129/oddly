@@ -415,7 +415,9 @@ export function CanvasEditor({
       start = pointer.current;
     if (drawing && frame?.ink) {
       const points = inkGesture.current.finish(e.pointerId, p);
-      if (inkLength(points) >= 16) enqueue({ kind: "draw", points });
+      const board = project.scenes.find((item) => item.id === frame.scene)?.inkBoard;
+      if (points.some((point) => point.y > (board?.ceiling ?? HEIGHT))) onMessage("Draw above the dotted line.");
+      else if (inkLength(points) >= 16) enqueue({ kind: "draw", points });
       paint();
       return;
     }
@@ -615,7 +617,7 @@ export function CanvasEditor({
           <button className={button} aria-pressed={drawing} onClick={() => {
             inkGesture.current.cancel();
             setDrawing(!drawing);
-          }}>Draw ramps</button>
+          }}>{project.scenes.find((item) => item.id === frame.scene)?.inkBoard?.moving ? "Draw moving shapes" : "Draw ramps"}</button>
           <span className="text-sm">{frame.ink.remaining} ink left</span>
         </div>
       )}

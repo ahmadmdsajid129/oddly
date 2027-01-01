@@ -21,6 +21,7 @@ import {
   type InkPoint,
 } from "./schema";
 import { inkLength } from "./ink";
+import { advanceInkBody, createInkBody, inkBodyIntersects, inkBodyPoints, type InkBody } from "./ink-bodies";
 import { hitSpatial, objectDepth } from "./spatial";
 
 const clamp = (value: number, min: number, max: number) =>
@@ -46,7 +47,7 @@ export type EngineFrame = {
   pending: number;
   sounds: string[];
   operations: number;
-  ink?: { strokes: readonly (readonly InkPoint[])[]; remaining: number };
+  ink?: { strokes: readonly (readonly InkPoint[])[]; remaining: number; placed: number };
 };
 type Context = {
   event: EngineEvent;
@@ -107,6 +108,7 @@ export class GameRuntime {
   private history: EngineTrace[] = [];
   private sounds: string[] = [];
   private inkStrokes: InkPoint[][] = [];
+  private inkBodies: InkBody[] = [];
   private inkRemaining = 0;
   private random: number;
   private held: string | undefined;
@@ -150,6 +152,7 @@ export class GameRuntime {
     }]));
     this.queue = [];
     this.inkStrokes = [];
+    this.inkBodies = [];
     this.inkRemaining = this.scene.inkBoard?.length ?? 0;
     this.contacts.clear();
     this.held = undefined;
@@ -254,6 +257,10 @@ export class GameRuntime {
     }
   }
   private condition(c: EngineCondition, ctx: Context) {
+    if (c.kind === "inkOverlap") {
+      const object = this.objects.get(c.object);
+      return c.expected === (!!object?.visible && this.inkBodies.some((body) => this.spend() && inkBodyIntersects(body, object)));
+    }
     if (c.kind !== "compare") {
       const a = this.objects.get(c.a),
         b = this.objects.get(c.b);
@@ -410,6 +417,9 @@ export class GameRuntime {
     }
     const all = [...this.objects.values()];
     const solids = all.filter((o) => o.solid && o.visible === 1);
+    const moving = this.scene.inkBoard?.moving;
+    if (moving) for (const body of this.inkBodies)
+      advanceInkBody(body, solids, this.inkBodies, moving.gravity, moving.bounce, () => this.spend());
     for (const o of all) {
       if (!o.physics || !o.visible) continue;
       if (!this.spend()) return;
@@ -456,7 +466,21 @@ export class GameRuntime {
             collision = true;
           }
         }
-        if (axis === "y" && speed >= 0 && this.scene.inkBoard && this.inkStrokes.length) {
+        if (moving && speed && this.inkBodies.length) {
+          const destination = o[axis] ?? old;
+          const distance = destination - old;
+          const steps = Math.max(1, Math.ceil(Math.abs(distance) / 8));
+          for (let i = 1; i <= steps; i++) {
+            const previous = old + Math.trunc(distance * (i - 1) / steps);
+            o[axis] = old + Math.trunc(distance * i / steps);
+            if (this.inkBodies.some((body) => !this.spend() || inkBodyIntersects(body, o))) {
+              o[axis] = previous;
+              collision = true;
+              break;
+            }
+          }
+        }
+        if (!moving && axis === "y" && speed >= 0 && this.scene.inkBoard && this.inkStrokes.length) {
           let floor = Infinity, slope = 0;
           for (const points of this.inkStrokes) for (let i = 1; i < points.length; i++) {
             if (!this.spend()) return;
@@ -541,8 +565,10 @@ export class GameRuntime {
         const board = this.scene.inkBoard;
         const length = inkLength(i.points);
         const first = i.points[0];
-        if (board && first && this.inkStrokes.length < board.strokes && length >= 16 && length <= this.inkRemaining) {
+        if (board && first && this.inkStrokes.length < board.strokes && length >= 16 && length <= this.inkRemaining &&
+          i.points.every((point) => point.y <= (board.ceiling ?? HEIGHT))) {
           this.inkStrokes.push(i.points.map((point) => ({ ...point })));
+          if (board.moving) this.inkBodies.push(createInkBody(i.points, board.thickness, board.moving.spin, board.moving.drift ?? 0));
           this.inkRemaining -= length;
           this.dispatch({ event: "draw", x: first.x, y: first.y, actor: this.inputActor });
         }
@@ -643,7 +669,7 @@ export class GameRuntime {
       pending: this.queue.length,
       sounds: [...this.sounds],
       operations: this.operations,
-      ...(this.scene.inkBoard ? { ink: { strokes: [...this.inkStrokes], remaining: this.inkRemaining } } : {}),
+      ...(this.scene.inkBoard ? { ink: { strokes: this.scene.inkBoard.moving ? this.inkBodies.map((body) => inkBodyPoints(body)) : [...this.inkStrokes], placed: this.inkStrokes.length, remaining: this.inkRemaining } } : {}),
     };
   }
 }
