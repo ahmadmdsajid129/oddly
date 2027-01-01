@@ -45,9 +45,9 @@ function ArchiveEntry({
   onPin: () => void;
 }) {
   const status = item.matchStatus;
-  const similarity = item.similarity;
+  const similarity = status === "locked" ? item.similarity : null;
   const hasScore = typeof similarity === "number" && Number.isFinite(similarity);
-  const showOddness = item.oddnessAvailable === true;
+  const showOddness = status !== "waiting" && item.oddnessAvailable === true;
   const title =
     status === "locked"
       ? "Twin found"
@@ -56,7 +56,7 @@ function ArchiveEntry({
         : status === "waiting"
           ? "Pairing pending"
           : status === "unmatched"
-            ? "No Twin this Drop"
+            ? "No mutual Twin this Drop"
             : "Drop played";
   const lane = lanes.find((l) => l.id === item.laneSlug);
   const art = lane?.icon ?? "history";
@@ -137,7 +137,10 @@ function ArchiveEntry({
             <p className="text-sm">Come back after the next 7 AM IST Drop for your final result.</p>
           )}
           {status === "unmatched" && (
-            <p className="text-sm">You can still revisit your daily activities.</p>
+            <div className="space-y-3">
+              <p className="text-sm">Your play still counts toward your streak.</p>
+              <Link href="/friends" className={deskAction + " !bg-mint"}>Compare with a friend</Link>
+            </div>
           )}
           <Discovery id={item.dropId} />
         </div>

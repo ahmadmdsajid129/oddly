@@ -335,22 +335,36 @@ export interface TierDefinitionResponse {
   badge_color: string;
 }
 
-/** GET /v1/results/:submission_id — result with match and oddness */
+/** Player-visible result for a submitted Daily Drop. */
 export interface ResultResponse {
+  ok: boolean;
   submission_id: string;
-  drop_date: string;
+  drop_id: string;
+  match_status: "waiting" | "locked" | "unmatched";
+  reveal_at?: string | null;
+  is_early?: boolean;
   oddness: {
-    raw_score: number;    // [0, 1]
-    percentile: number;   // 0–100
+    raw_score: number;
+    percentile: number;
     tier: Tier;
-  };
+  } | null;
   match: {
-    twin_id: string;        // anonymised (not raw player UUID)
+    twin_token: string;
     similarity_score: number;
     is_provisional: boolean;
+    is_mutual: boolean;
     matched_at: string;
+    matched_picks: number;
+    total_picks: number;
+    twin_region: string;
+    twin_age_band: string | null;
+    total_players_today: number;
+    tie_group_size: number;
+    tie_break_reason: string;
+    history_days: number;
+    pick_matches: { question_number: number; label: string; matched: boolean }[];
+    why_you_two: { question_id: string; value: unknown; rarity_percent: number }[];
   } | null;
-  share_url: string;
 }
 
 /** GET /v1/content?locale=en — dynamic UI copy */

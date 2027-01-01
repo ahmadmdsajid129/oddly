@@ -222,7 +222,7 @@ export function ReviewScreen({
             ) : (
               <>
                 <Sparkles className="w-5 h-5" />
-                <span>{friendCompare ? "Reveal our comparison" : "Find my stranger twin"}</span>
+                <span>{friendCompare ? "Reveal our comparison" : "Seal my five picks"}</span>
               </>
             )}
           </Button>

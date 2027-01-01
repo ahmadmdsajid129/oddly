@@ -69,11 +69,6 @@ export class DailyScheduler {
         description: "07:00 IST: Transition drop to live and trigger broadcast",
       },
       {
-        name: "provisional-pairing",
-        cron: this.timelineConfig.pairingCron,
-        description: "5-min sweep: Run provisional pairing across live open lanes (P10V.10)",
-      },
-      {
         name: "close-drop",
         cron: this.timelineConfig.archiveCron,
         description: "07:00 IST: Archive previous drop, freeze distributions p(a), and update streaks",

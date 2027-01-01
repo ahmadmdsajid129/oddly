@@ -8,7 +8,8 @@
 import { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { hashTwinId, extractWhyYouTwo } from "@oddly/shared";
+import { hashTwinId, extractWhyYouTwo, type StoredAnswer } from "@oddly/shared";
+import { isDropRevealed } from "../lib/drop-reveal.js";
 import { prisma } from "../db/client.js";
 import { SubmissionsRepository } from "../db/submissions.repo.js";
 import { MatchesRepository } from "../db/matches.repo.js";
@@ -22,7 +23,7 @@ export function requireSignedSessionPlayerId(
     reply.status(401).send({
       ok: false,
       error: "SESSION_REQUIRED",
-      message: "A signed session cookie is required to access results.",
+      message: "A signed player session is required.",
     });
     return null;
   }
@@ -88,96 +89,12 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
         return;
       }
 
-      const oddness = await prisma.oddnessScore.findUnique({
-        where: {
-          submission_id_drop_date: {
-            submission_id: submission.id,
-            drop_date: submission.drop_date,
-          },
-        },
+      reply.header("Cache-Control", "private, no-store");
+      const drop = await prisma.drop.findUnique({
+        where: { id: submission.drop_id },
+        select: { closes_at: true, pairing_locked_at: true },
       });
-
-      const match = await MatchesRepository.getMatchForPlayer(
-        req.params.dropId,
-        playerId
-      );
-
-      const twinId = match
-        ? match.player_a_id === playerId
-          ? match.player_b_id
-          : match.player_a_id
-        : null;
-
-      let matchedPicks=0;
-      let pickMatches: {question_number:number;label:string;matched:boolean}[] = [];
-      let whyYouTwo: Array<{ question_id: string; value: unknown; rarity_percent: number }> = [];
-      if (match && twinId) {
-        const twinSubId = match.player_a_id === playerId ? match.submission_b_id : match.submission_a_id;
-        if (twinSubId) {
-          const twinSub = await SubmissionsRepository.getById(twinSubId);
-          if (twinSub && Array.isArray(submission.answers) && Array.isArray(twinSub.answers)) {
-            const stats=await prisma.answerStat.findMany({where:{drop_id:submission.drop_id}});
-            const frequencies=new Map<string,Map<string,number>>();
-            for(const stat of stats){
-              if(!frequencies.has(stat.question_id))frequencies.set(stat.question_id,new Map());
-              const total=stats.filter(s=>s.question_id===stat.question_id).reduce((n,s)=>n+s.count,0);
-              if(total>=20)frequencies.get(stat.question_id)!.set(stat.value,stat.count/total);
-            }
-            const shared=extractWhyYouTwo(submission.answers as any,twinSub.answers as any,frequencies);
-            matchedPicks=shared.length;
-            const ordered=await prisma.question.findMany({where:{drop_id:submission.drop_id},orderBy:{position:"asc"},select:{id:true,position:true}});
-            pickMatches=ordered.map(q=>({question_number:q.position,label:"Question "+q.position,matched:shared.some(a=>a.question_id===q.id)}));
-            whyYouTwo=shared.filter(a=>frequencies.get(a.question_id)?.has(Array.isArray(a.value)?a.value.join(","):String(a.value)));
-          }
-        }
-      }
-
-      const totalPlayersToday = await prisma.submission.count({
-        where: { drop_id: req.params.dropId },
-      });
-      const isEarly = totalPlayersToday < 30;
-
-      const twinPlayer = match
-        ? match.player_a_id === playerId
-          ? match.player_b
-          : match.player_a
-        : null;
-      const twinRegion = twinPlayer?.region ? `Region ${twinPlayer.region}` : "Global";
-      const twinAgeBand = twinPlayer?.age_band || null;
-
-
-      return {
-        ok: true,
-        submission_id: submission.id,
-        drop_id: req.params.dropId,
-        total_players_today: totalPlayersToday,
-        is_early: isEarly,
-        oddness: {
-          raw_score: oddness?.raw_score ?? 0.5,
-          percentile: isEarly ? null : (oddness?.percentile ?? 50),
-          tier: oddness?.tier ?? "Common",
-          status: isEarly ? "early" : "computed",
-        },
-        match: match && twinId
-          ? {
-              twin_token: hashTwinId(twinId, req.params.dropId),
-              similarity_score: match.similarity_score,
-              matched_picks: matchedPicks,
-              pick_matches: pickMatches,
-              total_picks: 5,
-              twin_region: twinRegion,
-              twin_age_band: twinAgeBand,
-              total_players_today: totalPlayersToday,
-              is_provisional: match.is_provisional,
-              tie_group_size: match.tie_group_size ?? 1,
-              is_mutual: match.is_mutual ?? false,
-              tie_break_reason: match.tie_break_reason ?? "similarity",
-              history_days: match.history_days ?? 0,
-              why_you_two: whyYouTwo,
-              matched_at: match.matched_at.toISOString(),
-            }
-          : null,
-      };
+      return buildResult(submission, drop);
     }
   );
 
@@ -219,87 +136,92 @@ export const resultsRoutes: FastifyPluginAsyncZod = async (app) => {
         return;
       }
 
-      const match = await MatchesRepository.getMatchForPlayer(
-        submission.drop_id,
-        submission.player_id
-      );
-
-      const twinId = match
-        ? match.player_a_id === submission.player_id
-          ? match.player_b_id
-          : match.player_a_id
-        : null;
-
-      let matchedPicks=0;
-      let pickMatches: {question_number:number;label:string;matched:boolean}[] = [];
-      let whyYouTwo: Array<{ question_id: string; value: unknown; rarity_percent: number }> = [];
-      if (match && twinId) {
-        const twinSubId = match.player_a_id === submission.player_id ? match.submission_b_id : match.submission_a_id;
-        if (twinSubId) {
-          const twinSub = await SubmissionsRepository.getById(twinSubId);
-          if (twinSub && Array.isArray(submission.answers) && Array.isArray(twinSub.answers)) {
-            const stats=await prisma.answerStat.findMany({where:{drop_id:submission.drop_id}});
-            const frequencies=new Map<string,Map<string,number>>();
-            for(const stat of stats){
-              if(!frequencies.has(stat.question_id))frequencies.set(stat.question_id,new Map());
-              const total=stats.filter(s=>s.question_id===stat.question_id).reduce((n,s)=>n+s.count,0);
-              if(total>=20)frequencies.get(stat.question_id)!.set(stat.value,stat.count/total);
-            }
-            const shared=extractWhyYouTwo(submission.answers as any,twinSub.answers as any,frequencies);
-            matchedPicks=shared.length;
-            const ordered=await prisma.question.findMany({where:{drop_id:submission.drop_id},orderBy:{position:"asc"},select:{id:true,position:true}});
-            pickMatches=ordered.map(q=>({question_number:q.position,label:"Question "+q.position,matched:shared.some(a=>a.question_id===q.id)}));
-            whyYouTwo=shared.filter(a=>frequencies.get(a.question_id)?.has(Array.isArray(a.value)?a.value.join(","):String(a.value)));
-          }
-        }
-      }
-
-      const totalPlayersToday = await prisma.submission.count({
-        where: { drop_id: submission.drop_id },
-      });
-      const isEarly = totalPlayersToday < 30;
-
-      const twinPlayer = match
-        ? match.player_a_id === submission.player_id
-          ? match.player_b
-          : match.player_a
-        : null;
-      const twinRegion = twinPlayer?.region ? `Region ${twinPlayer.region}` : "Global";
-      const twinAgeBand = twinPlayer?.age_band || null;
-
-
-      return {
-        ok: true,
-        submission_id: submission.id,
-        drop_id: submission.drop_id,
-        total_players_today: totalPlayersToday,
-        is_early: isEarly,
-        oddness: {
-          raw_score: submission.oddnessScore?.raw_score ?? 0.5,
-          percentile: isEarly ? null : (submission.oddnessScore?.percentile ?? 50),
-          tier: submission.oddnessScore?.tier ?? "Common",
-          status: isEarly ? "early" : "computed",
-        },
-        match: match && twinId
-          ? {
-              twin_token: hashTwinId(twinId, submission.drop_id),
-              similarity_score: match.similarity_score,
-              matched_picks: matchedPicks,
-              pick_matches: pickMatches,
-              total_picks: 5,
-              twin_region: twinRegion,
-              twin_age_band: twinAgeBand,
-              total_players_today: totalPlayersToday,
-              is_provisional: match.is_provisional,
-              tie_group_size: match.tie_group_size ?? 1,
-              is_mutual: match.is_mutual ?? false,
-              tie_break_reason: match.tie_break_reason ?? "similarity",
-              history_days: match.history_days ?? 0,
-              why_you_two: whyYouTwo,
-            }
-          : null,
-      };
+      reply.header("Cache-Control", "private, no-store");
+      return buildResult(submission, submission.drop);
     }
   );
 };
 
+
+async function buildResult(
+  submission: NonNullable<Awaited<ReturnType<typeof SubmissionsRepository.findByPlayerAndDrop>>>,
+  drop: Parameters<typeof isDropRevealed>[0],
+) {
+  const base = { ok: true, submission_id: submission.id, drop_id: submission.drop_id };
+  if (!isDropRevealed(drop)) {
+    return {
+      ...base,
+      match_status: "waiting",
+      reveal_at: drop?.closes_at.toISOString() ?? null,
+      match: null,
+      oddness: null,
+    };
+  }
+
+  const [match, count] = await Promise.all([
+    MatchesRepository.getMatchForPlayer(submission.drop_id, submission.player_id),
+    prisma.submission.count({ where: { drop_id: submission.drop_id, is_bot_flagged: false } }),
+  ]);
+  const score = submission.oddnessScore;
+  const oddness = score && count >= 30
+    ? { raw_score: score.raw_score, percentile: score.percentile, tier: score.tier, status: "computed" }
+    : null;
+  const common = { ...base, total_players_today: count, is_early: count < 30, oddness };
+  if (!match) return { ...common, match_status: "unmatched", match: null };
+
+  const isFirst = match.player_a_id === submission.player_id;
+  const twinPlayer = isFirst ? match.player_b : match.player_a;
+  const twinSubmission = isFirst ? match.submission_b_id : match.submission_a_id;
+  const [twin, questions, stats] = await Promise.all([
+    twinSubmission ? SubmissionsRepository.getById(twinSubmission) : null,
+    prisma.question.findMany({
+      where: { drop_id: submission.drop_id },
+      orderBy: { position: "asc" },
+      select: { id: true, position: true },
+    }),
+    prisma.answerStat.findMany({ where: { drop_id: submission.drop_id } }),
+  ]);
+
+  const totals = new Map<string, number>();
+  for (const stat of stats) totals.set(stat.question_id, (totals.get(stat.question_id) ?? 0) + stat.count);
+  const frequencies = new Map<string, Map<string, number>>();
+  for (const stat of stats) {
+    const total = totals.get(stat.question_id) ?? 0;
+    if (total < 20) continue;
+    let values = frequencies.get(stat.question_id);
+    if (!values) frequencies.set(stat.question_id, (values = new Map()));
+    values.set(stat.value, stat.count / total);
+  }
+
+  const shared = twin && Array.isArray(submission.answers) && Array.isArray(twin.answers)
+    ? extractWhyYouTwo(submission.answers as unknown as StoredAnswer[], twin.answers as unknown as StoredAnswer[], frequencies)
+    : [];
+  const sharedIds = new Set(shared.map((answer) => answer.question_id));
+  return {
+    ...common,
+    match_status: "locked",
+    match: {
+      twin_token: hashTwinId(isFirst ? match.player_b_id : match.player_a_id, submission.drop_id),
+      similarity_score: match.similarity_score,
+      matched_picks: shared.length,
+      pick_matches: questions.map((question) => ({
+        question_number: question.position,
+        label: "Question " + question.position,
+        matched: sharedIds.has(question.id),
+      })),
+      total_picks: questions.length,
+      twin_region: twinPlayer?.region ? `Region ${twinPlayer.region}` : "Global",
+      twin_age_band: twinPlayer?.age_band ?? null,
+      total_players_today: count,
+      is_provisional: false,
+      is_mutual: true,
+      tie_group_size: match.tie_group_size ?? 1,
+      tie_break_reason: match.tie_break_reason ?? "similarity",
+      history_days: match.history_days ?? 0,
+      why_you_two: shared.filter((answer) => frequencies.get(answer.question_id)?.has(
+        Array.isArray(answer.value) ? answer.value.join(",") : String(answer.value),
+      )),
+      matched_at: match.matched_at.toISOString(),
+    },
+  };
+}

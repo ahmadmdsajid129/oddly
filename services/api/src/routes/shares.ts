@@ -1,3 +1,5 @@
+import { isDropRevealed } from "../lib/drop-reveal.js";
+import { requireSignedSessionPlayerId } from "./results.js";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
@@ -40,14 +42,8 @@ export const sharesRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const playerId = req.cookies.oddly_session;
-      if (!playerId) {
-        return reply.status(401).send({
-          error: "UNAUTHORIZED",
-          message: "Session cookie required to generate share link",
-        });
-      }
-
+      const playerId = requireSignedSessionPlayerId(req, reply);
+      if (!playerId) return;
       const { dropId } = req.body;
       const submission = await SubmissionsRepository.findByPlayerAndDrop(playerId, dropId);
       if (!submission) {
@@ -56,6 +52,9 @@ export const sharesRoutes: FastifyPluginAsyncZod = async (app) => {
           message: "No submission found for this drop",
         });
       }
+
+      const drop = await prisma.drop.findUnique({ where: { id: dropId } });
+      if (!isDropRevealed(drop)) return reply.code(409).send({ error: "DROP_SEALED", message: "Sharing opens after pairing." });
 
       const { short_id: shortId } = await SharesRepository.createShortLink(submission.id);
 
@@ -143,6 +142,7 @@ export const sharesRoutes: FastifyPluginAsyncZod = async (app) => {
 
       // Fetch drop, oddness, and match details
       const drop = await DropsRepository.getDropById(submission.drop_id);
+      if (!isDropRevealed(drop)) return reply.code(409).send({ error: "DROP_SEALED", message: "Sharing opens after pairing." });
       const match = await MatchesRepository.getMatchForPlayer(
         submission.drop_id,
         submission.player_id
@@ -205,7 +205,7 @@ export const sharesRoutes: FastifyPluginAsyncZod = async (app) => {
         dropDate: drop?.drop_date
           ? new Date(drop.drop_date).toISOString()
           : new Date().toISOString(),
-        sharerScore: match ? Math.round(match.similarity_score * 5) : 3,
+        sharerScore: match ? Math.round(match.similarity_score * 5) : 0,
         sharerTier: oddness?.tier ?? "Common",
         sharerPercentile: oddness?.percentile ?? 50,
         twinCity,

@@ -199,7 +199,7 @@ export function validPicks(questions: Question[], picks: StoredAnswer[]) {
         (q.type === "word" && q.format !== "rank3" && q.format !== "pick2of6"
           ? value.length >= 1 && value.length <= size
           : value.length === size) &&
-        new Set(value).size === size &&
+        new Set(value).size === value.length &&
         value.every((v) => choices.has(v))
       );
     }
@@ -330,23 +330,28 @@ async function view(db: Tx, row: Row, account: string) {
   const edition = await readDrop(db, row.drop_id);
   const owner = await source(db, row);
   if (!edition || !owner || !validPicks(edition.questions, owner)) return null;
-  const role = account === row.owner_account ? "owner" : "guest",
-    state = status(row);
-  const result =
-    state === "complete" && row.result
-      ? {
-          score: row.result.score,
-          exact: row.result.exact,
-          rows: row.result.rows.map((r) => ({
-            question: r.question,
-            yours: role === "owner" ? r.owner : r.guest,
-            theirs: role === "owner" ? r.guest : r.owner,
-            similarity: r.similarity,
-          })),
-        }
-      : null;
-  const existing =
-    role === "guest" && state === "playing" ? await savedPicks(db, account, row) : null;
+  const role = account === row.owner_account ? "owner" : "guest";
+  const state = status(row);
+  const open = edition.drop.closes_at > new Date();
+  const guestPlaying = role === "guest" && state === "playing";
+  const checkSaved = row.guest_account && (guestPlaying || (state === "complete" && open));
+  const existing = checkSaved ? await savedPicks(db, row.guest_account!, row) : null;
+  const saved = !!existing && validPicks(edition.questions, existing);
+  const replayAfter = open && !saved && (guestPlaying || state === "complete")
+    ? edition.drop.closes_at
+    : null;
+  const result = state === "complete" && row.result && !replayAfter
+    ? {
+        score: row.result.score,
+        exact: row.result.exact,
+        rows: row.result.rows.map((r) => ({
+          question: r.question,
+          yours: role === "owner" ? r.owner : r.guest,
+          theirs: role === "owner" ? r.guest : r.owner,
+          similarity: r.similarity,
+        })),
+      }
+    : null;
   return {
     id: row.id,
     role,
@@ -355,8 +360,9 @@ async function view(db: Tx, row: Row, account: string) {
     date: row.drop_date.toISOString().slice(0, 10),
     expires: row.expires_at,
     result,
-    questions: role === "guest" && state === "playing" ? edition.questions : [],
-    saved: !!existing && validPicks(edition.questions, existing),
+    questions: guestPlaying && !saved && !replayAfter ? edition.questions : [],
+    saved,
+    replay_after: replayAfter,
   };
 }
 
@@ -395,8 +401,8 @@ export const friendCompareRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       }),
       prisma.$queryRaw<
-        (Row & { lane: string | null })[]
-      >`SELECT f.*,l.slug AS lane FROM friend_comparisons f JOIN drops d ON d.id=f.drop_id LEFT JOIN lanes l ON l.id=d.lane_id WHERE (f.owner_account=${account} OR f.guest_account=${account}) AND f.revoked_at IS NULL AND NOT EXISTS(SELECT 1 FROM blocks b JOIN players p ON p.id=b.blocker_id JOIN players q ON q.id=b.blocked_id WHERE (p.account_id=f.owner_account AND q.account_id=f.guest_account) OR (p.account_id=f.guest_account AND q.account_id=f.owner_account)) AND EXISTS(SELECT 1 FROM accounts a WHERE a.id=f.owner_account AND a.deleted_at IS NULL) AND (f.guest_account IS NULL OR EXISTS(SELECT 1 FROM accounts a WHERE a.id=f.guest_account AND a.deleted_at IS NULL)) ORDER BY f.created_at DESC LIMIT 40`,
+        (Row & { lane: string | null; closes_at: Date })[]
+      >`SELECT f.*,l.slug AS lane,d.closes_at FROM friend_comparisons f JOIN drops d ON d.id=f.drop_id LEFT JOIN lanes l ON l.id=d.lane_id WHERE (f.owner_account=${account} OR f.guest_account=${account}) AND f.revoked_at IS NULL AND NOT EXISTS(SELECT 1 FROM blocks b JOIN players p ON p.id=b.blocker_id JOIN players q ON q.id=b.blocked_id WHERE (p.account_id=f.owner_account AND q.account_id=f.guest_account) OR (p.account_id=f.guest_account AND q.account_id=f.owner_account)) AND EXISTS(SELECT 1 FROM accounts a WHERE a.id=f.owner_account AND a.deleted_at IS NULL) AND (f.guest_account IS NULL OR EXISTS(SELECT 1 FROM accounts a WHERE a.id=f.guest_account AND a.deleted_at IS NULL)) ORDER BY f.created_at DESC LIMIT 40`,
     ]);
     return {
       drops: [
@@ -417,7 +423,7 @@ export const friendCompareRoutes: FastifyPluginAsyncZod = async (app) => {
         status: status(r),
         lane: r.lane ?? "Everyday",
         date: r.drop_date.toISOString().slice(0, 10),
-        score: status(r) === "complete" ? r.result?.score : null,
+        score: status(r) === "complete" && r.closes_at <= new Date() ? r.result?.score : null,
         expires: r.expires_at,
       })),
     };
@@ -569,6 +575,8 @@ export const friendCompareRoutes: FastifyPluginAsyncZod = async (app) => {
         return { error: "DROP_UNAVAILABLE" };
       const existing = await savedPicks(db, account, row);
       const saved = existing && validPicks(edition.questions, existing) ? existing : null;
+      if (cmd.action === "submit" && edition.drop.closes_at > new Date())
+        return { error: saved ? "USE_SAVED_PICKS" : "DROP_STILL_OPEN" };
       if (saved && cmd.action !== "saved") return { error: "USE_SAVED_PICKS" };
       const guest =
         cmd.action === "saved"

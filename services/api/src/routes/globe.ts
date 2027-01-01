@@ -158,19 +158,25 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
         },
       });
 
-      // Threshold: 50 submissions per window
-      const isLive = liveCount >= 50;
+      const sealedToday = await prisma.drop.findFirst({
+        where: {
+          lane_id: laneRecord.id, drop_date: new Date(dropDateStr),
+          closes_at: { lte: now }, pairing_locked_at: { not: null },
+        },
+        select: { id: true },
+      });
+      const isLive = !!sealedToday && liveCount >= 50;
       const mode = isLive ? "live" : "replay";
       const statusText = isLive
         ? "Live matches"
         : liveCount > 0
-          ? "Quiet right now. Replaying yesterday's twins."
+          ? "Today’s picks are sealed. Replaying yesterday’s Twins."
           : "Replay of yesterday's twins";
 
       // Old worker keys mixed lanes and days. Cache only this lane and Drop.
       const windowDay = isLive ? dropDateStr : todayDropDate(new Date(+now - 86400000));
       const targetWindowDate = new Date(windowDay);
-      const cacheKey = "oddly:globe:routes:v2:" + laneRecord.id + ":" + windowDay;
+      const cacheKey = "oddly:globe:routes:v3:" + laneRecord.id + ":" + windowDay;
       let cachedArcs: Array<{ from_region: string; to_region: string; count: number }> | null =
         null;
       try {
@@ -188,7 +194,8 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
           SELECT least(a.region,b.region) AS from_region,greatest(a.region,b.region) AS to_region,count(*)::int AS count
           FROM matches m JOIN players a ON m.player_a_id=a.id JOIN players b ON m.player_b_id=b.id
           WHERE m.drop_date=${targetWindowDate} AND m.lane_id=${laneRecord.id}
-          AND (${isLive} OR (NOT m.is_provisional AND m.is_mutual))
+          AND NOT m.is_provisional AND m.is_mutual
+          AND EXISTS (SELECT 1 FROM drops d WHERE d.id=m.drop_id AND d.closes_at<=now() AND d.pairing_locked_at IS NOT NULL)
           AND m.is_synthetic IS NOT TRUE AND a.region <> 'UNKNOWN' AND b.region <> 'UNKNOWN'
           GROUP BY 1,2 ORDER BY count DESC,1,2`;
         if (redis.status === "ready")
@@ -381,6 +388,8 @@ export const globeRoutes: FastifyPluginAsyncZod = async (fastify) => {
           where: {
             drop_date: targetWindowDate,
             is_provisional: false,
+            is_mutual: true,
+            drop: { closes_at: { lte: now }, pairing_locked_at: { not: null } },
             ...(laneRecord ? { lane_id: laneRecord.id } : {}),
             OR: [{ player_a_id: player.id }, { player_b_id: player.id }],
           },

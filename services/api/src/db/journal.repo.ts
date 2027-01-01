@@ -25,6 +25,7 @@ async function lockedRows(ids: string[], submission?: string, date?: string) {
       AND (m.player_a_id=s.player_id OR m.player_b_id=s.player_id)
     JOIN players p ON p.id=CASE WHEN m.player_a_id=s.player_id THEN m.player_b_id ELSE m.player_a_id END
     JOIN lanes l ON l.id=s.lane_id
+    JOIN drops d ON d.id=s.drop_id AND d.closes_at<=now() AND d.pairing_locked_at IS NOT NULL
     LEFT JOIN accounts a ON a.id=p.account_id
     WHERE s.player_id=ANY(${ids}::text[]) AND NOT s.is_bot_flagged
       AND (${submission ?? null}::text IS NULL OR s.id=${submission ?? null})

@@ -1,3 +1,4 @@
+import { isDropRevealed } from "../lib/drop-reveal.js";
 /**
  * @file history.repo.ts
  * @package @oddly/api
@@ -109,23 +110,23 @@ export class HistoryRepository {
           where: whereCondition,
         });
 
-        // 3. Map into HistoryItem (preferring locked final matches over provisional)
+        // 3. Only settled Drops can include a mutual match.
         const items: HistoryItem[] = [];
         for (const sub of submissions) {
-          let match = await db.match.findFirst({
+          const revealed = isDropRevealed(sub.drop);
+          let match = revealed ? await db.match.findFirst({
             where: {
               drop_id: sub.drop_id,
-              OR: [
-                { player_a_id: sub.player_id },
-                { player_b_id: sub.player_id, is_provisional: false, is_mutual: true },
-              ],
+              is_provisional: false,
+              is_mutual: true,
+              OR: [{ player_a_id: sub.player_id }, { player_b_id: sub.player_id }],
             },
             orderBy: [{ is_provisional: "asc" }, { finalized_at: "desc" }, { matched_at: "desc" }],
             include: {
               player_a: { select: { region: true, account_id: true } },
               player_b: { select: { region: true, account_id: true } },
             },
-          });
+          }) : null;
 
           if (match) {
             const other =
@@ -170,21 +171,15 @@ export class HistoryRepository {
 
           const laneSlug = sub.drop?.lane?.slug ?? "everyday";
 
-          const matchStatus = match
-            ? !match.is_provisional && match.is_mutual
-              ? "locked"
-              : "closest"
-            : dropDateStr >= todayDropDate()
-              ? "waiting"
-              : "unmatched";
+          const matchStatus = !revealed ? "waiting" : match ? "locked" : "unmatched";
           items.push({
             submissionId: sub.id,
             dropId: sub.drop_id,
             dropDate: dropDateStr,
             completedAt: sub.submitted_at.toISOString(),
             sharerScore: match ? Math.round(match.similarity_score * 5) : 0,
-            sharerTier: sub.oddnessScore?.tier ?? "Common",
-            sharerPercentile: sub.oddnessScore?.percentile ?? 0,
+            sharerTier: revealed ? sub.oddnessScore?.tier ?? "Common" : "Common",
+            sharerPercentile: revealed ? sub.oddnessScore?.percentile ?? 0 : 0,
             twinCity: twinPlayer?.region ? `Region ${twinPlayer.region}` : "Hidden",
             shareCardUrl:
               matchStatus === "locked" && sub.shareCards?.[0]?.storage_key
@@ -193,7 +188,7 @@ export class HistoryRepository {
             answersCount: Array.isArray(sub.answers) ? sub.answers.length : 0,
             matchStatus,
             similarity: match?.similarity_score ?? null,
-            oddnessAvailable: !!sub.oddnessScore,
+            oddnessAvailable: revealed && !!sub.oddnessScore,
             laneSlug,
           });
         }

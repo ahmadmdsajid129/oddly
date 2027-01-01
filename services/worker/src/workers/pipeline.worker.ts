@@ -480,6 +480,9 @@ export class PipelineWorker {
 
     const dropDateStr = drop.drop_date.toISOString().slice(0, 10);
 
+    // At close, wait for transactions that admitted picks before the cutoff.
+    await prisma.$queryRaw`SELECT id FROM drops WHERE id = ${dropId} FOR UPDATE`;
+
     // 2. Count total submissions for this drop
     const totalSubmissions = await prisma.submission.count({
       where: { drop_id: dropId },

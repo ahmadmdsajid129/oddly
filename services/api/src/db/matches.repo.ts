@@ -64,29 +64,33 @@ export class MatchesRepository {
    * Find a match for a player in a specific drop (as player A or player B).
    */
   static async getMatchForPlayer(dropId: string, playerId: string) {
-    try {
-      const result= await prisma.match.findFirst({
-        where: {
-          drop_id: dropId,
-          OR: [{ player_a_id: playerId }, { player_b_id: playerId, is_mutual:true, is_provisional:false }],
-        },
-        orderBy: [
-          { is_provisional: "asc" }, // Locked matches take precedence over provisional
-          { finalized_at: "desc" },
-          { matched_at: "desc" },
+    const result = await prisma.match.findFirst({
+      where: {
+        drop_id: dropId,
+        is_mutual: true,
+        is_provisional: false,
+        AND: [{ OR: [{ is_synthetic: false }, { is_synthetic: null }] }],
+        drop: { closes_at: { lte: new Date() }, pairing_locked_at: { not: null } },
+        OR: [{ player_a_id: playerId }, { player_b_id: playerId }],
+      },
+      orderBy: [{ finalized_at: "desc" }, { matched_at: "desc" }],
+      include: { player_a: true, player_b: true },
+    });
+    if (!result) return null;
+    const isFirst = result.player_a_id === playerId;
+    const mine = isFirst ? result.player_a : result.player_b;
+    const other = isFirst ? result.player_b : result.player_a;
+    const myIdentity = mine.account_id ? { account_id: mine.account_id } : { id: mine.id };
+    const otherIdentity = other.account_id ? { account_id: other.account_id } : { id: other.id };
+    const block = await prisma.block.findFirst({
+      where: {
+        OR: [
+          { blocker: myIdentity, blocked: otherIdentity },
+          { blocker: otherIdentity, blocked: myIdentity },
         ],
-        include: {
-          player_a: true,
-          player_b: true,
-        },
-      });
-      if(!result)return null;
-      const other=result.player_a_id===playerId?result.player_b_id:result.player_a_id;
-      const block=await prisma.block.findFirst({where:{OR:[{blocker_id:playerId,blocked_id:other},{blocker_id:other,blocked_id:playerId}]}});
-      return block?null:result;
-    } catch {
-      return null;
-    }
+      },
+    });
+    return block ? null : result;
   }
 
   /**

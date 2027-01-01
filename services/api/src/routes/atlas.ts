@@ -1,3 +1,4 @@
+import { isDropRevealed } from "../lib/drop-reveal.js";
 import { todayDropDate } from "@oddly/shared";
 import { z } from "zod";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
@@ -74,6 +75,8 @@ export const atlasRoutes: FastifyPluginAsyncZod = async (app) => {
         where: { lane_id: lane.id, drop_date: day },
         select: {
           id: true,
+          closes_at: true,
+          pairing_locked_at: true,
           questions: {
             orderBy: { position: "asc" },
             take: 5,
@@ -89,7 +92,7 @@ export const atlasRoutes: FastifyPluginAsyncZod = async (app) => {
           },
         },
       });
-      const votes = drop
+      const votes = drop && isDropRevealed(drop)
         ? await prisma.$queryRaw<Vote[]>`
  SELECT p.region,a->>'question_id' AS question,a->>'value' AS value,count(DISTINCT s.player_id)::int AS n
  FROM submissions s JOIN players p ON p.id=s.player_id CROSS JOIN LATERAL jsonb_array_elements(s.answers::jsonb) a

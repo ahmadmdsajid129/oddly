@@ -1,3 +1,5 @@
+import { isDropRevealed } from "../lib/drop-reveal.js";
+import { requireSignedSessionPlayerId } from "./results.js";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
@@ -73,44 +75,27 @@ export const cardsRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (req, reply) => {
-      const playerId = req.cookies.oddly_session;
+      const playerId = requireSignedSessionPlayerId(req, reply);
+      if (!playerId) return;
       const { dropId } = req.params;
       const format = (req.query.format as ShareFormat) || "story";
       const theme = (req.query.theme as ShareTheme) || "dark";
 
-      // 1. Fetch submission if player has active session, or use provisional guest context
-      let submission = playerId
-        ? await SubmissionsRepository.findByPlayerAndDrop(playerId, dropId).catch(() => null)
-        : null;
-      const drop = await DropsRepository.getDropById(dropId).catch(() => null);
-      const match = playerId
-        ? await MatchesRepository.getMatchForPlayer(dropId, playerId).catch(() => null)
-        : null;
-      const oddness = submission
-        ? await prisma.oddnessScore.findUnique({
-            where: {
-              submission_id_drop_date: {
-                submission_id: submission.id,
-                drop_date: submission.drop_date,
-              },
-            },
-          }).catch(() => null)
-        : null;
+      const [submission, drop] = await Promise.all([
+        SubmissionsRepository.findByPlayerAndDrop(playerId, dropId),
+        DropsRepository.getDropById(dropId),
+      ]);
+      if (!submission || !drop) return reply.code(404).send({ error: "SUBMISSION_NOT_FOUND", message: "No saved Drop found." });
+      if (!isDropRevealed(drop)) return reply.code(409).send({ error: "DROP_SEALED", message: "Sharing opens after pairing." });
+      const match = await MatchesRepository.getMatchForPlayer(dropId, playerId);
+      const oddness = submission.oddnessScore;
+      if (!match || !oddness) return reply.code(404).send({ error: "CARD_UNAVAILABLE", message: "There is no Twin card for this Drop." });
+      const submissionId = submission.id;
+      const { short_id: shortId } = await SharesRepository.createShortLink(submissionId);
 
-      const submissionId = submission?.id || `guest-${dropId.slice(-8)}`;
-      let shortId = "xK9mP2";
-      if (submission) {
-        try {
-          const link = await SharesRepository.createShortLink(submission.id);
-          shortId = link.short_id;
-        } catch {
-          // fallback shortId
-        }
-      }
-
-      const score = match ? Math.round(match.similarity_score * 5) : 4;
-      const tier = ((oddness?.tier as Tier) || "Rare") as Tier;
-      const percentile = oddness?.percentile ?? 84;
+      const score = Math.round(match.similarity_score * 5);
+      const tier = oddness.tier as Tier;
+      const percentile = oddness.percentile;
 
       const twinPlayer = match
         ? match.player_a_id === playerId
@@ -271,6 +256,8 @@ export const cardsRoutes: FastifyPluginAsyncZod = async (app) => {
         return reply.status(404).send({ error: "NotFound", message: "Drop not found" });
       }
 
+      if (!isDropRevealed(drop)) return reply.code(409).send({ error: "DROP_SEALED", message: "Sharing opens after pairing." });
+
       const antiTwin = await prisma.antiTwinResult.findUnique({
         where: {
           drop_date_drop_id_player_id: {drop_id:dropId,
@@ -280,8 +267,10 @@ export const cardsRoutes: FastifyPluginAsyncZod = async (app) => {
         },
       });
 
+      if (!antiTwin) return reply.code(404).send({ error: "CARD_UNAVAILABLE", message: "No Anti-Twin result for this Drop." });
+
       const png = await renderAntiTwinCardPng({
-        differedCount: antiTwin?.differed_count ?? 4,
+        differedCount: antiTwin.differed_count,
         total: 5,
         oppositeLocation: "Global Opposite",
         oppositeAgeBand: "18+",

@@ -38,19 +38,12 @@ const questions = [
   },
 ].map((question, index) => ({ ...question, id: "question-" + index, order: index + 1 }));
 
-const match = {
-  matched_picks: 4,
-  similarity_score: 0.8,
-  twin_region: "IN",
-  is_provisional: true,
-  total_players_today: 300,
-};
-const oddness = { percentile: 82, tier: "Rare" };
 async function fixture(page: Page) {
   const submissions: Array<{
     answers: Array<{ question_id: string; type: string; value: unknown }>;
   }> = [];
   const identities: string[] = [];
+  let outcome: "waiting" | "unmatched" = "waiting";
   await page.route("**/v1/**", (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === "/v1/lanes") {
@@ -95,25 +88,25 @@ async function fixture(page: Page) {
     if (url.pathname === "/v1/submissions") {
       submissions.push(route.request().postDataJSON());
       return route.fulfill({
-        json: { submission_id: "submission-1", match, oddness, is_early: false },
+        json: { submission_id: "submission-1", match_status: "waiting", match: null, oddness: null },
       });
     }
     if (url.pathname === "/v1/results/" + dropId) {
-      return route.fulfill({ json: { match, oddness } });
+      return route.fulfill({ json: { submission_id: "submission-1", match_status: outcome, match: null, oddness: null } });
     }
     if (url.pathname === "/v1/discovery/drop/" + dropId) {
       return route.fulfill({ json: { games: [], wrapped: [], stamps: [] } });
     }
     return route.fulfill({ json: {} });
   });
-  return { submissions, identities };
+  return { submissions, identities, closeWithoutTwin: () => { outcome = "unmatched"; } };
 }
 
 test.describe("OmeTwin guest play and age gate", () => {
-  test("completes the five formats, review and result with the new brand visible", async ({
+  test("seals all five formats and offers Friend Compare after pairing without a Twin", async ({
     page,
   }) => {
-    const { submissions } = await fixture(page);
+    const { submissions, closeWithoutTwin } = await fixture(page);
     await page.addInitScript(() => localStorage.setItem("oddly_push_prompt_dismissed", "true"));
     await page.goto("/");
     await expect(page.locator("h1")).toContainText(/Wait.*you too\?/);
@@ -130,10 +123,10 @@ test.describe("OmeTwin guest play and age gate", () => {
       await page.getByRole("button", { name: mark, exact: true }).click();
     }
     await expect(page.getByText("Review your five picks", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: /Find my stranger twin/i }).click();
-    await expect(page.getByRole("heading", { name: "Closest so far" })).toBeVisible({
-      timeout: 15000,
-    });
+    await page.getByRole("button", { name: "Seal my five picks" }).click();
+    await expect(page.getByRole("heading", { name: "Your five are sealed" })).toBeVisible();
+    await expect(page.getByText(/Final pairing starts at 7 AM IST/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Closest so far" })).toHaveCount(0);
     expect(submissions).toHaveLength(1);
     expect(submissions[0]!.answers.map((answer) => answer.type)).toEqual([
       "text",
@@ -142,10 +135,12 @@ test.describe("OmeTwin guest play and age gate", () => {
       "image",
       "word",
     ]);
-    await expect(page.locator("svg[aria-label='OmeTwin']:visible").first()).toBeVisible();
-    await page.getByRole("button", { name: /See how odd you are/i }).click();
-    await expect(page.getByText("Oddness Score", { exact: true })).toBeVisible();
-    await expect(page.locator("p").filter({ hasText: /Rarer than.*82/ })).toBeVisible();
+    closeWithoutTwin();
+    await page.getByRole("button", { name: "Back to lanes" }).click();
+    await page.getByRole("button", { name: "View result" }).click();
+    await expect(page.getByRole("heading", { name: "No mutual Twin this Drop" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Compare with a friend" })).toHaveAttribute("href", "/friends");
+    await expect(page.getByRole("button", { name: /Keep this Twin/i })).toHaveCount(0);
   });
 
   test("under-18 gate blocks guest creation", async ({ page }) => {

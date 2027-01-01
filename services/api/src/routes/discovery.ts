@@ -1,3 +1,4 @@
+import { isDropRevealed } from "../lib/drop-reveal.js";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { AntiTwinRepository } from "../db/antitwin.repo.js";
@@ -346,14 +347,14 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
       const date = +sub.drop_date;
       const mine = sub.answers as unknown as StoredAnswer[];
       const [match, settings, count, history, submitted] = await Promise.all([
-        db.match.findFirst({
+        isDropRevealed(sub.drop) ? db.match.findFirst({
           where: {
             drop_id: id,
             is_provisional: false,
             is_mutual: true,
             OR: [{ player_a_id: me }, { player_b_id: me }],
           },
-        }),
+        }) : null,
         db.appConfig.findMany({
           where: { key: { in: ["privacy.k_anonymity_min_size", "antitwin.min_pool"] } },
         }),
@@ -471,13 +472,13 @@ export const discoveryRoutes: FastifyPluginAsyncZod = async (app) => {
       for (const game of games) {
         if (game.choice === undefined) continue;
         if (game.kind === "sixth" && !other)
-          game.result = sub.drop.pairing_locked_at
+          game.result = isDropRevealed(sub.drop)
             ? "Your pick is saved. No mutual pair this round."
             : "Sealed until the final pairing and both picks are in.";
         if (["mystery", "crowd", "crowd_guess", "odd_pick", "world", "opposite"].includes(game.kind))
           game.result = "Saved. Waiting for enough players and the final result.";
       }
-      if (sub.drop.pairing_locked_at && count >= k) {
+      if (isDropRevealed(sub.drop) && count >= k) {
         const stats = await db.answerStat.findMany({ where: { drop_id: id } });
         if(group){
           const counts=group.options.map(o=>stats.find(row=>row.question_id===group.question&&row.value===o.value)?.count??0);

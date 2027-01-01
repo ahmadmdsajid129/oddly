@@ -43,7 +43,7 @@ interface TwinRevealScreenProps {
   match: TwinMatchData;
   oddnessTier?: string;
   lane?: LaneInfo;
-  onSeeOddness: () => void;
+  onSeeOddness?: () => void;
   onShare?: () => void;
   onClose?: () => void;
 }
@@ -314,10 +314,10 @@ export function TwinRevealScreen({
           {activities}
           {/* Bottom CTAs: See Oddness (Primary) & Share (Secondary) */}
           <footer className="grid sm:grid-cols-2 gap-3 border-t border-dashed border-ink pt-4">
-            <Button variant="primary" size="lg" className="w-full" onClick={onSeeOddness}>
+            {onSeeOddness && (<Button variant="primary" size="lg" className="w-full" onClick={onSeeOddness}>
               <span>See how odd you are</span>
               <ArrowRight className="w-5 h-5 stroke-[2.5]" />
-            </Button>
+            </Button>)}
 
             {onShare && (
               <Button variant="secondary" size="md" className="w-full" onClick={onShare}>

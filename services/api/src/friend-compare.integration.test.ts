@@ -75,8 +75,8 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
           lane_id: lane,
           drop_date: date,
           opens_at: date,
-          closes_at: new Date(+date + 86400000),
-          status: "closed",
+          closes_at: new Date(Date.now() + 60000),
+          status: "live",
         },
       });
       await db.question.createMany({
@@ -121,7 +121,13 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect(preview.result).toBeUndefined();
       const joined = await go(1, "/open", { token, accept: true });
       expect(joined.statusCode, joined.body).toBe(200);
-      expect(joined.json().questions).toHaveLength(5);
+      expect(joined.json()).toMatchObject({ status: "playing", questions: [], saved: false, result: null });
+      expect(joined.json().replay_after).toBeTruthy();
+      const early = await go(1, `/${id}`, { action: "submit", answers: picks });
+      expect(early.statusCode).toBe(409);
+      expect(early.json().error).toBe("DROP_STILL_OPEN");
+      await db.drop.update({ where: { id: drop }, data: { closes_at: new Date(Date.now() - 1000), status: "closed" } });
+      expect((await go(1, `/${id}`)).json().questions).toHaveLength(5);
       expect((await go(2, "/open", { token, accept: true })).statusCode).toBe(404);
       expect((await go(2, `/${id}`)).statusCode).toBe(404);
       expect((await go(0, `/${id}`)).json().result).toBeNull();
@@ -149,6 +155,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect((await go(0, "/" + id, { action: "revoke" })).statusCode).toBe(200);
       expect((await go(1, "/" + id)).statusCode).toBe(404);
       await save(1, "b");
+      await db.drop.update({ where: { id: drop }, data: { closes_at: new Date(Date.now() + 60000), status: "live" } });
       const second = await invite();
       const rotated = await go(0, "/" + second.id, { action: "rotate" });
       expect(rotated.statusCode).toBe(200);
@@ -156,6 +163,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect(
         (await go(1, "/open", { token: rotated.json().token, accept: true })).json().saved
       ).toBe(true);
+      expect((await go(1, "/" + second.id, { action: "submit", answers: picks })).json().error).toBe("USE_SAVED_PICKS");
       const saved = await go(1, "/" + second.id, { action: "saved" });
       expect(saved.statusCode, saved.body).toBe(200);
       expect(saved.json().result.score).toBe(0);

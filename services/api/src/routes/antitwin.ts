@@ -13,6 +13,7 @@
  * 5. Recompute after eligibility changes.
  */
 
+import { isDropRevealed } from "../lib/drop-reveal.js";
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { AntiTwinRepository } from "../db/antitwin.repo.js";
@@ -84,6 +85,13 @@ export const antiTwinRoutes: FastifyPluginAsyncZod = async (fastify) => {
       }
 
       const { dropId } = request.params as { dropId: string };
+
+      const drop = await prisma.drop.findUnique({
+        where: { id: dropId },
+        select: { closes_at: true, pairing_locked_at: true },
+      });
+      if (!drop) return reply.code(404).send({ ok: false, error: "Drop not found" });
+      if (!isDropRevealed(drop)) return reply.code(409).send({ ok: false, error: "DROP_SEALED" });
 
       // Read thresholds from app_config (P10V.06 / Rule 39)
       const configMinPool = await prisma.appConfig.findUnique({

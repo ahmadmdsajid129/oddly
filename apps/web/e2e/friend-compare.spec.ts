@@ -22,6 +22,7 @@ test("friends share a private link, replay five picks, and reveal the result", a
     },
   }));
   let state = "waiting";
+  let dropOpen = true;
   const result = {
     score: 100,
     exact: 5,
@@ -50,7 +51,8 @@ test("friends share a private link, replay five picks, and reveal the result", a
         status: state,
         expires: "2026-12-27T00:00:00Z",
         saved: false,
-        questions: side === "guest" && state === "playing" ? questions : [],
+        questions: side === "guest" && state === "playing" && !dropOpen ? questions : [],
+        replay_after: side === "guest" && state === "playing" && dropOpen ? new Date(Date.now() + 3600000).toISOString() : null,
         result: state === "complete" ? result : null,
       });
       if (path === "/v1/auth/session")
@@ -91,6 +93,10 @@ test("friends share a private link, replay five picks, and reveal the result", a
     await expect(guest.getByText("A friend sealed five picks for you.")).toBeVisible();
     await expect(guest.getByText("Tea", { exact: true })).toHaveCount(0);
     await guest.getByRole("button", { name: "Accept private invitation" }).click();
+    await expect(guest.getByRole("heading", { name: "This Drop is still open" })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "Play the private five" })).toHaveCount(0);
+    dropOpen = false;
+    await guest.getByRole("button", { name: "Check again" }).click();
     await guest.getByRole("button", { name: "Play the private five" }).click();
     for (let i = 1; i <= 5; i++) {
       await expect(guest.getByText(`Pick ${i}`, { exact: true })).toBeVisible();

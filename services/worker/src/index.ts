@@ -12,7 +12,6 @@ import { Worker, type Job } from "bullmq";
 import { processRenderCardJob } from "./jobs/render-card.js";
 import { DailyScheduler } from "./scheduler.js";
 import { PipelineWorker } from "./workers/pipeline.worker.js";
-import { ProvisionalRefreshWorker } from "./provisional.worker.js";
 import { aggregateGlobeArcs } from "./workers/globe.worker.js";
 import { UpdateLaneHistorySignatureJob } from "./jobs/lane-history-signature.job.js";
 import { PurgeTextLifecycleJob } from "./jobs/purge-text-lifecycle.job.js";
@@ -119,27 +118,8 @@ export async function processPipelineJob(job: Job): Promise<unknown> {
       }
       return { finalMatches: results };
     }
-    case "provisional-pairing": {
-      if (job.data?.dropId) {
-        return ProvisionalRefreshWorker.runSweep({
-          dropId: job.data.dropId,
-          dropDate: job.data.dropDate ? new Date(job.data.dropDate) : new Date(),
-        });
-      }
-      const liveDrops = await prisma.drop.findMany({
-        where: { status: "live" },
-        select: { id: true, drop_date: true },
-      });
-      const results = [];
-      for (const drop of liveDrops) {
-        const sweepResult = await ProvisionalRefreshWorker.runSweep({
-          dropId: drop.id,
-          dropDate: drop.drop_date,
-        });
-        results.push({ dropId: drop.id, ...sweepResult });
-      }
-      return { provisionalRuns: results };
-    }
+    case "provisional-pairing":
+      return { skipped: "Twins are revealed only after final pairing." };
     case "recap":
       return PipelineWorker.executeRecap(redis);
     case "globe-aggregation":

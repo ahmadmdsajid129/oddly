@@ -170,7 +170,7 @@ export const ROUTE_POLICIES: RoutePolicy[] = [
     cacheControl: "private, no-cache, no-store, must-revalidate",
     idempotencyRequired: true,
     priorityLane: "critical",
-    degradationBehavior: "L3: persists submission and defers matching to worker",
+    degradationBehavior: "Persists sealed picks for the final worker",
   },
   {
     method: "GET",
@@ -200,7 +200,7 @@ export const ROUTE_POLICIES: RoutePolicy[] = [
     cacheControl: "private, no-cache, no-store, must-revalidate",
     idempotencyRequired: false,
     priorityLane: "high",
-    degradationBehavior: "Returns provisional twin during live drop, finalized twin after close",
+    degradationBehavior: "Returns sealed status until the final pairing commits",
   },
   {
     method: "GET",

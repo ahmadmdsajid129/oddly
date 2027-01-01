@@ -7,7 +7,8 @@ import { TierBadge } from "@/components/ui/Card";
 import { OverlapMeter } from "@/components/ui/OverlapMeter";
 import { LaneChip } from "@/components/lanes/LaneChip";
 import { ShareSheet } from "@/components/share/ShareSheet";
-import { getCompletedResult } from "@/lib/play-state";
+import { DropOutcome } from "@/components/play/DropOutcome";
+import type { ResultResponse } from "@oddly/api-client";
 import { formatTieGroupBadge } from "@/lib/tie-group";
 import { api } from "@/lib/api";
 import type { BonusQuestionDto, BonusResultResponse } from "@oddly/api-client";
@@ -47,45 +48,42 @@ export default function ResultLaneDatePage() {
   const [bonusSubmitted, setBonusSubmitted] = useState(false);
   const [bonusResult, setBonusResult] = useState<BonusResultResponse | null>(null);
 
-  // Retrieve stored result from local play-store for this lane, or fall back to server (D1.07)
-  const localStored = (getCompletedResult<any>(lane) ||
-    getCompletedResult<any>(date)) as any;
-  const [serverStored, setServerStored] = useState<any>(null);
-  const [isLoadingFallback, setIsLoadingFallback] = useState<boolean>(!localStored);
-  const stored = localStored || serverStored;
-
+  const [stored, setStored] = useState<ResultResponse | null>(null);
+  const [isLoadingFallback, setIsLoadingFallback] = useState(true);
   useEffect(() => {
-    if (localStored) return;
     let active = true;
-    (async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setStored(null);
+    setIsLoadingFallback(true);
+
+    async function load() {
       try {
-        const drop = await api.drops.getToday(lane);
-        if (!active || !drop?.id) return;
-        const res = await api.results.get(drop.id);
-        if (active && res && (res as any).ok) {
-          setServerStored({
-            drop_id: drop.id,
-            match: (res as any).match ?? null,
-            oddness: (res as any).oddness ?? null,
-          });
-        }
+        const history = await api.history.get({ lane, date, limit: 10 });
+        const entry = history.items.find((item) => item.dropDate === date && item.laneSlug === lane);
+        if (!active || !entry) return;
+        const result = await api.results.get(entry.dropId);
+        if (!active) return;
+        setStored(result);
+        if (result.match_status === "waiting") timer = setTimeout(load, 60000);
       } catch {
-        // Fallback failed or unauthenticated; show honest empty state
+        // A previous matching state must never be used to fill a failed request.
       } finally {
         if (active) setIsLoadingFallback(false);
       }
-    })();
+    }
+    void load();
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
     };
-  }, [lane, localStored]);
+  }, [lane, date]);
 
   const isMemes = lane.toLowerCase() === "memes";
   const laneDisplayName = isMemes ? "Memes" : "Everyday";
 
   useEffect(() => {
     const dropId = stored?.drop_id;
-    if (!dropId) return;
+    if (!dropId || stored?.match_status !== "locked") return;
     let active = true;
     api.bonus
       .get(dropId)
@@ -107,7 +105,7 @@ export default function ResultLaneDatePage() {
     return () => {
       active = false;
     };
-  }, [stored?.drop_id]);
+  }, [stored?.drop_id, stored?.match_status]);
 
   const handleSubmitBonus = async () => {
     if (!bonusRoundId) return;
@@ -160,8 +158,16 @@ export default function ResultLaneDatePage() {
     );
   }
 
+  if (stored.match_status !== "locked" || !stored.match) {
+    return (
+      <main className="mx-auto max-w-2xl p-5">
+        <DropOutcome status={stored.match_status === "unmatched" ? "unmatched" : "waiting"} />
+      </main>
+    );
+  }
+
   const oddness = stored.oddness ?? null;
-  const match = stored.match ?? null;
+  const match = stored.match;
   const matchedPicks = match?.matched_picks ?? (match?.similarity_score != null ? Math.round(match.similarity_score * 5) : null);
   const likenessPct = match?.similarity_score != null ? Math.round(match.similarity_score * 100) : null;
 

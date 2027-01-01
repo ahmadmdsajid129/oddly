@@ -8,6 +8,7 @@
  */
 
 "use client";
+import { DropOutcome } from "@/components/play/DropOutcome";
 import {Discovery} from "@/components/play/Discovery";
 
 import React, { useEffect, useState } from "react";
@@ -39,10 +40,10 @@ export default function MorningRecapPage() {
   useEffect(() => {
     let active = true;
     api.history
-      .get({ limit: 1 })
+      .get({ limit: 30 })
       .then((res) => {
         if (active && res?.ok && Array.isArray(res.items) && res.items.length > 0) {
-          setItem(res.items[0]);
+          setItem(res.items.find((entry) => entry.matchStatus === "locked" || entry.matchStatus === "unmatched") ?? res.items[0]);
         }
       })
       .catch(() => {
@@ -113,6 +114,10 @@ export default function MorningRecapPage() {
               <ArrowRight className="w-4 h-4 stroke-[2.5]" />
             </Button>
           </div>
+        ) : item.matchStatus !== "locked" ? (
+          <DropOutcome status={item.matchStatus === "unmatched" ? "unmatched" : "waiting"}>
+            <Discovery id={item.dropId} />
+          </DropOutcome>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
             <OverlapHero>
@@ -169,7 +174,7 @@ export default function MorningRecapPage() {
         </div>
       </Page>
 
-      {item && (
+      {item?.matchStatus === "locked" && (
         <ShareSheet
           isOpen={shareOpen}
           onClose={() => setShareOpen(false)}

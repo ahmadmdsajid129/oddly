@@ -48,6 +48,8 @@ import { DegradationBanner, type DegradationLevel } from "@/components/ui/Degrad
 import { ModeBPendingScreen } from "@/components/ui/ModeBPendingScreen";
 import { FreshnessLabel } from "@/components/ui/OverloadScreens";
 import { WidgetErrorBoundary } from "@/components/ui/ResiliencePrimitives";
+import { DropOutcome } from "@/components/play/DropOutcome";
+import type { ResultResponse } from "@oddly/api-client";
 import { useResultPolling } from "@/lib/use-result-polling";
 import dynamic from "next/dynamic";
 
@@ -79,10 +81,7 @@ const ReviewScreen = dynamic(
   () => import("@/components/play/ReviewScreen").then((m) => m.ReviewScreen),
   { ssr: false }
 );
-const SearchMapAnimation = dynamic(
-  () => import("@/components/play/SearchMapAnimation").then((m) => m.SearchMapAnimation),
-  { ssr: false }
-);
+
 const TwinRevealScreen = dynamic(
   () => import("@/components/play/TwinRevealScreen").then((m) => m.TwinRevealScreen),
   { ssr: false }
@@ -113,49 +112,37 @@ type FlowStep =
   | "under_18"
   | "question"
   | "review"
-  | "searching"
   | "pending_mode_b"
   | "reveal"
   | "oddness";
 
 interface StoredPlayResult {
   submission_id: string;
-  waiting?:boolean;
-  match: TwinMatchData;
-  oddness: OddnessData;
+  status: ResultResponse["match_status"];
+  match: TwinMatchData | null;
+  oddness: OddnessData | null;
 }
 
-function buildStoredPlayResult(
-  submissionId: string,
-  matchObj: Record<string, any> | null | undefined,
-  oddnessObj: Record<string, any> | null | undefined,
-  defaultProvisional: boolean,
-  isEarlyFlag?: boolean
-): StoredPlayResult {
-  const sim = typeof matchObj?.similarity_score === "number" ? matchObj.similarity_score : 0;
-  const percentile = typeof oddnessObj?.percentile === "number" ? oddnessObj.percentile : null;
-  const isEarly =
-    typeof isEarlyFlag === "boolean"
-      ? isEarlyFlag
-      : oddnessObj?.status === "early" || percentile === null;
+function sealedPlay(submission_id: string): StoredPlayResult {
+  return { submission_id, status: "waiting", match: null, oddness: null };
+}
+
+function buildStoredPlayResult(result: ResultResponse): StoredPlayResult {
+  const match = result.match_status === "locked" && result.match?.is_mutual && !result.match.is_provisional
+    ? result.match
+    : null;
   return {
-    submission_id: submissionId,waiting:!matchObj,
-    match: {
-      ...matchObj,
-      matched_picks: matchObj?.matched_picks??0,
-      total_picks: 5,
-      dice_coefficient: sim,
-      twin_location: matchObj?.twin_location || matchObj?.twin_region || "",
-      twin_age_band: matchObj?.twin_age_band,
-      is_provisional: matchObj?.is_provisional ?? defaultProvisional,
-      total_players_today: matchObj?.total_players_today,
+    submission_id: result.submission_id,
+    status: match ? "locked" : result.match_status === "unmatched" ? "unmatched" : "waiting",
+    match: match && {
+      ...match,
+      dice_coefficient: match.similarity_score,
+      twin_location: match.twin_region,
+      twin_age_band: match.twin_age_band ?? undefined,
     },
-    oddness: {
-      percentile,
-      tier: (oddnessObj?.tier as any) ?? "Common",
-      is_early: isEarly,
-      raw_score: oddnessObj?.raw_score,
-      rarest_pick: oddnessObj?.rarest_pick,
+    oddness: result.match_status === "waiting" || !result.oddness ? null : {
+      ...result.oddness,
+      is_early: result.is_early ?? false,
     },
   };
 }
@@ -309,7 +296,7 @@ function HomePageInner() {
     if (dropData?.id) {
       const completed = getCompletedResult<StoredPlayResult>(activeDropId);
       if (completed) {
-        setSubmissionResult(completed);
+        setSubmissionResult(sealedPlay(completed.submission_id));
         return;
       }
 
@@ -326,13 +313,7 @@ function HomePageInner() {
           .then((res) => {
             clearPendingSubmission(activeDropId);
             clearDraft(activeDropId);
-            const restored = buildStoredPlayResult(
-              res.submission_id ?? res.request_id ?? "",
-              res.match as any,
-              res.oddness as any,
-              true,
-              (res as any).is_early
-            );
+            const restored = sealedPlay(res.submission_id ?? res.request_id ?? "");
             saveResult(restored);
             setSubmissionResult(restored);
           })
@@ -344,31 +325,24 @@ function HomePageInner() {
     }
   }, [activeDropId, isOnline,saveResult]);
 
-  // Background polling for provisional match upgrades & Mode B status (P5.10, Architecture Sec 6.3)
+  // Check for the final result, or durable acknowledgement of an older pending request.
   const { isPolling: isMatchPolling, pollNow: pollMatchNow } = useResultPolling({
     dropId: activeDropId,
     requestId: pendingRequestId || undefined,
     enabled: Boolean(
-      dropData?.id && ((step === "reveal" && submissionResult?.submission_id) || step === "pending_mode_b")
+      dropData?.id && ((step === "reveal" && submissionResult?.status === "waiting") || step === "pending_mode_b")
     ),
     isModeBPending: step === "pending_mode_b",
     degradationLevel,
     onResult: (updated) => {
-      if (!submissionResult || !("match" in updated)) return;
-      const next = buildStoredPlayResult(submissionResult.submission_id, updated.match,
-        updated.oddness, true);
+      if (updated.submission_id !== submissionResult?.submission_id) return;
+      const next = buildStoredPlayResult(updated);
       saveResult(next);
       setSubmissionResult(next);
     },
     onModeBPersisted: (status) => {
       if (status.status === "persisted") {
-        const persistedResult = buildStoredPlayResult(
-          status.submission_id || pendingRequestId || "",
-          status.match as any,
-          status.oddness as any,
-          false,
-          (status as any).is_early
-        );
+        const persistedResult = sealedPlay(status.submission_id || pendingRequestId || "");
         saveResult(persistedResult);
         setSubmissionResult(persistedResult);
         setStep("reveal");
@@ -416,7 +390,7 @@ function HomePageInner() {
     if (mode === "view_twin") {
       const stored=Object.values(completedResults).find(r=>(r as {lane?:string})?.lane===lane.slug&&Date.parse((r as {closes:string}).closes)>Date.now()) as StoredPlayResult|undefined;
       if (stored) {
-        setSubmissionResult(stored);
+        setSubmissionResult(sealedPlay(stored.submission_id));
         setStep("reveal");
         return;
       }
@@ -501,24 +475,18 @@ function HomePageInner() {
         return;
       }
 
-      const processedResult = buildStoredPlayResult(
-        res.submission_id ?? res.request_id ?? "",
-        res.match as any,
-        res.oddness as any,
-        true,
-        (res as any).is_early
-      );
+      const processedResult = sealedPlay(res.submission_id ?? res.request_id ?? "");
 
       clearPendingSubmission(activeDropId);
       saveResult(processedResult);
       clearDraft(activeDropId);
       setSubmissionResult(processedResult);
       void cache.invalidateQueries({queryKey:["home-history"]});
-      setStep("searching");
+      setStep("reveal");
     } catch {
       // Offline honest state (Rule 36 / P10V.01): do not fabricate mock result!
       // Pending submission is preserved in local storage and will replay upon reconnect.
-      toast("Answers saved on device. Reconnecting to find your twin...", "info");
+      toast("Your picks are on this device. We’ll retry sealing them while the Drop is open.", "info");
       setStep("landing");
     } finally {
       setIsSubmitting(false);
@@ -652,11 +620,6 @@ function HomePageInner() {
     );
   }
 
-  // 4. Searching Radar Screen (S5: 2.0s duration)
-  if (step === "searching") {
-    return <SearchMapAnimation onComplete={() => setStep("reveal")} />;
-  }
-
   // 4.5. Mode B Pending Screen (S5.5 / R1.5)
   if (step === "pending_mode_b") {
     return (
@@ -672,17 +635,16 @@ function HomePageInner() {
   }
 
   // 5. Twin Reveal Screen (S6)
-  if(step==="reveal"&&submissionResult?.waiting){
-    return <main className="max-w-xl mx-auto p-5 space-y-6">
-      <h1 className="font-display font-bold text-3xl">Your five are in.</h1>
-      <p>{dropData?.closes_at && Date.parse(dropData.closes_at) < Date.now()
-        ? "This Drop ended without an eligible Twin. Try another lane or come back for the next five."
-        : "No eligible match yet. We’ll keep checking while the Drop is open. Try a prediction or another lane."}</p>
-      {dropData?.id&&<Discovery key={dropData.id} id={dropData.id} onRefresh={pollMatchNow}/>}
-      <Button onClick={()=>setStep("lane_picker")}>Explore another lane</Button>
-    </main>;
+  if (step === "reveal" && submissionResult && !submissionResult.match) {
+    return (
+      <main className="mx-auto max-w-2xl space-y-5 p-5">
+        <DropOutcome status={submissionResult.status === "unmatched" ? "unmatched" : "waiting"} onToday={() => setStep("lane_picker")} />
+        {dropData?.id && <Discovery key={dropData.id} id={dropData.id} onRefresh={pollMatchNow} />}
+        <PushPermissionPrompt open={pushPromptOpen} onOpenChange={setPushPromptOpen} />
+      </main>
+    );
   }
-  if (step === "reveal" && submissionResult) {
+  if (step === "reveal" && submissionResult?.match) {
     return (
       <WidgetErrorBoundary>
         <OfflineBanner isOnline={isOnline} />
@@ -694,13 +656,13 @@ function HomePageInner() {
         <TwinRevealScreen
           activities={dropData?.id?<Discovery key={dropData.id} id={dropData.id} onRefresh={pollMatchNow}/>:undefined}
           match={submissionResult.match}
-          oddnessTier={submissionResult.oddness.tier}
+          oddnessTier={submissionResult.oddness?.tier}
           lane={{
             name: currentLane.name_key,
             slug: currentLane.slug,
             accent: currentLane.accent_token,
           }}
-          onSeeOddness={() => setStep("oddness")}
+          onSeeOddness={submissionResult.oddness ? () => setStep("oddness") : undefined}
           onShare={() => {
             setShareFormat("story");
             setIsShareSheetOpen(true);
@@ -725,7 +687,7 @@ function HomePageInner() {
   }
 
   // 6. Oddness Screen (S7)
-  if (step === "oddness" && submissionResult) {
+  if (step === "oddness" && submissionResult?.oddness) {
     return (
       <WidgetErrorBoundary>
         <OfflineBanner isOnline={isOnline} />
@@ -765,13 +727,10 @@ function HomePageInner() {
   }
 
   // 7. Daily Drop home
-  const latestPlay=Object.values(completedResults).find(value=>{
-    const item=value as {lane?:string;closes?:string};
-    return item?.lane===currentLane.slug && item.closes && Date.parse(item.closes)>Date.now();
-  }) as StoredPlayResult|undefined;
-  const paired=latestPlay?.match?.is_mutual && latestPlay.match.is_provisional===false;
-  const headline=draftCount?"Pick up where you left off.":paired?"Meet your Twin.":playedLanesToday.length?"Your five are in.":null;
-  const intro=draftCount?"Resume your saved answers in this lane.":paired?"Open your result to compare picks and choose Keep.":latestPlay?.waiting?"Pairing is still open. Try a prediction while you wait.":playedLanesToday.length?"Check your closest match or play another lane. Final pairing at 7 AM IST.":"Answer five questions. Discover who thinks like you.";
+  const headline = draftCount ? "Pick up where you left off." : playedLanesToday.length ? "Your five are sealed." : null;
+  const intro = draftCount ? "Resume your saved answers in this lane."
+    : playedLanesToday.length ? "Final pairing starts at 7 AM IST. You can play another lane meanwhile."
+    : "Answer five questions. Discover who thinks like you.";
   return (
     <main className="min-h-screen flex flex-col justify-between select-none overflow-x-hidden">
       <div className="sticky top-0 z-30 md:hidden"><TopBar streak={homeHistory?.streak.current} longestStreak={homeHistory?.streak.longest} /></div>
@@ -810,7 +769,7 @@ function HomePageInner() {
           </details>
           <details className="group">
             <summary className={deskAction+" list-none [&::-webkit-details-marker]:hidden"}><DeskSketch kind="help"/>How it works<span aria-hidden="true" className="ml-auto text-xl group-open:rotate-45">+</span></summary>
-            <p className="p-3 text-sm">Pick a lane and answer five questions. Your closest match can change until pairing at 7 AM IST. If you get a mutual Twin, you can both choose Keep to start an Orbit.</p>
+            <p className="p-3 text-sm">Pick a lane and answer five questions. Your picks are sealed until final pairing at 7 AM IST. If you get a mutual Twin, you can both choose Keep to start an Orbit.</p>
           </details>
         </div>
         <HomeNxCards/>

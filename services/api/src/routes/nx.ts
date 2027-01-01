@@ -1,3 +1,4 @@
+import { isDropRevealed } from "../lib/drop-reveal.js";
 /**
  * @file nx.ts
  * @package @oddly/api
@@ -73,10 +74,10 @@ export const nxRoutes: FastifyPluginAsyncZod = async (app) => {
 
       const drop = await prisma.drop.findFirst({
         where: { lane_id: lane.id, drop_date: dropDate },
-        select: { id: true },
+        select: { id: true, closes_at: true, pairing_locked_at: true },
       });
 
-      if (!drop) {
+      if (!drop || !isDropRevealed(drop)) {
         return reply.send({ ok: true, drop_date: dropDateStr, lane: laneSlug, regions: [] });
       }
 

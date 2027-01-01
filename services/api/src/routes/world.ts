@@ -1,3 +1,4 @@
+import { isDropRevealed } from "../lib/drop-reveal.js";
 /**
  * @file world.ts
  * @package @oddly/api
@@ -59,6 +60,12 @@ export const worldRoutes: FastifyPluginAsyncZod = async (app) => {
           where: { drop_id: dropId },
         });
 
+        const drop = await db.drop.findUnique({
+          where: { id: dropId },
+          select: { closes_at: true, pairing_locked_at: true },
+        });
+        if (!isDropRevealed(drop)) return { totalPlayers, oddnessScores: [], frequencies: [] };
+
         const oddnessScores = await db.oddnessScore.findMany({
           where: { submission: { drop_id: dropId } },
           select: { tier: true },
@@ -104,7 +111,7 @@ export const worldRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const rarest = data.frequencies[0];
-      const rarestPick = rarest
+      const rarestPick = rarest && data.totalPlayers >= 20
         ? {
             question_id: rarest.question_id,
             value: rarest.value,

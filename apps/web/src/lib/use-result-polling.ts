@@ -114,8 +114,11 @@ export function useResultPolling({
           if (res.etag) {
             etagRef.current = res.etag;
           }
-          // Reset interval back to baseline
-          setCurrentIntervalMs(initialIntervalMs);
+          if (res.data.match_status === "waiting") {
+            setCurrentIntervalMs((prev) => Math.min(prev * 2, maxIntervalMs));
+          } else {
+            setCurrentIntervalMs(initialIntervalMs);
+          }
           handlers.current.onResult?.(res.data);
         }
       }

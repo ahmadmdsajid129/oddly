@@ -1,6 +1,14 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2026-12-31 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2027-01-01 | Owner: Founder + AI agent
+
+## 2027-01-01 — Sealed Daily Drop and honest unmatched results
+
+Each lane still serves one five-question Drop. Submission uses the signed player session and commits picks and frequency counts together. Retries return the original seal. The daily pairing worker waits for accepted writes at close. Player results, archive, sharing, Anti-Twin and crowd detail honor the final reveal boundary. Provisional matching and upgrade alerts are no longer scheduled by Render or the standalone worker.
+
+Today, archived results and recap distinguish sealed, mutual and unmatched outcomes. An unmatched player keeps their play and streak and can go directly to Friend Compare. A friend who already sealed the same public Drop can compare during the live window. Anyone else can accept the invitation and play privately after the Drop closes. Mission Control Private QA keeps its isolated lock controls.
+
+Verification covered 2 PostgreSQL API scenarios, 18 worker tests including the 200-player split, 10 desktop/mobile browser checks, API/web type checks and the production web build. The older 50-player Memes suite still assumes a JWT in the signed guest cookie and retired route behavior. Signed production gameplay was not exercised in these checks.
 
 ## 2026-12-31 — Mission Control responsive audit
 

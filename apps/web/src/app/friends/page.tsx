@@ -26,6 +26,7 @@ type Summary = Drop & {
 type Detail = Omit<Summary, "score"> & {
   questions: QuestionData[];
   saved: boolean;
+  replay_after?: string | null;
   result: null | {
     score: number;
     exact: number;
@@ -42,6 +43,7 @@ const errors: Record<string, string> = {
   INVITE_LIMIT: "Your invitation tray is full. Revoke an unused link or try another day.",
   DROP_UNAVAILABLE: "This Drop is no longer available for private comparison.",
   COMPLETE_DROP_FIRST: "Finish a valid Drop first.",
+  DROP_STILL_OPEN: "The private replay opens after this Drop closes at 7 AM IST.",
   USE_SAVED_PICKS: "You already played this Drop. Use your saved picks.",
   INVALID_PICKS: "Please choose one valid answer for every question.",
   INVITE_EXPIRED: "This invitation has expired.",
@@ -304,6 +306,13 @@ function FriendsInner() {
       }
     }
   }, [accountId, id, token, router, handleError]);
+  useEffect(() => {
+    if (!detail?.replay_after) return;
+    const delay = Math.max(0, Date.parse(detail.replay_after) - Date.now());
+    const timer = window.setTimeout(() => void refresh(), delay + 1000);
+    return () => window.clearTimeout(timer);
+  }, [detail?.replay_after, refresh]);
+
   useEffect(() => {
     setDetail(null);
     setPreview(null);
@@ -584,6 +593,16 @@ function FriendsInner() {
                 <Lock size={16} /> Only the first eligible signed-in friend can join. Your answers
                 stay hidden.
               </p>
+            </section>
+          ) : detail.replay_after ? (
+            <section className={paper + " space-y-4 text-center"}>
+              <Lock className="mx-auto" size={28} />
+              <h2 className="font-display text-xl font-extrabold">This Drop is still open</h2>
+              <p>Play the public Drop to use your sealed picks, or come back after 7 AM IST for the private replay.</p>
+              <div className="flex flex-wrap justify-center gap-3">
+                <Link href={`/?lane=${encodeURIComponent(detail.lane)}`} className={deskAction + " !bg-mint"}>Play the Daily Drop</Link>
+                <button className={deskAction} onClick={() => void refresh()}>Check again</button>
+              </div>
             </section>
           ) : (
             <section className={paper + " space-y-4 text-center"}>

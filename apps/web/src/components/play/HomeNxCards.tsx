@@ -34,7 +34,25 @@ function Yesterday({
   });
   const cache = useQueryClient();
   const twin = extractValidYesterdayTwin(date, day, data?.match);
-  if (!twin || isError) return null;
+  if (isError || !data) return null;
+  if (data.match_status !== "locked") {
+    const unmatched = data.match_status === "unmatched";
+    return (
+      <article className="flex flex-wrap items-center justify-between gap-3 rounded-l border-2 border-ink bg-paper p-4 shadow-sticker">
+        <div>
+          <p className="text-xs font-bold uppercase">{lane ?? "Daily Drop"}</p>
+          <h3 className="font-display text-lg font-extrabold">
+            {unmatched ? "No mutual Twin this Drop" : "Final pairing is underway"}
+          </h3>
+          <p className="text-sm">{unmatched ? "Your Drop still counts toward your streak." : "Your five are sealed."}</p>
+        </div>
+        <Link href={unmatched ? "/friends" : "/history"} className={action}>
+          {unmatched ? "Compare with a friend" : "View history"} <ArrowRight size={17} />
+        </Link>
+      </article>
+    );
+  }
+  if (!twin) return null;
   return (
     <article className="bg-paper shadow-sticker rounded-l border-[2.5px] border-ink p-4 flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-3">
