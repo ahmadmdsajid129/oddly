@@ -1,6 +1,7 @@
 import {
   WIDTH,
   HEIGHT,
+  DEPTH,
   MAX_INPUTS,
   MAX_OPERATIONS,
   TICK_MS,
@@ -20,6 +21,7 @@ import {
   type InkPoint,
 } from "./schema";
 import { inkLength } from "./ink";
+import { hitSpatial, objectDepth } from "./spatial";
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, Math.trunc(value)));
@@ -64,7 +66,7 @@ type Effect =
   | Extract<EngineAction, { kind: "caption" | "ink" | "mark" }>;
 type Pending = { at: number; rule: string; effect: Effect };
 function bounds(o: EngineObject) {
-  return { w: (o.width * o.scale) / 200, h: (o.height * o.scale) / 200 };
+  return { w: (o.width * o.scale) / 200, h: (o.height * o.scale) / 200, d: objectDepth(o) };
 }
 export function overlaps(a: EngineObject, b: EngineObject) {
   const aa = bounds(a),
@@ -73,13 +75,15 @@ export function overlaps(a: EngineObject, b: EngineObject) {
     a.visible === 1 &&
     b.visible === 1 &&
     Math.abs(a.x - b.x) < aa.w + bb.w &&
-    Math.abs(a.y - b.y) < aa.h + bb.h
+    Math.abs(a.y - b.y) < aa.h + bb.h &&
+    (a.z === undefined || b.z === undefined || Math.abs(a.z - b.z) < aa.d + bb.d)
   );
 }
 function fullyInside(a: EngineObject, b: EngineObject) {
   const aa = bounds(a), bb = bounds(b);
   return a.visible === 1 && b.visible === 1 &&
-    Math.abs(a.x - b.x) + aa.w <= bb.w && Math.abs(a.y - b.y) + aa.h <= bb.h;
+    Math.abs(a.x - b.x) + aa.w <= bb.w && Math.abs(a.y - b.y) + aa.h <= bb.h &&
+    (a.z === undefined || b.z === undefined || Math.abs(a.z - b.z) + aa.d <= bb.d);
 }
 export function contains(o: EngineObject, x: number, y: number) {
   const { w, h } = bounds(o);
@@ -140,7 +144,10 @@ export class GameRuntime {
   }
   private load(id: string) {
     this.scene = this.scenes.get(id)!;
-    this.objects = new Map(this.scene.objects.map((o) => [o.id, { ...o }]));
+    const volume = !!this.scene.volume;
+    this.objects = new Map(this.scene.objects.map((o) => [o.id, {
+      ...o, z: volume ? o.z ?? 110 : undefined, vz: volume ? o.vz ?? 0 : undefined,
+    }]));
     this.queue = [];
     this.inkStrokes = [];
     this.inkRemaining = this.scene.inkBoard?.length ?? 0;
@@ -284,22 +291,25 @@ export class GameRuntime {
     const limits = {
       x: [0, WIDTH],
       y: [0, HEIGHT],
+      z: [0, DEPTH],
       width: [4, WIDTH],
       height: [4, HEIGHT],
       rotation: [-360, 360],
       vx: [-100, 100],
       vy: [-100, 100],
+      vz: [-100, 100],
       visible: [0, 1],
       layer: [0, 63],
       scale: [25, 200],
     } as const;
     const [min, max] = limits[k],
-      old = o[k];
+      old = o[k] ?? 0;
+    if ((k === "z" || k === "vz") && !this.scene.volume) return;
     o[k] = clamp(value, min, max);
-    if (k === "x" || k === "y")
+    if (k === "x" || k === "y" || k === "z")
       for (const child of this.objects.values())
         if (child.group === o.id) {
-          child[k] = clamp(child[k] + o[k] - old, min, max);
+          child[k] = clamp((child[k] ?? 0) + o[k] - old, min, max);
         }
   }
   private resolve(a: EngineAction, ctx: Context): Effect {
@@ -404,43 +414,49 @@ export class GameRuntime {
       if (!o.physics || !o.visible) continue;
       if (!this.spend()) return;
       o.vy = clamp(o.vy + o.gravity, -100, 100);
-      for (const [axis, velocity, limit] of [
+      const axes = [
         ["x", "vx", WIDTH],
         ["y", "vy", HEIGHT],
-      ] as const) {
-        const old = o[axis],
-          half = axis === "x" ? bounds(o).w : bounds(o).h;
+        ["z", "vz", DEPTH],
+      ] as const;
+      const extent = { x: "w", y: "h", z: "d" } as const;
+      for (const [axis, velocity, limit] of axes) {
+        if (axis === "z" && !this.scene.volume) break;
+        const old = o[axis] ?? 0, speed = o[velocity] ?? 0,
+          half = bounds(o)[extent[axis]];
         const lower = o.bounded ? Math.min(half, limit / 2) : 0,
           upper = o.bounded ? Math.max(limit - half, limit / 2) : limit;
-        const desired = old + o[velocity];
-        o[axis] = clamp(desired, lower, upper);
-        let collision = desired !== o[axis];
+        const desired = old + speed;
+        let position = clamp(desired, lower, upper);
+        o[axis] = position;
+        let collision = desired !== position;
         for (const solid of solids) {
           if (solid.id === o.id) continue;
           if (!this.spend()) return;
-          const other = axis === "x" ? "y" : "x";
-          const along = half + (axis === "x" ? bounds(solid).w : bounds(solid).h);
-          const across =
-            axis === "x" ? bounds(o).h + bounds(solid).h : bounds(o).w + bounds(solid).w;
+          const other = axis === "x" ? "y" : "x", center = solid[axis] ?? 0;
+          const along = half + bounds(solid)[extent[axis]];
+          const across = bounds(o)[extent[other]] + bounds(solid)[extent[other]];
+          const depthAligned = !this.scene.volume || (axis === "z"
+            ? Math.abs(o.y - solid.y) < bounds(o).h + bounds(solid).h
+            : Math.abs((o.z ?? 0) - (solid.z ?? 0)) < objectDepth(o) + objectDepth(solid));
           const crossed =
-            Math.abs(o[other] - solid[other]) < across &&
-            ((old <= solid[axis] - along && o[axis] >= solid[axis] - along && o[velocity] > 0) ||
-              (old >= solid[axis] + along && o[axis] <= solid[axis] + along && o[velocity] < 0));
+            depthAligned && Math.abs(o[other] - solid[other]) < across &&
+            ((old <= center - along && position >= center - along && speed > 0) ||
+              (old >= center + along && position <= center + along && speed < 0));
           if (crossed || overlaps(o, solid)) {
             this.contacts.add(contactKey(o.id, solid.id));
-            o[axis] = crossed
+            position = crossed
               ? clamp(
-                  o[velocity] > 0
-                    ? Math.floor(solid[axis] - along)
-                    : Math.ceil(solid[axis] + along),
+                  speed > 0 ? Math.floor(center - along) : Math.ceil(center + along),
                   lower,
                   upper
                 )
               : old;
+            o[axis] = position;
             collision = true;
           }
         }
-        if (axis === "y" && o[velocity] >= 0 && this.scene.inkBoard && this.inkStrokes.length) {
+        if (axis === "y" && speed >= 0 && this.scene.inkBoard && this.inkStrokes.length) {
           let floor = Infinity, slope = 0;
           for (const points of this.inkStrokes) for (let i = 1; i < points.length; i++) {
             if (!this.spend()) return;
@@ -462,8 +478,8 @@ export class GameRuntime {
             collision = true;
           }
         }
-        if (collision) o[velocity] = Math.trunc((-o[velocity] * o.bounce) / 100);
-        else o[velocity] = Math.trunc((o[velocity] * (100 - o.friction)) / 100);
+        if (collision) o[velocity] = Math.trunc((-speed * o.bounce) / 100);
+        else o[velocity] = Math.trunc((speed * (100 - o.friction)) / 100);
       }
     }
   }
@@ -536,13 +552,13 @@ export class GameRuntime {
           x: i.x,
           y: i.y,
           dx: i.delta,
-          target: hitObject([...this.objects.values()], i.x, i.y)?.id,
+          target: this.hit(i.x, i.y)?.id,
           actor: this.inputActor,
         });
       } else if ("x" in i) {
         let target: string | undefined;
         if (i.kind === "press" || i.kind === "tap") {
-          target = hitObject([...this.objects.values()], i.x, i.y)?.id;
+          target = this.hit(i.x, i.y)?.id;
           if (i.kind === "press") {
             this.held = target;
             this.press = {
@@ -610,6 +626,10 @@ export class GameRuntime {
     if (this.destination && !this.result) this.load(this.destination);
     if (!this.result && this.elapsed >= this.project.maxTicks) this.end(false, 0, 0, "timeout");
     return this.frame();
+  }
+  private hit(x: number, y: number) {
+    const objects = [...this.objects.values()];
+    return this.scene.volume ? hitSpatial(objects, x, y) : hitObject(objects, x, y);
   }
   frame(): EngineFrame {
     return {

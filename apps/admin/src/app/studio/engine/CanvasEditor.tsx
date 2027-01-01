@@ -4,6 +4,7 @@ import { colors } from "@oddly/ui-tokens";
 import {
   WIDTH,
   HEIGHT,
+  DEPTH,
   inkTokens,
   shapeKinds,
   newObject,
@@ -13,6 +14,9 @@ import {
   EngineSession,
   InkGesture,
   inkLength,
+  hitSpatial,
+  spatialDelta,
+  spatialTap,
   type EngineProject,
   type EngineScene,
   type EngineObject,
@@ -28,7 +32,7 @@ import {
 } from "@oddly/shared/engine-render";
 import { ArtworkProperties, AssetWorkshop } from "./AssetWorkshop";
 import { button, panel, TextField, Select, NumberField, freshId } from "./LogicEditor";
-const directions = ["left", "right", "up", "down", "wait"] as const;
+const directions = ["left", "right", "up", "down", "forward", "back", "wait"] as const;
 const nums = [
   "x",
   "y",
@@ -87,7 +91,7 @@ export function Inspector({
           Delete
         </button>
       </div>
-      <ArtworkProperties object={o} change={change} />
+      {!s.volume && <ArtworkProperties object={o} change={change} />}
       <TextField
         label="Object name"
         value={o.name}
@@ -102,10 +106,10 @@ export function Inspector({
       <Select
         label="Shape"
         value={o.shape}
-        items={shapeKinds}
+        items={s.volume ? ["rectangle", "text"] as const : shapeKinds}
         onChange={(shape) => change({ shape })}
       />
-      {["path", "image"].includes(o.shape) && (
+      {!s.volume && ["path", "image"].includes(o.shape) && (
         <Select
           label="Asset"
           value={o.asset ?? ""}
@@ -120,7 +124,7 @@ export function Inspector({
       )}
       <div className="grid grid-cols-2 gap-2">
         {nums.map((k) => (
-          <NumberField
+          (s.volume && k === "rotation") ? null : <NumberField
             key={k}
             label={k}
             value={o[k]}
@@ -129,6 +133,11 @@ export function Inspector({
             onChange={(v) => change({ [k]: v })}
           />
         ))}
+        {s.volume && <>
+          <NumberField label="Depth position (Z)" value={o.z ?? 110} min={0} max={DEPTH} onChange={(z) => change({ z })} />
+          <NumberField label="Object depth" value={o.depth ?? 48} min={4} max={DEPTH} onChange={(depth) => change({ depth })} />
+          <NumberField label="Depth velocity" value={o.vz ?? 0} min={-100} max={100} onChange={(vz) => change({ vz })} />
+        </>}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Select
@@ -348,11 +357,11 @@ export function CanvasEditor({
       enqueue({ kind: "press", ...p });
       return;
     }
-    if (tool === "pencil" || tool === "line" || tool === "polygon") {
+    if (!scene.volume && (tool === "pencil" || tool === "line" || tool === "polygon")) {
       points.current = [[p.x, p.y]];
       return;
     }
-    const hit = [...scene.objects]
+    const hit = scene.volume ? hitSpatial(scene.objects, p.x, p.y, true) : [...scene.objects]
       .sort((a, b) => b.layer - a.layer)
       .find((o) => contains({ ...o, visible: 1 }, p.x, p.y));
     if (!hit) {
@@ -369,7 +378,8 @@ export function CanvasEditor({
       return;
     }
     select(hit.id);
-    drag.current = { id: hit.id, dx: hit.x - p.x, dy: hit.y - p.y };
+    const location = scene.volume ? spatialDelta(p.x, p.y) : p;
+    drag.current = { id: hit.id, dx: hit.x - location.x, dy: hit.y - location.y };
   }
   function move(e: React.PointerEvent<HTMLCanvasElement>) {
     if (drawing && frame?.ink) {
@@ -396,7 +406,8 @@ export function CanvasEditor({
       const d = drag.current,
         f = (n: number, max: number) =>
           Math.max(0, Math.min(max, snap ? Math.round(n / 10) * 10 : n));
-      setPreview({ id: d.id, x: f(p.x + d.dx, WIDTH), y: f(p.y + d.dy, HEIGHT) });
+      const location = scene.volume ? spatialDelta(p.x, p.y) : p;
+      setPreview({ id: d.id, x: f(location.x + d.dx, WIDTH), y: f(location.y + d.dy, HEIGHT) });
     }
   }
   function up(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -524,7 +535,7 @@ export function CanvasEditor({
   return (
     <section className={panel}>
       <div className="flex flex-wrap justify-between gap-3 items-center border-b border-line pb-3">
-        <h2 className="font-bold text-base">{frame ? "Playtest" : "Canvas"} <span className="font-mono text-xs text-tx2">800 × 500</span></h2>
+        <h2 className="font-bold text-base">{frame ? "Playtest" : "Canvas"} <span className="font-mono text-xs text-tx2">{scene.volume ? "800 × 500 × 300" : "800 × 500"}</span></h2>
         <button
           className={button}
           aria-label="Toggle mobile preview"
@@ -587,6 +598,8 @@ export function CanvasEditor({
                 ArrowRight: "right",
                 ArrowUp: "up",
                 ArrowDown: "down",
+                w: "forward",
+                s: "back",
                 " ": "wait",
               } as Record<string, (typeof directions)[number]>
             )[e.key];
@@ -609,7 +622,7 @@ export function CanvasEditor({
       <div role="group" aria-label="Add to canvas" className="space-y-2 rounded-control border border-line-strong bg-bg p-3">
         <h3 className="text-sm font-bold">Add to canvas</h3>
         <div className="flex flex-wrap gap-2">
-            {(["rectangle", "ellipse", "triangle", "star", "line", "text", "button"] as const).map(
+            {(scene.volume ? ["rectangle", "text"] as const : ["rectangle", "ellipse", "triangle", "star", "line", "text", "button"] as const).map(
               (shape) => (
                 <button
                   key={shape}
@@ -621,9 +634,9 @@ export function CanvasEditor({
                 </button>
               )
             )}
-            <button className={button} onClick={() => upload.current?.click()}>
+            {!scene.volume && <button className={button} onClick={() => upload.current?.click()}>
               + image
-            </button>
+            </button>}
             <input
               hidden
               type="file"
@@ -754,7 +767,7 @@ export function CanvasEditor({
                     {delta < 0 ? "Pinch in" : "Pinch out"}
                   </button>
                 ))}
-              {directions.map((k) => (
+              {directions.filter((k) => k !== "forward" && k !== "back" || !!project.scenes.find((item) => item.id === frame.scene)?.volume).map((k) => (
                 <button key={k} className={button} onClick={() => enqueue({ kind: k })}>
                   {k[0]!.toUpperCase() + k.slice(1)}
                 </button>
@@ -765,7 +778,7 @@ export function CanvasEditor({
                   <button
                     className={button}
                     key={o.id}
-                    onClick={() => enqueue({ kind: "tap", x: o.x, y: o.y })}
+                    onClick={() => enqueue({ kind: "tap", ...(project.scenes.find((item) => item.id === frame.scene)?.volume ? spatialTap(o) : { x: o.x, y: o.y }) })}
                   >
                     Tap {o.name}
                   </button>

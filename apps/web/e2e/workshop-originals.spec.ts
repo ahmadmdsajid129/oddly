@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { inkDelivery, validateProject, workshopCollection, WORKSHOP_LEVELS, type EngineProject, type EngineProof } from "@oddly/shared/engine";
+import { depthDelivery, inkDelivery, TICK_MS, validateProject, workshopCollection, WORKSHOP_LEVELS, type EngineProject, type EngineProof } from "@oddly/shared/engine";
 
 const games = workshopCollection.map((g) => ({ id: g.id, document: g.create() }));
 const catalogue = games.map(({ id, document }) => ({
@@ -53,6 +53,31 @@ test("Studio can tune and playtest a player-drawn ramp", async ({ page, isMobile
   await drawRamp(page, page.getByRole("img", { name: "Game canvas", exact: true }), isMobile);
   await expect(page.getByText("Win · Score 100 · Stamp 1")).toBeVisible();
   await expect(page.getByRole("button", { name: "Record winning proof" })).toBeEnabled();
+});
+
+test("author an isometric room and use depth controls to reach the goal", async ({ page, isMobile }) => {
+  test.skip(!process.env.STUDIO_TEST_URL, "Start local Mission Control");
+  const id = games[0]!.id;
+  if (isMobile) await page.setViewportSize({ width: 320, height: 820 });
+  await page.addInitScript(() => localStorage.setItem("oddly-play-store", JSON.stringify({ state: { adultConfirmed: true }, version: 0 })));
+  await page.route(/\/v1\/admin\/studio\/engine(?:[/?]|$)/, (route) => route.fulfill({ json: { projects: [], today: "2027-01-01" } }));
+  await page.route(`**/v1/engine/games/${id}`, (route) => route.fulfill({ json: { id, revision: id, document: depthDelivery() } }));
+  await page.goto(process.env.STUDIO_TEST_URL! + "/studio/engine");
+  await page.getByRole("button", { name: "The third aisle", exact: true }).click();
+  await page.getByRole("button", { name: "Physics", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Use 2D stage", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Depth position (Z)")).toHaveValue("60");
+  await page.goto(`/games/workshop/${id}`);
+  await page.getByRole("button", { name: "Play solo", exact: true }).click();
+  const forward = page.getByRole("button", { name: "Forward", exact: true });
+  const right = page.getByRole("button", { name: "Right", exact: true });
+  for (const button of [...Array<Locator>(3).fill(forward), ...Array<Locator>(7).fill(right)]) {
+    await button.click();
+    // Each action sets velocity for one physics tick.
+    await page.waitForTimeout(TICK_MS + 15);
+  }
+  await expect(page.getByText("Practice score 100/100")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test("the three Workshop originals play five levels, with one featured on Today", async ({ page, isMobile }) => {

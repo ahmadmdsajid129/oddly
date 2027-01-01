@@ -8,6 +8,8 @@ Each original now has five editable levels. One Trip Only introduces repeat save
 
 Studio Physics adds player-drawn ramps with configurable ink length, width and stroke allowance. A Draw rule fires on accepted strokes. The same bounded input replay drives collision and draws the ink again for each Twin. Ink Delivery is an editable example in the template library. Desktop mouse and mobile touch passed in both Studio and the player build. Current drawn ink is static ramp geometry for 2D games and asynchronous Twins.
 
+Studio Physics also has an isometric 3D stage for box-based games with editable depth and depth velocity, 3-axis collisions, and Forward/Back rules and player controls. The Third Aisle template demonstrates the depth path using the same server-replayed rules as a new project. The initial stage uses a fixed camera and box primitives. The scoped engine suite passed 20 shared tests, both production builds, and the isolated PostgreSQL replay integration test. Live Studio remains two-seat. Expanding live rooms requires a target room size and load testing on the free deployment.
+
 ## 2027-01-01 — Workshop originals and visual mechanics
 
 Game Engine now has editable level numbers, spring links, containment conditions, on-screen reactions, accessible live captions and bounded replay moments. Studio can replay a winning proof across eight seeds and show which versions fail. The same deterministic runtime verifies attempts and plays back Twin runs.

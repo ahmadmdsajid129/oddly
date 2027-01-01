@@ -1,6 +1,7 @@
 import { colors } from "@oddly/ui-tokens";
-import { WIDTH, HEIGHT, type EngineObject, type EngineProject } from "./schema";
+import { WIDTH, HEIGHT, DEPTH, type EngineObject, type EngineProject } from "./schema";
 import type { EngineFrame } from "./runtime";
+import { rankSpatial, spatialFront, spatialPoint, spatialTap } from "./spatial";
 
 const images = new Map<string, HTMLImageElement>();
 const imageCallbacks = new Map<string, () => void>();
@@ -120,6 +121,10 @@ export function paintEngine(
   const scene = project.scenes.find((s) => s.id === frame.scene);
   ctx.fillStyle = colors[scene?.background ?? "cream"];
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  if (scene?.volume) {
+    paintVolume(ctx, frame.objects, options);
+    return;
+  }
   if (options.grid) {
     ctx.fillStyle = colors.lilac;
     for (let x = 20; x < WIDTH; x += 20)
@@ -196,6 +201,50 @@ export function paintEngine(
       ctx.setLineDash([]);
     }
     ctx.restore();
+  }
+}
+
+function paintVolume(ctx: CanvasRenderingContext2D, objects: EngineObject[], options: { grid?: boolean; selected?: string }) {
+  if (options.grid) {
+    ctx.strokeStyle = colors.lilac;
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= WIDTH; x += 40) trace([spatialPoint(x, HEIGHT, 0), spatialPoint(x, HEIGHT, DEPTH)]);
+    for (let z = 0; z <= DEPTH; z += 30) trace([spatialPoint(0, HEIGHT, z), spatialPoint(WIDTH, HEIGHT, z)]);
+  }
+  for (const object of [...objects].sort(rankSpatial)) {
+    if (!options.grid && !object.visible) continue;
+    const { near, far, delta } = spatialFront(object);
+    const tr = { x: far.x, y: near.y }, br = far;
+    const tl = near, bl = { x: near.x, y: far.y };
+    const back = (point: { x: number; y: number }) => ({ x: point.x + delta.x, y: point.y + delta.y });
+    ctx.save();
+    ctx.globalAlpha = object.visible ? 1 : 0.35;
+    ctx.strokeStyle = colors[options.selected === object.id ? "violet" : object.stroke];
+    ctx.lineWidth = options.selected === object.id ? 4 : 2.5;
+    if (object.shape !== "text") {
+      ctx.fillStyle = colors.lavender;
+      trace([tl, back(tl), back(tr), tr], true);
+      ctx.fillStyle = colors.lilac;
+      trace([tr, back(tr), back(br), br], true);
+      ctx.fillStyle = colors[object.fill];
+      trace([tl, tr, br, bl], true);
+    }
+    if (object.label) {
+      const center = spatialTap(object);
+      ctx.fillStyle = colors.ink;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 16px sans-serif";
+      ctx.fillText(object.label, center.x, center.y, Math.max(1, far.x - near.x - 4));
+    }
+    ctx.restore();
+  }
+  function trace(points: { x: number; y: number }[], fill = false) {
+    ctx.beginPath();
+    ctx.moveTo(points[0]!.x, points[0]!.y);
+    for (const point of points.slice(1)) ctx.lineTo(point.x, point.y);
+    if (fill) { ctx.closePath(); ctx.fill(); }
+    ctx.stroke();
   }
 }
 export function canvasPoint(canvas: HTMLCanvasElement, x: number, y: number) {

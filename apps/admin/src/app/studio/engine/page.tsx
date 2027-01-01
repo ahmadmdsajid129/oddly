@@ -21,6 +21,7 @@ import {
   validateProject,
   workshopCollection,
   inkDelivery,
+  depthDelivery,
   workshopProofs,
   inspectProofSeeds,
   ENGINE_VERSION,
@@ -842,9 +843,17 @@ export default function EngineStudio() {
         {tab === "physics" && (
           <div className="space-y-3">
             <section className="space-y-2 rounded-control border border-line p-3">
+              <h3 className="font-bold">3D stage</h3>
+              <p className="text-sm text-tx2">Use depth positions, box collisions and Forward or Back events on an isometric board.</p>
+              <button className={button} disabled={!scene.volume && (!!project.live || !!scene.inkBoard)}
+                aria-pressed={!!scene.volume} onClick={() => editScene({ volume: scene.volume ? undefined : true })}>
+                {scene.volume ? "Use 2D stage" : "Use 3D stage"}
+              </button>
+            </section>
+            <section className="space-y-2 rounded-control border border-line p-3">
               <h3 className="font-bold">Player-drawn ramps</h3>
               <p className="text-sm text-tx2">Drawn lines catch falling physics pieces. The Draw event runs when the game accepts a stroke.</p>
-              <button className={button} disabled={!!project.live && !scene.inkBoard} aria-pressed={!!scene.inkBoard}
+              <button className={button} disabled={(!!project.live || !!scene.volume) && !scene.inkBoard} aria-pressed={!!scene.inkBoard}
                 onClick={() => editScene({ inkBoard: scene.inkBoard ? undefined : { strokes: 2, length: 560, thickness: 10 } })}>
                 {scene.inkBoard ? "Disable drawn ramps" : "Enable drawn ramps"}
               </button>
@@ -1104,6 +1113,9 @@ export default function EngineStudio() {
           </button>
           <button className={button} onClick={() => { setRemote(null); template(inkDelivery()); }}>
             Ink delivery
+          </button>
+          <button className={button} onClick={() => { setRemote(null); template(depthDelivery()); }}>
+            The third aisle
           </button>
           <button className={button} onClick={() => template(paperStudioTemplate("sprint", duoSeed))}>Mind Sprint edition</button>
           <button className={button} onClick={() => template(paperStudioTemplate("perception", duoSeed + 1))}>Twin Perception edition</button>

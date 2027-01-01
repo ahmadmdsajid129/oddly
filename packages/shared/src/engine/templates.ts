@@ -40,6 +40,39 @@ export function inkDelivery(): EngineProject {
   return game;
 }
 
+export function depthDelivery(): EngineProject {
+  const game = newProject(), scene = game.scenes[0]!;
+  game.name = "The third aisle";
+  game.description = "Deliver the crate to a loading bay across a stockroom with two aisles at different depths.";
+  game.mode = "duo";
+  game.soloPractice = true;
+  game.shareReplay = true;
+  game.maxTicks = 900;
+  scene.volume = true;
+  scene.instructions = "Move the crate right. If the stock blocks it, move forward a few times to use the far aisle.";
+  scene.objects = [
+    { ...newObject("crate", "rectangle"), name: "Crate", label: "Crate", x: 200, y: 260, z: 60,
+      width: 65, height: 65, depth: 55, fill: "sun", physics: true },
+    { ...newObject("stock", "rectangle"), name: "Stock", label: "Stock", x: 365, y: 250, z: 60,
+      width: 85, height: 100, depth: 100, fill: "coral", solid: true },
+    { ...newObject("bay", "rectangle"), name: "Loading bay", label: "Deliver", x: 570, y: 260, z: 210,
+      width: 105, height: 85, depth: 70, fill: "mint" },
+  ];
+  const controls = [["left", "vx", -45], ["right", "vx", 45], ["forward", "vz", 45], ["back", "vz", -45]] as const;
+  scene.rules = [
+    ...controls.map(([event, axis, speed]): EngineRule => ({ ...newRule(event, event), actions: [
+      { kind: "set", target: property("crate", axis), value: expr(literal(speed)) },
+    ] })),
+    { ...newRule("deliver", "tick"), conditions: [{ kind: "overlap", a: "crate", b: "bay", expected: true }],
+      actions: [{ kind: "finish", win: true, score: literal(100), outcome: literal(0) }] },
+    { ...newRule("brake", "tick"), actions: [
+      { kind: "set", target: property("crate", "vx"), value: expr(literal(0)) },
+      { kind: "set", target: property("crate", "vz"), value: expr(literal(0)) },
+    ] },
+  ];
+  return game;
+}
+
 /** Editable examples composed solely from public scene primitives. */
 export function delayedMirror(): EngineProject {
   const p = newProject(),

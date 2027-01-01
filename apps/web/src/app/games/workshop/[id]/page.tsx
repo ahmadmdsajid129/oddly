@@ -13,6 +13,7 @@ import {
   EngineSession,
   InkGesture,
   inkLength,
+  spatialTap,
   type EngineFrame,
   type EngineProject,
   type EngineProof,
@@ -51,7 +52,7 @@ type Attempt = {
 };
 const panel =
   "bg-paper border-[2.5px] border-ink rounded-l shadow-sticker p-4 sm:p-5 space-y-3 min-w-0";
-const directions = ["left", "right", "up", "down", "wait"] as const;
+const directions = ["left", "right", "up", "down", "forward", "back", "wait"] as const;
 async function request(path: string, body?: unknown) {
   const r = await fetch("/v1/engine/" + path, {
     cache: "no-store",
@@ -561,6 +562,8 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                         ArrowRight: "right",
                         ArrowUp: "up",
                         ArrowDown: "down",
+                        w: "forward",
+                        s: "back",
                         " ": "wait",
                       } as Record<string, (typeof directions)[number]>
                     )[e.key];
@@ -600,7 +603,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                         <button
                           className={deskAction}
                           key={o.id}
-                          onClick={() => enqueue({ kind: "tap", x: o.x, y: o.y })}
+                          onClick={() => enqueue({ kind: "tap", ...(scene?.volume ? spatialTap(o) : { x: o.x, y: o.y }) })}
                         >
                           Tap {o.name}
                         </button>
@@ -616,7 +619,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                           const object = frame.objects.find((o) => o.id === e.target.value);
                           if (dragPoint.current) enqueue({ kind: "release", ...dragPoint.current });
                           setDragObject(object?.id ?? null);
-                          dragPoint.current = object ? { x: object.x, y: object.y } : null;
+                          dragPoint.current = object ? (scene?.volume ? spatialTap(object) : { x: object.x, y: object.y }) : null;
                           if (dragPoint.current) enqueue({ kind: "press", ...dragPoint.current });
                         }}
                       >

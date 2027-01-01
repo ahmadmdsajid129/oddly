@@ -4,6 +4,7 @@ export const ENGINE_VERSION = 1;
 export const TICK_MS = 50;
 export const WIDTH = 800;
 export const HEIGHT = 500;
+export const DEPTH = 300;
 export const MAX_TICKS = 1200;
 export const MAX_INPUTS = 1200;
 export const MAX_OPERATIONS = 150_000;
@@ -25,11 +26,13 @@ export const inkTokens = [
 export const numericProperties = [
   "x",
   "y",
+  "z",
   "width",
   "height",
   "rotation",
   "vx",
   "vy",
+  "vz",
   "visible",
   "layer",
   "scale",
@@ -60,6 +63,8 @@ export const eventKinds = [
   "right",
   "up",
   "down",
+  "forward",
+  "back",
   "wait",
 ] as const;
 export const operators = ["eq", "ne", "lt", "lte", "gt", "gte"] as const;
@@ -133,11 +138,14 @@ const object = z
     label: z.string().max(100),
     x: integer(0, WIDTH),
     y: integer(0, HEIGHT),
+    z: integer(0, DEPTH).optional(),
+    depth: integer(4, DEPTH).optional(),
     width: integer(4, WIDTH),
     height: integer(4, HEIGHT),
     rotation: integer(-360, 360),
     vx: integer(-100, 100),
     vy: integer(-100, 100),
+    vz: integer(-100, 100).optional(),
     visible: integer(0, 1),
     layer: integer(0, 63),
     scale: integer(25, 200),
@@ -219,6 +227,7 @@ const scene = z
     flash: z.string().trim().min(1).max(80).optional(),
     level: integer(1, 8).optional(),
     background: z.enum(inkTokens),
+    volume: z.boolean().optional(),
     inkBoard: z.object({ strokes: integer(1, 4), length: integer(40, 1100), thickness: integer(4, 20) }).strict().optional(),
     objects: z.array(object).max(48),
     rules: z.array(rule).max(64),
@@ -295,7 +304,7 @@ export const inputSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
-      kind: z.enum(["left", "right", "up", "down", "wait"]),
+      kind: z.enum(["left", "right", "up", "down", "forward", "back", "wait"]),
       tick: integer(1, MAX_TICKS),
       actor: integer(0, 1).optional(),
     })
@@ -410,6 +419,8 @@ export function compileProject(value: unknown): {
   if (p.ranked && p.mode !== "solo") errors.push("Ranked editions require solo play.");
   if (p.live && p.mode !== "duo") errors.push("Live games require two players.");
   if (p.live && p.scenes.some((scene) => scene.inkBoard)) errors.push("Live rooms do not support drawn ramps yet.");
+  if (p.live && p.scenes.some((scene) => scene.volume)) errors.push("Live rooms do not support 3D stages yet.");
+  if (p.scenes.some((scene) => scene.volume && scene.inkBoard)) errors.push("Drawn ramps require a 2D stage.");
   if ((p.soloPractice || p.shareReplay) && (p.mode !== "duo" || p.live))
     errors.push("Solo practice and shared replay are available for asynchronous Twin games.");
   if (p.featured && p.edition) errors.push("Only Workshop games can be featured.");
