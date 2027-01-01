@@ -4,6 +4,7 @@ import {
   eventKinds,
   operators,
   mathOperators,
+  inkTokens,
   numericProperties,
   literal,
   property,
@@ -208,6 +209,9 @@ const typeLabels = {
   scene: "Go to scene",
   finish: "Finish game",
   sound: "Play sound",
+  caption: "Change object caption",
+  ink: "Change object colour",
+  mark: "Record a replay moment",
 };
 function firstTarget(p: EngineProject, s: EngineScene): EngineWritable {
   return p.variables[0]
@@ -222,6 +226,12 @@ function makeAction(kind: EngineAction["kind"], p: EngineProject, s: EngineScene
       return { kind, scene: p.scenes.find((x) => x.id !== s.id)?.id ?? s.id };
     case "sound":
       return { kind, sound: "chime" };
+    case "caption":
+      return { kind, object: s.objects[0]?.id ?? "missing", text: "" };
+    case "ink":
+      return { kind, object: s.objects[0]?.id ?? "missing", fill: "mint" };
+    case "mark":
+      return { kind, key: "moment", label: "Found a new route" };
     case "finish":
       return { kind, win: true, score: literal(100), outcome: literal(0) };
   }
@@ -306,6 +316,21 @@ function ActionEditor({
           onChange={(scene) => set({ ...a, scene })}
         />
       )}
+      {(a.kind === "caption" || a.kind === "ink") && (
+        <Select label="Reaction object" value={a.object}
+          items={s.objects.map((o) => ({ value: o.id, label: o.name }))}
+          onChange={(object) => set({ ...a, object })} />
+      )}
+      {a.kind === "caption" && <TextField label="New caption" value={a.text} onChange={(text) => set({ ...a, text })} />}
+      {a.kind === "ink" && <Select label="New colour" value={a.fill} items={inkTokens} onChange={(fill) => set({ ...a, fill })} />}
+      {a.kind === "mark" && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <TextField label="Moment key" value={a.key} max={40}
+            onChange={(key) => set({ ...a, key: key.toLowerCase().replace(/[^a-z0-9_-]/g, "") })} />
+          <TextField label="Replay label" value={a.label} max={80} onChange={(label) => set({ ...a, label })} />
+          <p className="text-xs text-tx2 sm:col-span-2">Only the first moment with this key is saved in this scene.</p>
+        </div>
+      )}
       {a.kind === "sound" && (
         <Select
           label="Sound cue"
@@ -343,7 +368,7 @@ function ConditionEditor({
           <Select
             label="Condition"
             value={c.kind}
-            items={["compare", "overlap", "contact"]}
+            items={["compare", "overlap", "contact", "inside"]}
             onChange={(k) => set(makeCondition(k, s))}
           />
         </div>

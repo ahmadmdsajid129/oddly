@@ -1,0 +1,141 @@
+import { expect, test } from "@playwright/test";
+import { validateProject, workshopCollection, type EngineProject, type EngineProof } from "@oddly/shared/engine";
+
+const games = workshopCollection.map((g) => ({ id: g.id, document: g.create() }));
+const catalogue = games.map(({ id, document }) => ({
+  id, name: document.name, description: document.description, mode: document.mode,
+  soloPractice: true, shareReplay: true, levels: 3,
+}));
+
+test("the three Workshop originals play three levels, with one featured on Today", async ({ page, isMobile }) => {
+  test.setTimeout(110000);
+  page.setDefaultTimeout(12000);
+  if (isMobile) await page.setViewportSize({ width: 320, height: 820 });
+  const orbit = "00000000-0000-4000-8000-000000000095";
+  let signed = false;
+  await page.addInitScript(() => {
+    localStorage.setItem("oddly_adult_confirmed", "true");
+    localStorage.setItem("oddly-play-store", JSON.stringify({ state: { adultConfirmed: true }, version: 0 }));
+  });
+  await page.route("**/v1/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/v1/auth/session")
+      return route.fulfill({ json: signed ? { authenticated: true, account: { id: "workshop-test" } } : { authenticated: false } });
+    if (path === "/v1/lanes") return route.fulfill({ json: { lanes: [{
+      id: "everyday", slug: "everyday", name: "Everyday", name_key: "lane.everyday.name",
+      description_key: "lane.everyday.description", accent_token: "violet", icon_key: "sparkles",
+      status: "open", sort_order: 1, formats_allowed: ["pick1"], age_rating: "18+",
+    }] } });
+    if (path === "/v1/drop/today") return route.fulfill({ json: {
+      id: "00000000-0000-4000-8000-000000000001", status: "live",
+      closes_at: new Date(Date.now() + 3600000).toISOString(), questions: [],
+    } });
+    if (path === "/v1/history") return route.fulfill({ json: { ok: true, items: [], streak: { current: 0, longest: 0 } } });
+    if (path === "/v1/engine/games") return route.fulfill({ json: { games: catalogue, featured: catalogue[0] } });
+    if (path.startsWith("/v1/engine/games/")) {
+      const game = games.find((item) => item.id === path.split("/").at(-1));
+      return route.fulfill({ json: game ? { ...game, revision: game.id } : {} });
+    }
+    if (path === "/v1/orbits/" + orbit) return route.fulfill({ json: { ok: true, orbit: {
+      id: orbit, status: "active", started_on: "2026-12-01", co_streak_current: 0,
+      co_streak_best: 0, partner: { region: "IN", age_band: "25-34" },
+      today_expressions: [], can_express_today: true,
+    } } });
+    if (path === `/v1/orbits/${orbit}/studio`) return route.fulfill({ json: {
+      today: "2027-01-01", week: "2026-12-28", side: 0, current: [], pending: [], memories: [],
+      total: 0, bestStreak: 0, started: "2026-12-01",
+    } });
+    if (path.includes("/discovery/")) return route.fulfill({ json: { games: [], wrapped: [], stamps: [] } });
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Play featured game" })).toHaveAttribute("href", "/games/workshop/" + games[0]!.id);
+  await page.goto("/games/workshop");
+  await expect(page.getByText("3 levels", { exact: true })).toHaveCount(3);
+  for (const [i, game] of games.entries()) {
+    await page.goto("/games/workshop/" + game.id);
+    await page.getByRole("button", { name: "Play solo", exact: true }).click();
+    const tap = (object: string) => page.getByRole("button", { name: "Tap " + object, exact: true }).click();
+    for (let level = 1; level <= 3; level++) {
+      await expect(page.getByText(new RegExp(`^Level ${level} ·`))).toBeVisible();
+      if (i === 0) {
+        for (const object of ["Pear", "Tin", "Plant", "Carry", "Brace!"]) await tap(object);
+      } else if (i === 1) {
+        await tap(["Laugh trap", "Mailbox", "Sigh collector"][level - 1]!);
+        await tap("Exhibit");
+        await tap(level === 3 ? "Close the museum" : "Next exhibit");
+      } else {
+        await tap(["Rug", "Kettle", "Kettle"][level - 1]!);
+        await expect(page.getByText("Quiet now. Tap the door.", { exact: true })).toBeVisible();
+        await tap("Door");
+      }
+    }
+    await expect(page.getByText("Practice score 100/100")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  signed = true;
+  await page.evaluate(() => localStorage.setItem("oddly_push_prompt_dismissed", "true"));
+  await page.goto("/orbit/" + orbit);
+  await page.getByRole("button", { name: "Play together" }).click();
+  const challenges = page.getByRole("region", { name: "Workshop challenges" });
+  for (const game of games)
+    await expect(challenges.getByRole("link", { name: game.document.name })).toHaveAttribute(
+      "href", `/games/workshop/${game.id}?orbit=${orbit}`,
+    );
+});
+
+test("Studio opens editable original projects and validates the spring and level controls", async ({ page, isMobile }) => {
+  test.skip(!process.env.STUDIO_TEST_URL, "Start local Mission Control");
+  test.setTimeout(100000);
+  page.setDefaultTimeout(12000);
+  if (isMobile) await page.setViewportSize({ width: 320, height: 820 });
+  const root = "/v1/admin/studio/engine";
+  const saved = new Map<string, { id: string; document: EngineProject; proofs: EngineProof[]; action: string }>();
+  await page.route(/\/v1\/admin\/studio\/engine(?:[/?]|$)/, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const post = route.request().method() === "POST";
+    if (path.endsWith("/validate")) {
+      const { document, proofs } = route.request().postDataJSON();
+      return route.fulfill({ json: validateProject(document, proofs) });
+    }
+    if (path === root && post) {
+      const { document, proofs } = route.request().postDataJSON();
+      const id = "original-" + saved.size;
+      saved.set(id, { id: "draft-" + id, document, proofs, action: "draft" });
+      return route.fulfill({ json: { id } });
+    }
+    const id = path.slice(root.length + 1);
+    const head = saved.get(id);
+    if (head) {
+      if (post) {
+        const { action } = route.request().postDataJSON();
+        expect(validateProject(head.document, head.proofs).errors).toEqual([]);
+        head.action = action;
+        head.id = action + "-" + id;
+      }
+      return route.fulfill({ json: { id, head, history: [], publications: [], today: "2027-01-01" } });
+    }
+    return route.fulfill({ json: { projects: [], today: "2027-01-01" } });
+  });
+  await page.goto(process.env.STUDIO_TEST_URL! + "/studio/engine");
+  for (const game of games) {
+    await page.getByRole("button", { name: game.document.name, exact: true }).click();
+    await expect(page.getByLabel("Game name")).toHaveValue(game.document.name);
+    await expect(page.getByLabel("Level number (0 for unnumbered)")).toHaveValue("1");
+    await page.getByRole("button", { name: "Validate on server" }).click();
+    await expect(page.getByText("Server validated 2 winning replay(s).")).toBeVisible();
+    if (game === games[0]) {
+      await page.getByRole("button", { name: "Physics", exact: true }).click();
+      await expect(page.getByLabel("Spring length")).toHaveValue("86");
+    }
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByText("draft saved.", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Versions", exact: true }).click();
+    await page.getByRole("button", { name: "Approve draft" }).click();
+    await page.getByRole("button", { name: "Publish edition" }).click();
+    await expect(page.getByText(/Published for 2027-01-01/)).toBeVisible();
+  }
+  await page.getByRole("button", { name: "Check seed variations" }).click();
+  await expect(page.getByText("Recorded route passed all 8 seeds.")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+});

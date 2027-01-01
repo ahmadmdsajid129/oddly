@@ -1,4 +1,5 @@
 "use client";
+import { OrbitWorkshopGames } from "@/components/games/WorkshopShelf";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 import { Discovery } from "@/components/play/Discovery";
 import { OrbitStudio } from "@/components/orbit/OrbitStudio";
@@ -197,6 +198,7 @@ export default function OrbitDetailPage() {
       )}
       {current === "studio" && !isEnded && (
         <div id="studio" className="space-y-4">
+          <OrbitWorkshopGames orbitId={orbitId} />
           <a href={`/games/duo?orbit=${orbitId}`} className="flex items-center gap-3 border-[2.5px] border-ink rounded-l shadow-sticker bg-mint/30 p-4 sticker-press font-display font-extrabold text-lg"><DeskSketch kind="orbit" className="size-10"/><span className="flex-1">Daily Duo Challenge<span className="block font-normal text-sm">Seal your half whenever you like.</span></span>→</a>
           <a href="/games/party" className="mt-3 mb-4 flex min-h-11 items-center gap-3 border-[2.5px] border-ink rounded-l shadow-sticker bg-lavender p-4 sticker-press font-bold">
             <DeskSketch kind="orbit" className="size-10" /> Open a Twin Party

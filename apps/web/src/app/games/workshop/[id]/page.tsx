@@ -5,7 +5,7 @@ import { useAuth } from "@/components/providers/AuthProvider";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 import { AgeGateModal } from "@/components/play/AgeGateModal";
 import { api } from "@/lib/api";
-import { setAdultConfirmed } from "@/lib/play-state";
+import { isAdultConfirmed, setAdultConfirmed } from "@/lib/play-state";
 import {
   WIDTH,
   HEIGHT,
@@ -18,6 +18,7 @@ import {
   type LiveInput,
 } from "@oddly/shared/engine";
 import { LiveRoom } from "./LiveRoom";
+import { WorkshopReplays, type WorkshopReplaysData } from "./WorkshopReplays";
 import {
   paintEngine,
   canvasPoint,
@@ -28,6 +29,7 @@ import {
 type Published = { id: string; revision: string; document: EngineProject; editionDay?: string };
 type Attempt = {
   id: string;
+  local?: boolean;
   project: string;
   revision: string;
   document: EngineProject;
@@ -74,9 +76,11 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     [rank, setRank] = useState<{ place: number; finishers: number; settled: boolean } | null>(null),
     [busy, setBusy] = useState(false),
     [age, setAge] = useState(false),
+    [ageIntent, setAgeIntent] = useState<"practice" | "shared">("shared"),
     [orbit, setOrbit] = useState(""),
     [orbits, setOrbits] = useState<{ orbit_id: string; lane_slug?: string }[]>([]),
     [proof, setProof] = useState<EngineProof | null>(null),
+    [replays, setReplays] = useState<WorkshopReplaysData | null>(null),
     [dragObject, setDragObject] = useState<string | null>(null);
   const session = useRef<EngineSession | null>(null),
     canvas = useRef<HTMLCanvasElement>(null),
@@ -109,6 +113,10 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
   }
   const account = auth.account?.id,
     storageKey = `oddly_engine_attempt_${account ?? "guest"}_${params.id}_${orbit}${game?.document.ranked ? "_" + game.editionDay : ""}`;
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("orbit");
+    if (id) setOrbit(id);
+  }, [params.id]);
   const ownerKey = useRef(storageKey);
   ownerKey.current = storageKey;
   useEffect(() => {
@@ -143,6 +151,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     setFrame(null);
     setAttempt(null);
     setProof(null);
+    setReplays(null);
     requestId.current = null;
     setDragObject(null);
     if (!account) return;
@@ -169,6 +178,12 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     paint();
   }, [frame, attempt]);
   async function submit(a: Attempt, p: EngineProof) {
+    if (a.local) {
+      const result = session.current?.frame.result;
+      if (result) setAttempt({ ...a, result });
+      setProof(null);
+      return;
+    }
     if (sending.current) return;
     sending.current = true;
     const owner = ownerKey.current;
@@ -196,6 +211,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     session.current?.pause();
     setAttempt(a);
     setProof(null);
+    setReplays(null);
     if (a.document.live || Date.now() >= Date.parse(a.deadlineAt)) return;
     const checkpointKey = `oddly_engine_checkpoint_${a.id}`;
     let run: EngineSession;
@@ -203,7 +219,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
       new EngineSession(a.document, a.role, (f) => {
         setFrame(f);
         playEngineSounds(soundContext.current, f.sounds);
-        if (f.tick % 10 === 0 || f.result)
+        if (!a.local && (f.tick % 10 === 0 || f.result))
           try {
             sessionStorage.setItem(checkpointKey, JSON.stringify(run.proof()));
           } catch {}
@@ -227,6 +243,33 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
       setProof(p);
       void submit(a, p);
     } else run.play();
+  }
+  function practice() {
+    if (!game?.document.soloPractice) return;
+    if (!isAdultConfirmed()) {
+      setAgeIntent("practice");
+      setAge(true);
+      return;
+    }
+    setError("");
+    play({
+      ...game, local: true, project: game.id, role: 0, day: game.editionDay ?? "",
+      deadlineAt: new Date(Date.now() + 80000).toISOString(), result: null, shared: null,
+    });
+  }
+  async function loadReplays() {
+    if (!attempt || !attempt.shared?.ready) return;
+    setBusy(true);
+    setError("");
+    const owner = ownerKey.current;
+    try {
+      const result = await request(`attempts/${attempt.id}/replays`);
+      if (owner === ownerKey.current) setReplays(result);
+    } catch (cause) {
+      if (owner === ownerKey.current) setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
   async function start() {
     if (!auth.account) {
@@ -256,7 +299,10 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     } catch (e) {
       if (owner !== ownerKey.current) return;
       const err = e as Error & { status?: number };
-      if (err.status === 403) setAge(true);
+      if (err.status === 403) {
+        setAgeIntent("shared");
+        setAge(true);
+      }
       else setError(err.message);
     } finally {
       setBusy(false);
@@ -336,9 +382,10 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
       {doc && (
         <>
           <p>{doc.description}</p>
-          {doc.mode === "duo" && !frame && (
+          {doc.mode === "duo" && !frame && !attempt?.result && (
             <section className={panel}>
               <h2 className="font-bold">Choose a Twin</h2>
+              {doc.shareReplay && <p className="text-sm">Each person plays on their own time. Both runs become visible to your Twin after you both finish.</p>}
               {!account ? (
                 <button className={deskAction} onClick={auth.openLoginModal}>
                   Sign in
@@ -368,7 +415,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
               <p className="text-sm text-muted">
                 {doc.ranked
                   ? "Ranked edition · one official attempt for this Drop."
-                  : "A verified, unranked Workshop game."}{" "}
+                  : "An unranked Workshop game."}{" "}
                 {doc.live
                   ? "Both Twins join the same live board."
                   : doc.mode === "duo"
@@ -380,6 +427,9 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   Your official attempt has expired. A new edition can be played after the next
                   Drop.
                 </p>
+              )}
+              {doc.soloPractice && (
+                <button className={deskAction + " !bg-sun mr-2"} onClick={practice}>Play solo</button>
               )}
               <button
                 className={deskAction + " !bg-mint"}
@@ -393,14 +443,17 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                     : void start()
                 }
               >
-                {account ? (attempt ? "Resume game" : "Start game") : "Sign in to play"}
+                {account ? (attempt ? "Resume game" : doc.soloPractice ? "Play with my Twin" : "Start game") : "Sign in to play"}
               </button>
             </section>
           )}
           {frame && (
             <section className={panel}>
               <div className="flex flex-wrap justify-between items-center gap-2">
-                <h2 className="font-bold">{scene?.instructions}</h2>
+                <div>
+                  {!!scene?.level && <p className="text-sm font-extrabold">Level {scene.level} · {scene.name}</p>}
+                  <h2 className="font-bold">{scene?.instructions}</h2>
+                </div>
                 <button
                   className={deskAction}
                   aria-pressed={sound}
@@ -477,6 +530,9 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   }}
                 />
               </div>
+              {frame.objects.filter((item) => item.visible && item.announce && item.label).map((item) => (
+                <p key={item.id} className="rounded-m bg-lavender px-3 py-2 text-sm font-semibold" role="status">{item.label}</p>
+              ))}
               {!frame.result && (
                 <>
                   <div className="flex flex-wrap gap-2">
@@ -492,13 +548,13 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                           {delta < 0 ? "Pinch in" : "Pinch out"}
                         </button>
                       ))}
-                    {directions.map((k) => (
+                    {directions.filter((k) => scene?.rules.some((rule) => rule.enabled && rule.event === k)).map((k) => (
                       <button className={deskAction} key={k} onClick={() => enqueue({ kind: k })}>
                         {k[0]!.toUpperCase() + k.slice(1)}
                       </button>
                     ))}
                     {frame.objects
-                      .filter((o) => o.visible && o.interactive)
+                      .filter((o) => o.visible && o.interactive && scene?.rules.some((r) => r.enabled && r.event === "tap" && (!r.target || r.target === o.id)))
                       .map((o) => (
                         <button
                           className={deskAction}
@@ -585,7 +641,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
               <h2 className="font-display text-2xl font-extrabold">
                 {attempt.result.win ? "Puzzle solved!" : "Round complete"}
               </h2>
-              <p className="text-xl font-bold">Verified score {attempt.result.score}/100</p>
+              <p className="text-xl font-bold">{attempt.local ? "Practice score" : "Verified score"} {attempt.result.score}/100</p>
               {attempt.shared && (
                 <p>
                   {attempt.shared.ready
@@ -594,6 +650,11 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                 </p>
               )}
               {attempt.shared?.ready && <p>Twin score {attempt.shared.peerScore}/100</p>}
+              {attempt.shared?.ready && attempt.document.shareReplay && !replays && (
+                <button className={deskAction + " !bg-sun"} disabled={busy} onClick={() => void loadReplays()}>
+                  Compare our replays
+                </button>
+              )}
               {rank && (
                 <p className="font-bold" role="status">
                   {rank.settled ? "Final rank" : "Current rank"} #{rank.place} of {rank.finishers}{" "}
@@ -607,7 +668,8 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   onClick={() => {
                     setFrame(null);
                     setAttempt(null);
-                    void start();
+                    if (attempt.local) practice();
+                    else void start();
                   }}
                 >
                   Play again
@@ -618,6 +680,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
               </Link>
             </section>
           )}
+          {replays && attempt?.shared?.ready && <WorkshopReplays project={doc} data={replays} />}
         </>
       )}
       <AgeGateModal
@@ -629,7 +692,8 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
           await api.identity.createGuest();
           setAdultConfirmed();
           setAge(false);
-          await start();
+          if (ageIntent === "practice") practice();
+          else await start();
         }}
       />
     </main>

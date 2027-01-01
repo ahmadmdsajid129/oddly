@@ -109,6 +109,7 @@ export const condition = z.discriminatedUnion("kind", [
     .strict(),
   z.object({ kind: z.literal("overlap"), a: id, b: id, expected: z.boolean() }).strict(),
   z.object({ kind: z.literal("contact"), a: id, b: id, expected: z.boolean() }).strict(),
+  z.object({ kind: z.literal("inside"), a: id, b: id, expected: z.boolean() }).strict(),
 ]);
 export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set"), target: writable, value: expression }).strict(),
@@ -117,6 +118,9 @@ export const action = z.discriminatedUnion("kind", [
     .object({ kind: z.literal("finish"), win: z.boolean(), score: reference, outcome: reference })
     .strict(),
   z.object({ kind: z.literal("sound"), sound: z.enum(["chime", "tap", "pop"]) }).strict(),
+  z.object({ kind: z.literal("caption"), object: id, text: z.string().max(100) }).strict(),
+  z.object({ kind: z.literal("ink"), object: id, fill: z.enum(inkTokens) }).strict(),
+  z.object({ kind: z.literal("mark"), key: id, label: z.string().trim().min(1).max(80) }).strict(),
 ]);
 const point = z.tuple([integer(0, WIDTH), integer(0, HEIGHT)]);
 const object = z
@@ -139,6 +143,7 @@ const object = z
     stroke: z.enum(inkTokens),
     solid: z.boolean(),
     interactive: z.boolean(),
+    announce: z.boolean().optional(),
     physics: z.boolean(),
     gravity: integer(-10, 10),
     friction: integer(0, 100),
@@ -210,9 +215,13 @@ const scene = z
     name: z.string().trim().min(1).max(50),
     instructions: z.string().trim().min(1).max(240),
     flash: z.string().trim().min(1).max(80).optional(),
+    level: integer(1, 8).optional(),
     background: z.enum(inkTokens),
     objects: z.array(object).max(48),
     rules: z.array(rule).max(64),
+    springs: z.array(z.object({
+      body: id, anchor: id, length: integer(4, 400), strength: integer(1, 50), damping: integer(0, 90),
+    }).strict()).max(12).optional(),
     timeline: z.array(keyframe).max(120),
   })
   .strict();
@@ -223,6 +232,9 @@ export const projectSchema = z
     description: z.string().trim().min(1).max(240),
     mode: z.enum(["solo", "duo"]),
     live: z.boolean().optional(),
+    soloPractice: z.boolean().optional(),
+    shareReplay: z.boolean().optional(),
+    featured: z.boolean().optional(),
     ranked: z.boolean().optional(),
     edition: z.enum(["sprint", "perception"]).optional(),
     category: z.enum(["mixed", "logic", "memory", "spatial", "observation"]).optional(),
@@ -390,6 +402,9 @@ export function compileProject(value: unknown): {
     assets = new Map(p.assets.map((a) => [a.id, a]));
   if (p.ranked && p.mode !== "solo") errors.push("Ranked editions require solo play.");
   if (p.live && p.mode !== "duo") errors.push("Live games require two players.");
+  if ((p.soloPractice || p.shareReplay) && (p.mode !== "duo" || p.live))
+    errors.push("Solo practice and shared replay are available for asynchronous Twin games.");
+  if (p.featured && p.edition) errors.push("Only Workshop games can be featured.");
   if (!scenes.has(p.entry)) errors.push("Entry scene is missing.");
   if (p.assets.reduce((sum, a) => sum + (a.kind === "image" ? a.data.length : 0), 0) > 450_000)
     errors.push("Total image assets exceed the project limit.");
@@ -411,6 +426,13 @@ export function compileProject(value: unknown): {
         errors.push(`${s.name}: ${o.name} needs an image asset.`);
       if (o.group && (!objects.has(o.group) || o.group === o.id || objects.get(o.group)?.group))
         errors.push(`${s.name}: ${o.name} requires a distinct, top-level group anchor.`);
+    }
+    const springBodies = new Set<string>();
+    for (const spring of s.springs ?? []) {
+      if (spring.body === spring.anchor || !objects.get(spring.body)?.physics || !objects.has(spring.anchor))
+        errors.push(`${s.name}: a spring needs a physics body and a different anchor.`);
+      if (springBodies.has(spring.body)) errors.push(`${s.name}: use one spring per body.`);
+      springBodies.add(spring.body);
     }
     let worst = 0;
     for (const r of s.rules) {
@@ -434,6 +456,8 @@ export function compileProject(value: unknown): {
           ref(a.value.a, context);
           ref(a.value.b, context);
         }
+        if ((a.kind === "caption" || a.kind === "ink") && !objects.has(a.object))
+          errors.push(`${context}: missing reaction object.`);
         if (a.kind === "scene" && !scenes.has(a.scene))
           errors.push(`${context}: missing destination scene.`);
         if (a.kind === "finish") {

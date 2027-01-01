@@ -19,6 +19,9 @@ import {
   paperStudioTemplate,
   draftFromDescription,
   validateProject,
+  workshopCollection,
+  workshopProofs,
+  inspectProofSeeds,
   ENGINE_VERSION,
   WIDTH,
   HEIGHT,
@@ -79,7 +82,7 @@ export default function EngineStudio() {
     [source, setSource] = useState("");
   const [sceneId, setSceneId] = useState("scene1"),
     [selected, setSelected] = useState<string | undefined>(),
-    [tab, setTab] = useState<"logic" | "variables" | "timeline" | "versions">("logic"),
+    [tab, setTab] = useState<"logic" | "variables" | "timeline" | "physics" | "versions">("logic"),
     [prompt, setPrompt] = useState(""),
     [duoKind, setDuoKind] = useState<"circuit" | "mirror" | "rule" | "words">("circuit"),
     [duoSeed, setDuoSeed] = useState(12345),
@@ -396,6 +399,18 @@ export default function EngineStudio() {
           <button className={button + " admin-action-primary"} disabled={busy} onClick={validate}>
             {localAi ? "Validate draft" : "Validate on server"}
           </button>
+          <button className={button} disabled={busy || !proofs.length} onClick={() => {
+            const checked = validateProject(project, proofs);
+            if (checked.errors.length) {
+              setMessage(checked.errors[0]!);
+              return;
+            }
+            const results = inspectProofSeeds(project, proofs);
+            const failed = results.filter((row) => !row.passed);
+            setMessage(failed.length
+              ? `Recorded route passed ${results.length - failed.length}/${results.length} seeds. Retest seeds ${failed.map((row) => row.seed).join(", ")}.`
+              : "Recorded route passed all 8 seeds.");
+          }}>Check seed variations</button>
         </div>
       </header>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -442,13 +457,15 @@ export default function EngineStudio() {
               ranked: mode === "solo" ? project.ranked : false,
               edition: mode === "solo" ? project.edition : undefined,
               live: mode === "live",
+              soloPractice: mode === "duo" ? project.soloPractice : undefined,
+              shareReplay: mode === "duo" ? project.shareReplay : undefined,
             })
           }
         />
         {project.mode === "solo" && (
           <Select label="Publish to" value={project.edition ?? "workshop"}
             items={[{ value: "workshop", label: "Workshop" }, { value: "sprint", label: "Mind Sprint daily" }, { value: "perception", label: "Twin Perception daily" }]}
-            onChange={(edition) => commit({ ...project, edition: edition === "workshop" ? undefined : (edition as "sprint" | "perception") })} />
+            onChange={(edition) => commit({ ...project, edition: edition === "workshop" ? undefined : (edition as "sprint" | "perception"), featured: edition === "workshop" ? project.featured : undefined })} />
         )}
         <details className="col-span-full">
           <summary className="inline-flex cursor-pointer min-h-11 items-center gap-2 font-semibold text-sm text-violet">
@@ -470,8 +487,25 @@ export default function EngineStudio() {
             Ranked edition · one attempt per player per Drop
           </label>
         )}
+        {!project.edition && (
+          <label className="min-h-11 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!project.featured}
+              onChange={(e) => commit({ ...project, featured: e.target.checked })} />
+            Eligible for the rotating Today feature
+          </label>
+        )}
         {project.mode === "duo" && !project.live && (
           <>
+            <label className="min-h-11 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={!!project.soloPractice}
+                onChange={(e) => commit({ ...project, soloPractice: e.target.checked })} />
+              Allow solo practice
+            </label>
+            <label className="min-h-11 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={!!project.shareReplay}
+                onChange={(e) => commit({ ...project, shareReplay: e.target.checked })} />
+              Reveal both replays after both finish
+            </label>
             <Select
               label="Shared win condition"
               value={project.duoGoal?.kind ?? "both-win"}
@@ -733,7 +767,7 @@ export default function EngineStudio() {
       </div>
       <section className={panel}>
         <div className="flex flex-wrap gap-2">
-          {(["logic", "variables", "timeline", "versions"] as const).map((k) => (
+          {(["logic", "variables", "timeline", "physics", "versions"] as const).map((k) => (
             <button
               key={k}
               className={button}
@@ -802,6 +836,36 @@ export default function EngineStudio() {
                 </button>
               </div>
             ))}
+          </div>
+        )}
+        {tab === "physics" && (
+          <div className="space-y-3">
+            <h3 className="font-bold">Spring links</h3>
+            <p className="text-sm text-tx2">Connect a physics object to an anchor. Adjust length, strength and damping, then playtest the response.</p>
+            {(scene.springs ?? []).map((spring, index) => {
+              const update = (patch: Partial<typeof spring>) => editScene({
+                springs: (scene.springs ?? []).map((link, i) => i === index ? { ...link, ...patch } : link),
+              });
+              const names = scene.objects.map((item) => ({ value: item.id, label: item.name }));
+              return (
+                <div key={index} className="grid gap-2 rounded-control border border-line p-3 sm:grid-cols-2">
+                  <Select label="Spring body" value={spring.body} items={names.filter((item) => item.value !== spring.anchor)} onChange={(body) => update({ body })} />
+                  <Select label="Spring anchor" value={spring.anchor} items={names.filter((item) => item.value !== spring.body)} onChange={(anchor) => update({ anchor })} />
+                  <NumberField label="Spring length" min={4} max={400} value={spring.length} onChange={(length) => update({ length })} />
+                  <NumberField label="Spring strength" min={1} max={50} value={spring.strength} onChange={(strength) => update({ strength })} />
+                  <NumberField label="Spring damping" min={0} max={90} value={spring.damping} onChange={(damping) => update({ damping })} />
+                  <button className={button} onClick={() => editScene({ springs: scene.springs?.filter((_, i) => i !== index) })}>Remove spring</button>
+                </div>
+              );
+            })}
+            <button className={button} disabled={scene.objects.length < 2 ||
+              (scene.springs?.length ?? 0) >= 12 || !scene.objects.some((obj) => obj.physics && !scene.springs?.some((spring) => spring.body === obj.id))}
+                onClick={() => {
+                  const body = scene.objects.find((obj) => obj.physics && !scene.springs?.some((spring) => spring.body === obj.id));
+                  const anchor = scene.objects.find((obj) => obj.id !== body?.id);
+                  if (!body || !anchor) return;
+                  editScene({ springs: [...(scene.springs ?? []), { body: body.id, anchor: anchor.id, length: 80, strength: 12, damping: 20 }] });
+                }}>Add spring</button>
           </div>
         )}
         {tab === "timeline" && (
@@ -968,6 +1032,23 @@ export default function EngineStudio() {
       </section>
       <section className={panel}>
         <h2 className="font-bold">Template library</h2>
+        <div className="space-y-2 rounded-control border border-line p-3">
+          <h3 className="font-bold">OmeTwin original games</h3>
+          <p className="text-sm text-tx2">Open an editable three-level project with a winning playtest for each seat.</p>
+          <div className="flex flex-wrap gap-2">
+            {workshopCollection.map((game, index) => {
+              const document = game.create();
+              return (
+                <button key={game.id} className={button} onClick={() => {
+                  setRemote(null);
+                  template(document);
+                  setProofs(workshopProofs(document, index));
+                  setMessage("Editable project opened with two verified playtest routes.");
+                }}>{document.name}</button>
+              );
+            })}
+          </div>
+        </div>
         <details className="space-y-2 border border-line rounded-m p-3">
           <summary className="min-h-11 cursor-pointer font-bold">Import a Daily Duo recipe</summary>
           <div className="grid sm:grid-cols-3 gap-2 items-end">

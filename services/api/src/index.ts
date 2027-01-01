@@ -60,6 +60,12 @@ const start = async () => {
   if (process.env.RENDER_SERVICE_ID === "srv-dcfokd0473hc73dauo7g") {
     const { migratePairing } = await import("./db/pairing-migration.js");
     console.log("[Oddly] Pairing, Orbit and content migrations 024-057", await migratePairing(prisma, "oddly_db"));
+    const { publishWorkshopCollection } = await import("./db/workshop-collection.js");
+    try {
+      await publishWorkshopCollection(prisma);
+    } catch (error) {
+      console.error("[Oddly] Workshop collection release failed", error);
+    }
     try {
       const { configurePush } = await import("./notifications/vapid.js");
       await configurePush(prisma);

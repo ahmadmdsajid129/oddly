@@ -21,12 +21,14 @@ import {
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, Math.trunc(value)));
+export type EngineMark = { scene: string; label: string; tick: number };
 export type EngineResult = {
   win: boolean;
   score: number;
   outcome: number;
   tick: number;
   reason: "finish" | "timeout" | "limit" | "invalid";
+  marks?: EngineMark[];
 };
 export type EngineTrace = { tick: number; scene: string; rule: string; action: string };
 export type EngineFrame = {
@@ -55,7 +57,8 @@ type Effect =
   | { kind: "set"; target: EngineWritable; value: number }
   | { kind: "scene"; scene: string }
   | { kind: "finish"; win: boolean; score: number; outcome: number }
-  | { kind: "sound"; sound: string };
+  | { kind: "sound"; sound: string }
+  | Extract<EngineAction, { kind: "caption" | "ink" | "mark" }>;
 type Pending = { at: number; rule: string; effect: Effect };
 function bounds(o: EngineObject) {
   return { w: (o.width * o.scale) / 200, h: (o.height * o.scale) / 200 };
@@ -69,6 +72,11 @@ export function overlaps(a: EngineObject, b: EngineObject) {
     Math.abs(a.x - b.x) < aa.w + bb.w &&
     Math.abs(a.y - b.y) < aa.h + bb.h
   );
+}
+function fullyInside(a: EngineObject, b: EngineObject) {
+  const aa = bounds(a), bb = bounds(b);
+  return a.visible === 1 && b.visible === 1 &&
+    Math.abs(a.x - b.x) + aa.w <= bb.w && Math.abs(a.y - b.y) + aa.h <= bb.h;
 }
 export function contains(o: EngineObject, x: number, y: number) {
   const { w, h } = bounds(o);
@@ -87,6 +95,7 @@ export class GameRuntime {
   private objects = new Map<string, EngineObject>();
   private variables = new Map<string, number>();
   private queue: Pending[] = [];
+  private marks = new Map<string, EngineMark>();
   private contacts = new Set<string>();
   private history: EngineTrace[] = [];
   private sounds: string[] = [];
@@ -164,6 +173,7 @@ export class GameRuntime {
         outcome: clamp(outcome, 0, 4),
         tick: this.elapsed,
         reason,
+        ...(this.marks.size ? { marks: [...this.marks.values()] } : {}),
       };
   }
   private read(r: EngineRef | EngineWritable, ctx: Context): number {
@@ -230,14 +240,16 @@ export class GameRuntime {
     }
   }
   private condition(c: EngineCondition, ctx: Context) {
-    if (c.kind === "overlap" || c.kind === "contact") {
+    if (c.kind !== "compare") {
       const a = this.objects.get(c.a),
         b = this.objects.get(c.b);
       return (
         c.expected ===
         (!!a &&
           !!b &&
-          (c.kind === "overlap" ? overlaps(a, b) : this.contacts.has(contactKey(c.a, c.b))))
+          (c.kind === "overlap" ? overlaps(a, b)
+            : c.kind === "inside" ? fullyInside(a, b)
+              : this.contacts.has(contactKey(c.a, c.b))))
       );
     }
     const a = this.read(c.left, ctx),
@@ -324,6 +336,22 @@ export class GameRuntime {
       case "sound":
         if (this.sounds.length < 8) this.sounds.push(effect.sound);
         break;
+      case "caption": {
+        const target = this.objects.get(effect.object);
+        if (target) target.label = effect.text;
+        break;
+      }
+      case "ink": {
+        const target = this.objects.get(effect.object);
+        if (target) target.fill = effect.fill;
+        break;
+      }
+      case "mark": {
+        const key = this.scene.id + ":" + effect.key;
+        if (!this.marks.has(key) && this.marks.size < 16)
+          this.marks.set(key, { scene: this.scene.id, label: effect.label, tick: this.elapsed });
+        break;
+      }
     }
   }
   private dispatch(ctx: Context) {
@@ -352,6 +380,17 @@ export class GameRuntime {
   }
   private movement() {
     this.contacts.clear();
+    for (const spring of this.scene.springs ?? []) {
+      if (!this.spend()) return;
+      const body = this.objects.get(spring.body), anchor = this.objects.get(spring.anchor);
+      if (!body?.visible || !anchor?.visible) continue;
+      const dx = anchor.x - body.x, dy = anchor.y - body.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance < 1) continue;
+      const tension = (distance - spring.length) * (spring.strength / 100);
+      body.vx = clamp(body.vx * (1 - spring.damping / 100) + tension * dx / distance, -100, 100);
+      body.vy = clamp(body.vy * (1 - spring.damping / 100) + tension * dy / distance, -100, 100);
+    }
     const all = [...this.objects.values()];
     const solids = all.filter((o) => o.solid && o.visible === 1);
     for (const o of all) {
@@ -628,6 +667,18 @@ export function validateProject(value: unknown, proofs: EngineProof[]) {
     errors.push("The two recorded proofs must achieve the configured shared goal.");
   return { errors, results };
 }
+/** Runs the recorded solution against a fixed batch of adjacent generation seeds. */
+export function inspectProofSeeds(project: EngineProject, proofs: EngineProof[]) {
+  return Array.from({ length: 8 }, (_, offset) => {
+    const seed = (project.seed + offset) % 2147483648;
+    const passed = proofs.every((proof) => {
+      const replay = replayProject(project, proof, seed);
+      return replay.valid && !!replay.frame?.result?.win;
+    });
+    return { seed, passed: proofs.length > 0 && passed };
+  });
+}
+
 export function durationSeconds(ticks: number) {
   return Math.round((ticks * TICK_MS) / 100) / 10;
 }

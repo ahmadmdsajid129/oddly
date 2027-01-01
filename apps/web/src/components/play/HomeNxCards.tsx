@@ -10,6 +10,7 @@ import { TwinHello } from "@/components/orbit/TwinHello";
 import { Discovery } from "./Discovery";
 import { DeskSketch, deskAction } from "../ui/DeskSketch";
 import { useState } from "react";
+import { FeaturedWorkshopGame } from "@/components/games/WorkshopShelf";
 
 const action = deskAction;
 function Yesterday({
@@ -102,6 +103,7 @@ export function HomeNxCards() {
   const requests = incoming?.incoming.length ?? 0;
   return (
     <section aria-label="Your activity" className="space-y-4 mt-6">
+      <FeaturedWorkshopGame />
       {history?.items
         .filter((i) => i.dropDate === day && i.dropId)
         .map((i) => (

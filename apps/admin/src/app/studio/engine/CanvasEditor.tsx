@@ -93,6 +93,10 @@ export function Inspector({
         onChange={(name) => change({ name })}
       />
       <TextField label="Object label" value={o.label} onChange={(label) => change({ label })} />
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" checked={!!o.announce} onChange={(e) => change({ announce: e.target.checked })} />
+        Show this caption below the player canvas
+      </label>
       <Select
         label="Shape"
         value={o.shape}
@@ -606,6 +610,8 @@ export function CanvasEditor({
           max={240}
           onChange={(instructions) => updateScene({ instructions })}
         />
+        <NumberField label="Level number (0 for unnumbered)" value={scene.level ?? 0} min={0} max={8}
+          onChange={(level) => updateScene({ level: level || undefined })} />
         {project.edition && (
           <TextField label="Memory clue (optional)" value={scene.flash ?? ""} max={80}
             onChange={(flash) => updateScene({ flash: flash || undefined })} />

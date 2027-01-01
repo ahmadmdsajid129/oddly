@@ -8,11 +8,15 @@ import {
   choiceProof,
   splitControl,
   splitProof,
+  workshopCollection,
+  workshopProofs,
+  TICK_MS,
   type EngineProject,
   type EngineProof,
 } from "@oddly/shared/engine";
 import { prisma as db } from "./db/client.js";
 import { migratePairing } from "./db/pairing-migration.js";
+import { publishWorkshopCollection } from "./db/workshop-collection.js";
 import { buildServer } from "./server.js";
 import { signAccessToken } from "./auth/tokens.js";
 
@@ -84,8 +88,10 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
           age_confirmed_at: new Date(),
         })),
       });
-      const lane = await db.lane.findFirst({ where: { slug: "everyday" } });
-      expect(lane).toBeTruthy();
+      const lane = await db.lane.upsert({
+        where: { slug: "everyday" }, update: {},
+        create: { slug: "everyday", name_key: "everyday", description_key: "test", accent_token: "mint", icon_key: "everyday" },
+      });
       await db.orbit.create({
         data: {
           id: orbit,
@@ -232,9 +238,51 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         { live_inputs: unknown[] }[]
       >`SELECT live_inputs FROM engine_rooms WHERE project_id=${live.id}`;
       expect(ledger[0]!.live_inputs).toHaveLength(3);
+      expect(await publishWorkshopCollection(db, day)).toBe(3);
+      projects.push(...workshopCollection.map((game) => game.id));
+      expect(await publishWorkshopCollection(db, day)).toBe(0);
+      const catalogue = (await call("/v1/engine/games", {})).json();
+      expect(workshopCollection.some((game) => game.id === catalogue.featured.id)).toBe(true);
+      for (const game of workshopCollection) {
+        expect(catalogue.games.find((item: { id: string }) => item.id === game.id)).toMatchObject({
+          levels: 3, soloPractice: true, shareReplay: true,
+        });
+        const saved = (await call(`${studio}/${game.id}`)).json();
+        expect(saved.head.document.scenes).toHaveLength(3);
+        expect(saved.head.proofs).toHaveLength(2);
+      }
+      const sample = workshopCollection[1];
+      const [proofA, proofB] = workshopProofs(sample.create(), 1);
+      const workshopStart = `/v1/engine/games/${sample.id}/start`;
+      const firstRun = await call(workshopStart, headers[0]!, { requestId: randomUUID(), orbit });
+      expect(firstRun.statusCode, firstRun.body).toBe(200);
+      const firstId = firstRun.json().id;
+      const reveal = `/v1/engine/attempts/${firstId}/replays`;
+      async function seal(id: string, side: number, proof: EngineProof) {
+        // Simulate elapsed play time in the isolated database.
+        await db.$executeRaw`UPDATE engine_attempts SET started_at=clock_timestamp()-${proof.ticks * TICK_MS}*interval '1 millisecond' WHERE id=${id}`;
+        const sealed = await call(`/v1/engine/attempts/${id}/finish`, headers[side]!, {
+          ticks: proof.ticks, inputs: proof.inputs,
+        });
+        expect(sealed.statusCode, sealed.body).toBe(200);
+        return sealed.json();
+      }
+      expect((await seal(firstId, 0, proofA!)).shared.ready).toBe(false);
+      expect((await call(reveal, headers[0]!)).statusCode).toBe(409);
+      await db.$executeRaw`UPDATE engine_rooms SET day=${offsetDate(day, -1)}::date WHERE project_id=${sample.id} AND orbit_id=${orbit}`;
+      const secondRun = await call(workshopStart, headers[1]!, { requestId: randomUUID(), orbit });
+      expect(secondRun.statusCode, secondRun.body).toBe(200);
+      expect(secondRun.json().revision).toBe(firstRun.json().revision);
+      expect((await seal(secondRun.json().id, 1, proofB!)).shared.ready).toBe(true);
+      const comparison = await call(reveal, headers[0]!);
+      expect(comparison.statusCode).toBe(200);
+      expect(comparison.json().yours.marks).toHaveLength(6);
+      expect(comparison.json().twin.inputs).toEqual(proofB!.inputs);
+      expect((await call(reveal, headers[2]!)).statusCode).toBe(404);
       await db.block.create({ data: { blocker_id: players[0]!, blocked_id: players[1]! } });
       expect((await call(`/v1/engine/attempts/${a.id}`, headers[0]!)).statusCode).toBe(404);
       expect((await call(pathA, headers[0]!)).statusCode).toBe(404);
+      expect((await call(reveal, headers[0]!)).statusCode).toBe(404);
       expect(
         (await call(duoStart, headers[1]!, { requestId: randomUUID(), orbit })).statusCode
       ).toBe(404);

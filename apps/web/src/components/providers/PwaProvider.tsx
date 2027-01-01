@@ -20,6 +20,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   const [showPushPrompt, setShowPushPrompt] = useState(false);
   const pathname = usePathname();
   const { isLoginModalOpen } = useAuth();
+  const inWorkshopGame = pathname.startsWith("/games/workshop/");
 
   useEffect(() => {
     // 1. In production, register service worker at /sw.js
@@ -46,7 +47,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (pathname.startsWith("/qa/") || isLoginModalOpen) {
+    if (pathname.startsWith("/qa/") || inWorkshopGame || isLoginModalOpen) {
       setShowPushPrompt(false);
       return;
     }
@@ -63,13 +64,17 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, [pathname, isLoginModalOpen]);
+  }, [pathname, inWorkshopGame, isLoginModalOpen]);
 
   return (
     <>
       {children}
-      <PushPermissionPrompt open={showPushPrompt} onOpenChange={setShowPushPrompt} />
-      <IosInstallBanner />
+      {!inWorkshopGame && (
+        <>
+          <PushPermissionPrompt open={showPushPrompt} onOpenChange={setShowPushPrompt} />
+          <IosInstallBanner />
+        </>
+      )}
     </>
   );
 }

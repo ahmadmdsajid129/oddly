@@ -2,6 +2,14 @@
 
 Project: Oddly v1 | Last updated: 2027-01-01 | Owner: Founder + AI agent
 
+## 2027-01-01 — Workshop originals and visual mechanics
+
+Game Engine now has editable level numbers, spring links, containment conditions, on-screen reactions, accessible live captions and bounded replay moments. Studio can replay a winning proof across eight seeds and show which versions fail. The same deterministic runtime verifies attempts and plays back Twin runs.
+
+One Trip Only, The Museum Hates Labels and Don’t Wake the House each have three authored scenes, two verified winning routes and editable Studio projects. The collection installer publishes them once through the existing project/revision format and preserves any later admin edits. Games → Workshop lists the collection, Today rotates one featured title, and My Orbits → Play together opens games with the selected Twin. All three support solo practice and asynchronous challenges. A half-completed challenge can be joined up to seven Drops later, and the protected replay opens only after both Twins finish.
+
+The isolated PostgreSQL test verified publication, next-day joining, result sealing and block enforcement. Desktop Chrome and 320 px mobile Chrome playtested all nine levels and saved, approved and published the projects against Studio test fixtures. Automatic push and install prompts stay off Workshop game screens during play.
+
 ## 2027-01-01 — Sealed Daily Drop and honest unmatched results
 
 Each lane still serves one five-question Drop. Submission uses the signed player session and commits picks and frequency counts together. Retries return the original seal. The daily pairing worker waits for accepted writes at close. Player results, archive, sharing, Anti-Twin and crowd detail honor the final reveal boundary. Provisional matching and upgrade alerts are no longer scheduled by Render or the standalone worker.

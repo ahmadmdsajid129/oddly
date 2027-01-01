@@ -451,10 +451,35 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
   app.addHook("onRequest", async (_, reply) => {
     reply.header("Cache-Control", "private, no-store");
   });
-  app.get("/v1/engine/games", async () => ({
-    games:
-      await prisma.$queryRaw`SELECT p.project_id AS id,r.document->>'name' AS name,r.document->>'description' AS description,r.document->>'mode' AS mode, COALESCE((r.document->>'live')::boolean,false) AS live, COALESCE((r.document->>'ranked')::boolean,false) AS ranked FROM (SELECT DISTINCT ON(project_id) * FROM engine_publications WHERE day<=${today()}::date ORDER BY project_id,day DESC) p JOIN engine_revisions r ON r.id=p.revision_id WHERE p.active AND r.engine_version=${ENGINE_VERSION} AND NOT (r.document ? 'edition') ORDER BY r.created_at DESC LIMIT 100`,
-  }));
+  app.get("/v1/engine/games", async () => {
+    const day = today();
+    const games = await prisma.$queryRaw<{
+      id: string;
+      name: string;
+      description: string;
+      mode: "solo" | "duo";
+      live: boolean;
+      ranked: boolean;
+      soloPractice: boolean;
+      shareReplay: boolean;
+      featured: boolean;
+      levels: number;
+    }[]>`
+      SELECT p.project_id AS id,r.document->>'name' AS name,r.document->>'description' AS description,
+        r.document->>'mode' AS mode, COALESCE((r.document->>'live')::boolean,false) AS live,
+        COALESCE((r.document->>'ranked')::boolean,false) AS ranked,
+        COALESCE((r.document->>'soloPractice')::boolean,false) AS "soloPractice",
+        COALESCE((r.document->>'shareReplay')::boolean,false) AS "shareReplay",
+        COALESCE((r.document->>'featured')::boolean,false) AS featured,
+        (SELECT COUNT(DISTINCT scene->>'level')::int FROM jsonb_array_elements(r.document->'scenes') AS scene) AS levels
+      FROM (SELECT DISTINCT ON(project_id) * FROM engine_publications WHERE day<=${day}::date ORDER BY project_id,day DESC) p
+      JOIN engine_revisions r ON r.id=p.revision_id
+      WHERE p.active AND r.engine_version=${ENGINE_VERSION} AND NOT (r.document ? 'edition')
+      ORDER BY r.created_at DESC, p.project_id LIMIT 100`;
+    const eligible = games.filter((game) => game.featured).sort((a, b) => a.id.localeCompare(b.id));
+    const dayNumber = Math.floor(Date.parse(day) / 86400000);
+    return { games, featured: eligible.length ? eligible[dayNumber % eligible.length] : null };
+  });
   app.get("/v1/engine/games/:id", async (req, reply) => {
     const id = uuid.safeParse((req.params as { id: string }).id);
     if (!id.success) return reply.code(404).send();
@@ -508,7 +533,15 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
             (
               await db.$queryRaw<
                 Room[]
-              >`SELECT * FROM engine_rooms WHERE project_id=${project} AND day=${date}::date AND orbit_id=${cmd.orbit}`
+              >`SELECT rooms.* FROM engine_rooms rooms
+               JOIN engine_revisions rev ON rev.id=rooms.revision_id
+               WHERE rooms.project_id=${project} AND rooms.orbit_id=${cmd.orbit}
+                 AND (rooms.day=${date}::date OR (
+                   rooms.day>=${date}::date-7 AND rooms.day<${date}::date
+                   AND rev.document->'shareReplay'='true'::jsonb
+                   AND (SELECT count(*) FROM engine_attempts WHERE room_id=rooms.id AND result IS NOT NULL)=1
+                 ))
+               ORDER BY rooms.day DESC LIMIT 1`
             )[0] ?? null;
           if (room) {
             if (!(await roomAuthorized(db, room, account)))
@@ -586,6 +619,28 @@ export const gameEnginePlayerRoutes: FastifyPluginAsyncZod = async (app) => {
     return view;
   });
 
+  app.get("/v1/engine/attempts/:id/replays", async (req, reply) => {
+    const auth = await getAuthAccount(req);
+    const id = uuid.safeParse((req.params as { id: string }).id);
+    if (!auth) return reply.code(401).send();
+    if (!id.success || !(await adult(prisma, auth.accountId))) return reply.code(404).send();
+    const [mine] = await prisma.$queryRaw<Attempt[]>`
+      SELECT * FROM engine_attempts WHERE id=${id.data} AND account_id=${auth.accountId}
+    `;
+    if (!mine?.room_id || !mine.result) return reply.code(404).send();
+    const room = await getRoom(prisma, mine.room_id);
+    const pinned = await revision(prisma, mine.revision_id);
+    if (!room || !pinned?.document.shareReplay || !(await roomAuthorized(prisma, room, auth.accountId)))
+      return reply.code(404).send();
+    const [peer] = await prisma.$queryRaw<Attempt[]>`
+      SELECT * FROM engine_attempts WHERE room_id=${room.id} AND account_id<>${auth.accountId} AND result IS NOT NULL
+    `;
+    if (!peer?.result) return reply.code(409).send({ message: "Both Twins must finish before the replays open." });
+    return {
+      yours: { role: mine.role, ticks: mine.result.tick, inputs: mine.inputs ?? [], marks: mine.result.marks ?? [] },
+      twin: { role: peer.role, ticks: peer.result.tick, inputs: peer.inputs ?? [], marks: peer.result.marks ?? [] },
+    };
+  });
   app.get("/v1/engine/attempts/:id/rank", async (req, reply) => {
     const auth = await getAuthAccount(req),
       id = uuid.safeParse((req.params as { id: string }).id);

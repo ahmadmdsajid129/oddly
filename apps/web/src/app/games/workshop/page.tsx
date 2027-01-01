@@ -1,33 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useWorkshopCatalogue } from "@/components/games/WorkshopShelf";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
-type Game = {
-  id: string;
-  name: string;
-  description: string;
-  mode: "solo" | "duo";
-  live?: boolean;
-  ranked?: boolean;
-};
 export default function WorkshopGames() {
-  const [games, setGames] = useState<Game[] | null>(null),
-    [error, setError] = useState(false);
-  useEffect(() => {
-    let live = true;
-    fetch("/v1/engine/games", { cache: "no-store" })
-      .then(async (r) => {
-        if (!r.ok) throw Error();
-        const data = await r.json();
-        if (live) setGames(data.games);
-      })
-      .catch(() => {
-        if (live) setError(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
+  const { data, isError } = useWorkshopCatalogue();
+  const games = data?.games;
   return (
     <main className="max-w-4xl mx-auto p-4 sm:p-6 space-y-5 pb-24">
       <Link className={deskAction} href="/games">
@@ -35,7 +12,7 @@ export default function WorkshopGames() {
       </Link>
       <h1 className="font-display text-3xl font-extrabold">Workshop games</h1>
       <p>Fresh little puzzles made in OmeTwin Studio. Play at your own pace.</p>
-      {error ? (
+      {isError ? (
         <p role="alert">The workshop is unavailable. Try again soon.</p>
       ) : !games ? (
         <p role="status">Opening the workshop…</p>
@@ -56,13 +33,16 @@ export default function WorkshopGames() {
               <DeskSketch kind={g.mode === "duo" ? "orbit" : "ticketHunt"} className="size-12" />
               <h2 className="font-display text-xl font-extrabold">{g.name}</h2>
               <p className="text-sm">{g.description}</p>
+              {!!g.levels && <p className="text-xs font-bold">{g.levels} levels</p>}
               <span className="font-bold text-sm">
                 {g.ranked
                   ? "Play ranked edition"
                   : g.live
                     ? "Play live with a Twin"
-                    : g.mode === "duo"
-                      ? "Play with a Twin"
+                    : g.soloPractice
+                      ? "Play solo or with a Twin"
+                      : g.mode === "duo"
+                        ? "Play with a Twin"
                       : "Play solo"}{" "}
                 →
               </span>

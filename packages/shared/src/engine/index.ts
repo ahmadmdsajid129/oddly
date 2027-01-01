@@ -8,3 +8,4 @@ export * from "./legacy-twins";
 export * from "./local-blueprint";
 export * from "./paper-edition";
 export * from "./perception-mechanics";
+export * from "./workshop";
