@@ -348,7 +348,7 @@ export class GameRuntime {
       }
       case "mark": {
         const key = this.scene.id + ":" + effect.key;
-        if (!this.marks.has(key) && this.marks.size < 16)
+        if (!this.marks.has(key) && this.marks.size < 32)
           this.marks.set(key, { scene: this.scene.id, label: effect.label, tick: this.elapsed });
         break;
       }

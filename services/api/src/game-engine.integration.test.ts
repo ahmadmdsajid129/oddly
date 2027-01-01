@@ -37,7 +37,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       "x-admin-secret": "engine-qa-secret",
     };
     const accounts = Array.from({ length: 3 }, randomUUID),
-      players = Array.from({ length: 3 }, randomUUID),
+      players = Array.from({ length: 3 }, randomUUID).sort(),
       orbit = randomUUID(),
       projects: string[] = [];
     const headers = await Promise.all(
@@ -241,14 +241,25 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect(await publishWorkshopCollection(db, day)).toBe(3);
       projects.push(...workshopCollection.map((game) => game.id));
       expect(await publishWorkshopCollection(db, day)).toBe(0);
+      const [original, edited] = workshopCollection;
+      const [launch] = await db.$queryRaw<{ head: string }[]>`SELECT head FROM engine_projects WHERE id=${original.id}`;
+      const [editedHead] = await db.$queryRaw<{ head: string }[]>`SELECT head FROM engine_projects WHERE id=${edited.id}`;
+      await db.$executeRaw`UPDATE engine_revisions SET note='OmeTwin original collection', document=document #- '{scenes,4}' #- '{scenes,3}' WHERE id=${launch!.head}`;
+      await db.$executeRaw`UPDATE engine_revisions SET actor='engine-qa' WHERE id=${editedHead!.head}`;
+      expect(await publishWorkshopCollection(db, day)).toBe(1);
+      expect(await publishWorkshopCollection(db, day)).toBe(0);
+      const [retained] = await db.$queryRaw<{ levels: number }[]>`SELECT jsonb_array_length(document->'scenes') levels FROM engine_revisions WHERE id=${launch!.head}`;
+      expect(retained?.levels).toBe(3);
+      const [unchanged] = await db.$queryRaw<{ head: string }[]>`SELECT head FROM engine_projects WHERE id=${edited.id}`;
+      expect(unchanged?.head).toBe(editedHead!.head);
       const catalogue = (await call("/v1/engine/games", {})).json();
       expect(workshopCollection.some((game) => game.id === catalogue.featured.id)).toBe(true);
       for (const game of workshopCollection) {
         expect(catalogue.games.find((item: { id: string }) => item.id === game.id)).toMatchObject({
-          levels: 3, soloPractice: true, shareReplay: true,
+          levels: 5, soloPractice: true, shareReplay: true,
         });
         const saved = (await call(`${studio}/${game.id}`)).json();
-        expect(saved.head.document.scenes).toHaveLength(3);
+        expect(saved.head.document.scenes).toHaveLength(5);
         expect(saved.head.proofs).toHaveLength(2);
       }
       const sample = workshopCollection[1];
@@ -276,7 +287,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect((await seal(secondRun.json().id, 1, proofB!)).shared.ready).toBe(true);
       const comparison = await call(reveal, headers[0]!);
       expect(comparison.statusCode).toBe(200);
-      expect(comparison.json().yours.marks).toHaveLength(6);
+      expect(comparison.json().yours.marks).toHaveLength(12);
       expect(comparison.json().twin.inputs).toEqual(proofB!.inputs);
       expect((await call(reveal, headers[2]!)).statusCode).toBe(404);
       await db.block.create({ data: { blocker_id: players[0]!, blocked_id: players[1]! } });

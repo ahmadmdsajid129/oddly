@@ -15,18 +15,32 @@ export async function publishWorkshopCollection(db: PrismaClient, day = todayDro
   return db.$transaction(async (tx) => {
     let installed = 0;
     for (const entry of entries) {
-      // Stable project IDs make this release idempotent and preserve later Studio edits.
+      // Upgrade only the untouched launch edition. Existing rooms retain their revision IDs.
       const inserted = await tx.$executeRaw`
         INSERT INTO engine_projects(id) VALUES(${entry.id}) ON CONFLICT DO NOTHING
       `;
-      if (!inserted) continue;
       let parent: string | null = null;
+      if (!inserted) {
+        const [project] = await tx.$queryRaw<{ head: string | null }[]>`
+          SELECT head FROM engine_projects WHERE id=${entry.id} FOR UPDATE
+        `;
+        if (!project?.head) continue;
+        const [launch] = await tx.$queryRaw<{ id: string }[]>`
+          SELECT r.id FROM engine_revisions r
+          JOIN engine_publications p ON p.revision_id=r.id AND p.project_id=r.project_id
+          WHERE r.id=${project.head} AND r.actor='workshop-collection' AND r.action='publish'
+            AND r.note='OmeTwin original collection' AND jsonb_array_length(r.document->'scenes')=3
+            AND p.active AND p.day<=${day}::date
+        `;
+        if (!launch) continue;
+        parent = launch.id;
+      }
       for (const action of ["draft", "approve", "publish"] as const) {
         const revision = randomUUID();
         await tx.$executeRaw`
           INSERT INTO engine_revisions(id,project_id,parent_id,action,document,proofs,engine_version,actor,note)
           VALUES(${revision},${entry.id},${parent},${action},${entry.document}::jsonb,${entry.proofs}::jsonb,
-            ${ENGINE_VERSION},'workshop-collection','OmeTwin original collection')
+            ${ENGINE_VERSION},'workshop-collection','OmeTwin Workshop five-level edition')
         `;
         parent = revision;
       }
@@ -34,6 +48,7 @@ export async function publishWorkshopCollection(db: PrismaClient, day = todayDro
       await tx.$executeRaw`
         INSERT INTO engine_publications(project_id,day,revision_id,active)
         VALUES(${entry.id},${day}::date,${parent},true)
+        ON CONFLICT (project_id,day) DO UPDATE SET revision_id=excluded.revision_id,active=true
       `;
       installed++;
     }

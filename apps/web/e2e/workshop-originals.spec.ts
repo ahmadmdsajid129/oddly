@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { validateProject, workshopCollection, type EngineProject, type EngineProof } from "@oddly/shared/engine";
+import { validateProject, workshopCollection, WORKSHOP_LEVELS, type EngineProject, type EngineProof } from "@oddly/shared/engine";
 
 const games = workshopCollection.map((g) => ({ id: g.id, document: g.create() }));
 const catalogue = games.map(({ id, document }) => ({
   id, name: document.name, description: document.description, mode: document.mode,
-  soloPractice: true, shareReplay: true, levels: 3,
+  soloPractice: true, shareReplay: true, levels: WORKSHOP_LEVELS,
 }));
 
-test("the three Workshop originals play three levels, with one featured on Today", async ({ page, isMobile }) => {
+test("the three Workshop originals play five levels, with one featured on Today", async ({ page, isMobile }) => {
   test.setTimeout(110000);
   page.setDefaultTimeout(12000);
   if (isMobile) await page.setViewportSize({ width: 320, height: 820 });
@@ -51,21 +51,32 @@ test("the three Workshop originals play three levels, with one featured on Today
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Play featured game" })).toHaveAttribute("href", "/games/workshop/" + games[0]!.id);
   await page.goto("/games/workshop");
-  await expect(page.getByText("3 levels", { exact: true })).toHaveCount(3);
+  await expect(page.getByText(`${WORKSHOP_LEVELS} levels`, { exact: true })).toHaveCount(games.length);
   for (const [i, game] of games.entries()) {
     await page.goto("/games/workshop/" + game.id);
     await page.getByRole("button", { name: "Play solo", exact: true }).click();
     const tap = (object: string) => page.getByRole("button", { name: "Tap " + object, exact: true }).click();
-    for (let level = 1; level <= 3; level++) {
+    for (let level = 1; level <= WORKSHOP_LEVELS; level++) {
       await expect(page.getByText(new RegExp(`^Level ${level} ·`))).toBeVisible();
       if (i === 0) {
         for (const object of ["Pear", "Tin", "Plant", "Carry", "Brace!"]) await tap(object);
+        if (level === 5) await expect(page.getByText("The handle rattles. The bag is still upright.", { exact: true })).toBeVisible();
+        if (level >= 4) {
+          await expect(page.getByText("The bag really tilted. Brace now!", { exact: true })).toBeVisible();
+          await tap("Brace!");
+        }
       } else if (i === 1) {
-        await tap(["Laugh trap", "Mailbox", "Sigh collector"][level - 1]!);
+        await tap(["Laugh trap", "Mailbox", "Sigh collector", "Footstep counter", "Expectation mirror"][level - 1]!);
         await tap("Exhibit");
-        await tap(level === 3 ? "Close the museum" : "Next exhibit");
+        if (level >= 4) {
+          await tap(level === 4 ? "Echo cage" : "Portrait of a guess");
+          await tap("Exhibit");
+        }
+        await tap(level === WORKSHOP_LEVELS ? "Close the museum" : "Next exhibit");
       } else {
-        await tap(["Rug", "Kettle", "Kettle"][level - 1]!);
+        await tap(["Rug", "Kettle", "Kettle", "Rain stick", "Clock"][level - 1]!);
+        if (level === 4) await expect(page.getByText("The house mimics the quiet signal. The latch is still shut.", { exact: true })).toBeVisible();
+        if (level === 5) await tap("Curtain");
         await expect(page.getByText("Quiet now. Tap the door.", { exact: true })).toBeVisible();
         await tap("Door");
       }
