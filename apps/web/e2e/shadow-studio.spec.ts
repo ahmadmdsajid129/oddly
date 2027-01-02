@@ -99,7 +99,7 @@ test("Studio builds Shadow Post from an imported character and a real shadow", a
   await page.getByLabel("Animation clip").selectOption({ label: "Wave" });
   await object(page, "Courier", [160, 330, 145, 78, 102, 53], "sun");
   async function addMesh(mesh: string) {
-    await studioInsert(page, `+ ${mesh}`);
+    await studioInsert(page, mesh);
     await studioDrawer(page, "inspector");
   }
   await addMesh("lantern");

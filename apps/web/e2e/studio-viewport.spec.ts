@@ -40,7 +40,7 @@ async function drag(page: Page, mobile: boolean, from: Point, to: Point) {
 
 async function tool(page: Page, name: string) {
   await studioDrawer(page, "none");
-  await page.getByRole("group", { name: "Drawing tools" }).getByRole("button", { name, exact: true }).click();
+  await page.getByRole("group", { name: "Scene tools" }).getByRole("button", { name, exact: true }).click();
 }
 
 test("the icon rail and top Insert menu work at both editor sizes", async ({ page, isMobile }, info) => {
@@ -49,9 +49,12 @@ test("the icon rail and top Insert menu work at both editor sizes", async ({ pag
   const rail = page.getByRole("group", { name: "Drawing tools" });
   const pencil = rail.getByRole("button", { name: "Pencil" });
   await expect(pencil).toHaveText("");
+  const icons = await rail.locator("button svg").evaluateAll((icons) => icons.map((icon) => icon.innerHTML));
+  expect(new Set(icons).size).toBe(5);
   await expect(pencil).toHaveAttribute("title", "Pencil");
   await pencil.click();
   await expect(pencil).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Active tool")).toContainText("Pencil");
   const insert = page.getByText("Insert", { exact: true });
   for (const [action, field, accept] of [
     ["Image", "Import image object", "image/png"],
@@ -66,13 +69,24 @@ test("the icon rail and top Insert menu work at both editor sizes", async ({ pag
     expect(await chooser.element().getAttribute("aria-label")).toBe(field);
     expect(await chooser.element().getAttribute("accept")).toContain(accept);
   }
-  await studioInsert(page, "+ ellipse");
+  await studioInsert(page, "Ellipse");
+  await studioInsert(page, "Star");
   await studioDrawer(page, "tools");
+  const rows = page.getByRole("region", { name: "Scene objects" });
+  await expect(rows.locator('[data-object-icon="ellipse"]')).toHaveCount(1);
+  await expect(rows.locator('[data-object-icon="star"]')).toHaveCount(1);
   const search = page.getByRole("searchbox", { name: "Search scene objects" });
   await search.fill("ellipse");
   await expect(page.getByRole("region", { name: "Scene objects" }).getByRole("button")).toHaveCount(1);
   await search.fill("no matching object");
   await expect(page.getByRole("region", { name: "Scene objects" }).getByRole("button")).toHaveCount(0);
+  await search.fill("");
+  await studioDrawer(page, "inspector");
+  const inspector = page.getByLabel("Inspector workspace", { exact: true });
+  for (const group of ["Transform", "Appearance", "Lighting", "Behaviour"]) {
+    await expect(inspector.getByRole("heading", { name: group, exact: true })).toBeVisible();
+  }
+  await page.screenshot({ path: info.outputPath("object-inspector.png") });
   await studioDrawer(page, "none");
   await insert.click();
   const menu = (await page.getByRole("group", { name: "Import media" }).boundingBox())!;
@@ -116,7 +130,7 @@ test("Game Engine fills the window and edits the stage with camera and transform
   }
   await studioPanel(page, "Physics");
   await page.getByRole("button", { name: "Use 3D stage", exact: true }).click();
-  await studioInsert(page, "+ box");
+  await studioInsert(page, "Box");
   await studioDrawer(page, "tools");
   await expect(page.getByRole("button", { name: /^box 1\b/ })).toBeVisible();
   await studioDrawer(page, "none");

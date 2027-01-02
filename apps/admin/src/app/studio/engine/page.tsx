@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Box, Check, ChevronDown, FolderOpen, Layers, ListChecks, Maximize, Minimize, PanelLeft, PanelRight, Redo2, Save, Search, Undo2 } from "lucide-react";
+import { ArrowLeft, Braces, Check, ChevronDown, Clapperboard, EyeOff, FolderOpen, History, Layers, ListChecks, MapPin, Maximize, Minimize, PanelLeft, PanelRight, Redo2, Save, Search, SlidersHorizontal, Undo2, Weight, Workflow } from "lucide-react";
 import {
   newProject,
   newScene,
@@ -36,6 +36,8 @@ import {
 } from "@oddly/shared/engine";
 import { CanvasEditor, Inspector } from "./CanvasEditor";
 import { StudioMenu } from "./StudioMenu";
+import { StudioObjectIcon, studioObjectType } from "./StudioObjectIcon";
+
 import { CourseEditor } from "./CourseEditor";
 import { SpatialTools } from "./SpatialTools";
 import {
@@ -49,6 +51,16 @@ import {
   LogicEditor,
   freshId,
 } from "./LogicEditor";
+
+const inspectorPanels = {
+  object: { title: "Object properties", icon: SlidersHorizontal },
+  logic: { title: "Logic", icon: Workflow },
+  course: { title: "Course", icon: MapPin },
+  variables: { title: "Variables", icon: Braces },
+  timeline: { title: "Timeline", icon: Clapperboard },
+  physics: { title: "Physics", icon: Weight },
+  versions: { title: "Versions", icon: History },
+} as const;
 
 type Head = { id: string; action: string; document: EngineProject; proofs: EngineProof[] };
 type Remote = {
@@ -88,7 +100,7 @@ export default function EngineStudio() {
     [source, setSource] = useState("");
   const [sceneId, setSceneId] = useState("scene1"),
     [selected, setSelected] = useState<string | undefined>(),
-    [tab, setTab] = useState<"object" | "logic" | "course" | "variables" | "timeline" | "physics" | "versions">("object"),
+    [tab, setTab] = useState<keyof typeof inspectorPanels>("object"),
     [prompt, setPrompt] = useState(""),
     [duoKind, setDuoKind] = useState<"circuit" | "mirror" | "rule" | "words">("circuit"),
     [duoSeed, setDuoSeed] = useState(12345),
@@ -399,6 +411,8 @@ export default function EngineStudio() {
       setMessage((e as Error).message);
     }
   }
+  const currentPanel = inspectorPanels[tab];
+  const PanelIcon = currentPanel.icon;
   return (
     <div ref={workspace} className="studio-workbench" data-drawer={drawer ?? "none"} data-panel={tab}
       onKeyDown={(event) => {
@@ -421,11 +435,14 @@ export default function EngineStudio() {
           <div ref={setInsertDock} />
           <StudioMenu label="Workspace">
             <nav aria-label="Editor panels">
-              {(["object", "logic", "course", "variables", "timeline", "physics", "versions"] as const).map((panelName) => (
-                <button key={panelName} aria-pressed={tab === panelName} onClick={() => { setTab(panelName); setDrawer("inspector"); }}>
-                  {panelName === "object" ? "Object" : panelName[0]!.toUpperCase() + panelName.slice(1)}
-                </button>
-              ))}
+              {(Object.keys(inspectorPanels) as (keyof typeof inspectorPanels)[]).map((panelName) => {
+                const { title, icon: Icon } = inspectorPanels[panelName];
+                return (
+                  <button key={panelName} aria-pressed={tab === panelName} onClick={() => { setTab(panelName); setDrawer("inspector"); }}>
+                    <Icon size={16} strokeWidth={1.65} aria-hidden="true" /> {panelName === "object" ? "Object" : title}
+                  </button>
+                );
+              })}
             </nav>
           </StudioMenu>
         </nav>
@@ -821,17 +838,26 @@ export default function EngineStudio() {
             {[...scene.objects]
               .filter((item) => item.name.toLowerCase().includes(objectQuery.trim().toLowerCase()))
               .sort((a, b) => b.layer - a.layer)
-              .map((o) => (
-                <button
-                  key={o.id}
-                  className="studio-object-row"
-                  aria-pressed={o.id === selected}
-                  onClick={() => { setSelected(o.id); setTab("object"); }}
-                >
-                  <Box size={14} aria-hidden="true" /><span className="truncate">{o.name}</span>
-                  <span className="text-xs">{o.layer}</span>
-                </button>
-              ))}
+              .map((o) => {
+                const type = studioObjectType(o, project.assets);
+                return (
+                  <button
+                    key={o.id}
+                    className="studio-object-row"
+                    aria-pressed={o.id === selected}
+                    onClick={() => { setSelected(o.id); setTab("object"); }}
+                  >
+                    <span className="studio-object-glyph">
+                      <StudioObjectIcon shape={o.shape} mesh={o.mesh} importedCharacter={type === "character" && !o.mesh} />
+                    </span>
+                    <span className="studio-object-caption"><span className="truncate">{o.name}</span><small aria-hidden="true">{type}</small></span>
+                    <span className="studio-object-meta" aria-hidden="true">
+                      {!o.visible && <EyeOff size={13} />}
+                      <span title={`Layer ${o.layer}`}>{o.layer}</span>
+                    </span>
+                  </button>
+                );
+              })}
           </section>
           <section className={panel}>
             <div className="flex justify-between gap-1 items-center">
@@ -957,7 +983,7 @@ export default function EngineStudio() {
           </details>
         </div>
         <div className="studio-inspector" aria-label="Inspector workspace">
-          <div className="studio-pane-heading"><h2>{tab === "object" ? "Object properties" : tab[0]!.toUpperCase() + tab.slice(1)}</h2></div>
+          <div className="studio-pane-heading"><h2><PanelIcon size={15} aria-hidden="true" /> {currentPanel.title}</h2></div>
           {tab === "object" ? (
           <Inspector
             o={object}

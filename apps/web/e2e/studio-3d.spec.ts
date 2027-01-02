@@ -79,7 +79,7 @@ const courses: { file: string; name: string; description: string; rooms: Room[] 
 ];
 
 async function createMesh(page: Page, [name, mesh, fill, x, y, z, width, height, depth, traits]: Mesh) {
-  await studioInsert(page, `+ ${mesh}`);
+  await studioInsert(page, mesh);
   await studioDrawer(page, "inspector");
   await page.getByLabel("Object name", { exact: true }).fill(name);
   await page.getByLabel("Object label", { exact: true }).fill(name);

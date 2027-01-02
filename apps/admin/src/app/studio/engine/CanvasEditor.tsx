@@ -1,7 +1,11 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Box, CircleDot, Eraser, Expand, Hand, Image as ImageIcon, Minus, MousePointer2, Move, Music2, Orbit, Pencil, Play, Plus, RotateCw, Slash, Smartphone, Triangle, Video } from "lucide-react";
+import {
+  Axis3D, Eraser, Focus, Hand, Image as ImageIcon, Lightbulb, LocateFixed, MousePointer2, Move, Music2, Orbit,
+  PenTool, Pencil, Palette, PersonStanding, Play, RotateCw, Ruler, Scale3D, SlidersHorizontal, Smartphone, Trash2,
+  Video, ZoomIn, ZoomOut, type LucideIcon,
+} from "lucide-react";
 import { colors } from "@oddly/ui-tokens";
 import {
   WIDTH,
@@ -44,11 +48,11 @@ import {
 import { ArtworkProperties, AssetWorkshop } from "./AssetWorkshop";
 import { SceneMedia } from "./SceneMedia";
 import { StudioMenu } from "./StudioMenu";
+import { StudioObjectIcon, studioObjectType } from "./StudioObjectIcon";
 import { CharacterTools } from "./CharacterTools";
 import { grabGizmo, paintGizmos, transformGizmo, type GizmoDrag, type TransformTool } from "./ViewportGizmos";
 import { button, panel, TextField, Select, NumberField, freshId } from "./LogicEditor";
 const directions = ["left", "right", "up", "down", "forward", "back", "jump", "wait"] as const;
-const drawingIcons = { select: MousePointer2, pencil: Pencil, line: Slash, polygon: Triangle, eraser: Eraser };
 const nums = [
   "x",
   "y",
@@ -95,164 +99,184 @@ export function Inspector({
   if (!o)
     return (
       <section className={panel}>
-        <h2 className="font-bold">Inspector</h2>
-        <p className="text-sm text-tx2">Select an object to edit appearance and physics.</p>
+        <div className="studio-inspector-empty">
+          <SlidersHorizontal size={24} strokeWidth={1.5} aria-hidden="true" />
+          <h3>Select an object</h3>
+          <p>Pick an object in the scene or hierarchy to see its properties.</p>
+        </div>
       </section>
     );
   const character = p.assets.find((asset) => asset.id === o.asset && asset.kind === "character");
+  const type = studioObjectType(o, p.assets);
+  const numericField = (key: (typeof nums)[number]) => (
+    <NumberField key={key} label={key} value={o[key]} min={ranges[key][0]} max={ranges[key][1]}
+      onChange={(value) => change({ [key]: value })} />
+  );
   return (
-    <section className={panel}>
-      <div className="flex justify-between items-center">
-        <h2 className="font-bold text-mint">Inspector</h2>
-        <button className={button + " admin-action-danger"} onClick={remove}>
-          Delete
+    <section className="studio-properties">
+      <div className="studio-object-heading">
+        <span className="studio-object-preview">
+          <StudioObjectIcon shape={o.shape} mesh={o.mesh} importedCharacter={!!character} size={21} />
+        </span>
+        <div className="min-w-0"><h3 className="truncate" title={o.name}>{o.name}</h3><p>{type} · layer {o.layer}</p></div>
+        <button className={button + " admin-action-danger studio-icon"} onClick={remove} aria-label="Delete" title="Delete object">
+          <Trash2 size={17} aria-hidden="true" />
         </button>
       </div>
-      {!s.volume && <ArtworkProperties object={o} change={change} />}
-      <TextField
-        label="Object name"
-        value={o.name}
-        max={40}
-        onChange={(name) => change({ name })}
-      />
-      <TextField label="Object label" value={o.label} onChange={(label) => change({ label })} />
-      {!s.volume && <Select label="Illustrated prop" value={o.prop ?? "none"}
-        items={["none", ...illustratedProps] as const}
-        onChange={(prop) => change({ prop: prop === "none" ? undefined : prop })} />}
-      {s.camera && o.shape !== "text" && <div className="grid grid-cols-2 gap-2">
-        {character?.kind === "character" ?
-          <Select label="Animation clip" value={String(o.characterClip)} items={character.clips.map(({ name }, index) =>
-            ({ value: String(index), label: name }))} onChange={(index) => change({ characterClip: Number(index) })} /> :
-          <Select label="3D mesh" value={o.mesh ?? "box"} items={stageMeshes} onChange={(mesh) => change({ mesh })} />}
-        <NumberField label="Turn around Y" value={o.yaw ?? 0} min={-360} max={360} onChange={(yaw) => change({ yaw })} />
-        <NumberField label="Tilt around X" value={o.pitch ?? 0} min={-360} max={360} onChange={(pitch) => change({ pitch })} />
-      </div>}
-      {s.camera && character?.kind === "character" && <fieldset className="grid gap-2 border border-line p-2">
-        <legend className="px-1 text-sm font-semibold">Animation states</legend>
-        {(["idle", "walk", "jump"] as const).map((state) => <Select key={state}
-          label={state[0]!.toUpperCase() + state.slice(1) + " clip"} value={String(o.animations?.[state] ?? "")}
-          items={[{ value: "", label: "Use default clip" }, ...character.clips.map(({ name }, index) =>
-            ({ value: String(index), label: name }))]}
-          onChange={(clip) => {
-            const next = { ...o.animations };
-            if (clip === "") delete next[state];
-            else next[state] = Number(clip);
-            change({ animations: Object.keys(next).length ? next : undefined });
-          }} />)}
+      <div className="studio-property-group">
+        <TextField
+          label="Object name"
+          value={o.name}
+          max={40}
+          onChange={(name) => change({ name })}
+        />
+        <TextField label="Object label" value={o.label} onChange={(label) => change({ label })} />
+      </div>
+      <section className="studio-property-group">
+        <h3><Axis3D size={15} aria-hidden="true" /> Transform</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {nums.slice(0, 7).filter((key) => !s.volume || s.camera || key !== "rotation").map(numericField)}
+          {s.volume && <>
+            <NumberField label="Depth position (Z)" value={o.z ?? 110} min={0} max={DEPTH} onChange={(z) => change({ z })} />
+            <NumberField label="Object depth" value={o.depth ?? 48} min={4} max={DEPTH} onChange={(depth) => change({ depth })} />
+          </>}
+        </div>
+      </section>
+      <section className="studio-property-group">
+        <h3><Palette size={15} aria-hidden="true" /> Appearance</h3>
+        {!s.volume && <ArtworkProperties object={o} change={change} />}
+
+        {!s.volume && <Select label="Illustrated prop" value={o.prop ?? "none"}
+          items={["none", ...illustratedProps] as const}
+          onChange={(prop) => change({ prop: prop === "none" ? undefined : prop })} />}
+        {s.camera && o.shape !== "text" && <div className="grid grid-cols-2 gap-2">
+          {character?.kind === "character" ?
+            <Select label="Animation clip" value={String(o.characterClip)} items={character.clips.map(({ name }, index) =>
+              ({ value: String(index), label: name }))} onChange={(index) => change({ characterClip: Number(index) })} /> :
+            <Select label="3D mesh" value={o.mesh ?? "box"} items={stageMeshes} onChange={(mesh) => change({ mesh })} />}
+          <NumberField label="Turn around Y" value={o.yaw ?? 0} min={-360} max={360} onChange={(yaw) => change({ yaw })} />
+          <NumberField label="Tilt around X" value={o.pitch ?? 0} min={-360} max={360} onChange={(pitch) => change({ pitch })} />
+        </div>}
+        {s.camera && character?.kind === "character" && <fieldset className="grid gap-2 border border-line p-2">
+          <legend className="px-1 text-sm font-semibold">Animation states</legend>
+          {(["idle", "walk", "jump"] as const).map((state) => <Select key={state}
+            label={state[0]!.toUpperCase() + state.slice(1) + " clip"} value={String(o.animations?.[state] ?? "")}
+            items={[{ value: "", label: "Use default clip" }, ...character.clips.map(({ name }, index) =>
+              ({ value: String(index), label: name }))]}
+            onChange={(clip) => {
+              const next = { ...o.animations };
+              if (clip === "") delete next[state];
+              else next[state] = Number(clip);
+              change({ animations: Object.keys(next).length ? next : undefined });
+            }} />)}
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!o.jumpHeight} disabled={s.objects.some((item) => item.id !== o.id && item.jumpHeight)}
+              onChange={(e) => change(e.target.checked ? { jumpHeight: 68, physics: true } : { jumpHeight: undefined })} />
+            Enable Jump control
+          </label>
+          {o.jumpHeight && <NumberField label="Jump height" value={o.jumpHeight} min={20} max={120}
+            onChange={(jumpHeight) => change({ jumpHeight })} />}
+        </fieldset>}
         <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={!!o.jumpHeight} disabled={s.objects.some((item) => item.id !== o.id && item.jumpHeight)}
-            onChange={(e) => change(e.target.checked ? { jumpHeight: 68, physics: true } : { jumpHeight: undefined })} />
-          Enable Jump control
+          <input type="checkbox" checked={!!o.announce} onChange={(e) => change({ announce: e.target.checked })} />
+          Show this caption below the player canvas
         </label>
-        {o.jumpHeight && <NumberField label="Jump height" value={o.jumpHeight} min={20} max={120}
-          onChange={(jumpHeight) => change({ jumpHeight })} />}
-      </fieldset>}
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" checked={!!o.lamp} onChange={(e) =>
-          change({ lamp: e.target.checked ? { radius: 125, strength: 100 } : undefined })} />
-        Emits light
-      </label>
-      {o.lamp && <div className="grid grid-cols-2 gap-2">
-        <NumberField label="Lamp radius" value={o.lamp.radius} min={20} max={450}
-          onChange={(radius) => change({ lamp: { ...o.lamp!, radius } })} />
-        <NumberField label="Lamp intensity" value={o.lamp.strength} min={15} max={100}
-          onChange={(strength) => change({ lamp: { ...o.lamp!, strength } })} />
-        {s.camera && <label className="col-span-full flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={!!o.lamp.shadows} onChange={(event) =>
-            change({ lamp: { ...o.lamp!, shadows: event.target.checked } })} />
-          Lamp casts real shadows
-        </label>}
-      </div>}
-      {s.camera && <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" checked={!!o.castsShadow} onChange={(event) => change({ castsShadow: event.target.checked })} />
-        Blocks light
-      </label>}
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" checked={!!o.announce} onChange={(e) => change({ announce: e.target.checked })} />
-        Show this caption below the player canvas
-      </label>
-      <Select
-        label="Shape"
-        value={o.shape}
-        items={s.volume ? ["rectangle", "text"] as const : shapeKinds}
-        onChange={(shape) => change({ shape })}
-      />
-      {!s.volume && ["path", "image"].includes(o.shape) && (
         <Select
-          label="Asset"
-          value={o.asset ?? ""}
-          items={[
-            { value: "", label: "Select asset" },
-            ...p.assets
-              .filter((a) => a.kind === o.shape)
-              .map((a) => ({ value: a.id, label: a.name })),
-          ]}
-          onChange={(asset) => change({ asset: asset || undefined })}
+          label="Shape"
+          value={o.shape}
+          items={s.volume ? ["rectangle", "text"] as const : shapeKinds}
+          onChange={(shape) => change({ shape })}
         />
-      )}
-      <div className="grid grid-cols-2 gap-2">
-        {nums.map((k) => (
-          (s.volume && !s.camera && k === "rotation") ? null : <NumberField
-            key={k}
-            label={k}
-            value={o[k]}
-            min={ranges[k][0]}
-            max={ranges[k][1]}
-            onChange={(v) => change({ [k]: v })}
+        {!s.volume && ["path", "image"].includes(o.shape) && (
+          <Select
+            label="Asset"
+            value={o.asset ?? ""}
+            items={[
+              { value: "", label: "Select asset" },
+              ...p.assets
+                .filter((a) => a.kind === o.shape)
+                .map((a) => ({ value: a.id, label: a.name })),
+            ]}
+            onChange={(asset) => change({ asset: asset || undefined })}
           />
-        ))}
-        {s.volume && <>
-          <NumberField label="Depth position (Z)" value={o.z ?? 110} min={0} max={DEPTH} onChange={(z) => change({ z })} />
-          <NumberField label="Object depth" value={o.depth ?? 48} min={4} max={DEPTH} onChange={(depth) => change({ depth })} />
-          <NumberField label="Depth velocity" value={o.vz ?? 0} min={-100} max={100} onChange={(vz) => change({ vz })} />
-        </>}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
+        )}
+        <div className="grid grid-cols-2 gap-2">
+          <Select
+            label="Fill"
+            value={o.fill}
+            items={inkTokens}
+            onChange={(fill) => change({ fill })}
+          />
+          <Select
+            label="Outline"
+            value={o.stroke}
+            items={inkTokens}
+            onChange={(stroke) => change({ stroke })}
+          />
+        </div>
+      </section>
+      <section className="studio-property-group">
+        <h3><Lightbulb size={15} aria-hidden="true" /> Lighting</h3>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={!!o.lamp} onChange={(e) =>
+            change({ lamp: e.target.checked ? { radius: 125, strength: 100 } : undefined })} />
+          Emits light
+        </label>
+        {o.lamp && <div className="grid grid-cols-2 gap-2">
+          <NumberField label="Lamp radius" value={o.lamp.radius} min={20} max={450}
+            onChange={(radius) => change({ lamp: { ...o.lamp!, radius } })} />
+          <NumberField label="Lamp intensity" value={o.lamp.strength} min={15} max={100}
+            onChange={(strength) => change({ lamp: { ...o.lamp!, strength } })} />
+          {s.camera && <label className="col-span-full flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" checked={!!o.lamp.shadows} onChange={(event) =>
+              change({ lamp: { ...o.lamp!, shadows: event.target.checked } })} />
+            Lamp casts real shadows
+          </label>}
+        </div>}
+        {s.camera && <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={!!o.castsShadow} onChange={(event) => change({ castsShadow: event.target.checked })} />
+          Blocks light
+        </label>}
+      </section>
+      <section className="studio-property-group">
+        <h3><SlidersHorizontal size={15} aria-hidden="true" /> Behaviour</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {nums.slice(7).map(numericField)}
+          {s.volume && <NumberField label="Depth velocity" value={o.vz ?? 0} min={-100} max={100} onChange={(vz) => change({ vz })} />}
+        </div>
         <Select
-          label="Fill"
-          value={o.fill}
-          items={inkTokens}
-          onChange={(fill) => change({ fill })}
+          label="Group anchor"
+          value={o.group ?? ""}
+          items={[
+            { value: "", label: "None" },
+            ...s.objects
+              .filter((x) => x.id !== o.id && !x.group)
+              .map((x) => ({ value: x.id, label: x.name })),
+          ]}
+          onChange={(group) => change({ group: group || undefined })}
         />
-        <Select
-          label="Outline"
-          value={o.stroke}
-          items={inkTokens}
-          onChange={(stroke) => change({ stroke })}
-        />
-      </div>
-      <Select
-        label="Group anchor"
-        value={o.group ?? ""}
-        items={[
-          { value: "", label: "None" },
-          ...s.objects
-            .filter((x) => x.id !== o.id && !x.group)
-            .map((x) => ({ value: x.id, label: x.name })),
-        ]}
-        onChange={(group) => change({ group: group || undefined })}
-      />
-      <div className="grid grid-cols-2 gap-1 text-xs">
-        {(["interactive", "solid", "physics", "bounded"] as const).map((k) => (
-          <label key={k} className="flex items-center min-h-11 gap-1">
+        <div className="grid grid-cols-2 gap-1 text-xs">
+          {(["interactive", "solid", "physics", "bounded"] as const).map((k) => (
+            <label key={k} className="flex items-center min-h-11 gap-1">
+              <input
+                type="checkbox"
+                checked={o[k]}
+                onChange={(e) => change(k === "physics" && !e.target.checked ?
+                  { physics: false, jumpHeight: undefined } : { [k]: e.target.checked })}
+              />
+              {k}
+            </label>
+          ))}
+          <label className="flex items-center min-h-11 gap-1">
             <input
               type="checkbox"
-              checked={o[k]}
-              onChange={(e) => change(k === "physics" && !e.target.checked ?
-                { physics: false, jumpHeight: undefined } : { [k]: e.target.checked })}
+              checked={!!o.visible}
+              onChange={(e) => change({ visible: e.target.checked ? 1 : 0 })}
             />
-            {k}
+            visible
           </label>
-        ))}
-        <label className="flex items-center min-h-11 gap-1">
-          <input
-            type="checkbox"
-            checked={!!o.visible}
-            onChange={(e) => change({ visible: e.target.checked ? 1 : 0 })}
-          />
-          visible
-        </label>
-      </div>
+        </div>
+      </section>
       <button className={button + " w-full"} onClick={duplicate}>
         Duplicate object
       </button>
@@ -262,11 +286,18 @@ export function Inspector({
 
 type Tool = "select" | "pencil" | "line" | "polygon" | "eraser" | TransformTool | "orbit" | "pan";
 type Point = { x: number; y: number };
-const cameraTools = [
-  ["select", "Select", MousePointer2], ["move", "Move gizmo", Move],
-  ["rotate", "Rotate gizmo", RotateCw], ["scale", "Scale gizmo", Box],
-  ["orbit", "Orbit view", Orbit], ["pan", "Pan view", Hand],
-] as const;
+const tools: Record<Tool, { name: string; icon: LucideIcon; instruction: string; shortcut?: string }> = {
+  select: { name: "Select", icon: MousePointer2, instruction: "Pick an object to inspect it.", shortcut: "Q" },
+  move: { name: "Move gizmo", icon: Move, instruction: "Drag an axis arrow to move the object.", shortcut: "W" },
+  rotate: { name: "Rotate gizmo", icon: RotateCw, instruction: "Drag an axis ring to turn the object.", shortcut: "E" },
+  scale: { name: "Scale gizmo", icon: Scale3D, instruction: "Drag an axis handle to resize the object.", shortcut: "R" },
+  pencil: { name: "Pencil", icon: Pencil, instruction: "Drag to draw a freehand path." },
+  line: { name: "Line", icon: Ruler, instruction: "Drag between two points to draw a straight line." },
+  polygon: { name: "Polygon", icon: PenTool, instruction: "Drag an outline to close it into a filled shape." },
+  eraser: { name: "Eraser", icon: Eraser, instruction: "Click or tap an object to remove it." },
+  orbit: { name: "Orbit view", icon: Orbit, instruction: "Drag to turn the camera around the scene." },
+  pan: { name: "Pan view", icon: Hand, instruction: "Drag to slide the camera across the scene." },
+};
 export function CanvasEditor({
   project,
   scene,
@@ -365,6 +396,14 @@ export function CanvasEditor({
     return () => run.current?.pause();
   }, [project, scene.id]);
   useEffect(() => { setCamera(undefined); }, [scene.id, preset]);
+  useEffect(() => {
+    setTool((current) => {
+      if (scene.camera && ["pencil", "line", "polygon"].includes(current)) return "select";
+      if (!scene.camera && ["move", "rotate", "scale", "orbit", "pan"].includes(current)) return "select";
+      if (scene.volume && !scene.camera && current !== "select" && current !== "eraser") return "select";
+      return current;
+    });
+  }, [scene.camera, scene.volume]);
   function zoomCamera(factor: number) {
     if (preset) setCamera((previous) => {
       const base = previous ?? createStageView(preset);
@@ -756,6 +795,19 @@ export function CanvasEditor({
   const view = frame && scrub !== null ? (run.current?.inspect(scrub) ?? frame) : frame;
   const playScene = frame ? project.scenes.find((item) => item.id === frame.scene) : scene;
   const jumpControl = hasJumpControl(playScene);
+  const activeTool = tools[tool];
+  const ActiveIcon = activeTool.icon;
+  function renderTool(mode: Tool) {
+    const { name, icon: Icon, shortcut } = tools[mode];
+    const key = scene.camera ? shortcut : undefined;
+    return (
+      <button key={mode} className="studio-command-icon studio-icon" aria-label={name}
+        title={key ? `${name} (${key})` : name} aria-pressed={tool === mode}
+        onClick={() => { stop(); setTool(mode); canvas.current?.focus({ preventScroll: true }); }}>
+        <Icon size={19} strokeWidth={1.65} aria-hidden="true" />
+      </button>
+    );
+  }
   return (
     <section className="studio-canvas-shell">
       <div className="studio-viewport-heading">
@@ -786,51 +838,42 @@ export function CanvasEditor({
             onChange={setPlane} />
         </StudioMenu>}
       </div>
-      {toolDock && createPortal(<div role="group" aria-label="Drawing tools" className="studio-rail-tools">
-        {scene.camera && cameraTools.map(([mode, label, Icon]) => <button key={mode} className="studio-command-icon studio-icon"
-          title={label} aria-label={label} aria-pressed={tool === mode} onClick={() => { stop(); setTool(mode); }}>
-          <Icon size={17} aria-hidden="true" />
-        </button>)}
-        {(scene.camera ? ["eraser"] as const : scene.volume ? ["select", "eraser"] as const :
-          ["select", "pencil", "line", "polygon", "eraser"] as const).map((t) => {
-          const Icon = drawingIcons[t];
-          const label = t[0]!.toUpperCase() + t.slice(1);
-          return <button
-            key={t}
-            className="studio-command-icon studio-icon"
-            title={label}
-            aria-label={label}
-            aria-pressed={tool === t}
-            onClick={() => {
-              stop();
-              setTool(t);
-            }}
-          >
-            <Icon size={17} aria-hidden="true" />
-          </button>;
-        })}
-        {scene.camera && !frame && <>
-          <span className="studio-rail-divider" aria-hidden="true" />
-          <button className="studio-command-icon studio-icon" aria-label="Zoom in" title="Zoom in" onClick={() => zoomCamera(1.2)}><Plus size={17} /></button>
-          <button className="studio-command-icon studio-icon" aria-label="Zoom out" title="Zoom out" onClick={() => zoomCamera(1 / 1.2)}><Minus size={17} /></button>
-          <button className="studio-command-icon studio-icon" aria-label="Frame selection" title="Frame selection" disabled={!selected}
-            onClick={frameSelected}><Expand size={17} /></button>
-          <button className="studio-command-icon studio-icon" aria-label="Reset camera view" title="Reset camera view"
-            onClick={() => setCamera(undefined)}><CircleDot size={17} /></button>
-        </>}
-      </div>, toolDock)}
+      {toolDock && createPortal(
+        <div role="group" aria-label="Scene tools" className="studio-rail-tools">
+          <div role="group" aria-label="Drawing tools" className="studio-rail-group" data-tool-group="edit">
+            {renderTool("select")}
+            {scene.camera && (["move", "rotate", "scale"] as const).map(renderTool)}
+            {!scene.volume && (["pencil", "line", "polygon"] as const).map(renderTool)}
+            {renderTool("eraser")}
+          </div>
+          {scene.camera && <div role="group" aria-label="Camera tools" className="studio-rail-group" data-tool-group="camera">
+            {(["orbit", "pan"] as const).map(renderTool)}
+            {!frame && <>
+              <button className="studio-command-icon studio-icon" aria-label="Zoom in" title="Zoom in" onClick={() => zoomCamera(1.2)}><ZoomIn size={19} aria-hidden="true" /></button>
+              <button className="studio-command-icon studio-icon" aria-label="Zoom out" title="Zoom out" onClick={() => zoomCamera(1 / 1.2)}><ZoomOut size={19} aria-hidden="true" /></button>
+              <button className="studio-command-icon studio-icon" aria-label="Frame selection" title="Frame selection (F)" disabled={!selected}
+                onClick={frameSelected}><Focus size={19} aria-hidden="true" /></button>
+              <button className="studio-command-icon studio-icon" aria-label="Reset camera view" title="Reset camera view"
+                onClick={() => setCamera(undefined)}><LocateFixed size={19} aria-hidden="true" /></button>
+            </>}
+          </div>}
+        </div>, toolDock)}
       {insertDock && createPortal(<StudioMenu label="Insert">
         <div role="group" aria-label="Import media">
+          <span className="studio-menu-heading">Import media</span>
           {!scene.volume && <button disabled={scene.objects.length >= 48 || project.assets.length >= 16}
             onClick={() => upload.current?.click()}><ImageIcon size={15} aria-hidden="true" /> Image</button>}
           {scene.volume && <button onClick={() => backdropUpload.current?.click()}><ImageIcon size={15} aria-hidden="true" /> Image backdrop</button>}
           <button onClick={() => audioUpload.current?.click()}><Music2 size={15} aria-hidden="true" /> Audio</button>
           <button onClick={() => videoUpload.current?.click()}><Video size={15} aria-hidden="true" /> Video</button>
-          {scene.camera && <button onClick={() => characterUpload.current?.click()}><Box size={15} aria-hidden="true" /> Animated character</button>}
+          {scene.camera && <button onClick={() => characterUpload.current?.click()}><PersonStanding size={16} aria-hidden="true" /> Animated character</button>}
         </div>
         <div role="group" aria-label="Add to canvas">
+            <span className="studio-menu-heading">Scene objects</span>
             {scene.camera && stageMeshes.map((mesh) => <button key={mesh}
-              disabled={scene.objects.length >= 48} onClick={() => addObject("rectangle", undefined, mesh)}>+ {mesh}</button>)}
+              disabled={scene.objects.length >= 48} onClick={() => addObject("rectangle", undefined, mesh)}>
+              <StudioObjectIcon shape="rectangle" mesh={mesh} /> <span className="capitalize">{mesh}</span>
+            </button>)}
             {(scene.camera ? ["text"] as const : scene.volume ? ["rectangle", "text"] as const : ["rectangle", "ellipse", "triangle", "star", "line", "text", "button"] as const).map(
               (shape) => (
                 <button
@@ -838,7 +881,7 @@ export function CanvasEditor({
                   disabled={scene.objects.length >= 48}
                   onClick={() => addObject(shape)}
                 >
-                  + {shape}
+                  <StudioObjectIcon shape={shape} /> <span className="capitalize">{shape}</span>
                 </button>
               )
             )}
@@ -965,6 +1008,12 @@ export function CanvasEditor({
           <span className="text-sm">{frame.ink.remaining} ink left</span>
         </div>
       )}
+      {!frame && <div className="studio-tool-readout" aria-label="Active tool">
+        <ActiveIcon size={15} strokeWidth={1.65} aria-hidden="true" />
+        <strong>{activeTool.name}</strong>
+        <span>{activeTool.instruction}</span>
+        {scene.camera && activeTool.shortcut && <kbd>{activeTool.shortcut}</kbd>}
+      </div>}
       <div className="studio-playbar">
         <div className="studio-play-transport">
           <Select

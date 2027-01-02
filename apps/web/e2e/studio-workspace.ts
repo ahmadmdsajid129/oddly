@@ -16,7 +16,8 @@ export async function studioPanel(page: Page, name: string) {
 
 export async function studioInsert(page: Page, name: string) {
   await page.getByText("Insert", { exact: true }).click();
-  await page.getByRole("button", { name, exact: true }).click();
+  await page.getByRole("group", { name: "Add to canvas" })
+    .getByRole("button", { name: new RegExp(`^${name}$`, "i") }).click();
 }
 
 export async function studioAssets(page: Page, open = true) {

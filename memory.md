@@ -2,6 +2,10 @@
 
 Project: Oddly v1 | Last updated: 2027-01-02 | Owner: Founder + AI agent
 
+## 2027-01-02 — Game Engine tool and inspector detail
+
+The icon rail separates scene editing from camera navigation. The viewport names the active tool, explains its gesture and shows available shortcuts. Insert, Hierarchy and Inspector use distinct icons per asset, shape and mesh. Hierarchy rows report object type, layer and hidden state. The inspector groups editable fields under Transform, Appearance, Lighting and Behaviour.
+
 ## 2027-01-02 — Game Engine command menus and tool rail
 
 Game Engine uses a compact vertical icon rail for drawing, selection, transforms and camera navigation. The top Insert menu opens the appropriate file picker for images, audio, video and animated 3D models, and inserts primitives directly. Workspace opens the inspector panels. The scene hierarchy is searchable, playback starts from the viewport toolbar, and assets and scene settings open from a bottom dock. On phones, the rail stays visible and the hierarchy and inspector open as drawers. Editor guides use a neutral grid and 3D axes.
