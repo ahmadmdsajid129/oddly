@@ -1,12 +1,85 @@
-import { expect, test } from "@playwright/test";
-import { inkCutouts, replayProject } from "@oddly/shared/engine";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { catchTheCutout, CUTOUT_ID, cutoutProofStroke, replayProject, workshopCollection } from "@oddly/shared/engine";
 
 test.use({ reducedMotion: "reduce" });
 
+const cutout = catchTheCutout();
+const launches = [[396], [425], [627, 386], [233, 558], [206, 467]];
+
+async function drawScrap(page: Page, board: Locator, x: number, touch: boolean) {
+  await board.scrollIntoViewIfNeeded();
+  const box = (await board.boundingBox())!;
+  const path = cutoutProofStroke(x).map((point) => ({
+    x: box.x + box.width * point.x / 800, y: box.y + box.height * point.y / 500,
+  }));
+  if (touch) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [path[0]!] });
+    for (const point of path.slice(1)) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await cdp.detach();
+  } else {
+    await page.mouse.move(path[0]!.x, path[0]!.y);
+    await page.mouse.down();
+    for (const point of path.slice(1)) await page.mouse.move(point.x, point.y);
+    await page.mouse.up();
+  }
+}
+
+async function playCutout(page: Page, board: Locator, touch: boolean) {
+  for (const [index, scene] of cutout.scenes.entries()) {
+    await expect(page.getByText(`Level ${index + 1} · ${scene.name}`, { exact: true })).toBeVisible();
+    for (const [stroke, x] of launches[index]!.entries()) {
+      await drawScrap(page, board, x, touch);
+      if (stroke === 0 && index >= 2) {
+        const feedback = page.getByText([
+          "Shredded! Draw farther left for the mint chute.",
+          "First stamp sealed. Fill the other chute.",
+          "Track switched! Send the next piece to Platform 2.",
+        ][index - 2]!, { exact: true });
+        await expect(feedback).toBeVisible();
+        if (index === 2) await expect(feedback).toBeHidden();
+      }
+    }
+  }
+}
+
+test("the illustrated Workshop lets guests preview and complete Catch the Cutout", async ({ page, isMobile }) => {
+  if (isMobile) await page.setViewportSize({ width: 320, height: 800 });
+  await page.addInitScript(() => {
+    localStorage.setItem("oddly_adult_confirmed", "true");
+    localStorage.setItem("oddly-play-store", JSON.stringify({ state: { adultConfirmed: true }, version: 0 }));
+  });
+  await page.route("**/v1/engine/games", (route) => route.fulfill({ json: {
+    games: workshopCollection.map(({ id, create }) => {
+      const { name, description, mode, scenes } = create();
+      return { id, name, description, mode, soloPractice: true, levels: scenes.length };
+    }),
+  } }));
+  await page.route(`**/v1/engine/games/${CUTOUT_ID}`, (route) => route.fulfill({ json: {
+    id: CUTOUT_ID, revision: CUTOUT_ID, document: cutout,
+  } }));
+  await page.goto("/games/workshop");
+  const preview = page.locator("canvas").filter({ visible: true }).first();
+  await expect(page.getByRole("link", { name: /Race in a Party/ })).toHaveAttribute("href", "/games/party");
+  await expect(page.getByRole("link", { name: /The Museum Hates Labels/ })).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await drawScrap(page, preview, 396, isMobile);
+  await expect(page.getByRole("status").filter({ hasText: "In the chute!" })).toBeVisible();
+  await page.getByRole("button", { name: "Shake the board" }).click();
+  await expect(page.getByText("In the chute!", { exact: false })).toHaveCount(0);
+  await page.getByRole("link", { name: "Play the full course →" }).click();
+  await page.getByRole("button", { name: "Play solo", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Draw moving shapes" })).toHaveAttribute("aria-pressed", "true");
+  await playCutout(page, page.getByRole("img", { name: /illustrated room/ }), isMobile);
+  await expect(page.getByText("Practice score 100/100")).toBeVisible();
+});
+
 test("an eight-seat party races a moving-ink course using mouse or touch", async ({ page, isMobile }) => {
   if (isMobile) await page.setViewportSize({ width: 320, height: 800 });
-  const id = "00000000-0000-4000-8000-000000000093", project = "00000000-0000-4000-8000-000000000094";
-  const course = inkCutouts();
+  const id = "00000000-0000-4000-8000-000000000093", project = CUTOUT_ID;
+  const course = cutout;
   let phase = "lobby", opens = 0, closes = 0, proofCount = 0;
   const finishes = [{ seat: 1, ms: 3900, place: 1, points: 100 }, { seat: 8, ms: 5700, place: 2, points: 90 }];
   const state = () => ({ id, kind: "friends", phase, host: true, seat: 1, capacity: 8, expires: Date.now() + 120000,
@@ -41,24 +114,9 @@ test("an eight-seat party races a moving-ink course using mouse or touch", async
   await page.getByLabel("Game to play").selectOption("race");
   await expect(page.getByLabel("Workshop course")).toHaveValue(project);
   await page.getByRole("button", { name: "Start round" }).click();
-  await page.getByRole("button", { name: "Draw moving shapes" }).click();
+  await expect(page.getByRole("button", { name: "Draw moving shapes" })).toHaveAttribute("aria-pressed", "true");
   const board = page.getByRole("img", { name: "Party race board" });
-  await board.scrollIntoViewIfNeeded();
-  const box = (await board.boundingBox())!;
-  const path = [[360, 105], [408, 128], [399, 164], [366, 146], [360, 105]]
-    .map(([x, y]) => ({ x: box.x + box.width * x! / 800, y: box.y + box.height * y! / 500 }));
-  if (isMobile) {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [path[0]!] });
-    for (const point of path.slice(1)) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point] });
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await cdp.detach();
-  } else {
-    await page.mouse.move(path[0]!.x, path[0]!.y);
-    await page.mouse.down();
-    for (const point of path.slice(1)) await page.mouse.move(point.x, point.y);
-    await page.mouse.up();
-  }
+  await playCutout(page, board, isMobile);
   await expect(page.getByText("#1 Seat 1 · 100 points · 3.900 s")).toBeVisible();
   await expect(page.getByText("Seat 7 · Did not finish")).toBeVisible();
   expect(proofCount).toBe(1);

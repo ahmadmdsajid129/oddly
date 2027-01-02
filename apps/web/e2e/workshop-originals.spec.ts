@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { depthDelivery, inkDelivery, TICK_MS, validateProject, workshopCollection, WORKSHOP_LEVELS, type EngineProject, type EngineProof } from "@oddly/shared/engine";
 
-const games = workshopCollection.map((g) => ({ id: g.id, document: g.create() }));
+const games = workshopCollection.slice(0, 3).map((g) => ({ id: g.id, document: g.create() }));
 const catalogue = games.map(({ id, document }) => ({
   id, name: document.name, description: document.description, mode: document.mode,
   soloPractice: true, shareReplay: true, levels: WORKSHOP_LEVELS,
@@ -53,7 +53,7 @@ test("Studio can tune and playtest a player-drawn ramp", async ({ page, isMobile
   await drawRamp(page, page.getByRole("img", { name: "Game canvas", exact: true }), isMobile);
   await expect(page.getByText("Win · Score 100 · Stamp 1")).toBeVisible();
   await expect(page.getByRole("button", { name: "Record winning proof" })).toBeEnabled();
-  await page.getByRole("button", { name: "Catch the Cutout", exact: true }).click();
+  await page.getByRole("button", { name: "Moving ink starter", exact: true }).click();
   await expect(page.getByLabel("Ink physics")).toHaveValue("moving");
   await expect(page.getByLabel("Drawing area height")).toHaveValue("205");
   await expect(page.getByLabel("Ink drift")).toHaveValue("2");

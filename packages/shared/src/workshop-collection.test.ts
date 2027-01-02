@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bindMechanic, GameRuntime, mechanicObjects, validateProject, inspectProofSeeds, workshopCollection, workshopProofs } from "./engine";
+import { bindMechanic, catchTheCutout, cutoutProofStroke, GameRuntime, mechanicObjects, validateProject, inspectProofSeeds, workshopCollection, workshopProofs } from "./engine";
 
 it("replays all five levels of each original Workshop game in both seats", () => {
   for (const [i, game] of workshopCollection.entries()) {
@@ -39,6 +39,23 @@ it("keeps the run clock when a checkpoint resets the room", () => {
   expect(run.frame().variables.noise).toBe(1);
   const retried = run.step([{ kind: "retry", tick: 3 }]);
   expect(retried).toMatchObject({ tick: 3, sceneTick: 0, variables: { noise: 0 }, checkpoint: { scene: "level1", retries: 1 } });
+});
+
+it("shreds the wrong delivery, then restores ink without resetting the race clock", () => {
+  const game = { ...catchTheCutout(), entry: "level3" };
+  const run = new GameRuntime(game);
+  run.step();
+  let frame = run.step([{ kind: "draw", tick: 2, points: cutoutProofStroke(627) }]);
+  for (let t = 0; t < 34 && frame.variables.stamp === 0; t++) frame = run.step();
+  expect(frame.objects.find((object) => object.id === "note")?.label).toContain("Shredded");
+  expect(frame.ink?.placed).toBe(1);
+  const shreddedAt = frame.tick;
+  for (let t = 0; t < 22 && !frame.checkpoint?.retries; t++) frame = run.step();
+  expect(frame).toMatchObject({ scene: "level3", checkpoint: { retries: 1 }, ink: { remaining: 370, placed: 0 } });
+  expect(frame.tick).toBeGreaterThan(shreddedAt);
+  frame = run.step([{ kind: "draw", tick: frame.tick + 1, points: cutoutProofStroke(386) }]);
+  for (let t = 0; t < 35 && frame.scene === "level3"; t++) frame = run.step();
+  expect(frame.scene).toBe("level4");
 });
 
 it("asks for an observation before showing labels and requires the cloud experiments in order", () => {

@@ -1091,7 +1091,7 @@ export default function EngineStudio() {
         <h2 className="font-bold">Template library</h2>
         <div className="space-y-2 rounded-control border border-line p-3">
           <h3 className="font-bold">OmeTwin original games</h3>
-          <p className="text-sm text-tx2">Open an editable three-level project with a winning playtest for each seat.</p>
+          <p className="text-sm text-tx2">Open an editable course with a winning playtest for each seat.</p>
           <div className="flex flex-wrap gap-2">
             {workshopCollection.map((game, index) => {
               const document = game.create();
@@ -1144,7 +1144,7 @@ export default function EngineStudio() {
             Ink delivery
           </button>
           <button className={button} onClick={() => { setRemote(null); template(inkCutouts()); }}>
-            Catch the Cutout
+            Moving ink starter
           </button>
           <button className={button} onClick={() => { setRemote(null); template(depthDelivery()); }}>
             The third aisle

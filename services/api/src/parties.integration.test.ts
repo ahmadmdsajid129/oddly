@@ -7,7 +7,7 @@ import { buildServer } from "./server.js";
 import { partyHourDay, runPartyHour } from "./services/party-hour.js";
 import { partyHourGames } from "@oddly/shared/party";
 import { todayDropDate } from "@oddly/shared";
-import { depthDelivery, ENGINE_VERSION, GameRuntime, type EngineInput } from "@oddly/shared/engine";
+import { catchTheCutout, ENGINE_VERSION, workshopProofs } from "@oddly/shared/engine";
 
 it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
   "runs one verified race for eight approved players and keeps the ninth out", async () => {
@@ -17,12 +17,8 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
     const app = await buildServer({ logger: false, underPressure: false });
     const accounts = Array.from({ length: 9 }, randomUUID), players = accounts.map(() => randomUUID());
     const project = randomUUID(), revision = randomUUID();
-    const document = { ...depthDelivery(), partyRace: true };
-    const runtime = new GameRuntime(document);
-    const trace = (["forward", "forward", "forward", "right", "right", "right", "right", "right", "right", "right"] as const)
-      .map((kind, index) => ({ kind, tick: index + 1 }));
-    for (const event of trace) runtime.step([event]);
-    const ticks = runtime.frame().result!.tick, inputs: EngineInput[] = trace.filter((event) => event.tick <= ticks);
+    const document = catchTheCutout();
+    const { ticks, inputs } = workshopProofs(document, 3)[0]!;
     try {
       await db.account.createMany({ data: accounts.map((id) => ({ id, email_hash: id, google_sub: id, display_name: "Race QA" })) });
       await db.player.createMany({ data: players.map((id, index) => ({ id, did: id, account_id: accounts[index]!, age_confirmed_at: new Date(), region: "IN", age_band: "18-24" })) });
@@ -53,7 +49,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       expect(start.json().current.players).toBe(8);
       expect((await call(0, room + "/race")).statusCode).toBe(409);
       expect((await call(8, room + "/race")).statusCode).toBe(404);
-      await db.$executeRaw`UPDATE party_rounds SET opens_at=clock_timestamp()-interval '3 seconds' WHERE room_id=${id}`;
+      await db.$executeRaw`UPDATE party_rounds SET opens_at=clock_timestamp()-interval '15 seconds' WHERE room_id=${id}`;
       expect((await call(7, room + "/race")).json().document).toEqual(document);
       const finish = { action: "finish-race", match: 1, round: 1, ticks, inputs };
       expect((await call(0, room, { ...finish, inputs: [] })).statusCode).toBe(400);

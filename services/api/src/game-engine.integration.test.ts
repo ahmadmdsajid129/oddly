@@ -238,7 +238,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         { live_inputs: unknown[] }[]
       >`SELECT live_inputs FROM engine_rooms WHERE project_id=${live.id}`;
       expect(ledger[0]!.live_inputs).toHaveLength(3);
-      expect(await publishWorkshopCollection(db, day)).toBe(3);
+      expect(await publishWorkshopCollection(db, day)).toBe(workshopCollection.length);
       projects.push(...workshopCollection.map((game) => game.id));
       expect(await publishWorkshopCollection(db, day)).toBe(0);
       const [original, edited] = workshopCollection;

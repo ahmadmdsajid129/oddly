@@ -13,9 +13,10 @@ const buttons = ["left", "right", "up", "down", "forward", "back", "wait"] as co
 export function PartyRaceBoard({ document, raceKey, busy, submit }: {
   document: EngineProject; raceKey: string; busy: boolean; submit: (proof: EngineProof) => void;
 }) {
+  const startsWithMovingInk = !!document.scenes.find((scene) => scene.id === document.entry)?.inkBoard?.moving;
   const [frame, setFrame] = useState<EngineFrame>();
   const [proof, setProof] = useState<EngineProof>();
-  const [drawing, setDrawing] = useState(false);
+  const [drawing, setDrawing] = useState(startsWithMovingInk);
   const [reset, setReset] = useState(0);
   const [notice, setNotice] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -134,7 +135,7 @@ export function PartyRaceBoard({ document, raceKey, busy, submit }: {
       </div>}
       {frame.result?.win && proof && <button className={deskAction} disabled={busy} onClick={() => submit(proof)}>{busy ? "Checking your finish…" : "Send my finish"}</button>}
       {frame.result && !frame.result.win && <button className={deskAction} onClick={() => {
-        setDrawing(false); ink.current.cancel(); setProof(undefined); setNotice(""); setReset((value) => value + 1);
+        setDrawing(startsWithMovingInk); ink.current.cancel(); setProof(undefined); setNotice(""); setReset((value) => value + 1);
       }}>Try again · clock keeps running</button>}
     </div>
   );

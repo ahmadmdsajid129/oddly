@@ -2,6 +2,12 @@
 
 Project: Oddly v1 | Last updated: 2027-01-02 | Owner: Founder + AI agent
 
+## 2027-01-02 — Catch the Cutout and the Workshop
+
+Catch the Cutout is a five-room, Studio-editable draw-to-solve game. Freeform pieces fall and rotate, crosswinds change the launch point, the shredder gives players a fresh sheet, double delivery requires two stamps, and the final railway chute switches after delivery. The stock course is installed at API startup as a Workshop game and Party race. Party finishes use the existing server replay and ranking. The original moving ink demo remains available in Studio as a starter.
+
+The Workshop leads with a playable first-room sampler and illustrates the other stock games with their actual opening scenes. The sampler runs locally, with no attempt, score or analytics submission. New custom titles still appear in the catalogue.
+
 ## 2027-01-02 — Illustrated grocery run and museum
 
 One Trip Only now follows a courier through five paper environments. The player packs illustrated groceries, puts the tin first on the stairs, shuts a windblown window, switches grips in a falling lift and ignores a fake rattle at the doorstep. Dropped groceries fly out of the bag and play resumes at the room checkpoint. The Museum Hates Labels now starts with an interactive experiment in each gallery before labels are available. The cloud needs a sigh before weighing, the box reveals a mimic and the mirror makes the player the exhibit. Both use original vector scenery and props selectable in Studio, existing hand-drawn design tokens and server-replayed game rules. The release advances stock editions and preserves edited Studio projects and older pinned attempts.

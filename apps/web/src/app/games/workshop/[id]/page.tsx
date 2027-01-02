@@ -218,7 +218,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     setAttempt(a);
     setProof(null);
     setReplays(null);
-    setDrawing(false);
+    setDrawing(!!a.document.scenes.find((scene) => scene.id === a.document.entry)?.inkBoard?.moving);
     inkGesture.current.cancel();
     if (a.document.live || Date.now() >= Date.parse(a.deadlineAt)) return;
     const checkpointKey = `oddly_engine_checkpoint_${a.id}`;
@@ -550,7 +550,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                       else if (length >= 16 && length <= frame.ink.remaining && frame.ink.placed < (scene?.inkBoard?.strokes ?? 0)) {
                         enqueue({ kind: "draw", points });
                         setError("");
-                      } else if (length >= 16) setError("That ramp exceeds your remaining ink or strokes.");
+                      } else if (length >= 16) setError("That stroke exceeds your remaining ink. Restart the checkpoint for a fresh sheet.");
                       paint();
                       return;
                     }

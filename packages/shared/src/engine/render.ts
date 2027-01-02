@@ -1,9 +1,10 @@
 import { colors } from "@oddly/ui-tokens";
-import { WIDTH, HEIGHT, DEPTH, carryScenery, museumScenery, houseScenery, houseProps, type EngineObject, type EngineProject } from "./schema";
+import { WIDTH, HEIGHT, DEPTH, carryScenery, museumScenery, houseScenery, cutoutScenery, houseProps, type EngineObject, type EngineProject } from "./schema";
 import type { EngineFrame } from "./runtime";
 import { rankSpatial, spatialFront, spatialPoint, spatialTap } from "./spatial";
 import { paintHouseRoom, paintHouseProp } from "./house-art";
 import { paintCarryRoom, paintGallery, paintWorkshopProp } from "./workshop-art";
+import { paintCutoutRoom } from "./cutout-art";
 
 const images = new Map<string, HTMLImageElement>();
 const imageCallbacks = new Map<string, () => void>();
@@ -123,6 +124,7 @@ export function paintEngine(
   const scene = project.scenes.find((s) => s.id === frame.scene);
   const carry = carryScenery.find((item) => item === scene?.scenery);
   const gallery = museumScenery.find((item) => item === scene?.scenery);
+  const cutout = cutoutScenery.find((item) => item === scene?.scenery);
   ctx.fillStyle = colors[scene?.background ?? "cream"];
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   if (scene?.scenery) {
@@ -130,6 +132,7 @@ export function paintEngine(
     if (carry) paintCarryRoom(ctx, carry);
     else if (gallery) paintGallery(ctx, gallery);
     else if (house) paintHouseRoom(ctx, house);
+    else if (cutout) paintCutoutRoom(ctx, cutout);
   }
   if (scene?.volume) {
     paintVolume(ctx, frame.objects, options);

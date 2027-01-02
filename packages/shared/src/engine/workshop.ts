@@ -1,7 +1,7 @@
 import {
   expr, literal, newObject, newProject, newRule, newScene, property, variable,
   type EngineAction, type EngineCondition, type EngineEvent, type EngineInput,
-  type EngineObject, type EngineProject, type EngineProof, type EngineRule,
+  type EngineObject, type EngineProject, type EngineProof, type EngineRule, type InkPoint,
 } from "./schema";
 import { GameRuntime } from "./runtime";
 
@@ -297,10 +297,79 @@ export function dontWakeTheHouse() {
 }
 
 
+const cutoutRooms = [
+  { scenery: "printshop", name: "First proof", goal: "Draw a small hook above the dashed line. Let it fall into the mint chute.", drift: 0, chute: 397, launch: [396], gates: [318, 476] },
+  { scenery: "windtunnel", name: "Special delivery", goal: "The fan blows right. Release your shape to the left of the chute.", drift: 6, chute: 534, launch: [425], gates: [390, 560] },
+  { scenery: "shredroom", name: "Rejected scraps", goal: "The fan pulls left. Aim for the mint corner and stay clear of the red teeth.", drift: -5, chute: 282, launch: [386], gates: [215, 415] },
+  { scenery: "stampworks", name: "Double post", goal: "Two chutes, two pieces. Stamp both sides to ship your parcel.", drift: 0, chute: 558, launch: [233, 558], gates: [330, 474] },
+  { scenery: "switchyard", name: "Return to sender", goal: "Deliver to the chute under the railway sign. Watch the sign after the first delivery.", drift: 4, chute: 546, launch: [206, 467], gates: [338, 428] },
+] as const;
+
+// A compact bent strip is one solution. Other strokes are simulated by the same runtime.
+export function cutoutProofStroke(x: number): InkPoint[] {
+  return [{ x: x - 22, y: 132 }, { x: x + 16, y: 146 }, { x: x + 8, y: 171 }, { x: x - 15, y: 155 }];
+}
+
+export const CUTOUT_ID = "b6e6db44-a9b2-4af7-821a-2333ec830004";
+
+export function catchTheCutout(): EngineProject {
+  const game = project("Catch the Cutout", "Draw a scrap and guide it through a paper factory that keeps changing the delivery rules.", ["stamp"]);
+  game.partyRace = true;
+  game.scenes = cutoutRooms.map(({ scenery, name, goal, drift, chute, gates }, index) => {
+    const level = index + 1;
+    const pair = level >= 4;
+    const finishX = chute;
+    const firstX = level === 4 ? 233 : 288;
+    const overlap = (object: string): EngineCondition => ({ kind: "inkOverlap", object, expected: true });
+    const bin = (id: string, x: number, label: string, fill: EngineObject["fill"]) =>
+      obj(id, label, x, 425, level === 1 ? 130 : 83, 55, fill, { interactive: false, shape: "rectangle" });
+    const plank = (id: string, x: number) =>
+      obj(id, "", x, 267, 61, 29, "sun", { interactive: false, solid: true, shape: "rectangle" });
+    const objects = [
+      plank("left_gate", gates[0]), plank("right_gate", gates[1]),
+      bin("delivery", finishX, level === 4 ? "Stamp 2" : level === 5 ? "Spare" : "Chute", level === 5 ? "paper" : "mint"),
+      text("note", level === 5 ? "Platform 1 is accepting parcels." : "", 400, 475),
+    ];
+    const rules = [
+      ...(pair ? [defineRule("stamp", "tick", [
+        set("stamp", 1), caption("first_bin", "Sent"), ink("first_bin", "lilac"),
+        ink("delivery", "mint"), caption("delivery", level === 5 ? "Platform 2" : "Stamp 2"),
+        caption("note", level === 5 ? "Track switched! Send the next piece to Platform 2." : "First stamp sealed. Fill the other chute."),
+        { kind: "sound", sound: "tap" },
+      ], [test("stamp", "eq", 0), overlap("first_bin")])] : []),
+      defineRule("deliver", "tick", [
+        mark("level" + level, name), sceneChange(level), { kind: "sound", sound: "chime" },
+      ], [test("stamp", "eq", pair ? 1 : 0), overlap("delivery")]),
+    ];
+    if (pair) objects.push(bin("first_bin", firstX, level === 4 ? "Stamp 1" : "Platform 1", "mint"));
+    if (level === 3) {
+      objects.push(obj("shredder", "Shredder", 525, 393, 190, 59, "coral", { interactive: false, shape: "rectangle" }));
+      rules.unshift(
+        defineRule("shred", "tick", [
+          set("stamp", -1), caption("note", "Shredded! Draw farther left for the mint chute."),
+          { kind: "sound", sound: "pop" },
+        ], [test("stamp", "eq", 0), overlap("shredder")]),
+        defineRule("clear_scraps", "tick", [add("stamp", -1)], [test("stamp", "lte", -1)]),
+        defineRule("fresh_sheet", "tick", [{ kind: "retry" }], [test("stamp", "lte", -20)]),
+      );
+    }
+    return {
+      ...newScene("level" + level), name, level, scenery, instructions: goal, checkpoint: true,
+      inkBoard: {
+        strokes: pair ? 4 : 3, length: pair ? 550 : 370, thickness: 12, ceiling: 207,
+        moving: { gravity: 3, spin: level === 1 ? 1 : 5, bounce: 30, drift },
+      },
+      objects, rules,
+    };
+  });
+  return game;
+}
+
 export const workshopCollection = [
   { id: "b6e6db44-a9b2-4af7-821a-2333ec830001", create: oneTripOnly },
   { id: "b6e6db44-a9b2-4af7-821a-2333ec830002", create: theMuseumHatesLabels },
   { id: "b6e6db44-a9b2-4af7-821a-2333ec830003", create: dontWakeTheHouse },
+  { id: CUTOUT_ID, create: catchTheCutout },
 ] as const;
 
 type TargetPicker = (sceneIndex: number, tick: number, frame: ReturnType<GameRuntime["frame"]>) => string | undefined;
@@ -323,16 +392,21 @@ const routes: TargetPicker[] = [
 
 export function workshopProofs(project: EngineProject, index: number): EngineProof[] {
   const route = routes[index];
-  if (!route) throw Error("Unknown Workshop playtest route.");
+  const cutout = index === 3;
+  if (!route && !cutout) throw Error("Unknown Workshop playtest route.");
   return [0, 1].map((role) => {
     const run = new GameRuntime(project, role);
     const inputs: EngineInput[] = [];
     for (let tick = 1; tick <= project.maxTicks; tick++) {
       const now = run.frame();
-      let target = route(project.scenes.findIndex((s) => s.id === now.scene), now.sceneTick + 1, now);
+      const sceneIndex = project.scenes.findIndex((s) => s.id === now.scene);
+      let target = route?.(sceneIndex, now.sceneTick + 1, now);
       if (index === 2 && role === 1 && now.scene === "level2" && target === "door") target = "hatch";
       const item = now.objects.find((object) => object.id === target && object.visible);
-      const input = item ? { kind: "tap" as const, tick, x: item.x, y: item.y } : null;
+      const launches = cutout ? cutoutRooms[sceneIndex]?.launch : undefined;
+      const launch = now.sceneTick === 1 ? launches?.[0] : now.sceneTick === 26 ? launches?.[1] : undefined;
+      const input = launch !== undefined ? { kind: "draw" as const, tick, points: cutoutProofStroke(launch) } :
+        item ? { kind: "tap" as const, tick, x: item.x, y: item.y } : null;
       if (input) inputs.push(input);
       const frame = run.step(input ? [input] : []);
       if (frame.result?.win) return { role, ticks: tick, inputs };
