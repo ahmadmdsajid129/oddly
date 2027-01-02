@@ -2,6 +2,12 @@
 
 Project: Oddly v1 | Last updated: 2027-01-02 | Owner: Founder + AI agent
 
+## 2027-01-02 — Illustrated grocery run and museum
+
+One Trip Only now follows a courier through five paper environments. The player packs illustrated groceries, puts the tin first on the stairs, shuts a windblown window, switches grips in a falling lift and ignores a fake rattle at the doorstep. Dropped groceries fly out of the bag and play resumes at the room checkpoint. The Museum Hates Labels now starts with an interactive experiment in each gallery before labels are available. The cloud needs a sigh before weighing, the box reveals a mimic and the mirror makes the player the exhibit. Both use original vector scenery and props selectable in Studio, existing hand-drawn design tokens and server-replayed game rules. The release advances stock editions and preserves edited Studio projects and older pinned attempts.
+
+Verified with 24 shared tests, three PostgreSQL integration cases and ten desktop/mobile browser checks. Browser runs played all five levels of both games, exercised canvas mouse and touch input, and checked the wind window, changed grip, fake rattle, rejected labels and both experiment steps on the cloud.
+
 ## 2027-01-02 — Branching courses and the illustrated house
 
 Studio's Course tab authors tap routes, room scenery, scene-entry checkpoints, reusable rule packs and difficulty. Logic adds checkpoint and retry actions. A retry restores the checkpoint scene, recorded variables and random state while the total clock keeps running. Packs can be rebound to other scene objects and transferred between projects. Difficulty presets adjust delayed rules and starting variables. Published attempts and races share the pinned default. Solo practice can choose another preset.

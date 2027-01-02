@@ -1,8 +1,9 @@
 import { colors } from "@oddly/ui-tokens";
-import { WIDTH, HEIGHT, DEPTH, type EngineObject, type EngineProject } from "./schema";
+import { WIDTH, HEIGHT, DEPTH, carryScenery, museumScenery, houseScenery, houseProps, type EngineObject, type EngineProject } from "./schema";
 import type { EngineFrame } from "./runtime";
 import { rankSpatial, spatialFront, spatialPoint, spatialTap } from "./spatial";
 import { paintHouseRoom, paintHouseProp } from "./house-art";
+import { paintCarryRoom, paintGallery, paintWorkshopProp } from "./workshop-art";
 
 const images = new Map<string, HTMLImageElement>();
 const imageCallbacks = new Map<string, () => void>();
@@ -120,9 +121,16 @@ export function paintEngine(
   ctx.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   const scene = project.scenes.find((s) => s.id === frame.scene);
+  const carry = carryScenery.find((item) => item === scene?.scenery);
+  const gallery = museumScenery.find((item) => item === scene?.scenery);
   ctx.fillStyle = colors[scene?.background ?? "cream"];
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
-  if (scene?.scenery) paintHouseRoom(ctx, scene.scenery);
+  if (scene?.scenery) {
+    const house = houseScenery.find((item) => item === scene.scenery);
+    if (carry) paintCarryRoom(ctx, carry);
+    else if (gallery) paintGallery(ctx, gallery);
+    else if (house) paintHouseRoom(ctx, house);
+  }
   if (scene?.volume) {
     paintVolume(ctx, frame.objects, options);
     return;
@@ -194,7 +202,8 @@ export function paintEngine(
       } else ctx.rect(-o.width / 2, -o.height / 2, o.width, o.height);
       ctx.clip();
     }
-    if (o.prop) paintHouseProp(ctx, o);
+    if (o.prop && houseProps.some((prop) => prop === o.prop)) paintHouseProp(ctx, o);
+    else if (o.prop) paintWorkshopProp(ctx, o);
     else shape(ctx, o, project, options.onImage);
     ctx.restore();
     ctx.shadowOffsetX = 0;
@@ -205,6 +214,13 @@ export function paintEngine(
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       const labelY = o.prop ? o.height / 2 + 17 : 0;
+      if ((carry || gallery) && o.shape === "text" && ["sign", "clue", "note"].includes(o.id)) {
+        const width = Math.min(o.width, ctx.measureText(o.label).width + 28);
+        ctx.fillStyle = colors.paper;
+        ctx.fillRect(-width / 2, -14, width, 28);
+        ctx.strokeRect(-width / 2, -14, width, 28);
+        ctx.fillStyle = colors.ink;
+      }
       if (o.prop) {
         const width = Math.max(70, ctx.measureText(o.label).width + 20);
         ctx.fillStyle = colors.paper;

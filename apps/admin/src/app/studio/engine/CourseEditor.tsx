@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { bindMechanic, mechanicObjects, mechanicSchema, newRule, type EngineProject, type EngineScene } from "@oddly/shared/engine";
+import { bindMechanic, mechanicObjects, mechanicSchema, newRule, sceneryStyles, type EngineProject, type EngineScene } from "@oddly/shared/engine";
 import { button, field, freshId, NumberField, Select, TextField } from "./LogicEditor";
 
-const boardStyles = ["hall", "kitchen", "landing", "attic", "bedroom", "pantry"] as const;
 export function CourseEditor({ project, scene, commit }: { project: EngineProject; scene: EngineScene; commit: (project: EngineProject) => void }) {
   const [target, setTarget] = useState("");
   const [destination, setDestination] = useState("");
@@ -28,7 +27,7 @@ export function CourseEditor({ project, scene, commit }: { project: EngineProjec
   return <div className="space-y-5">
     <section className="space-y-2 rounded-control border border-line p-3">
       <h3 className="font-bold">Level routes</h3>
-      <Select label="Room scenery" value={scene.scenery ?? "none"} items={["none", ...boardStyles]}
+      <Select label="Room scenery" value={scene.scenery ?? "none"} items={["none", ...sceneryStyles]}
         onChange={(value) => editScene({ scenery: value === "none" ? undefined : value })} />
       <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={!!scene.checkpoint}
         disabled={!!project.live} onChange={(event) => editScene({ checkpoint: event.target.checked })} /> Save checkpoint on entry</label>

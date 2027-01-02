@@ -1,21 +1,21 @@
 import { colors } from "@oddly/ui-tokens";
-import type { EngineObject, EngineScene } from "./schema";
+import { type EngineObject, type houseScenery } from "./schema";
 
 const ink = colors.ink;
-function line(ctx: CanvasRenderingContext2D, points: number[][], fill?: string) {
+export function line(ctx: CanvasRenderingContext2D, points: number[][], fill?: string) {
   ctx.beginPath();
   points.forEach(([x, y], i) => i ? ctx.lineTo(x!, y!) : ctx.moveTo(x!, y!));
   if (fill) { ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
   ctx.stroke();
 }
-function ellipse(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string) {
+export function ellipse(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, fill: string) {
   ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill(); ctx.stroke();
 }
-function rect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string) {
+export function rect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, fill: string) {
   ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
 }
 
-export function paintHouseRoom(ctx: CanvasRenderingContext2D, style: NonNullable<EngineScene["scenery"]>) {
+export function paintHouseRoom(ctx: CanvasRenderingContext2D, style: (typeof houseScenery)[number]) {
   const wall = { hall: colors.lavender, kitchen: colors.mint, landing: colors.lilac, attic: colors.coral, bedroom: colors.lavender, pantry: colors.sun }[style];
   ctx.save();
   ctx.lineWidth = 2.5; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = ink;

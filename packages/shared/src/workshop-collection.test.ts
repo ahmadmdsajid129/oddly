@@ -41,17 +41,39 @@ it("keeps the run clock when a checkpoint resets the room", () => {
   expect(retried).toMatchObject({ tick: 3, sceneTick: 0, variables: { noise: 0 }, checkpoint: { scene: "level1", retries: 1 } });
 });
 
+it("asks for an observation before showing labels and requires the cloud experiments in order", () => {
+  const game = workshopCollection[1].create();
+  const runtime = new GameRuntime({ ...game, entry: "level3" });
+  function tap(id: string) {
+    const frame = runtime.frame(), object = frame.objects.find((item) => item.id === id)!;
+    return runtime.step([{ kind: "tap", tick: frame.tick + 1, x: object.x, y: object.y }]);
+  }
+  runtime.step();
+  expect(tap("tool1").variables.observed).toBe(0);
+  expect(tap("label2").variables.choice).toBe(-1);
+  expect(tap("tool0").variables.observed).toBe(1);
+  expect(tap("tool1").objects.find(({ id }) => id === "label2")?.visible).toBe(1);
+  tap("label0");
+  expect(tap("exhibit").objects.find(({ id }) => id === "note")?.label).toMatch(/spat/);
+  tap("label2");
+  expect(tap("exhibit").objects.find(({ id }) => id === "next")?.visible).toBe(1);
+});
+
 it("records a paper-bag spill and moves the spring charm through the scene", () => {
   const doc = workshopCollection[0].create();
   const proof = workshopProofs(doc, 0)[0]!;
   const inputs = proof.inputs.filter((item) => item.tick <= 10);
   const runtime = new GameRuntime(doc);
+  let thrown = false;
   for (let tick = 1; tick < 180; tick++) {
     const frame = runtime.step(inputs.filter((input) => input.tick === tick));
-    if (!frame.result) continue;
-    expect(frame.result.win).toBe(false);
-    expect(frame.result.marks?.some((mark) => mark.label === "Missed the wobble")).toBe(true);
-    expect(frame.objects.find((item) => item.id === "charm")!.x).toBeGreaterThan(300);
+    if (frame.objects.find(({ id }) => id === "spill_pear")?.visible) {
+      expect(frame.objects.find((item) => item.id === "charm")!.x).toBeGreaterThan(300);
+      thrown = true;
+    }
+    if (!frame.checkpoint?.retries) continue;
+    expect(thrown).toBe(true);
+    expect(frame).toMatchObject({ scene: "level1", sceneTick: 0, result: null });
     return;
   }
   throw Error("The spill should settle promptly.");
@@ -70,11 +92,10 @@ it("punishes the fake wobble and offers a second chance after the false quiet si
   for (let i = 0; i < 80 && bag.frame().variables.trip !== 3; i++) bag.step();
   tap(bag, "brace");
   for (let i = 0; i < 30 && bag.frame().variables.trip !== 9; i++) bag.step();
-  tap(bag, "brace");
-  for (let i = 0; i < 20 && !bag.frame().result; i++) bag.step();
-  expect(bag.frame().result).toMatchObject({ win: false, marks: expect.arrayContaining([
-    expect.objectContaining({ label: "Fell for the handle rattle" }),
-  ]) });
+  const spilled = tap(bag, "brace");
+  expect(spilled.objects.find(({ id }) => id === "note")?.label).toMatch(/False alarm/);
+  for (let i = 0; i < 30 && !bag.frame().checkpoint?.retries; i++) bag.step();
+  expect(bag.frame().checkpoint).toEqual({ scene: "level5", retries: 1 });
 
   house.step();
   tap(house, "sound0");

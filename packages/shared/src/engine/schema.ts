@@ -1,6 +1,12 @@
 import { z } from "zod";
 
 export const ENGINE_VERSION = 1;
+export const houseScenery = ["hall", "kitchen", "landing", "attic", "bedroom", "pantry"] as const;
+export const carryScenery = ["market", "stairs", "breezeway", "lift", "stoop"] as const;
+export const museumScenery = ["curios", "post", "weather", "echo", "mirrors"] as const;
+export const sceneryStyles = [...houseScenery, ...carryScenery, ...museumScenery] as const;
+export const houseProps = ["runner", "door", "hatch", "watcher", "bell", "rug", "kettle", "drawer", "rain", "chimes", "clock", "curtain"] as const;
+export const illustratedProps = [...houseProps, "courier", "bag", "pear", "tin", "plant", "window", "plaque", "cup", "shoe", "cloud", "musicbox", "mirror", "echo", "reaction"] as const;
 export const TICK_MS = 50;
 export const WIDTH = 800;
 export const HEIGHT = 500;
@@ -157,7 +163,7 @@ const object = z
     solid: z.boolean(),
     interactive: z.boolean(),
     announce: z.boolean().optional(),
-    prop: z.enum(["runner", "door", "hatch", "watcher", "bell", "rug", "kettle", "drawer", "rain", "chimes", "clock", "curtain"]).optional(),
+    prop: z.enum(illustratedProps).optional(),
     physics: z.boolean(),
     gravity: integer(-10, 10),
     friction: integer(0, 100),
@@ -232,7 +238,7 @@ const scene = z
     flash: z.string().trim().min(1).max(80).optional(),
     level: integer(1, 8).optional(),
     checkpoint: z.boolean().optional(),
-    scenery: z.enum(["hall", "kitchen", "landing", "attic", "bedroom", "pantry"]).optional(),
+    scenery: z.enum(sceneryStyles).optional(),
     background: z.enum(inkTokens),
     volume: z.boolean().optional(),
     inkBoard: z.object({ strokes: integer(1, 4), length: integer(40, 1100), thickness: integer(4, 20),

@@ -48,122 +48,166 @@ function project(name: string, description: string, variables: string[]): Engine
 
 /** These projects use the same editable objects, conditions and actions as a blank Studio document. */
 export function oneTripOnly() {
-  const game = project("One Trip Only", "Pack everything into one paper bag. Brace it when it wobbles on the way to the door.", ["packed", "trip", "first"]);
+  const game = project("One Trip Only", "Get all three groceries home in one bag. Watch the floor, steady the load, and leave nothing behind.", ["packed", "trip", "first", "gust", "gust_ticks"]);
   const cargo = [
-    ["pear", "Pear", "mint", "ellipse"],
-    ["tin", "Tin", "lilac", "rectangle"],
-    ["plant", "Plant", "coral", "triangle"],
+    ["pear", "Pear", "mint"], ["tin", "Tin", "lilac"], ["plant", "Plant", "coral"],
   ] as const;
   const routes = [
-    { name: "Kitchen tile", bump: 410, spill: 550, speed: 8 },
-    { name: "The rug buckle", bump: 405, spill: 530, speed: 9 },
-    { name: "Doorstep dash", bump: 380, spill: 500, speed: 10 },
-    { name: "The double dip", bump: 315, spill: 430, speed: 10 },
-    { name: "The bag cries wolf", bump: 320, spill: 425, speed: 12 },
-  ];
-  game.scenes = routes.map(({ name, bump, spill, speed }, index) => {
+    { scenery: "market", name: "Closing time", bump: 392, spill: 552, speed: 9, clue: "Pack the pear, tin and plant, then carry the bag across the market." },
+    { scenery: "stairs", name: "Ground floor, please", bump: 388, spill: 530, speed: 10, clue: "The stairs shake everything. Put the heavy tin on the bottom first." },
+    { scenery: "breezeway", name: "The windy shortcut", bump: 399, spill: 526, speed: 10, clue: "Cross the passage before the draft gets under the paper bag." },
+    { scenery: "lift", name: "Wrong floor", bump: 311, spill: 443, speed: 11, clue: "An elevator ride should be easy. Keep an eye on the handle." },
+    { scenery: "stoop", name: "The bag cries wolf", bump: 321, spill: 448, speed: 11, clue: "You're home. A rattle and a real tilt can look alike at first." },
+  ] as const;
+  game.scenes = routes.map(({ scenery, name, bump, spill, speed, clue }, index) => {
     const level = index + 1, scene = newScene("level" + level);
-    const secondBump = level === 5 ? 540 : 515;
-    const wobble = (state: number, note: string): EngineAction[] => [
-      set("trip", state), move("bag", "rotation", 26), move("bag", "scale", 88),
-      move("brace", "visible", 1), caption("note", note),
+    const secondBump = level === 5 ? 546 : 491;
+    const secondControl = level === 4 ? "switch_grip" : "brace";
+    const wobble = (state: number, note: string, control = "brace"): EngineAction[] => [
+      set("trip", state), move("bag", "rotation", 22), move(control, "visible", 1), caption("note", note),
+      { kind: "sound", sound: "tap" },
     ];
-    const save = (state: number, note: string, key: string): EngineAction[] => [
-      set("trip", state), move("bag", "rotation", 0), move("bag", "scale", 100),
-      move("brace", "visible", 0), ink("bag", "mint"), caption("note", note), mark(key, "Caught the wobble"),
+    const save = (state: number, note: string, key: string, control = "brace"): EngineAction[] => [
+      set("trip", state), move("bag", "rotation", 0), move(control, "visible", 0),
+      ink("bag", "mint"), caption("note", note), mark(key, "Caught the wobble"),
     ];
-    const spillBag: EngineAction[] = [set("trip", 5), move("spill", "visible", 1), move("brace", "visible", 0),
-      ink("bag", "coral"), caption("note", "The bag staged a walkout."), mark("spill", "Missed the wobble")];
+    const spillBag: EngineAction[] = [
+      set("trip", 5), move("brace", "visible", 0), move("switch_grip", "visible", 0),
+      move("shutter", "visible", 0), ink("bag", "coral"),
+      caption("note", "Groceries everywhere! Back to the counter."), mark("spill", "Missed the wobble"),
+    ];
+    const startAtBag = (id: string, dx: number): EngineAction => ({
+      kind: "set", target: property(id, "x"), value: expr(property("bag", "x"), "add", literal(dx)),
+    });
     return {
-      ...scene, name, level, springs: [{ body: "charm", anchor: "bag", length: 86, strength: 11, damping: 20 }], instructions: "Pack the three items in any order. Carry the bag and brace when it tilts.",
+      ...scene, name, level, scenery, checkpoint: true,
+      instructions: level === 1 ? "Get every grocery to the exit. Tap the items to pack them, then watch for a tilt." : "Carry every grocery to the exit. React to what the room does.",
+      springs: [{ body: "charm", anchor: "bag", length: 86, strength: 11, damping: 20 }],
       objects: [
-        text("sign", name, 400, 45),
-        text("note", "Pick what goes in first.", 400, 85),
-        obj("floor", "", 400, 356, 716, 12, "lilac", { shape: "rectangle", interactive: false, layer: 0 }),
-        obj("door", "DOOR", 709, 264, 104, 162, "lavender", { shape: "rectangle", interactive: false, layer: 0 }),
-        obj("bag", "PAPER BAG", 148, 286, 182, 123, "sun", { interactive: false, shape: "rectangle" }),
-        obj("charm", "", 73, 300, 20, 20, "violet", { interactive: false, shape: "star", physics: true, gravity: 1, layer: 4 }),
-        obj("spill", "!", 470, 245, 45, 45, "coral", { interactive: false, visible: 0, shape: "ellipse", physics: true, gravity: 2, vx: 13 }),
-        ...cargo.map(([id, label, fill, shape], n) =>
-          obj(id, label, 215 + n * 185, 150, 100, 58, fill, { shape, layer: 3, group: "bag" })),
-        obj("carry", "Carry", 300, 418, 158, 65, "sun", { visible: 0 }),
-        obj("brace", "Brace!", 510, 418, 158, 65, "coral", { visible: 0 }),
+        text("sign", name, 400, 36), text("clue", clue, 400, 83),
+        text("note", level === 2 ? "Tin first, then the other two." : "Tap the three groceries to put them in the bag.", 400, 467),
+        obj("door", "Exit", 718, 286, 93, 172, "mint", { prop: "door", interactive: false, layer: 0 }),
+        obj("courier", "", 77, 308, 88, 118, "paper", { prop: "courier", interactive: false, group: "bag", layer: 1 }),
+        obj("bag", "", 151, 309, 138, 122, "sun", { prop: "bag", interactive: false, layer: 2 }),
+        obj("charm", "", 79, 311, 19, 19, "violet", { interactive: false, shape: "star", physics: true, gravity: 1, layer: 4 }),
+        ...cargo.map(([id, label, fill], n) => obj(id, label, 212 + n * 184, 190, 82, 73, fill, { prop: id, layer: 3, group: "bag" })),
+        ...cargo.map(([id, , fill], n) => obj("spill_" + id, "", 350, 267, 42, 42, fill,
+          { prop: id, visible: 0, interactive: false, physics: true, gravity: 3, vx: (n - 1) * 11 + 6, vy: -10 - n * 5, layer: 5 })),
+        obj("carry", "Carry", 300, 414, 152, 56, "sun", { visible: 0 }),
+        obj("brace", "Brace!", 528, 414, 152, 56, "coral", { visible: 0 }),
+        obj("switch_grip", "Switch grip", 528, 414, 152, 56, "mint", { visible: 0 }),
+        obj("shutter", "Shut window", 486, 259, 118, 105, "lavender", { prop: "window", visible: 0, layer: 5 }),
       ],
       rules: [
-        defineRule("reset", "enter", [set("packed", 0), set("trip", 0)]),
-        ...cargo.flatMap(([id, label], n) => [
-          defineRule("first_" + id, "tap", [set("first", n), mark("first", "Packed " + label.toLowerCase() + " first")], [test("packed", "eq", 0)], id),
-          defineRule("pack_" + id, "tap", [
-            move(id, "x", 98 + n * 50), move(id, "y", 275), move(id, "scale", 45), add("packed", 1),
-          ], [{ kind: "inside", a: id, b: "bag", expected: false }], id),
-        ]),
-        defineRule("ready", "tick", [move("carry", "visible", 1), caption("note", "All packed. Take it to the door."), set("trip", 1)], [test("packed", "eq", 3), test("trip", "eq", 0)]),
-        defineRule("carry", "tap", [set("trip", 2), move("carry", "visible", 0), mark("carry", "Took the whole bag")], [test("trip", "eq", 1)], "carry"),
-        ...[2, 3, 4, 7, 8, 9].map((state) => defineRule("roll" + state, "tick", [{ kind: "set", target: property("bag", "x"), value: expr(property("bag", "x"), "add", literal(state === 3 || state === 8 ? 4 : speed)) }], [test("trip", "eq", state)])),
-        defineRule("bump", "tick", wobble(3, "WOBBLE! Brace the bag."), [test("trip", "eq", 2), at("bag", bump)]),
-        defineRule("brace", "tap", save(level >= 4 ? 7 : 4, level >= 4 ? "Saved. Keep watching the bag." : "Nice save.", "brace"), [test("trip", "eq", 3)], "brace"),
+        defineRule("reset", "enter", [set("packed", 0), set("trip", 0), set("gust", 0), set("gust_ticks", 0)]),
+        ...cargo.flatMap(([id, label], n) => {
+          const empty = test("packed", "eq", 0);
+          const ordered = level === 2 && id !== "tin" ? [test("packed", "gt", 0)] : [];
+          return [
+            ...(ordered.length ? [defineRule("order_" + id, "tap", [caption("note", "The tin belongs on the bottom. Pack it first.")], [empty], id)] : [
+              defineRule("first_" + id, "tap", [set("first", n), mark("first", "Packed " + label.toLowerCase() + " first")], [empty], id),
+            ]),
+            defineRule("pack_" + id, "tap", [
+              move(id, "x", 110 + n * 41), move(id, "y", id === "tin" ? 314 : 282), move(id, "scale", 44),
+              caption(id, ""), add("packed", 1),
+            ], [...ordered, { kind: "inside", a: id, b: "bag", expected: false }], id),
+          ];
+        }),
+        defineRule("ready", "tick", [move("carry", "visible", 1), caption("note", "Everything is packed. Pick up the bag."), set("trip", 1)], [test("packed", "eq", 3), test("trip", "eq", 0)]),
+        defineRule("carry", "tap", [set("trip", 2), move("carry", "visible", 0), mark("carry", "Took the whole bag"), caption("note", "Watch the bag as you cross the floor.")], [test("trip", "eq", 1)], "carry"),
+        ...[2, 3, 4, 7, 9, 8].map((state) => defineRule("roll" + state, "tick", [startAtBag("bag", state === 3 || state === 8 ? 3 : speed)], [test("trip", "eq", state)])),
+        ...(level === 3 ? [
+          defineRule("gust", "tick", [set("trip", 10), set("gust", 1), move("shutter", "visible", 1), move("bag", "rotation", -12), caption("note", "The window blew open! Shut it before you cross.")], [test("trip", "eq", 2), test("gust", "eq", 0), at("bag", 309)]),
+          defineRule("gust_clock", "tick", [add("gust_ticks", 1)], [test("trip", "eq", 10)]),
+          defineRule("gust_spill", "tick", spillBag, [test("trip", "eq", 10), test("gust_ticks", "gte", 70)]),
+          defineRule("shut", "tap", [move("shutter", "visible", 0), move("bag", "rotation", 0), set("trip", 2), caption("note", "Draft stopped. Keep carrying."), mark("gust", "Shut the windy window")], [test("trip", "eq", 10)], "shutter"),
+        ] : []),
+        defineRule("bump", "tick", wobble(3, "The bag tilted! Brace now."), [test("trip", "eq", 2), at("bag", bump)]),
+        defineRule("brace", "tap", save(level >= 4 ? 7 : 4, level >= 4 ? "First save. Keep watching the handle." : "Nice save. Head for the exit.", "brace"), [test("trip", "eq", 3)], "brace"),
         defineRule("spill", "tick", spillBag, [test("trip", "eq", 3), at("bag", spill)]),
         ...(level === 5 ? [
-          defineRule("bluff", "tick", [set("trip", 9), move("brace", "visible", 1), caption("note", "The handle rattles. The bag is still upright."), ink("bag", "sun")], [test("trip", "eq", 7), at("bag", 415)]),
-          defineRule("flinch", "tap", [set("trip", 5), move("spill", "visible", 1), move("brace", "visible", 0), ink("bag", "coral"), caption("note", "You squeezed an upright bag. Wait for the tilt."), mark("flinch", "Fell for the handle rattle")], [test("trip", "eq", 9)], "brace"),
+          defineRule("bluff", "tick", [set("trip", 9), move("brace", "visible", 1), caption("note", "The handle rattles. The bag is still upright."), ink("bag", "sun")], [test("trip", "eq", 7), at("bag", 412)]),
+          defineRule("flinch", "tap", [set("trip", 5), caption("note", "False alarm! You squeezed the bag before it tilted."), mark("flinch", "Fell for the handle rattle")], [test("trip", "eq", 9)], "brace"),
         ] : []),
         ...(level >= 4 ? [
-          defineRule("again", "tick", wobble(8, "The bag really tilted. Brace now!"), [test("trip", "eq", level === 5 ? 9 : 7), at("bag", secondBump)]),
-          defineRule("brace_again", "tap", save(4, "Two saves. Now for the door.", "second_save"), [test("trip", "eq", 8)], "brace"),
-          defineRule("spill_again", "tick", spillBag, [test("trip", "eq", 8), at("bag", secondBump + (level === 5 ? 76 : 92))]),
+          defineRule("again", "tick", wobble(8, level === 4 ? "The elevator dropped! Switch grip." : "The bag really tilted. Brace now!", secondControl), [test("trip", "eq", level === 5 ? 9 : 7), at("bag", secondBump)]),
+          defineRule("brace_again", "tap", save(4, "Two saves. Now for the exit.", "second_save", secondControl), [test("trip", "eq", 8)], secondControl),
+          defineRule("spill_again", "tick", spillBag, [test("trip", "eq", 8), at("bag", secondBump + 101)]),
         ] : []),
-        defineRule("spill_end", "tick", [set("trip", 6)], [test("trip", "eq", 5)]),
-        defineRule("lose", "tick", [finish(false)], [test("trip", "eq", 6)], undefined, 14),
-        defineRule("finish", "tick", [mark("door", "Reached the door"), sceneChange(level, variable("first"))], [test("trip", "eq", 4), at("bag", 675)]),
+        defineRule("spill_goods", "tick", cargo.flatMap(([id], n) => [move(id, "visible", 0), startAtBag("spill_" + id, (n - 1) * 32)]), [test("trip", "eq", 5)]),
+        defineRule("spill_anim", "tick", [...cargo.map(([id]) => move("spill_" + id, "visible", 1)), move("brace", "visible", 0), ink("bag", "coral"), set("trip", 6), { kind: "sound", sound: "pop" }], [test("trip", "eq", 5)]),
+        defineRule("retry_spill", "tick", [{ kind: "retry" }], [test("trip", "eq", 6)], undefined, 24),
+        defineRule("finish", "tick", [mark("door", "Reached the exit with all three groceries"), sceneChange(level, variable("first"))], [test("trip", "eq", 4), at("bag", 692)]),
       ],
     };
   });
   return game;
 }
 
+
 export function theMuseumHatesLabels() {
-  const game = project("The Museum Hates Labels", "Match mischievous exhibits to the right labels. Wrong labels make the exhibit give away a clue.", ["choice", "fixed", "tries", "first", "reverse"]);
+  const game = project("The Museum Hates Labels", "You're the night curator. Test five exhibits and write labels the objects will actually accept.", ["choice", "fixed", "tries", "first", "reverse", "observed"]);
   const exhibits = [
-    { name: "Cup with a secret", clue: "It giggles when you try to drink from it.", shape: "ellipse", label: "Cup?", choices: ["Tea cup", "Laugh trap", "Plant pot"], correct: 1, hint: "Something inside it is laughing." },
-    { name: "Shoe on strike", clue: "This shoe refuses to be worn but loves sending letters.", shape: "rectangle", label: "Shoe?", choices: ["Mailbox", "Slipper", "Bookend"], correct: 0, hint: "Look for a slot that fits an envelope." },
-    { name: "The cloud that won't float", clue: "Every time someone sighs, this cloud gets heavier.", shape: "ellipse", label: "Cloud?", choices: ["Pillow", "Weather map", "Sigh collector"], correct: 2, hint: "It keeps every sigh it hears." },
-    { name: "The exhibit with an inside job", clue: "At first it counts the footsteps of visitors.", shape: "rectangle", label: "Box?", choices: ["Footstep counter", "Echo cage", "Lost-and-found"], correct: 0, hint: "The box makes one mark for every shoe that passes." },
-    { name: "The label that labels you", clue: "It remembers what you thought this wing would hold.", shape: "ellipse", label: "Frame?", choices: ["Expectation mirror", "Portrait of a guess", "Exit sign"], correct: 0, hint: "The glass reflects a thought before it reflects your face." },
+    { scenery: "curios", name: "The cup that heckles", clue: "This cup has a secret. See what happens when the gallery bell rings.", art: "cup", tools: ["Ring bell", "Offer a note"], rightTool: 0,
+      labels: ["Tea cup", "Laugh trap", "Plant pot"], correct: 1, reaction: "HA!", evidence: "The bell rings. A tiny laugh answers from inside the cup." },
+    { scenery: "post", name: "Special delivery", clue: "A shoe with a slot in its sole. What could fit through it?", art: "shoe", tools: ["Ring bell", "Offer a letter"], rightTool: 1,
+      labels: ["Mailbox", "Slipper", "Bookend"], correct: 0, reaction: "POSTED", evidence: "It gulps the letter and stamps it. It won't let anyone put a foot inside." },
+    { scenery: "weather", name: "A cloud on the scale", clue: "Sigh at the cloud. Then weigh it and see what's changed.", art: "cloud", tools: ["Sigh", "Weigh it"], rightTool: 1,
+      labels: ["Pillow", "Weather map", "Sigh collector"], correct: 2, reaction: "+1 SIGH", evidence: "The scale sank after your sigh. The cloud is keeping something it hears." },
+    { scenery: "echo", name: "Something in the box", clue: "Try making a sound near the box. Listen for the thing it counts.", art: "musicbox", tools: ["Stomp twice", "Offer a letter"], rightTool: 0,
+      labels: ["Footstep counter", "Echo cage", "Lost-and-found"], correct: 0, reaction: "II", evidence: "Two stomps, two notches. Something inside is counting your steps." },
+    { scenery: "mirrors", name: "The mirror takes notes", clue: "This mirror has been watching every guess. Give it one of your own.", art: "mirror", tools: ["Look away", "Make a guess"], rightTool: 1,
+      labels: ["Expectation mirror", "Portrait of a guess", "Exit sign"], correct: 0, reaction: "I SEE", evidence: "Your guess comes back as a drawing. Your reflection stays missing." },
   ] as const;
-  game.scenes = exhibits.map(({ name, clue, shape, label, choices, correct, hint }, index) => {
+  game.scenes = exhibits.map(({ scenery, name, clue, art, tools, rightTool, labels, correct, reaction, evidence }, index) => {
     const level = index + 1, scene = newScene("level" + level);
-    const reply = level === 4 ? "A tiny creature jumps out and sings your footsteps back. Label the creature." : "The frame turns around. You're the exhibit now. Label what you just made.";
-    const revealHint = level === 4 ? "It repeats sounds. It doesn't return the objects that made them." : "The frame has captured your guess. Nobody has left yet.";
+    const reply = level === 4 ? "A creature jumps out and sings your footsteps back. Give the creature a label." : "The mirror turns around. You're the exhibit now. Label the drawing of your guess.";
+    const after = level === 4 ? "The creature repeats what it hears. It isn't returning any lost property." : "The mirror framed your guess. Nobody has left the gallery.";
     return {
-      ...scene, name, level, instructions: "Pick a label, then tap the exhibit to attach it. Watch how it reacts.",
+      ...scene, name, level, scenery, checkpoint: true,
+      instructions: level === 1 ? "Test the cup. Pick a label, then tap the exhibit to stick it on." : "Run a test, read the reaction, then attach the label that fits.",
       objects: [
-        text("sign", name, 400, 55),
-        text("clue", clue, 400, 110),
-        obj("plinth", "", 400, 290, 230, 42, "lilac", { shape: "rectangle", interactive: false, layer: 0 }),
-        obj("exhibit", label, 400, 214, 218, 100, "sun", { shape, name: "Exhibit" }),
-        text("note", "The museum has opinions.", 400, 330),
-        ...choices.map((choice, n) => obj("label" + n, choice, 150 + n * 250, 389, 202, 59, "cream")),
-        obj("next", level === WORKSHOP_LEVELS ? "Close the museum" : "Next exhibit", 400, 463, 235, 54, "mint", { visible: 0 }),
+        text("sign", name, 400, 77), text("clue", clue, 400, 101),
+        text("note", "Try one of the experiments on either side of the exhibit.", 400, 476),
+        obj("exhibit", "", 400, 215, 157, 117, "sun", { name: "Exhibit", prop: art, layer: 3 }),
+        obj("guest", "", 400, 213, 144, 123, "lilac", { prop: level === 4 ? "echo" : "courier", visible: 0, interactive: false, layer: 5 }),
+        obj("reaction", reaction, 495, 168, 54, 42, "sun", { prop: "reaction", visible: 0, interactive: false, layer: 6 }),
+        ...tools.map((tool, n) => obj("tool" + n, tool, 224 + n * 353, 262, 86, 58, "paper", { prop: tool === "Ring bell" ? "bell" : "plaque" })),
+        ...labels.map((label, n) => obj("label" + n, label, 154 + n * 246, 396, 136, 62, "cream", { prop: "plaque", visible: 0 })),
+        obj("next", level === WORKSHOP_LEVELS ? "Close the museum" : "Next exhibit", 400, 408, 224, 56, "mint", { visible: 0 }),
       ],
       rules: [
-        defineRule("reset", "enter", [set("choice", -1), set("fixed", 0), set("tries", 0), set("reverse", 0)]),
-        ...choices.flatMap((choice, n) => [
-          defineRule("choose" + n, "tap", [set("choice", n), caption("note", "Try " + choice + " on the exhibit.")], [test("fixed", "eq", 0)], "label" + n),
-          defineRule("first" + n, "tap", [set("first", n), mark("theory", "First tried " + choice)], [test("tries", "eq", 0), test("choice", "eq", n)], "exhibit"),
-        ]),
-        defineRule("wrong", "tap", [add("tries", 1), caption("note", hint), move("exhibit", "rotation", -10), ink("exhibit", "coral")], [test("fixed", "eq", 0), test("reverse", "eq", 0), test("choice", "gte", 0), test("choice", "ne", correct)], "exhibit"),
+        defineRule("reset", "enter", [set("choice", -1), set("fixed", 0), set("tries", 0), set("reverse", 0), set("observed", 0)]),
+        ...(level === 3 ? [
+          defineRule("sigh", "tap", [set("observed", 1), move("exhibit", "scale", 112), caption("note", "It swelled when you sighed. Now weigh it."), { kind: "sound", sound: "tap" }], [test("observed", "eq", 0)], "tool0"),
+          defineRule("weigh_first", "tap", [caption("note", "Nothing on the scale yet. Try sighing first.")], [test("observed", "eq", 0)], "tool1"),
+        ] : [defineRule("other_test", "tap", [caption("note", "No reaction yet. Try the other experiment.")], [test("observed", "eq", 0)], "tool" + (1 - rightTool))]),
+        defineRule("test", "tap", [
+          set("observed", 2), move("exhibit", "rotation", level === 2 ? -18 : 9), move("reaction", "visible", 1),
+          ...labels.map((_, n) => move("label" + n, "visible", 1)),
+          caption("clue", evidence), caption("note", "Pick a label that explains what you just saw."),
+        ], [test("observed", "eq", level === 3 ? 1 : 0)], "tool" + rightTool),
+        ...labels.map((label, n) => defineRule("choose" + n, "tap", [
+          set("choice", n),
+          caption("note", "Tap the exhibit to attach “" + label + "”."),
+        ], [test("observed", "eq", 2), test("fixed", "eq", 0)], "label" + n)),
+        defineRule("first", "tap", [{ kind: "set", target: variable("first"), value: expr(variable("choice")) }, mark("theory", "Attached a first label")],
+          [test("tries", "eq", 0), test("choice", "gte", 0), test("fixed", "eq", 0)], "exhibit"),
+        defineRule("wrong", "tap", [add("tries", 1), caption("note", "It spat that label back. Check what the experiment showed."), move("exhibit", "rotation", -10), { kind: "sound", sound: "pop" }], [test("fixed", "eq", 0), test("reverse", "eq", 0), test("choice", "gte", 0), test("choice", "ne", correct)], "exhibit"),
         ...(level >= 4 ? [
-          defineRule("second_wrong", "tap", [add("tries", 1), caption("note", revealHint), ink("exhibit", "coral")], [test("fixed", "eq", 0), test("reverse", "eq", 1), test("choice", "gte", 0), test("choice", "ne", 1)], "exhibit"),
-          defineRule("turn_art", "tap", [caption("exhibit", level === 4 ? "I heard that!" : "YOU?"), caption("clue", "The first label changed the exhibit."), move("exhibit", "rotation", 10), ink("exhibit", "violet"), move("label0", "x", 650), move("label2", "x", 150)], [test("reverse", "eq", 0), test("choice", "eq", correct)], "exhibit"),
-          defineRule("turn", "tap", [set("reverse", 1), set("choice", -1), add("tries", 1), caption("note", reply), mark("turn", "Made the exhibit turn")], [test("reverse", "eq", 0), test("choice", "eq", correct)], "exhibit"),
+          defineRule("second_wrong", "tap", [caption("note", after)], [test("fixed", "eq", 0), test("reverse", "eq", 1), test("choice", "gte", 0), test("choice", "ne", 1)], "exhibit"),
+          defineRule("turn_art", "tap", [move("guest", "visible", 1), move("exhibit", "scale", 55), caption("reaction", level === 4 ? "ECHO!" : "YOU?"), move("label0", "x", 646), move("label2", "x", 154)], [test("reverse", "eq", 0), test("choice", "eq", correct)], "exhibit"),
+          defineRule("turn", "tap", [set("reverse", 1), set("choice", -1), add("tries", 1), caption("clue", reply), caption("note", "A different exhibit needs a different label."), mark("turn", "The exhibit changed after the first label")], [test("reverse", "eq", 0), test("choice", "eq", correct)], "exhibit"),
         ] : []),
-        defineRule("right", "tap", [set("fixed", 1), caption("exhibit", choices[level >= 4 ? 1 : correct]), caption("note", "Finally, someone gets me."), move("exhibit", "rotation", 0), ink("exhibit", "mint"), move("next", "visible", 1), mark("solved", "Restored the label")], [test("fixed", "eq", 0), test("reverse", "eq", level >= 4 ? 1 : 0), test("choice", "eq", level >= 4 ? 1 : correct)], "exhibit"),
+        defineRule("right", "tap", [set("fixed", 1), caption("reaction", "ACCEPTED"), ink("reaction", "mint"), caption("note", "It kept the label. This wing is done."), move("exhibit", "rotation", 0), move("next", "visible", 1), mark("solved", "The exhibit accepted its label")], [test("fixed", "eq", 0), test("reverse", "eq", level >= 4 ? 1 : 0), test("choice", "eq", level >= 4 ? 1 : correct)], "exhibit"),
+        defineRule("close_tags", "tick", labels.map((_, n) => move("label" + n, "visible", 0)), [test("fixed", "eq", 1)]),
         defineRule("next", "tap", [sceneChange(level, variable("first"))], [test("fixed", "eq", 1)], "next"),
       ],
     };
   });
   return game;
 }
+
 
 export function dontWakeTheHouse() {
   const game = project("Don’t Wake the House", "Help a little paper ghost sneak through five rooms before the house opens its eyes.", ["armed", "quiet", "remember", "walk", "noise", "patience", "sweep", "sweep_time"]);
@@ -261,12 +305,16 @@ export const workshopCollection = [
 
 type TargetPicker = (sceneIndex: number, tick: number, frame: ReturnType<GameRuntime["frame"]>) => string | undefined;
 const routes: TargetPicker[] = [
-  (_, tick, frame) => ({ 2: "pear", 4: "tin", 6: "plant", 10: "carry" })[tick] ??
-    ([3, 8].includes(frame.variables.trip ?? 0) ? "brace" : undefined),
+  (level, tick, frame) => ({ 2: level === 1 ? "tin" : "pear", 4: level === 1 ? "pear" : "tin", 6: "plant", 10: "carry" })[tick] ??
+    (frame.variables.trip === 10 ? "shutter" : frame.variables.trip === 8 && level === 3 ? "switch_grip" :
+      [3, 8].includes(frame.variables.trip ?? 0) ? "brace" : undefined),
   (level, tick) => {
-    const steps: Partial<Record<number, string>> = level >= 3
-      ? { 2: "label0", 5: "exhibit", 8: "label1", 11: "exhibit", 14: "next" }
-      : { 2: "label" + [1, 0, 2][level], 5: "exhibit", 8: "next" };
+    const steps: Partial<Record<number, string>> = {
+      2: "tool" + [0, 1, 0, 0, 1][level],
+      ...(level === 2 ? { 4: "tool1" } : {}),
+      8: "label" + [1, 0, 2, 0, 0][level], 11: "exhibit",
+      ...(level >= 3 ? { 14: "label1", 17: "exhibit", 21: "next" } : { 15: "next" }),
+    };
     return steps[tick];
   },
   (level, tick, frame) => frame.variables.sweep === 1 ? "hide" : tick === 2 ? "sound" + [1, 0, 1, 0, 0, 1][level] :

@@ -135,16 +135,59 @@ test("the three Workshop originals play five levels, with one featured on Today"
     await page.goto("/games/workshop/" + game.id);
     await page.getByRole("button", { name: "Play solo", exact: true }).click();
     const tap = (object: string) => page.getByRole("button", { name: "Tap " + object, exact: true }).click();
+    const tapBoard = async (board: Locator, x: number, y: number) => {
+      const bounds = (await board.boundingBox())!;
+      const position = { x: bounds.width * x / 800, y: bounds.height * y / 500 };
+      if (isMobile) await board.tap({ position });
+      else await board.click({ position });
+    };
     for (let level = 1; level <= WORKSHOP_LEVELS; level++) {
       await expect(page.getByText(new RegExp(`^Level ${level} ·`))).toBeVisible();
       if (i === 0) {
-        for (const object of ["Pear", "Tin", "Plant", "Carry", "Brace!"]) await tap(object);
+        if (level === 1) {
+          const market = page.getByRole("img", { name: "Closing time illustrated room" });
+          await expect(market).toBeVisible();
+          if (process.env.WORKSHOP_PREVIEW) await market.screenshot({ path: info.outputPath("one-trip-market.png") });
+          await tapBoard(market, 212, 190);
+        }
+        if (level === 2) {
+          await tap("Pear");
+          await expect(page.getByText("The tin belongs on the bottom. Pack it first.")).toBeVisible();
+        }
+        const groceries = level === 1 ? ["Tin", "Plant"] : level === 2 ? ["Tin", "Pear", "Plant"] : ["Pear", "Tin", "Plant"];
+        for (const object of [...groceries, "Carry"]) await tap(object);
+        if (level === 3) await tap("Shut window");
+        await tap("Brace!");
+        if (level === 4) {
+          await expect(page.getByText("The elevator dropped! Switch grip.", { exact: true })).toBeVisible();
+          await tap("Switch grip");
+        }
         if (level === 5) await expect(page.getByText("The handle rattles. The bag is still upright.", { exact: true })).toBeVisible();
-        if (level >= 4) {
+        if (level === 5) {
           await expect(page.getByText("The bag really tilted. Brace now!", { exact: true })).toBeVisible();
           await tap("Brace!");
         }
       } else if (i === 1) {
+        if (level === 1) {
+          const gallery = page.getByRole("img", { name: "The cup that heckles illustrated room" });
+          await expect(gallery).toBeVisible();
+          await expect(page.getByRole("button", { name: "Tap Laugh trap", exact: true })).toHaveCount(0);
+          await tap("Offer a note");
+          await expect(page.getByText("No reaction yet. Try the other experiment.")).toBeVisible();
+        }
+        if (level === 3) {
+          await tap("Weigh it");
+          await expect(page.getByText("Nothing on the scale yet. Try sighing first.")).toBeVisible();
+          await tap("Sigh");
+        }
+        if (level === 1) await tapBoard(page.getByRole("img", { name: "The cup that heckles illustrated room" }), 224, 262);
+        else await tap(["Ring bell", "Offer a letter", "Weigh it", "Stomp twice", "Make a guess"][level - 1]!);
+        if (level === 1) {
+          if (process.env.WORKSHOP_PREVIEW) await page.getByRole("img", { name: "The cup that heckles illustrated room" }).screenshot({ path: info.outputPath("museum-gallery.png") });
+          await tap("Plant pot");
+          await tap("Exhibit");
+          await expect(page.getByText("It spat that label back. Check what the experiment showed.")).toBeVisible();
+        }
         await tap(["Laugh trap", "Mailbox", "Sigh collector", "Footstep counter", "Expectation mirror"][level - 1]!);
         await tap("Exhibit");
         if (level >= 4) {
