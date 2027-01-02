@@ -2,6 +2,16 @@
 
 Project: Oddly v1 | Last updated: 2027-01-02 | Owner: Founder + AI agent
 
+## 2027-01-02 — No-code perspective Studio
+
+Studio supports perspective 3D stages with four camera views, built-in meshes including a character and lantern, independent editor cameras, and two drag planes. The 3D mechanics panel creates editable six-way movement, depth-aware overlap goals, checkpoint resets, scene transitions and tap switches. Existing isometric projects keep their projection and proof behavior. Perspective games use the existing bounded axis-aligned colliders and server replay. Shared live 3D simulation is outside this release.
+
+Rooms can have dimmed lighting, movable lamps, lamp-range rules, drawings or image/video backdrops, and short uploaded audio cues. The author can attach sound to movement, collision, reset or finish rules. Media lives in the project, within the existing payload budget. No paid service, new hosting or remote media dependency is required.
+
+Moon Mail, Cloud Customs and Switchshift were authored from blank Studio projects and exported with recorded winning proofs for both seats. The shipped exports are editable publications in Workshop and eligible for Party races. Moon Mail changes the camera between its two rooms and uses a lantern-lit roof desk. Cloud Customs sends low cargo back through a checkpoint. Switchshift toggles two opposing shutters from one switch.
+
+Verification passed on desktop Chrome and mobile Chrome at 320–360px. All three games were completed in Workshop on both, Moon Mail was rebuilt from blank on both, and the image, muted-video and audio workflow passed on both. In total, 20 browser checks, 29 shared tests, three PostgreSQL cases, and both Next production builds passed.
+
 ## 2027-01-02 — Catch the Cutout and the Workshop
 
 Catch the Cutout is a five-room, Studio-editable draw-to-solve game. Freeform pieces fall and rotate, crosswinds change the launch point, the shredder gives players a fresh sheet, double delivery requires two stamps, and the final railway chute switches after delivery. The stock course is installed at API startup as a Workshop game and Party race. Party finishes use the existing server replay and ranking. The original moving ink demo remains available in Studio as a starter.

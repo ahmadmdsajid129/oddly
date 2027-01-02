@@ -14,6 +14,7 @@ import {
   type EngineProject,
   type EngineProof,
 } from "@oddly/shared/engine";
+import { studioGames } from "@oddly/shared/studio-games";
 import { prisma as db } from "./db/client.js";
 import { migratePairing } from "./db/pairing-migration.js";
 import { publishWorkshopCollection } from "./db/workshop-collection.js";
@@ -70,6 +71,11 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       return { id, revision: released.json().head };
     }
     try {
+      const invalidMedia = visualChoice();
+      invalidMedia.assets.push({ kind: "audio", id: "clip", name: "Bad WAV", data: "data:audio/wav;base64,bm90LXdhdg==" });
+      const mediaPayload = { document: invalidMedia, proofs: [] };
+      expect((await call(studio + "/validate", admin, mediaPayload)).json().errors).toContain("Invalid or oversized media asset.");
+      expect((await call(studio, admin, mediaPayload)).statusCode).toBe(400);
       await db.account.createMany({
         data: accounts.map((id) => ({
           id,
@@ -238,8 +244,9 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         { live_inputs: unknown[] }[]
       >`SELECT live_inputs FROM engine_rooms WHERE project_id=${live.id}`;
       expect(ledger[0]!.live_inputs).toHaveLength(3);
-      expect(await publishWorkshopCollection(db, day)).toBe(workshopCollection.length);
-      projects.push(...workshopCollection.map((game) => game.id));
+      const stock = [...workshopCollection, ...studioGames];
+      expect(await publishWorkshopCollection(db, day)).toBe(stock.length);
+      projects.push(...stock.map((game) => game.id));
       expect(await publishWorkshopCollection(db, day)).toBe(0);
       const [original, edited] = workshopCollection;
       const house = workshopCollection[2];
@@ -264,6 +271,14 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
         const saved = (await call(`${studio}/${game.id}`)).json();
         expect(saved.head.document.scenes).toHaveLength(game.create().scenes.length);
         expect(saved.head.proofs).toHaveLength(2);
+      }
+      const races = (await call("/v1/parties/races", headers[0]!)).json().games;
+      for (const game of studioGames) {
+        expect(catalogue.games).toContainEqual(expect.objectContaining({ id: game.id, levels: game.document.scenes.length }));
+        expect(races).toContainEqual({ id: game.id, name: game.document.name });
+        const saved = (await call(`${studio}/${game.id}`)).json();
+        expect(saved.head.document).toEqual(game.document);
+        expect(saved.head.proofs).toEqual(game.proofs);
       }
       const sample = workshopCollection[1];
       const [proofA, proofB] = workshopProofs(sample.create(), 1);

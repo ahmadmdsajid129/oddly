@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CUTOUT_ID, catchTheCutout, EngineSession, GameRuntime, HEIGHT, InkGesture, inkLength, literal, WIDTH, workshopCollection } from "@oddly/shared/engine";
 import { canvasPoint, paintEngine } from "@oddly/shared/engine-render";
+import { studioGames } from "@oddly/shared/studio-games";
 import { DeskSketch, deskAction } from "@/components/ui/DeskSketch";
 
 const course = catchTheCutout();
@@ -23,12 +24,14 @@ const sample = {
 export function WorkshopCover({ id }: { id: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const game = workshopCollection.find((item) => item.id === id);
+  const studio = studioGames.find((item) => item.id === id);
   useEffect(() => {
-    if (!canvas.current || !game) return;
-    const document = game.create();
+    if (!canvas.current) return;
+    const document = studio?.document ?? game?.create();
+    if (!document) return;
     paintEngine(canvas.current, document, new GameRuntime(document).frame());
-  }, [game]);
-  return game ?
+  }, [game, studio]);
+  return game || studio ?
     <canvas ref={canvas} width={400} height={250} aria-hidden="true" className="h-full w-full object-cover" /> :
     <DeskSketch kind="ticketHunt" className="m-auto size-14 -rotate-6" />;
 }

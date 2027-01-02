@@ -3,16 +3,21 @@ import { todayDropDate, type PrismaClient } from "@oddly/shared";
 import {
   ENGINE_VERSION, validateProject, workshopCollection, workshopProofs,
 } from "@oddly/shared/engine";
+import { studioGames } from "@oddly/shared/studio-games";
 
 export async function publishWorkshopCollection(db: PrismaClient, day = todayDropDate()) {
-  const entries = workshopCollection.map((game, index) => {
+  const courses = workshopCollection.map((game, index) => {
     const document = game.create();
     const proofs = workshopProofs(document, index);
-    const checked = validateProject(document, proofs);
-    if (checked.errors.length) throw Error(checked.errors.join(" "));
     const note = index === 2 ? "OmeTwin illustrated house edition" : "OmeTwin illustrated Workshop edition";
-    return { id: game.id, note, document: JSON.stringify(document), proofs: JSON.stringify(proofs) };
+    return { id: game.id, note, document, proofs };
   });
+  const entries = [...courses, ...studioGames.map((game) => ({ ...game, note: "OmeTwin 3D Studio release" }))]
+    .map(({ id, note, document, proofs }) => {
+      const checked = validateProject(document, proofs);
+      if (checked.errors.length) throw Error(checked.errors.join(" "));
+      return { id, note, document: JSON.stringify(document), proofs: JSON.stringify(proofs) };
+    });
   return db.$transaction(async (tx) => {
     let installed = 0;
     for (const entry of entries) {

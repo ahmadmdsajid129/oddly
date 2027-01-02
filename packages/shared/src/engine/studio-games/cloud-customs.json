@@ -1,0 +1,558 @@
+{
+  "document": {
+    "version": 1,
+    "name": "Cloud Customs",
+    "description": "Guide a hand-cut cloud past a scanner that keeps sending it back. Look for a route at a different altitude.",
+    "mode": "duo",
+    "seed": 12345,
+    "maxTicks": 1100,
+    "entry": "scene1",
+    "variables": [],
+    "assets": [],
+    "scenes": [
+      {
+        "id": "scene1",
+        "name": "Carry-on cloud",
+        "instructions": "Reach the mint skylight. The coral scanner sends low clouds back to the start. Lift Up before crossing.",
+        "background": "lilac",
+        "objects": [
+          {
+            "id": "objectd38ee6ee0f",
+            "name": "Cloud",
+            "shape": "rectangle",
+            "label": "Cloud",
+            "x": 160,
+            "y": 320,
+            "width": 64,
+            "height": 62,
+            "rotation": 0,
+            "vx": 0,
+            "vy": 0,
+            "visible": 1,
+            "layer": 1,
+            "scale": 100,
+            "fill": "paper",
+            "stroke": "ink",
+            "solid": false,
+            "interactive": false,
+            "physics": true,
+            "gravity": 0,
+            "friction": 0,
+            "bounce": 0,
+            "bounded": true,
+            "mesh": "gem",
+            "z": 140,
+            "depth": 60
+          },
+          {
+            "id": "object6c74e13d28",
+            "name": "Dock",
+            "shape": "rectangle",
+            "label": "Dock",
+            "x": 640,
+            "y": 160,
+            "width": 94,
+            "height": 100,
+            "rotation": 0,
+            "vx": 0,
+            "vy": 0,
+            "visible": 1,
+            "layer": 2,
+            "scale": 100,
+            "fill": "mint",
+            "stroke": "ink",
+            "solid": false,
+            "interactive": false,
+            "physics": false,
+            "gravity": 0,
+            "friction": 0,
+            "bounce": 0,
+            "bounded": true,
+            "mesh": "column",
+            "z": 140,
+            "depth": 90
+          },
+          {
+            "id": "object0d87e4f6ff",
+            "name": "Scanner",
+            "shape": "rectangle",
+            "label": "Scanner",
+            "x": 345,
+            "y": 315,
+            "width": 132,
+            "height": 108,
+            "rotation": 0,
+            "vx": 0,
+            "vy": 0,
+            "visible": 1,
+            "layer": 3,
+            "scale": 100,
+            "fill": "coral",
+            "stroke": "ink",
+            "solid": false,
+            "interactive": false,
+            "physics": false,
+            "gravity": 0,
+            "friction": 0,
+            "bounce": 0,
+            "bounded": true,
+            "mesh": "box",
+            "z": 150,
+            "depth": 280
+          },
+          {
+            "id": "object184fe164b4",
+            "name": "Ceiling beam",
+            "shape": "rectangle",
+            "label": "Ceiling beam",
+            "x": 474,
+            "y": 60,
+            "width": 200,
+            "height": 55,
+            "rotation": 0,
+            "vx": 0,
+            "vy": 0,
+            "visible": 1,
+            "layer": 4,
+            "scale": 100,
+            "fill": "lavender",
+            "stroke": "ink",
+            "solid": true,
+            "interactive": false,
+            "physics": false,
+            "gravity": 0,
+            "friction": 0,
+            "bounce": 0,
+            "bounded": true,
+            "mesh": "box",
+            "z": 151,
+            "depth": 74
+          },
+          {
+            "id": "objectc2e7d9c1b3",
+            "name": "Cloud sculpture",
+            "shape": "rectangle",
+            "label": "Cloud sculpture",
+            "x": 700,
+            "y": 285,
+            "width": 98,
+            "height": 104,
+            "rotation": 0,
+            "vx": 0,
+            "vy": 0,
+            "visible": 1,
+            "layer": 5,
+            "scale": 100,
+            "fill": "sun",
+            "stroke": "ink",
+            "solid": false,
+            "interactive": false,
+            "physics": false,
+            "gravity": 0,
+            "friction": 0,
+            "bounce": 0,
+            "bounded": true,
+            "mesh": "gem",
+            "z": 236,
+            "depth": 83
+          }
+        ],
+        "rules": [
+          {
+            "id": "spatialaa5c74fa12",
+            "event": "left",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectd38ee6ee0f",
+                  "property": "vx"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": -80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial18e177f629",
+            "event": "right",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectd38ee6ee0f",
+                  "property": "vx"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial57fe398ea8",
+            "event": "up",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectd38ee6ee0f",
+                  "property": "vy"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": -80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial0071aafb37",
+            "event": "down",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectd38ee6ee0f",
+                  "property": "vy"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial023615fd5d",
+            "event": "forward",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectd38ee6ee0f",
+                  "property": "vz"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial00053b1ca3",
+            "event": "back",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectd38ee6ee0f",
+                  "property": "vz"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": -80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial2a3f3c6fec",
+            "event": "tick",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectd38ee6ee0f",
+                  "property": "vx"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 0
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              },
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectd38ee6ee0f",
+                  "property": "vy"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 0
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              },
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectd38ee6ee0f",
+                  "property": "vz"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 0
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial4a4cea4789",
+            "event": "tick",
+            "conditions": [
+              {
+                "kind": "overlap",
+                "a": "objectd38ee6ee0f",
+                "b": "object0d87e4f6ff",
+                "expected": true
+              }
+            ],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "retry"
+              }
+            ]
+          },
+          {
+            "id": "spatial3516905463",
+            "event": "tick",
+            "conditions": [
+              {
+                "kind": "overlap",
+                "a": "objectd38ee6ee0f",
+                "b": "object6c74e13d28",
+                "expected": true
+              }
+            ],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "finish",
+                "win": true,
+                "score": {
+                  "kind": "number",
+                  "value": 100
+                },
+                "outcome": {
+                  "kind": "number",
+                  "value": 0
+                }
+              }
+            ]
+          }
+        ],
+        "timeline": [],
+        "level": 1,
+        "volume": true,
+        "camera": "right",
+        "checkpoint": true
+      }
+    ],
+    "ranked": false,
+    "live": false,
+    "partyRace": true,
+    "soloPractice": true
+  },
+  "proofs": [
+    {
+      "role": 0,
+      "ticks": 10,
+      "inputs": [
+        {
+          "kind": "right",
+          "tick": 1
+        },
+        {
+          "kind": "right",
+          "tick": 2
+        },
+        {
+          "kind": "up",
+          "tick": 3
+        },
+        {
+          "kind": "up",
+          "tick": 4
+        },
+        {
+          "kind": "right",
+          "tick": 5
+        },
+        {
+          "kind": "right",
+          "tick": 6
+        },
+        {
+          "kind": "right",
+          "tick": 7
+        },
+        {
+          "kind": "right",
+          "tick": 8
+        },
+        {
+          "kind": "right",
+          "tick": 9
+        },
+        {
+          "kind": "right",
+          "tick": 10
+        }
+      ]
+    },
+    {
+      "role": 1,
+      "ticks": 10,
+      "inputs": [
+        {
+          "kind": "right",
+          "tick": 1
+        },
+        {
+          "kind": "right",
+          "tick": 2
+        },
+        {
+          "kind": "up",
+          "tick": 3
+        },
+        {
+          "kind": "up",
+          "tick": 4
+        },
+        {
+          "kind": "right",
+          "tick": 5
+        },
+        {
+          "kind": "right",
+          "tick": 6
+        },
+        {
+          "kind": "right",
+          "tick": 7
+        },
+        {
+          "kind": "right",
+          "tick": 8
+        },
+        {
+          "kind": "right",
+          "tick": 9
+        },
+        {
+          "kind": "right",
+          "tick": 10
+        }
+      ]
+    }
+  ]
+}
