@@ -14,6 +14,7 @@ import {
   InkGesture,
   inkLength,
   sceneTap,
+  hasJumpControl,
   type EngineFrame,
   type EngineProject,
   type EngineProof,
@@ -52,7 +53,7 @@ type Attempt = {
 };
 const panel =
   "bg-paper border-[2.5px] border-ink rounded-l shadow-sticker p-4 sm:p-5 space-y-3 min-w-0";
-const directions = ["left", "right", "up", "down", "forward", "back", "wait"] as const;
+const directions = ["left", "right", "up", "down", "forward", "back", "jump", "wait"] as const;
 async function request(path: string, body?: unknown) {
   const r = await fetch("/v1/engine/" + path, {
     cache: "no-store",
@@ -579,10 +580,10 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                         ArrowDown: "down",
                         w: "forward",
                         s: "back",
-                        " ": "wait",
+                        " ": hasJumpControl(scene) ? "jump" : "wait",
                       } as Record<string, (typeof directions)[number]>
                     )[e.key];
-                    if (key) {
+                    if (key && (key !== "jump" || !e.repeat)) {
                       e.preventDefault();
                       enqueue({ kind: key });
                     }
@@ -611,7 +612,8 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                           {delta < 0 ? "Pinch in" : "Pinch out"}
                         </button>
                       ))}
-                    {directions.filter((k) => scene?.rules.some((rule) => rule.enabled && rule.event === k)).map((k) => (
+                    {directions.filter((k) => k === "jump" ? hasJumpControl(scene) :
+                      scene?.rules.some((rule) => rule.enabled && rule.event === k)).map((k) => (
                       <button className={deskAction} key={k} onClick={() => enqueue({ kind: k })}>
                         {k[0]!.toUpperCase() + k.slice(1)}
                       </button>

@@ -1,8 +1,11 @@
 import { DEPTH, HEIGHT, WIDTH, type EngineAsset, type EngineObject, type EngineScene } from "./schema";
+import type { EnginePose } from "./runtime";
 
 type Vec = { x: number; y: number; z: number };
 type Point = Pick<Vec, "x" | "y">;
 export type StageCamera = NonNullable<EngineScene["camera"]>;
+export type StageView = { yaw: number; pitch: number; zoom: number; target: Vec };
+export type StageProjection = StageCamera | StageView;
 type Face = { points: number[]; shade: number };
 type Geometry = { vertices: Vec[]; faces: Face[] };
 const vec = (x: number, y: number, z: number): Vec => ({ x, y, z });
@@ -14,29 +17,52 @@ const focus = vec(WIDTH / 2, HEIGHT / 2, DEPTH / 2);
 const distance = 1070;
 const focal = 790;
 
-function cameraAt(yaw: number, pitch: number) {
+function cameraAt(yaw: number, pitch: number, target = focus) {
   const right = vec(Math.cos(yaw), 0, -Math.sin(yaw));
   const down = vec(-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch));
   const forward = vec(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-  return { right, down, forward, eye: sub(focus, scale(forward, distance)) };
+  return { right, down, forward, eye: sub(target, scale(forward, distance)) };
 }
+const angles = {
+  front: [0, 0.49], left: [0.54, 0.49], right: [-0.54, 0.49], overhead: [0, 1.26],
+} as const;
 const views = {
-  front: cameraAt(0, 0.49),
-  left: cameraAt(0.54, 0.49),
-  right: cameraAt(-0.54, 0.49),
-  overhead: cameraAt(0, 1.26),
+  front: cameraAt(...angles.front), left: cameraAt(...angles.left),
+  right: cameraAt(...angles.right), overhead: cameraAt(...angles.overhead),
 };
 
-export function projectStage(point: Vec, camera: StageCamera) {
-  const view = views[camera], offset = sub(point, view.eye), depth = dot(offset, view.forward);
-  return { x: WIDTH * 0.5 + focal * dot(offset, view.right) / depth,
-    y: HEIGHT * 0.5 + focal * dot(offset, view.down) / depth, depth };
+export function createStageView(camera: StageCamera): StageView {
+  const [yaw, pitch] = angles[camera];
+  return { yaw, pitch, zoom: 1, target: focus };
 }
 
-export function stagePlane(point: Point, camera: StageCamera, axis: "y" | "z", position: number) {
-  const view = views[camera];
-  const ray = add(view.forward, add(scale(view.right, (point.x - WIDTH / 2) / focal),
-    scale(view.down, (point.y - HEIGHT / 2) / focal)));
+function basis(camera: StageProjection) {
+  return typeof camera === "string" ? views[camera] : cameraAt(camera.yaw, camera.pitch, camera.target);
+}
+
+export function panStageView(view: StageView, dx: number, dy: number): StageView {
+  const camera = basis(view), units = distance / (focal * view.zoom);
+  return { ...view, target: sub(view.target, add(scale(camera.right, dx * units), scale(camera.down, dy * units))) };
+}
+
+function projector(camera: StageProjection) {
+  const view = basis(camera), zoom = focal * (typeof camera === "string" ? 1 : camera.zoom);
+  return (point: Vec) => {
+    const offset = sub(point, view.eye), depth = dot(offset, view.forward);
+    const denominator = Math.max(35, depth);
+    return { x: WIDTH * 0.5 + zoom * dot(offset, view.right) / denominator,
+      y: HEIGHT * 0.5 + zoom * dot(offset, view.down) / denominator, depth };
+  };
+}
+
+export function projectStage(point: Vec, camera: StageProjection) {
+  return projector(camera)(point);
+}
+
+export function stagePlane(point: Point, camera: StageProjection, axis: keyof Vec, position: number) {
+  const view = basis(camera), zoom = focal * (typeof camera === "string" ? 1 : camera.zoom);
+  const ray = add(view.forward, add(scale(view.right, (point.x - WIDTH / 2) / zoom),
+    scale(view.down, (point.y - HEIGHT / 2) / zoom)));
   if (Math.abs(ray[axis]) < 0.04) return null;
   const distance = (position - view.eye[axis]) / ray[axis];
   return distance > 0 ? add(view.eye, scale(ray, distance)) : null;
@@ -110,7 +136,7 @@ const meshes = {
 
 type Character = Extract<EngineAsset, { kind: "character" }>;
 const characters = new WeakMap<Character, { faces: Face[]; poses: number[][][] }>();
-function characterGeometry(asset: Character, index: number, tick: number): Geometry | undefined {
+function characterGeometry(asset: Character, index: number, tick: number, once: boolean): Geometry | undefined {
   const clip = asset.clips[index];
   if (!clip) return;
   let decoded = characters.get(asset);
@@ -125,33 +151,38 @@ function characterGeometry(asset: Character, index: number, tick: number): Geome
     } catch { return; }
   }
   const poses = decoded.poses[index]!;
-  const sample = (tick % clip.ticks) * poses.length / clip.ticks, first = Math.floor(sample), mix = sample - first;
+  const sample = once ? Math.min(1, tick / clip.ticks) * (poses.length - 1) : (tick % clip.ticks) * poses.length / clip.ticks;
+  const first = Math.floor(sample), mix = sample - first;
   const a = poses[first]!, b = poses[(first + 1) % poses.length]!;
   const coordinate = (i: number) => (a[i] ?? 0) * (1 - mix) + (b[i] ?? 0) * mix;
   return { faces: decoded.faces, vertices: Array.from({ length: asset.vertices }, (_, i) =>
     vec(coordinate(i * 3), coordinate(i * 3 + 1), coordinate(i * 3 + 2))) };
 }
 
-export function stageSurfaces(objects: EngineObject[], camera: StageCamera, editing = false,
-  assets: readonly EngineAsset[] = [], tick = 0) {
+export function stageSurfaces(objects: EngineObject[], camera: StageProjection, editing = false,
+  assets: readonly EngineAsset[] = [], tick = 0, poses?: Record<string, EnginePose>) {
+  const project = projector(camera);
   return objects.flatMap((object) => {
     if ((!editing && !object.visible) || object.shape === "text") return [];
-    const model = object.characterClip === undefined ? undefined : assets.find((asset) => asset.id === object.asset);
-    const geometry = (model?.kind === "character" && characterGeometry(model, object.characterClip!, tick)) ||
+    const pose = poses?.[object.id], clip = pose?.clip ?? object.characterClip ?? object.animations?.idle;
+    const model = clip === undefined ? undefined : assets.find((asset) => asset.id === object.asset);
+    const geometry = (model?.kind === "character" && characterGeometry(model, clip!, pose?.tick ?? tick, pose?.once ?? false)) ||
       meshes[object.mesh ?? "box"];
     const size = object.scale / 200;
     const yaw = (object.yaw ?? 0) * Math.PI / 180, roll = object.rotation * Math.PI / 180;
     const cos = Math.cos(yaw), sin = Math.sin(yaw), cr = Math.cos(roll), sr = Math.sin(roll);
+    const pitch = (object.pitch ?? 0) * Math.PI / 180, cp = Math.cos(pitch), sp = Math.sin(pitch);
     const vertices = geometry.vertices.map((vertex) => {
       const x = vertex.x * object.width * size, y = vertex.y * object.height * size;
       const z = vertex.z * (object.depth ?? 48) * size;
       const local = x * cr - y * sr;
-      return projectStage(vec(object.x + local * cos + z * sin, object.y + x * sr + y * cr,
-        (object.z ?? 110) - local * sin + z * cos), camera);
+      const vertical = x * sr + y * cr, pitched = vertical * sp + z * cp;
+      return project(vec(object.x + local * cos + pitched * sin, object.y + vertical * cp - z * sp,
+        (object.z ?? 110) - local * sin + pitched * cos));
     });
     return geometry.faces.flatMap(({ points, shade }) => {
       const polygon = points.map((index) => vertices[index]).filter((point) => point !== undefined);
-      if (polygon.length < 3) return [];
+      if (polygon.length < 3 || polygon.some((point) => point.depth < 35)) return [];
       const winding = polygon.reduce((sum, point, index) => {
         const next = polygon[(index + 1) % polygon.length]!;
         return sum + point.x * next.y - next.x * point.y;
@@ -176,7 +207,7 @@ export function faceCenter(points: Point[]) {
   };
 }
 
-export function hitStage(objects: EngineObject[], point: Point, camera: StageCamera, editing: boolean) {
+export function hitStage(objects: EngineObject[], point: Point, camera: StageProjection, editing: boolean) {
   const surface = stageSurfaces(objects, camera, editing).reverse().find(({ object, polygon }) =>
     (editing || object.interactive || object.solid) && polygon.every((a, index) => {
       const b = polygon[(index + 1) % polygon.length]!;

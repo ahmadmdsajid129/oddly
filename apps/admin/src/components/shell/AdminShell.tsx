@@ -97,6 +97,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const engineWorkspace = pathname === "/studio/engine" || pathname === "/studio/engine/";
   const router = useRouter();
   const [session, setSession] = useState<AdminSession | null>(null);
   const [collapsed, setCollapsed] = useState(false);
@@ -133,6 +134,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [density]);
 
   useEffect(() => {
+    if (engineWorkspace) return;
     fetch("/api/auth/session")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -157,9 +159,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       .catch(() => {});
 
     return () => clearInterval(clockId);
-  }, []);
+  }, [engineWorkspace]);
 
   useEffect(() => {
+    if (engineWorkspace) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -203,7 +206,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [router]);
+  }, [engineWorkspace, router]);
 
   const visibleNav = useMemo(() => {
     if (!session) return ADMIN_NAV_ITEMS;
@@ -218,8 +221,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     );
   }, [pathname]);
 
-  // Bypass shell on dev/kit so kit renders standalone
-  if (pathname.startsWith("/dev/kit")) {
+  if (engineWorkspace || pathname.startsWith("/dev/kit")) {
     return <ToastProvider>{children}</ToastProvider>;
   }
 

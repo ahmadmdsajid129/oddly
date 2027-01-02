@@ -1,14 +1,14 @@
 import { colors } from "@oddly/ui-tokens";
 import { DEPTH, HEIGHT, TICK_MS, WIDTH, type EngineAsset, type EngineObject, type EngineScene } from "./schema";
 import { spatialPoint } from "./spatial";
-import { projectStage } from "./stage";
+import { projectStage, type StageView } from "./stage";
 import { floorShadow, STAGE_FLOOR } from "./shadows";
 
 const masks = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 const beams = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 const clips = new WeakMap<HTMLCanvasElement, { video: HTMLVideoElement; still: HTMLCanvasElement }>();
 
-export function paintLight(ctx: CanvasRenderingContext2D, scene: EngineScene, objects: EngineObject[]) {
+export function paintLight(ctx: CanvasRenderingContext2D, scene: EngineScene, objects: EngineObject[], view?: StageView) {
   const ambient = scene.ambient ?? 100;
   if (ambient >= 100) return;
   let mask = masks.get(ctx.canvas);
@@ -29,7 +29,7 @@ export function paintLight(ctx: CanvasRenderingContext2D, scene: EngineScene, ob
   for (const source of objects) {
     if (!source.visible || !source.lamp) continue;
     const world = { x: source.x, y: source.y, z: source.z ?? 110 };
-    const project = (point: typeof world) => scene.camera ? projectStage(point, scene.camera) :
+    const project = (point: typeof world) => scene.camera ? projectStage(point, view ?? scene.camera) :
       scene.volume ? spatialPoint(point.x, point.y, point.z) : point;
     const center = project(world);
     const edge = project({ ...world, x: world.x + source.lamp.radius });

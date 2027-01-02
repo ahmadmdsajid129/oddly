@@ -6,6 +6,7 @@ import { paintHouseRoom, paintHouseProp } from "./house-art";
 import { paintCarryRoom, paintGallery, paintWorkshopProp } from "./workshop-art";
 import { paintCutoutRoom } from "./cutout-art";
 import { paintPerspectiveStage } from "./stage-art";
+import type { StageView } from "./stage";
 import { cover, paintClip, paintLight, playUploadedSound } from "./player-media";
 
 const images = new Map<string, HTMLImageElement>();
@@ -116,8 +117,8 @@ function shape(
 export function paintEngine(
   canvas: HTMLCanvasElement,
   project: EngineProject,
-  frame: Pick<EngineFrame, "scene" | "objects" | "ink"> & Partial<Pick<EngineFrame, "sceneTick">>,
-  options: { selected?: string; grid?: boolean; onImage?: () => void; drawing?: readonly { x: number; y: number }[] } = {}
+  frame: Pick<EngineFrame, "scene" | "objects" | "ink"> & Partial<Pick<EngineFrame, "sceneTick" | "poses">>,
+  options: { selected?: string; grid?: boolean; view?: StageView; onImage?: () => void; drawing?: readonly { x: number; y: number }[] } = {}
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -159,9 +160,9 @@ export function paintEngine(
   }
   paintClip(ctx, backdrop?.kind === "video" ? backdrop.data : undefined, frame.sceneTick ?? 0, options.onImage);
   if (scene?.volume) {
-    if (scene.camera) paintPerspectiveStage(ctx, frame.objects, scene.camera, options, project.assets, frame.sceneTick ?? 0);
+    if (scene.camera) paintPerspectiveStage(ctx, frame.objects, options.view ?? scene.camera, options, project.assets, frame.sceneTick ?? 0, frame.poses);
     else paintVolume(ctx, frame.objects, options);
-    paintLight(ctx, scene, frame.objects);
+    paintLight(ctx, scene, frame.objects, options.view);
     return;
   }
   if (options.grid) {

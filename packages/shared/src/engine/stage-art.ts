@@ -1,11 +1,13 @@
 import { colors } from "@oddly/ui-tokens";
 import { DEPTH, WIDTH, type EngineAsset, type EngineObject } from "./schema";
-import { faceCenter, projectStage, stageSurfaces, type StageCamera } from "./stage";
+import { faceCenter, projectStage, stageSurfaces, type StageProjection } from "./stage";
 import { STAGE_FLOOR } from "./shadows";
+import type { EnginePose } from "./runtime";
 
 export function paintPerspectiveStage(
-  ctx: CanvasRenderingContext2D, objects: EngineObject[], camera: StageCamera,
+  ctx: CanvasRenderingContext2D, objects: EngineObject[], camera: StageProjection,
   options: { selected?: string; grid?: boolean }, assets: readonly EngineAsset[], tick: number,
+  poses?: Record<string, EnginePose>,
 ) {
   function path(points: { x: number; y: number }[], closed: boolean) {
     ctx.beginPath();
@@ -44,7 +46,7 @@ export function paintPerspectiveStage(
     ctx.globalAlpha = 1;
   }
   const captions = new Map<string, { x: number; y: number }>();
-  for (const { object, polygon, shade } of stageSurfaces(objects, camera, options.grid, assets, tick)) {
+  for (const { object, polygon, shade } of stageSurfaces(objects, camera, options.grid, assets, tick, poses)) {
     if (object.label) captions.set(object.id, faceCenter(polygon));
     const opacity = object.visible ? 1 : 0.3;
     ctx.globalAlpha = opacity;

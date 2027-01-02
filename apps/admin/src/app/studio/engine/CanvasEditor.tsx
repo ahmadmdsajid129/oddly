@@ -1,5 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Box, CircleDot, Expand, Hand, Minus, MousePointer2, Move, Orbit, Plus, RotateCw } from "lucide-react";
 import { colors } from "@oddly/ui-tokens";
 import {
   WIDTH,
@@ -19,6 +21,9 @@ import {
   hitStage,
   spatialDelta,
   sceneTap,
+  createStageView,
+  panStageView,
+  hasJumpControl,
   stageCameras,
   stageMeshes,
   stagePlane,
@@ -28,6 +33,7 @@ import {
   type EngineFrame,
   type EngineProof,
   type LiveInput,
+  type StageView,
 } from "@oddly/shared/engine";
 import {
   paintEngine,
@@ -38,8 +44,9 @@ import {
 import { ArtworkProperties, AssetWorkshop } from "./AssetWorkshop";
 import { SceneMedia } from "./SceneMedia";
 import { CharacterTools } from "./CharacterTools";
+import { grabGizmo, paintGizmos, transformGizmo, type GizmoDrag, type TransformTool } from "./ViewportGizmos";
 import { button, panel, TextField, Select, NumberField, freshId } from "./LogicEditor";
-const directions = ["left", "right", "up", "down", "forward", "back", "wait"] as const;
+const directions = ["left", "right", "up", "down", "forward", "back", "jump", "wait"] as const;
 const nums = [
   "x",
   "y",
@@ -90,7 +97,7 @@ export function Inspector({
         <p className="text-sm text-tx2">Select an object to edit appearance and physics.</p>
       </section>
     );
-  const character = o.characterClip !== undefined ? p.assets.find((asset) => asset.id === o.asset) : undefined;
+  const character = p.assets.find((asset) => asset.id === o.asset && asset.kind === "character");
   return (
     <section className={panel}>
       <div className="flex justify-between items-center">
@@ -116,7 +123,28 @@ export function Inspector({
             ({ value: String(index), label: name }))} onChange={(index) => change({ characterClip: Number(index) })} /> :
           <Select label="3D mesh" value={o.mesh ?? "box"} items={stageMeshes} onChange={(mesh) => change({ mesh })} />}
         <NumberField label="Turn around Y" value={o.yaw ?? 0} min={-360} max={360} onChange={(yaw) => change({ yaw })} />
+        <NumberField label="Tilt around X" value={o.pitch ?? 0} min={-360} max={360} onChange={(pitch) => change({ pitch })} />
       </div>}
+      {s.camera && character?.kind === "character" && <fieldset className="grid gap-2 border border-line p-2">
+        <legend className="px-1 text-sm font-semibold">Animation states</legend>
+        {(["idle", "walk", "jump"] as const).map((state) => <Select key={state}
+          label={state[0]!.toUpperCase() + state.slice(1) + " clip"} value={String(o.animations?.[state] ?? "")}
+          items={[{ value: "", label: "Use default clip" }, ...character.clips.map(({ name }, index) =>
+            ({ value: String(index), label: name }))]}
+          onChange={(clip) => {
+            const next = { ...o.animations };
+            if (clip === "") delete next[state];
+            else next[state] = Number(clip);
+            change({ animations: Object.keys(next).length ? next : undefined });
+          }} />)}
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={!!o.jumpHeight} disabled={s.objects.some((item) => item.id !== o.id && item.jumpHeight)}
+            onChange={(e) => change(e.target.checked ? { jumpHeight: 68, physics: true } : { jumpHeight: undefined })} />
+          Enable Jump control
+        </label>
+        {o.jumpHeight && <NumberField label="Jump height" value={o.jumpHeight} min={20} max={120}
+          onChange={(jumpHeight) => change({ jumpHeight })} />}
+      </fieldset>}
       <label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" checked={!!o.lamp} onChange={(e) =>
           change({ lamp: e.target.checked ? { radius: 125, strength: 100 } : undefined })} />
@@ -208,7 +236,8 @@ export function Inspector({
             <input
               type="checkbox"
               checked={o[k]}
-              onChange={(e) => change({ [k]: e.target.checked })}
+              onChange={(e) => change(k === "physics" && !e.target.checked ?
+                { physics: false, jumpHeight: undefined } : { [k]: e.target.checked })}
             />
             {k}
           </label>
@@ -229,7 +258,13 @@ export function Inspector({
   );
 }
 
-type Tool = "select" | "pencil" | "line" | "polygon" | "eraser";
+type Tool = "select" | "pencil" | "line" | "polygon" | "eraser" | TransformTool | "orbit" | "pan";
+type Point = { x: number; y: number };
+const cameraTools = [
+  ["select", "Select", MousePointer2], ["move", "Move gizmo", Move],
+  ["rotate", "Rotate gizmo", RotateCw], ["scale", "Scale gizmo", Box],
+  ["orbit", "Orbit view", Orbit], ["pan", "Pan view", Hand],
+] as const;
 export function CanvasEditor({
   project,
   scene,
@@ -239,6 +274,8 @@ export function CanvasEditor({
   proofs,
   onProof,
   onMessage,
+  toolDock,
+  libraryDock,
 }: {
   project: EngineProject;
   scene: EngineScene;
@@ -248,6 +285,8 @@ export function CanvasEditor({
   proofs: EngineProof[];
   onProof: (p: EngineProof) => void;
   onMessage: (s: string) => void;
+  toolDock?: HTMLDivElement | null;
+  libraryDock?: HTMLDivElement | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     upload = useRef<HTMLInputElement>(null),
@@ -285,9 +324,15 @@ export function CanvasEditor({
   const [drawing, setDrawing] = useState(false);
   const [plane, setPlane] = useState<"floor" | "wall">("floor");
   const [editorView, setEditorView] = useState<"player" | NonNullable<EngineScene["camera"]>>("player");
-  const viewportCamera = scene.camera && (editorView === "player" ? scene.camera : editorView);
+  const [camera, setCamera] = useState<StageView>();
+  const preset = scene.camera && (editorView === "player" ? scene.camera : editorView);
+  const viewportCamera = preset ? camera ?? createStageView(preset) : undefined;
+  const transformTool = tool === "move" || tool === "rotate" || tool === "scale" ? tool : undefined;
+  const gizmo = useRef<GizmoDrag>();
+  const navigation = useRef<"orbit" | "pan" | "pinch">();
+  const touches = useRef(new Map<number, Point>());
   const inkGesture = useRef(new InkGesture());
-  const [preview, setPreview] = useState<{ id: string; x: number; y: number; z?: number } | null>(null),
+  const [preview, setPreview] = useState<({ id: string } & Partial<EngineObject>) | null>(null),
     drag = useRef<{ id: string; dx: number; dy: number; dz?: number; plane?: "y" | "z"; position?: number } | null>(null),
     pointer = useRef<{ x: number; y: number } | null>(null),
     points = useRef<[number, number][]>([]),
@@ -295,6 +340,12 @@ export function CanvasEditor({
   function stop() {
     run.current?.pause();
     pinch.current.reset();
+    touches.current.clear();
+    navigation.current = undefined;
+    gizmo.current = undefined;
+    drag.current = null;
+    pointer.current = null;
+    setPreview(null);
     run.current = null;
     setFrame(null);
     setRunning(false);
@@ -305,6 +356,29 @@ export function CanvasEditor({
     if (project.mode === "solo") setRole(0);
     return () => run.current?.pause();
   }, [project, scene.id]);
+  useEffect(() => { setCamera(undefined); }, [scene.id, preset]);
+  function zoomCamera(factor: number) {
+    if (preset) setCamera((previous) => {
+      const base = previous ?? createStageView(preset);
+      return { ...base, zoom: Math.max(0.35, Math.min(3, base.zoom * factor)) };
+    });
+  }
+  function navigate(mode: "orbit" | "pan", dx: number, dy: number, factor = 1) {
+    if (!preset) return;
+    setCamera((previous) => {
+      const current = previous ?? createStageView(preset);
+      if (mode === "orbit") return { ...current, yaw: current.yaw - dx * .007,
+        pitch: Math.max(-.55, Math.min(1.48, current.pitch + dy * .007)) };
+      const zoom = Math.max(.35, Math.min(3, current.zoom * factor));
+      return panStageView({ ...current, zoom }, dx, dy);
+    });
+  }
+  function frameSelected() {
+    const object = scene.objects.find((item) => item.id === selected);
+    if (viewportCamera && object) {
+      setCamera({ ...viewportCamera, zoom: 1.4, target: { x: object.x, y: object.y, z: object.z ?? 110 } });
+    }
+  }
   function updateScene(patch: Partial<EngineScene>, assets = project.assets) {
     commit({
       ...project,
@@ -348,18 +422,19 @@ export function CanvasEditor({
       : {
           scene: scene.id,
           objects: scene.objects.map((o) =>
-            preview?.id === o.id ? { ...o, x: preview.x, y: preview.y, z: preview.z ?? o.z } : o
+            preview?.id === o.id ? { ...o, ...preview } : o
           ),
         };
-    const previewProject = !frame && viewportCamera && viewportCamera !== scene.camera ?
-      { ...project, scenes: project.scenes.map((item) => item.id === scene.id ? { ...item, camera: viewportCamera } : item) } : project;
-    paintEngine(canvas.current, previewProject, data, {
+    paintEngine(canvas.current, project, data, {
       selected: frame ? undefined : selected,
       grid: !frame,
+      view: frame ? undefined : viewportCamera,
       onImage: paint,
       drawing: inkGesture.current.points,
     });
     const ctx = canvas.current.getContext("2d");
+    const target = data.objects.find((item) => item.id === selected);
+    if (!frame && ctx && viewportCamera && transformTool && target) paintGizmos(ctx, target, viewportCamera, transformTool);
     if (!frame && ctx && points.current.length > 1) {
       ctx.beginPath();
       ctx.strokeStyle = colors.ink;
@@ -418,6 +493,34 @@ export function CanvasEditor({
       enqueue({ kind: "press", ...p });
       return;
     }
+    if (viewportCamera) {
+      if (e.pointerType === "touch") {
+        touches.current.set(e.pointerId, p);
+        if (touches.current.size > 1) {
+          gizmo.current = undefined;
+          drag.current = null;
+          setPreview(null);
+          navigation.current = "pinch";
+          return;
+        }
+      }
+      if (e.button === 1 || (e.button === 2 && e.shiftKey) || tool === "pan") {
+        e.preventDefault();
+        navigation.current = "pan";
+        return;
+      }
+      if (e.button === 2 || tool === "orbit") {
+        e.preventDefault();
+        navigation.current = "orbit";
+        return;
+      }
+      const target = scene.objects.find((item) => item.id === selected);
+      if (transformTool && target) {
+        const tolerance = (e.pointerType === "touch" ? 14 : 9) * WIDTH / e.currentTarget.clientWidth;
+        const handle = grabGizmo(target, viewportCamera, transformTool, p, Math.min(30, tolerance));
+        if (handle) { gizmo.current = handle; return; }
+      }
+    }
     if (!scene.volume && (tool === "pencil" || tool === "line" || tool === "polygon")) {
       points.current = [[p.x, p.y]];
       return;
@@ -440,6 +543,7 @@ export function CanvasEditor({
       return;
     }
     select(hit.id);
+    if (transformTool) return;
     if (viewportCamera) {
       const axis = plane === "floor" ? "y" : "z";
       const position = axis === "y" ? hit.y : hit.z ?? 110;
@@ -466,6 +570,24 @@ export function CanvasEditor({
         return;
       }
       enqueue({ kind: "drag", ...p });
+      return;
+    }
+    if (navigation.current === "pinch") {
+      const current = touches.current;
+      const a = current.get(e.pointerId), b = [...current].find(([id]) => id !== e.pointerId)?.[1];
+      if (a && b) navigate("pan", (p.x - a.x) / 2, (p.y - a.y) / 2,
+        Math.hypot(p.x - b.x, p.y - b.y) / Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)));
+      if (a) current.set(e.pointerId, p);
+      return;
+    }
+    if (touches.current.has(e.pointerId)) touches.current.set(e.pointerId, p);
+    if (navigation.current) {
+      navigate(navigation.current, p.x - pointer.current.x, p.y - pointer.current.y);
+      pointer.current = p;
+      return;
+    }
+    if (gizmo.current) {
+      setPreview({ id: gizmo.current.object.id, ...transformGizmo(gizmo.current, p, snap) });
       return;
     }
     if (points.current.length) {
@@ -505,15 +627,24 @@ export function CanvasEditor({
       if (start && Math.hypot(start.x - p.x, start.y - p.y) < 8) enqueue({ kind: "tap", ...p });
       return;
     }
-    if (preview && drag.current) {
+    touches.current.delete(e.pointerId);
+    if (navigation.current) {
+      if (!touches.current.size) navigation.current = undefined;
+      return;
+    }
+    const transform = gizmo.current;
+    const changed = transform && start && Math.hypot(p.x - start.x, p.y - start.y) > 1 ?
+      { id: transform.object.id, ...transformGizmo(transform, p, snap) } : preview;
+    if (changed && (drag.current || transform)) {
+      const preview = changed;
       const old = scene.objects.find((o) => o.id === preview.id)!;
-      const dx = preview.x - old.x,
-        dy = preview.y - old.y,
+      const dx = (preview.x ?? old.x) - old.x,
+        dy = (preview.y ?? old.y) - old.y,
         dz = preview.z === undefined ? 0 : preview.z - (old.z ?? 110);
       updateScene({
         objects: scene.objects.map((o) =>
           o.id === preview.id
-            ? { ...o, x: preview.x, y: preview.y, z: preview.z ?? o.z }
+            ? { ...o, ...preview }
             : o.group === preview.id
               ? {
                   ...o,
@@ -525,6 +656,7 @@ export function CanvasEditor({
         ),
       });
     }
+    gizmo.current = undefined;
     drag.current = null;
     setPreview(null);
     if (points.current.length > 1 && project.assets.length < 16 && scene.objects.length < 48) {
@@ -613,9 +745,11 @@ export function CanvasEditor({
     reader.readAsDataURL(file);
   }
   const view = frame && scrub !== null ? (run.current?.inspect(scrub) ?? frame) : frame;
+  const playScene = frame ? project.scenes.find((item) => item.id === frame.scene) : scene;
+  const jumpControl = hasJumpControl(playScene);
   return (
-    <section className={panel}>
-      <div className="flex flex-wrap justify-between gap-3 items-center border-b border-line pb-3">
+    <section className="studio-canvas-shell">
+      <div className="studio-viewport-heading">
         <h2 className="font-bold text-base">{frame ? "Playtest" : "Canvas"} <span className="font-mono text-xs text-tx2">{scene.volume ? "800 × 500 × 300" : "800 × 500"}</span></h2>
         <button
           className={button}
@@ -630,8 +764,14 @@ export function CanvasEditor({
           Snap
         </label>
       </div>
+      {toolDock && createPortal(<div className="studio-tool-stack">
       <div role="group" aria-label="Drawing tools" className="flex flex-wrap gap-2 pb-1">
-        {(scene.volume ? ["select", "eraser"] as const : ["select", "pencil", "line", "polygon", "eraser"] as const).map((t) => (
+        {scene.camera && cameraTools.map(([mode, label, Icon]) => <button key={mode} className={button + " studio-icon"}
+          title={label} aria-label={label} aria-pressed={tool === mode} onClick={() => { stop(); setTool(mode); }}>
+          <Icon size={17} aria-hidden="true" />
+        </button>)}
+        {(scene.camera ? ["eraser"] as const : scene.volume ? ["select", "eraser"] as const :
+          ["select", "pencil", "line", "polygon", "eraser"] as const).map((t) => (
           <button
             key={t}
             className={button + " !px-2 capitalize"}
@@ -645,68 +785,21 @@ export function CanvasEditor({
           </button>
         ))}
         {scene.camera && !frame && <>
+          <button className={button + " studio-icon"} aria-label="Zoom in" title="Zoom in" onClick={() => zoomCamera(1.2)}><Plus size={17} /></button>
+          <button className={button + " studio-icon"} aria-label="Zoom out" title="Zoom out" onClick={() => zoomCamera(1 / 1.2)}><Minus size={17} /></button>
+          <button className={button + " studio-icon"} aria-label="Frame selection" title="Frame selection" disabled={!selected}
+            onClick={frameSelected}><Expand size={17} /></button>
+          <button className={button + " studio-icon"} aria-label="Reset camera view" title="Reset camera view"
+            onClick={() => setCamera(undefined)}><CircleDot size={17} /></button>
           <Select label="Editor view" value={editorView} items={[{ value: "player", label: "Player camera" }, ...stageCameras]}
-            onChange={setEditorView} />
+            onChange={(value) => { setEditorView(value); setCamera(undefined); }} />
           <Select label="Drag plane" value={plane}
           items={[{ value: "floor", label: "Across floor (X / Z)" }, { value: "wall", label: "Along wall (X / Y)" }]}
             onChange={setPlane} />
         </>}
       </div>
-      <div
-        className={
-          "mx-auto border-2 border-tx rounded-control bg-bg overflow-hidden " +
-          (phone ? "max-w-[360px]" : "w-full")
-        }
-      >
-        <canvas
-          ref={canvas}
-          width={WIDTH}
-          height={HEIGHT}
-          className="w-full h-auto block touch-none select-none"
-          tabIndex={0}
-          role="img"
-          aria-label="Game canvas"
-          onPointerDown={down}
-          onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={() => {
-            inkGesture.current.cancel();
-            if (drawing && frame?.ink) { paint(); return; }
-            pointer.current = null;
-            pinch.current.reset();
-            drag.current = null;
-            points.current = [];
-            setPreview(null);
-            enqueue({ kind: "release", x: 0, y: 0 });
-          }}
-          onKeyDown={(e) => {
-            const k = (
-              {
-                ArrowLeft: "left",
-                ArrowRight: "right",
-                ArrowUp: "up",
-                ArrowDown: "down",
-                w: "forward",
-                s: "back",
-                " ": "wait",
-              } as Record<string, (typeof directions)[number]>
-            )[e.key];
-            if (frame && k) {
-              e.preventDefault();
-              enqueue({ kind: k });
-            }
-          }}
-        />
-      </div>
-      {frame?.ink && !frame.result && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button className={button} aria-pressed={drawing} onClick={() => {
-            inkGesture.current.cancel();
-            setDrawing(!drawing);
-          }}>{project.scenes.find((item) => item.id === frame.scene)?.inkBoard?.moving ? "Draw moving shapes" : "Draw ramps"}</button>
-          <span className="text-sm">{frame.ink.remaining} ink left</span>
-        </div>
-      )}
+      </div>, toolDock)}
+      {libraryDock && createPortal(<div className="studio-tool-stack">
       <div role="group" aria-label="Add to canvas" className="space-y-2 rounded-control border border-line-strong bg-bg p-3">
         <h3 className="text-sm font-bold">Add to canvas</h3>
         <div className="flex flex-wrap gap-2">
@@ -779,8 +872,75 @@ export function CanvasEditor({
         </div>
       </details>
       <AssetWorkshop project={project} commit={commit} />
-      <div className="border-t border-line pt-3 space-y-2">
-        <div className="flex flex-wrap items-end gap-2">
+      </div>, libraryDock)}
+      <div
+        className={
+          "studio-canvas-area " + (phone ? "studio-phone-preview" : "")
+        }
+      >
+        <canvas
+          ref={canvas}
+          width={WIDTH}
+          height={HEIGHT}
+          className="studio-game-canvas touch-none select-none"
+          data-tool={frame ? "play" : tool}
+          tabIndex={0}
+          role="img"
+          aria-label="Game canvas"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onContextMenu={(event) => { if (!frame && scene.camera) event.preventDefault(); }}
+          onWheel={(event) => { if (!frame && scene.camera) zoomCamera(Math.exp(-event.deltaY * .001)); }}
+          onPointerCancel={() => {
+            inkGesture.current.cancel();
+            if (drawing && frame?.ink) { paint(); return; }
+            pointer.current = null;
+            pinch.current.reset();
+            drag.current = null;
+            gizmo.current = undefined;
+            navigation.current = undefined;
+            touches.current.clear();
+            points.current = [];
+            setPreview(null);
+            enqueue({ kind: "release", x: 0, y: 0 });
+          }}
+          onKeyDown={(e) => {
+            if (!frame && viewportCamera) {
+              const mode = ({ q: "select", w: "move", e: "rotate", r: "scale" } as Record<string, Tool>)[e.key.toLowerCase()];
+              if (mode) { e.preventDefault(); setTool(mode); }
+              if (e.key.toLowerCase() === "f") { e.preventDefault(); frameSelected(); }
+              return;
+            }
+            const k = (
+              {
+                ArrowLeft: "left",
+                ArrowRight: "right",
+                ArrowUp: "up",
+                ArrowDown: "down",
+                w: "forward",
+                s: "back",
+                " ": jumpControl ? "jump" : "wait",
+              } as Record<string, (typeof directions)[number]>
+            )[e.key];
+            if (frame && k && (k !== "jump" || !e.repeat)) {
+              e.preventDefault();
+              enqueue({ kind: k });
+            }
+          }}
+        />
+      </div>
+      {frame?.ink && !frame.result && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button className={button} aria-pressed={drawing} onClick={() => {
+            inkGesture.current.cancel();
+            setDrawing(!drawing);
+          }}>{project.scenes.find((item) => item.id === frame.scene)?.inkBoard?.moving ? "Draw moving shapes" : "Draw ramps"}</button>
+          <span className="text-sm">{frame.ink.remaining} ink left</span>
+        </div>
+      )}
+      <div className="studio-playbar">
+        <div className="studio-play-transport">
           <Select
             label="Playtest role"
             value={String(role)}
@@ -859,7 +1019,8 @@ export function CanvasEditor({
                     {delta < 0 ? "Pinch in" : "Pinch out"}
                   </button>
                 ))}
-              {directions.filter((k) => k !== "forward" && k !== "back" || !!project.scenes.find((item) => item.id === frame.scene)?.volume).map((k) => (
+              {directions.filter((k) => k === "jump" ? jumpControl :
+                k !== "forward" && k !== "back" || !!playScene?.volume).map((k) => (
                 <button key={k} className={button} onClick={() => enqueue({ kind: k })}>
                   {k[0]!.toUpperCase() + k.slice(1)}
                 </button>
@@ -892,6 +1053,8 @@ export function CanvasEditor({
             >
               Record winning proof
             </button>
+            <details className="studio-debug">
+              <summary className="min-h-11 flex items-center cursor-pointer">Replay and diagnostics</summary>
             <label className="block text-xs">
               Scrub replay
               <input
@@ -918,6 +1081,7 @@ export function CanvasEditor({
                 {view?.objects.map((o) => (
                   <p key={o.id} className="text-xs text-tx2">
                     {o.name} · {o.x},{o.y}{o.z === undefined ? "" : `,${o.z}`} · {o.rotation}°
+                    {view.poses?.[o.id] && ` · Clip ${view.poses[o.id]!.clip + 1}`}
                   </p>
                 ))}
               </div>
@@ -930,6 +1094,7 @@ export function CanvasEditor({
                 ))}
               </div>
             </div>
+            </details>
           </>
         )}
         <button

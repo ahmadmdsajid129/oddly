@@ -1,8 +1,7 @@
 "use client";
 import Link from "next/link";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Redo2, Undo2 } from "lucide-react";
-import { StudioTabs } from "@/components/shell/StudioTabs";
+import { ArrowLeft, Boxes, Maximize, Minimize, PanelLeft, PanelRight, Redo2, Undo2 } from "lucide-react";
 import {
   newProject,
   newScene,
@@ -88,17 +87,29 @@ export default function EngineStudio() {
     [source, setSource] = useState("");
   const [sceneId, setSceneId] = useState("scene1"),
     [selected, setSelected] = useState<string | undefined>(),
-    [tab, setTab] = useState<"logic" | "course" | "variables" | "timeline" | "physics" | "versions">("logic"),
+    [tab, setTab] = useState<"object" | "logic" | "course" | "variables" | "timeline" | "physics" | "versions">("object"),
     [prompt, setPrompt] = useState(""),
     [duoKind, setDuoKind] = useState<"circuit" | "mirror" | "rule" | "words">("circuit"),
     [duoSeed, setDuoSeed] = useState(12345),
-    [dock, setDock] = useState<"standard" | "wide" | "flipped">("standard"),
+    [drawer, setDrawer] = useState<"tools" | "inspector" | null>(null),
+    [projectOpen, setProjectOpen] = useState(false),
+    [toolDock, setToolDock] = useState<HTMLDivElement | null>(null),
+    [libraryDock, setLibraryDock] = useState<HTMLDivElement | null>(null),
     [aiAvailable, setAiAvailable] = useState(false),
     [localAi, setLocalAi] = useState<{ ready: boolean; model: string } | null>(null),
     [generating, setGenerating] = useState(false),
     [past, setPast] = useState<EngineProject[]>([]),
     [future, setFuture] = useState<EngineProject[]>([]);
   const [loadedLocal, setLoadedLocal] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenAvailable, setFullscreenAvailable] = useState(false);
+  const workspace = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setFullscreenAvailable(document.fullscreenEnabled);
+    const change = () => setFullscreen(document.fullscreenElement === workspace.current);
+    document.addEventListener("fullscreenchange", change);
+    return () => document.removeEventListener("fullscreenchange", change);
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null),
     componentRef = useRef<HTMLInputElement>(null),
     scene = project.scenes.find((s) => s.id === sceneId) ?? project.scenes[0]!,
@@ -386,13 +397,39 @@ export default function EngineStudio() {
     }
   }
   return (
-    <div className="studio-workbench min-w-0 space-y-4 p-3 sm:p-4">
-      <header className="studio-command flex gap-3 flex-wrap justify-between items-center">
-        <div>
-          <h1 className="font-display text-3xl font-bold">Game engine</h1>
-          <p className="text-sm text-tx2">Scene editor and playtest</p>
+    <div ref={workspace} className="studio-workbench" data-drawer={drawer ?? "none"} data-panel={tab}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        if (projectOpen) setProjectOpen(false);
+        else if (drawer) setDrawer(null);
+      }}>
+      <header className="studio-command">
+        <Link className={button + " studio-icon"} href="/studio" aria-label="Exit Game Engine" title="Back to Playground Studio">
+          <ArrowLeft size={18} aria-hidden="true" />
+        </Link>
+        <div className="studio-identity">
+          <h1>Game engine</h1>
+          <span className="truncate">{project.name}</span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="studio-command-actions">
+          <button className={button + " studio-icon studio-drawer-button"} aria-label="Toggle tools" aria-expanded={drawer === "tools"}
+            onClick={() => setDrawer(drawer === "tools" ? null : "tools")}><PanelLeft size={18} aria-hidden="true" /></button>
+          <button className={button + " studio-icon studio-drawer-button"} aria-label="Toggle inspector" aria-expanded={drawer === "inspector"}
+            onClick={() => setDrawer(drawer === "inspector" ? null : "inspector")}><PanelRight size={18} aria-hidden="true" /></button>
+          <button className={button} aria-expanded={projectOpen} onClick={() => setProjectOpen(!projectOpen)}>
+            <Boxes size={16} aria-hidden="true" /> Project
+          </button>
+          {fullscreenAvailable && <button className={button + " studio-icon studio-fullscreen-button"}
+            aria-label={fullscreen ? "Exit browser fullscreen" : "Enter browser fullscreen"} aria-pressed={fullscreen}
+            title={fullscreen ? "Exit browser fullscreen" : "Enter browser fullscreen"}
+            onClick={async () => {
+              try {
+                if (fullscreen) await document.exitFullscreen();
+                else await workspace.current?.requestFullscreen();
+              } catch { setMessage("Browser fullscreen could not be opened."); }
+            }}>
+            {fullscreen ? <Minimize size={17} aria-hidden="true" /> : <Maximize size={17} aria-hidden="true" />}
+          </button>}
           <button className={button + " !px-2 sm:!px-3"} disabled={!past.length} onClick={undo} aria-label="Undo">
             <Undo2 size={16} aria-hidden="true" /> <span className="hidden sm:inline">Undo</span>
           </button>
@@ -419,13 +456,17 @@ export default function EngineStudio() {
           }}>Check seed variations</button>
         </div>
       </header>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <StudioTabs active="/studio/engine" />
-        <p role="status" className="border-l-[3px] border-violet bg-s3 px-3 py-2 text-sm">
+      <div className="studio-status">
+        <p role="status">
           {message ||
             `${remote?.head.action ?? "Local draft"}${dirty ? " · unsaved" : ""} · Engine v${ENGINE_VERSION}`}
         </p>
       </div>
+      <section className="studio-project-panel" aria-label="Project setup" hidden={!projectOpen}>
+        <div className="studio-pane-heading">
+          <strong>Project setup</strong>
+          <button className={button} onClick={() => setProjectOpen(false)}>Close project setup</button>
+        </div>
       <section className={panel + " grid sm:grid-cols-2 xl:grid-cols-4 gap-3 !space-y-0"}>
         <Select
           label="Project"
@@ -580,18 +621,6 @@ export default function EngineStudio() {
           <button className={button} onClick={restoreLocal}>
             Restore draft
           </button>
-          <div className="sm:ml-auto">
-            <Select
-              label="Workspace arrangement"
-              value={dock}
-              items={[
-                { value: "standard", label: "Standard" },
-                { value: "wide", label: "Wide canvas" },
-                { value: "flipped", label: "Inspector left" },
-              ]}
-              onChange={setDock}
-            />
-          </div>
           <input
             type="file"
             hidden
@@ -604,15 +633,196 @@ export default function EngineStudio() {
           />
         </div>
       </section>
-      <div
-        className={
-          "studio-docks grid gap-2 items-start " +
-          (dock === "wide"
-            ? "xl:grid-cols-[150px_minmax(0,1fr)_190px]"
-            : "xl:grid-cols-[190px_minmax(0,1fr)_240px] 2xl:grid-cols-[220px_minmax(0,1fr)_270px]")
-        }
-      >
-        <aside aria-label="Scene and object library" className={"studio-hierarchy space-y-2 min-w-0 order-2 " + (dock === "flipped" ? "xl:order-3" : "xl:order-1")}>
+      <section className={panel}>
+        <h2 className="font-bold">Template library</h2>
+        <div className="space-y-2 rounded-control border border-line p-3">
+          <h3 className="font-bold">OmeTwin original games</h3>
+          <p className="text-sm text-tx2">Open an editable course with a winning playtest for each seat.</p>
+          <div className="flex flex-wrap gap-2">
+            {workshopCollection.map((game, index) => {
+              const document = game.create();
+              return (
+                <button key={game.id} className={button} onClick={() => {
+                  setRemote(null);
+                  template(document);
+                  setProofs(workshopProofs(document, index));
+                  setMessage("Editable project opened with two verified playtest routes.");
+                }}>{document.name}</button>
+              );
+            })}
+          </div>
+        </div>
+        <details className="space-y-2 border border-line rounded-m p-3">
+          <summary className="min-h-11 cursor-pointer font-bold">Import a Daily Duo recipe</summary>
+          <div className="grid sm:grid-cols-3 gap-2 items-end">
+            <Select
+              label="Duo mechanic"
+              value={duoKind}
+              items={["circuit", "mirror", "rule", "words"]}
+              onChange={setDuoKind}
+            />
+            <NumberField
+              label="Duo seed"
+              value={duoSeed}
+              min={0}
+              max={4294967295}
+              onChange={setDuoSeed}
+            />
+            <button
+              className={button}
+              onClick={() => {
+                template(adaptDuoChallenge({ game: "duo", kind: duoKind, seed: duoSeed }));
+                setMessage("Duo recipe imported into two editable role boards.");
+              }}
+            >
+              Import Duo recipe
+            </button>
+          </div>
+        </details>
+        <div className="flex flex-wrap gap-2">
+          <button className={button} onClick={() => template(delayedMirror())}>
+            Delayed mirror
+          </button>
+          <button className={button} onClick={() => template(visualChoice())}>
+            Odd symbol
+          </button>
+          <button className={button} onClick={() => { setRemote(null); template(inkDelivery()); }}>
+            Ink delivery
+          </button>
+          <button className={button} onClick={() => { setRemote(null); template(inkCutouts()); }}>
+            Moving ink starter
+          </button>
+          <button className={button} onClick={() => { setRemote(null); template(depthDelivery()); }}>
+            The third aisle
+          </button>
+          <button className={button} onClick={() => template(paperStudioTemplate("sprint", duoSeed))}>Mind Sprint edition</button>
+          <button className={button} onClick={() => template(paperStudioTemplate("perception", duoSeed + 1))}>Twin Perception edition</button>
+          <button className={button} onClick={() => template(visualRotation())}>
+            Paper rotation
+          </button>
+          <button
+            className={button}
+            onClick={() =>
+              template({ ...visualChoice(), mode: "duo", name: "Twin symbol challenge" })
+            }
+          >
+            Two-player template
+          </button>
+          <button className={button} onClick={() => template(splitControl())}>
+            Live split control
+          </button>
+          <Link href="/studio" className={button}>
+            Hidden Twin editions
+          </Link>
+          <Link href="/studio/daily" className={button}>
+            Ghost & Perception editors
+          </Link>
+        </div>
+        <div className="flex flex-wrap gap-2 items-end">
+          <div className="flex-1 min-w-[180px]">
+            <TextField label="Describe a game" value={prompt} max={1500} onChange={setPrompt} />
+          </div>
+          <button
+            className={button}
+            disabled={!prompt.trim()}
+            onClick={() => template(draftFromDescription(prompt))}
+          >
+            Create editable starter
+          </button>
+        </div>
+        <div className="space-y-2 border-t border-line pt-3">
+          <h3 className="font-bold">AI game designer</h3>
+          <p className="text-xs text-tx2">
+            {localAi
+              ? localAi.ready
+                ? "Qwen runs on this laptop's CPU. Edit your draft here, then export JSON to import it into deployed Studio."
+                : "Ollama or the local model is offline. Start the local Studio launcher, then check again."
+              : aiAvailable
+                ? "Generate an original editable project from your description. Test the draft before approval."
+                : "Use the local Studio launcher to generate drafts on your laptop. Import the exported JSON here when you're ready."}
+          </p>
+          {localAi && !localAi.ready && (
+            <button className={button} onClick={() => void localStatus()}>
+              Check Ollama
+            </button>
+          )}
+          {!localAi && !aiAvailable && (
+            <a className={button} href="http://127.0.0.1:3138/studio/engine">
+              Open local Studio
+            </a>
+          )}
+          <button
+            className={button}
+            disabled={
+              !(localAi ? localAi.ready : aiAvailable) || generating || prompt.trim().length < 5
+            }
+            onClick={async () => {
+              setGenerating(true);
+              try {
+                if (localAi) {
+                  const r = await fetch("/api/studio-local", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ prompt }),
+                  });
+                  const data = await r.json();
+                  if (!r.ok) throw Error(data.message);
+                  template(data.document);
+                  setProofs(data.proofs);
+                  setMessage(
+                    "Local draft generated and playtested. Edit it or export JSON for deployed Studio."
+                  );
+                } else {
+                  const data = await request("/generate", { prompt });
+                  template(data.document);
+                  setMessage("AI draft generated. Review rules and record a winning proof.");
+                }
+              } catch (e) {
+                setMessage((e as Error).message);
+              } finally {
+                setGenerating(false);
+              }
+            }}
+          >
+            {generating
+              ? "Designing game…"
+              : localAi
+                ? "Generate with local Ollama"
+                : "Generate AI draft"}
+          </button>
+        </div>
+      </section>
+      </section>
+      <div className="studio-docks">
+        <aside aria-label="Scene and object library" className="studio-hierarchy">
+          <div className="studio-pane-heading"><h2>Tools and scene</h2></div>
+          <div ref={setToolDock} />
+          <nav aria-label="Editor panels" className="studio-panel-picker">
+            {(["object", "logic", "course", "variables", "timeline", "physics", "versions"] as const).map((panelName) => (
+              <button key={panelName} className={button} aria-pressed={tab === panelName}
+                onClick={() => { setTab(panelName); setDrawer("inspector"); }}>
+                {panelName === "object" ? "Object" : panelName[0]!.toUpperCase() + panelName.slice(1)}
+              </button>
+            ))}
+          </nav>
+          <section className={panel}>
+            <h2 className="font-bold">Hierarchy · {scene.objects.length}</h2>
+            {[...scene.objects]
+              .sort((a, b) => b.layer - a.layer)
+              .map((o) => (
+                <button
+                  key={o.id}
+                  className={
+                    button + " w-full justify-between " + (o.id === selected ? "!border-mint" : "")
+                  }
+                  onClick={() => { setSelected(o.id); setTab("object"); }}
+                >
+                  <span className="truncate">{o.name}</span>
+                  <span className="text-xs">{o.layer}</span>
+                </button>
+              ))}
+          </section>
+          <div ref={setLibraryDock} />
           <section className={panel}>
             <div className="flex justify-between gap-1 items-center">
               <h2 className="font-bold">Scenes</h2>
@@ -713,30 +923,15 @@ export default function EngineStudio() {
               Delete scene
             </button>
           </section>
-          <section className={panel}>
-            <h2 className="font-bold">Hierarchy · {scene.objects.length}</h2>
-            {[...scene.objects]
-              .sort((a, b) => b.layer - a.layer)
-              .map((o) => (
-                <button
-                  key={o.id}
-                  className={
-                    button + " w-full justify-between " + (o.id === selected ? "!border-mint" : "")
-                  }
-                  onClick={() => setSelected(o.id)}
-                >
-                  <span className="truncate">{o.name}</span>
-                  <span className="text-xs">{o.layer}</span>
-                </button>
-              ))}
-          </section>
         </aside>
-        <div className="studio-viewport order-1 xl:order-2 min-w-0">
+        <div className="studio-viewport">
           <CanvasEditor
             project={project}
             scene={scene}
             selected={selected}
-            select={setSelected}
+            select={(id) => { setSelected(id); if (id) setTab("object"); }}
+            toolDock={toolDock}
+            libraryDock={libraryDock}
             commit={commit}
             proofs={proofs}
             onProof={(proof) => {
@@ -746,7 +941,9 @@ export default function EngineStudio() {
             onMessage={setMessage}
           />
         </div>
-        <div className={`studio-inspector order-3 min-w-0 ${dock === "flipped" ? "xl:order-1" : "xl:order-3"}`}>
+        <div className="studio-inspector" aria-label="Inspector workspace">
+          <div className="studio-pane-heading"><h2>{tab === "object" ? "Object properties" : tab[0]!.toUpperCase() + tab.slice(1)}</h2></div>
+          {tab === "object" ? (
           <Inspector
             o={object}
             s={scene}
@@ -777,21 +974,8 @@ export default function EngineStudio() {
               }
             }}
           />
-        </div>
-      </div>
-      <section className={panel}>
-        <div className="flex flex-wrap gap-2">
-          {(["logic", "course", "variables", "timeline", "physics", "versions"] as const).map((k) => (
-            <button
-              key={k}
-              className={button}
-              aria-pressed={tab === k}
-              onClick={() => setTab(k)}
-            >
-              {k[0]!.toUpperCase() + k.slice(1)}
-            </button>
-          ))}
-        </div>
+          ) : (
+          <section className={panel}>
         {tab === "course" && <CourseEditor key={scene.id} project={project} scene={scene} commit={commit} />}
         {tab === "logic" && (
           <LogicEditor project={project} scene={scene} update={(rules) => editScene({ rules })} />
@@ -1095,165 +1279,9 @@ export default function EngineStudio() {
           </div>
         )}
       </section>
-      <section className={panel}>
-        <h2 className="font-bold">Template library</h2>
-        <div className="space-y-2 rounded-control border border-line p-3">
-          <h3 className="font-bold">OmeTwin original games</h3>
-          <p className="text-sm text-tx2">Open an editable course with a winning playtest for each seat.</p>
-          <div className="flex flex-wrap gap-2">
-            {workshopCollection.map((game, index) => {
-              const document = game.create();
-              return (
-                <button key={game.id} className={button} onClick={() => {
-                  setRemote(null);
-                  template(document);
-                  setProofs(workshopProofs(document, index));
-                  setMessage("Editable project opened with two verified playtest routes.");
-                }}>{document.name}</button>
-              );
-            })}
-          </div>
-        </div>
-        <details className="space-y-2 border border-line rounded-m p-3">
-          <summary className="min-h-11 cursor-pointer font-bold">Import a Daily Duo recipe</summary>
-          <div className="grid sm:grid-cols-3 gap-2 items-end">
-            <Select
-              label="Duo mechanic"
-              value={duoKind}
-              items={["circuit", "mirror", "rule", "words"]}
-              onChange={setDuoKind}
-            />
-            <NumberField
-              label="Duo seed"
-              value={duoSeed}
-              min={0}
-              max={4294967295}
-              onChange={setDuoSeed}
-            />
-            <button
-              className={button}
-              onClick={() => {
-                template(adaptDuoChallenge({ game: "duo", kind: duoKind, seed: duoSeed }));
-                setMessage("Duo recipe imported into two editable role boards.");
-              }}
-            >
-              Import Duo recipe
-            </button>
-          </div>
-        </details>
-        <div className="flex flex-wrap gap-2">
-          <button className={button} onClick={() => template(delayedMirror())}>
-            Delayed mirror
-          </button>
-          <button className={button} onClick={() => template(visualChoice())}>
-            Odd symbol
-          </button>
-          <button className={button} onClick={() => { setRemote(null); template(inkDelivery()); }}>
-            Ink delivery
-          </button>
-          <button className={button} onClick={() => { setRemote(null); template(inkCutouts()); }}>
-            Moving ink starter
-          </button>
-          <button className={button} onClick={() => { setRemote(null); template(depthDelivery()); }}>
-            The third aisle
-          </button>
-          <button className={button} onClick={() => template(paperStudioTemplate("sprint", duoSeed))}>Mind Sprint edition</button>
-          <button className={button} onClick={() => template(paperStudioTemplate("perception", duoSeed + 1))}>Twin Perception edition</button>
-          <button className={button} onClick={() => template(visualRotation())}>
-            Paper rotation
-          </button>
-          <button
-            className={button}
-            onClick={() =>
-              template({ ...visualChoice(), mode: "duo", name: "Twin symbol challenge" })
-            }
-          >
-            Two-player template
-          </button>
-          <button className={button} onClick={() => template(splitControl())}>
-            Live split control
-          </button>
-          <Link href="/studio" className={button}>
-            Hidden Twin editions
-          </Link>
-          <Link href="/studio/daily" className={button}>
-            Ghost & Perception editors
-          </Link>
-        </div>
-        <div className="flex flex-wrap gap-2 items-end">
-          <div className="flex-1 min-w-[180px]">
-            <TextField label="Describe a game" value={prompt} max={1500} onChange={setPrompt} />
-          </div>
-          <button
-            className={button}
-            disabled={!prompt.trim()}
-            onClick={() => template(draftFromDescription(prompt))}
-          >
-            Create editable starter
-          </button>
-        </div>
-        <div className="space-y-2 border-t border-line pt-3">
-          <h3 className="font-bold">AI game designer</h3>
-          <p className="text-xs text-tx2">
-            {localAi
-              ? localAi.ready
-                ? "Qwen runs on this laptop's CPU. Edit your draft here, then export JSON to import it into deployed Studio."
-                : "Ollama or the local model is offline. Start the local Studio launcher, then check again."
-              : aiAvailable
-                ? "Generate an original editable project from your description. Test the draft before approval."
-                : "Use the local Studio launcher to generate drafts on your laptop. Import the exported JSON here when you're ready."}
-          </p>
-          {localAi && !localAi.ready && (
-            <button className={button} onClick={() => void localStatus()}>
-              Check Ollama
-            </button>
           )}
-          {!localAi && !aiAvailable && (
-            <a className={button} href="http://127.0.0.1:3138/studio/engine">
-              Open local Studio
-            </a>
-          )}
-          <button
-            className={button}
-            disabled={
-              !(localAi ? localAi.ready : aiAvailable) || generating || prompt.trim().length < 5
-            }
-            onClick={async () => {
-              setGenerating(true);
-              try {
-                if (localAi) {
-                  const r = await fetch("/api/studio-local", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ prompt }),
-                  });
-                  const data = await r.json();
-                  if (!r.ok) throw Error(data.message);
-                  template(data.document);
-                  setProofs(data.proofs);
-                  setMessage(
-                    "Local draft generated and playtested. Edit it or export JSON for deployed Studio."
-                  );
-                } else {
-                  const data = await request("/generate", { prompt });
-                  template(data.document);
-                  setMessage("AI draft generated. Review rules and record a winning proof.");
-                }
-              } catch (e) {
-                setMessage((e as Error).message);
-              } finally {
-                setGenerating(false);
-              }
-            }}
-          >
-            {generating
-              ? "Designing game…"
-              : localAi
-                ? "Generate with local Ollama"
-                : "Generate AI draft"}
-          </button>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

@@ -40,6 +40,7 @@ export const numericProperties = [
   "height",
   "rotation",
   "yaw",
+  "pitch",
   "vx",
   "vy",
   "vz",
@@ -75,6 +76,7 @@ export const eventKinds = [
   "down",
   "forward",
   "back",
+  "jump",
   "wait",
 ] as const;
 export const operators = ["eq", "ne", "lt", "lte", "gt", "gte"] as const;
@@ -156,9 +158,13 @@ const object = z
     depth: integer(4, DEPTH).optional(),
     mesh: z.enum(stageMeshes).optional(),
     yaw: integer(-360, 360).optional(),
+    pitch: integer(-360, 360).optional(),
     lamp: z.object({ radius: integer(20, 450), strength: integer(15, 100), shadows: z.boolean().optional() }).strict().optional(),
     castsShadow: z.boolean().optional(),
     characterClip: integer(0, 3).optional(),
+    animations: z.object({ idle: integer(0, 3).optional(), walk: integer(0, 3).optional(),
+      jump: integer(0, 3).optional() }).strict().optional(),
+    jumpHeight: integer(20, 120).optional(),
     width: integer(4, WIDTH),
     height: integer(4, HEIGHT),
     rotation: integer(-360, 360),
@@ -351,7 +357,7 @@ export const inputSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
-      kind: z.enum(["left", "right", "up", "down", "forward", "back", "wait", "retry"]),
+      kind: z.enum(["left", "right", "up", "down", "forward", "back", "jump", "wait", "retry"]),
       tick: integer(1, MAX_TICKS),
       actor: integer(0, 1).optional(),
     })
@@ -382,6 +388,11 @@ export function assetBytes(asset: EngineAsset) {
   if (asset.kind === "character") return asset.triangles.length + asset.clips.reduce(
     (total, clip) => total + clip.poses.reduce((sum, pose) => sum + pose.length, 0), 0);
   return asset.data.length;
+}
+
+export function hasJumpControl(scene?: EngineScene) {
+  return !!scene && (scene.objects.some(({ jumpHeight }) => !!jumpHeight) ||
+    scene.rules.some(({ enabled, event }) => enabled && event === "jump"));
 }
 
 function validCharacter(asset: Extract<EngineAsset, { kind: "character" }>) {
@@ -512,6 +523,8 @@ export function compileProject(value: unknown): {
     checkUnique(s.objects, s.name + " objects");
     checkUnique(s.rules, s.name + " rules");
     const objects = new Map(s.objects.map((o) => [o.id, o]));
+    if (s.objects.filter(({ jumpHeight }) => jumpHeight).length > 1)
+      errors.push(`${s.name}: assign the jump control to one object.`);
     let animatedTriangles = 0;
     const backdrop = s.backdrop ? assets.get(s.backdrop)?.kind : undefined;
     if (s.backdrop && backdrop !== "path" && backdrop !== "image" && backdrop !== "video")
@@ -524,12 +537,14 @@ export function compileProject(value: unknown): {
         errors.push(`${context}: missing object ${r.id}.`);
     };
     for (const o of s.objects) {
-      if (o.characterClip !== undefined) {
+      if (o.characterClip !== undefined || o.animations) {
         const model = assets.get(o.asset ?? "");
-        if (!s.camera || model?.kind !== "character" || !model.clips[o.characterClip])
+        const slots = [o.characterClip, ...Object.values(o.animations ?? {})];
+        if (!s.camera || model?.kind !== "character" || slots.some((clip) => clip !== undefined && !model.clips[clip]))
           errors.push(`${s.name}: ${o.name} needs a character clip and a perspective stage.`);
         if (model?.kind === "character") animatedTriangles += model.triangles.length / 8;
       }
+      if (o.jumpHeight && (!s.camera || !o.physics)) errors.push(`${s.name}: jumping needs a 3D physics object.`);
       if (o.shape === "path" && assets.get(o.asset ?? "")?.kind !== "path")
         errors.push(`${s.name}: ${o.name} needs a drawing asset.`);
       if (o.shape === "image" && assets.get(o.asset ?? "")?.kind !== "image")

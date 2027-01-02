@@ -434,3 +434,180 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* Game Engine occupies its own viewport instead of the Mission Control document flow. */
+.studio-workbench {
+  --violet: var(--color-mint);
+  --line: color-mix(in srgb, var(--color-paper) 12%, transparent);
+  --line-strong: color-mix(in srgb, var(--color-paper) 22%, transparent);
+  --radius-s: 4px;
+  --radius-m: 5px;
+  position: relative;
+  isolation: isolate;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  font-size: .8125rem;
+}
+
+.studio-workbench :is(.admin-sheet, .admin-action, button, input, select, textarea) {
+  border-radius: var(--radius-s);
+  box-shadow: none;
+}
+.studio-workbench .admin-sheet { padding: .7rem; background: transparent; border-color: var(--line); }
+.studio-workbench :is(.admin-action, button) { font-weight: 600; transition: background-color var(--dur-ui) var(--ease-out); }
+.studio-workbench :is(.admin-action, button):not(:disabled):is(:hover, :active) {
+  transform: none;
+  background-color: var(--s3);
+  color: var(--tx);
+  box-shadow: none;
+}
+.studio-workbench :is(.admin-action-primary, button[aria-pressed="true"]) {
+  background: var(--s3);
+  color: var(--tx);
+  border-color: var(--violet);
+}
+.studio-workbench .studio-icon { width: 44px; min-width: 44px; padding-inline: 0; }
+.studio-workbench [hidden] { display: none !important; }
+.studio-workbench .studio-command {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .35rem .75rem;
+  background: var(--s1);
+  border-bottom: var(--outline-thin);
+  min-width: 0;
+}
+.studio-identity { display: grid; gap: .15rem; flex: 1; min-width: 0; line-height: 1.13; }
+.studio-workbench .studio-identity h1 { font-size: 1rem; font-weight: 700; }
+.studio-identity span { color: var(--tx2); }
+.studio-command-actions { display: flex; gap: .3rem; flex-wrap: wrap; }
+.studio-status {
+  padding: .25rem .8rem;
+  min-height: 1.55rem;
+  overflow-wrap: anywhere;
+  max-height: 3.5rem;
+  overflow: auto;
+  border-bottom: var(--outline-thin);
+  color: var(--tx2);
+}
+.studio-workbench .studio-drawer-button { display: none; }
+.studio-workbench:fullscreen { width: 100%; height: 100%; }
+.studio-docks {
+  display: grid;
+  grid-template-columns: clamp(13rem, 20vw, 17rem) minmax(0, 1fr) clamp(16rem, 24vw, 24rem);
+  min-height: 0;
+  overflow: hidden;
+}
+@media (min-width: 1200px) {
+  .studio-workbench[data-panel="logic"] .studio-docks {
+    grid-template-columns: clamp(13rem, 20vw, 17rem) minmax(0, 1fr) clamp(24rem, 35vw, 34rem);
+  }
+}
+.studio-workbench :is(.studio-hierarchy, .studio-inspector) {
+  position: relative;
+  inset: auto;
+  max-height: none;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .45rem;
+  scrollbar-gutter: stable;
+  background: var(--s1);
+}
+.studio-hierarchy { border-right: var(--outline-thin); }
+.studio-inspector { border-left: var(--outline-thin); }
+.studio-pane-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .45rem .55rem;
+  margin-bottom: .35rem;
+  border-bottom: var(--outline-thin);
+  font-weight: 650;
+}
+.studio-panel-picker { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; margin-block: .5rem; }
+.studio-tool-stack { display: grid; gap: .35rem; padding: .35rem 0; }
+.studio-tool-stack select { max-width: 100%; }
+.studio-viewport { min-width: 0; min-height: 0; padding: .5rem; }
+.studio-canvas-shell {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: .35rem;
+  overflow: hidden;
+}
+.studio-viewport-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .3rem;
+}
+.studio-canvas-area {
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  border: var(--outline-thin);
+  overflow: hidden;
+}
+.studio-game-canvas {
+  display: block;
+  width: min(100cqw, 160cqh);
+  height: auto;
+  aspect-ratio: 8 / 5;
+}
+.studio-phone-preview .studio-game-canvas { width: min(360px, 100cqw, 160cqh); }
+.studio-game-canvas:is([data-tool="pan"], [data-tool="orbit"]) { cursor: grab; }
+.studio-game-canvas:is([data-tool="pan"], [data-tool="orbit"]):active { cursor: grabbing; }
+.studio-playbar {
+  max-height: 31dvh;
+  overflow: auto;
+  padding: .35rem;
+  background: var(--s1);
+  border: var(--outline-thin);
+}
+.studio-playbar > * + * { margin-top: .35rem; }
+.studio-play-transport { display: flex; flex-wrap: wrap; align-items: end; gap: .35rem; }
+.studio-debug { padding-inline: .4rem; border: var(--outline-thin); }
+.studio-project-panel {
+  position: absolute;
+  z-index: 4;
+  top: 4.5rem;
+  left: .6rem;
+  width: min(56rem, calc(100% - 1.2rem));
+  max-height: calc(100% - 5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: .5rem;
+  background: var(--s1);
+  border: var(--outline);
+}
+@media (max-width: 959px) {
+  .studio-docks { position: relative; grid-template-columns: minmax(0, 1fr); }
+  .studio-workbench .studio-drawer-button { display: inline-flex; }
+  .studio-workbench .studio-fullscreen-button { display: none; }
+  .studio-command { flex-wrap: wrap; row-gap: .25rem; }
+  .studio-command-actions { flex: 1 0 100%; }
+  .studio-workbench :is(.studio-hierarchy, .studio-inspector) {
+    position: absolute;
+    z-index: 2;
+    display: none;
+    inset-block: 0;
+    width: min(19rem, calc(100% - 2rem));
+  }
+  .studio-workbench .studio-hierarchy { inset-inline-start: 0; }
+  .studio-workbench .studio-inspector { inset-inline-end: 0; }
+  .studio-workbench[data-drawer="tools"] .studio-hierarchy,
+  .studio-workbench[data-drawer="inspector"] .studio-inspector { display: block; }
+  .studio-project-panel { top: .6rem; max-height: calc(100% - 1.2rem); }
+}
+@media (max-height: 440px) and (max-width: 959px) {
+  .studio-playbar { max-height: 23dvh; }
+}

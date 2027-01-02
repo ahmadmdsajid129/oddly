@@ -456,7 +456,7 @@ export function LogicEditor({
     update(rows);
   }
   return (
-    <div className="grid lg:grid-cols-[230px_minmax(0,1fr)] gap-3">
+    <div className="studio-logic-grid grid gap-3">
       <div className="space-y-2">
         <button
           className={button + " w-full !bg-violet text-tx"}
@@ -510,7 +510,7 @@ export function LogicEditor({
               Delete rule
             </button>
           </div>
-          <div className="grid gap-3 xl:grid-cols-3 items-start">
+          <div className="grid gap-3 items-start">
             <section className={panel}>
               <h3 className="text-mint font-bold">WHEN</h3>
               <Select

@@ -38,6 +38,8 @@ export type EngineResult = {
   marks?: EngineMark[];
 };
 export type EngineTrace = { tick: number; scene: string; rule: string; action: string };
+export type EnginePose = { clip: number; tick: number; once: boolean };
+type AnimatedObject = { x: number; z: number; moved: number; pose?: EnginePose };
 export type EngineFrame = {
   tick: number;
   sceneTick: number;
@@ -49,6 +51,7 @@ export type EngineFrame = {
   pending: number;
   sounds: string[];
   operations: number;
+  poses?: Record<string, EnginePose>;
   checkpoint?: { scene: string; retries: number };
   ink?: { strokes: readonly (readonly InkPoint[])[]; remaining: number; placed: number };
 };
@@ -104,6 +107,9 @@ export class GameRuntime {
   private readonly scenes: Map<string, EngineScene>;
   private scene: EngineScene;
   private objects = new Map<string, EngineObject>();
+  private animated = new Map<string, AnimatedObject>();
+  private jump?: { id: string; floor: number; speed: number };
+  private jumper?: EngineObject;
   private variables = new Map<string, number>();
   private queue: Pending[] = [];
   private marks = new Map<string, EngineMark>();
@@ -159,6 +165,14 @@ export class GameRuntime {
     this.objects = new Map(this.scene.objects.map((o) => [o.id, {
       ...o, z: volume ? o.z ?? 110 : undefined, vz: volume ? o.vz ?? 0 : undefined,
     }]));
+    this.jump = undefined;
+    this.jumper = [...this.objects.values()].find((object) => object.jumpHeight);
+    this.animated.clear();
+    for (const o of this.objects.values()) if (o.animations) {
+      const idle = o.animations.idle ?? o.characterClip;
+      this.animated.set(o.id, { x: o.x, z: o.z ?? 0, moved: -10,
+        ...(idle === undefined ? {} : { pose: { clip: idle, tick: 0, once: false } }) });
+    }
     this.queue = [];
     this.inkStrokes = [];
     this.inkBodies = [];
@@ -346,6 +360,7 @@ export class GameRuntime {
       height: [4, HEIGHT],
       rotation: [-360, 360],
       yaw: [-360, 360],
+      pitch: [-360, 360],
       vx: [-100, 100],
       vy: [-100, 100],
       vz: [-100, 100],
@@ -356,7 +371,7 @@ export class GameRuntime {
     const [min, max] = limits[k],
       old = o[k] ?? 0;
     if ((k === "z" || k === "vz") && !this.scene.volume) return;
-    if (k === "yaw" && !this.scene.camera) return;
+    if ((k === "yaw" || k === "pitch") && !this.scene.camera) return;
     o[k] = clamp(value, min, max);
     if (k === "x" || k === "y" || k === "z")
       for (const child of this.objects.values())
@@ -455,6 +470,7 @@ export class GameRuntime {
   }
   private movement() {
     this.contacts.clear();
+    if (this.jump && !this.jumper?.visible) this.jump = undefined;
     for (const spring of this.scene.springs ?? []) {
       if (!this.spend()) return;
       const body = this.objects.get(spring.body), anchor = this.objects.get(spring.anchor);
@@ -474,7 +490,8 @@ export class GameRuntime {
     for (const o of all) {
       if (!o.physics || !o.visible) continue;
       if (!this.spend()) return;
-      o.vy = clamp(o.vy + o.gravity, -100, 100);
+      const jump = this.jump?.id === o.id ? this.jump : undefined;
+      o.vy = jump ? Math.min(jump.speed + 4, jump.floor - o.y) : clamp(o.vy + o.gravity, -100, 100);
       const axes = [
         ["x", "vx", WIDTH],
         ["y", "vy", HEIGHT],
@@ -555,6 +572,14 @@ export class GameRuntime {
         }
         if (collision) o[velocity] = Math.trunc((-speed * o.bounce) / 100);
         else o[velocity] = Math.trunc((speed * (100 - o.friction)) / 100);
+        if (axis === "y" && jump) {
+          if ((speed >= 0 && (collision || o.y >= jump.floor)) || !o.visible) {
+            this.jump = undefined;
+            o.vy = 0;
+          } else if (speed < 0 && collision) {
+            jump.speed = 0;
+          } else jump.speed = speed;
+        }
       }
     }
   }
@@ -614,6 +639,12 @@ export class GameRuntime {
       }
       if (i.kind === "retry") {
         this.retryCheckpoint();
+      } else if (i.kind === "jump") {
+        const o = this.jumper;
+        if (!this.jump && o?.visible && o.physics && o.jumpHeight) {
+          this.jump = { id: o.id, floor: o.y, speed: -Math.round(Math.sqrt(o.jumpHeight * 8)) - 2 };
+        }
+        this.dispatch({ event: "jump", x: 0, y: 0, actor: this.inputActor });
       } else if (i.kind === "draw") {
         const board = this.scene.inkBoard;
         const length = inkLength(i.points);
@@ -703,6 +734,19 @@ export class GameRuntime {
       if (!this.result) this.dispatch({ event: "tick", x: 0, y: 0 });
     }
     if (this.destination && !this.result) this.load(this.destination);
+    else for (const [id, state] of this.animated) {
+      const o = this.objects.get(id)!;
+      const slots = o.animations!;
+      if (state.x !== o.x || state.z !== (o.z ?? 0)) state.moved = this.elapsed;
+      state.x = o.x;
+      state.z = o.z ?? 0;
+      const once = slots.jump !== undefined && this.jump?.id === id;
+      const clip = (once ? slots.jump : this.elapsed - state.moved <= 3 ? slots.walk : undefined) ??
+        slots.idle ?? o.characterClip;
+      const previous = state.pose;
+      state.pose = clip === undefined ? undefined : { clip, once,
+        tick: previous?.clip === clip && previous.once === once ? previous.tick + 1 : 0 };
+    }
     if (!this.result && this.elapsed >= this.project.maxTicks) this.end(false, 0, 0, "timeout");
     return this.frame();
   }
@@ -723,6 +767,8 @@ export class GameRuntime {
       pending: this.queue.length,
       sounds: [...this.sounds],
       operations: this.operations,
+      ...(this.animated.size ? { poses: Object.fromEntries([...this.animated].flatMap(([id, state]) =>
+        state.pose ? [[id, state.pose]] : [])) } : {}),
       ...(this.savedCheckpoint ? { checkpoint: { scene: this.savedCheckpoint.scene, retries: this.retries } } : {}),
       ...(this.scene.inkBoard ? { ink: { strokes: this.scene.inkBoard.moving ? this.inkBodies.map((body) => inkBodyPoints(body)) : [...this.inkStrokes], placed: this.inkStrokes.length, remaining: this.inkRemaining } } : {}),
     };

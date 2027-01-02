@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { deskAction } from "@/components/ui/DeskSketch";
-import { EngineSession, HEIGHT, WIDTH, InkGesture, inkLength, sceneTap, type EngineFrame, type EngineProject, type EngineProof, type LiveInput } from "@oddly/shared/engine";
+import { EngineSession, HEIGHT, WIDTH, InkGesture, inkLength, sceneTap, hasJumpControl, type EngineFrame, type EngineProject, type EngineProof, type LiveInput } from "@oddly/shared/engine";
 import { canvasPoint, paintEngine, PinchTracker, playEngineSounds } from "@oddly/shared/engine-render";
 
 const keyActions: Record<string, LiveInput["kind"]> = {
   ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", w: "forward", s: "back", " ": "wait",
 };
-const buttons = ["left", "right", "up", "down", "forward", "back", "wait"] as const;
+const buttons = ["left", "right", "up", "down", "forward", "back", "jump", "wait"] as const;
 
 export function PartyRaceBoard({ document, raceKey, busy, submit }: {
   document: EngineProject; raceKey: string; busy: boolean; submit: (proof: EngineProof) => void;
@@ -130,8 +130,8 @@ export function PartyRaceBoard({ document, raceKey, busy, submit }: {
           paint();
         }}
         onKeyDown={(event) => {
-          const kind = buttons.find((button) => button === keyActions[event.key]);
-          if (kind && rules.some((rule) => rule.event === kind)) { event.preventDefault(); enqueue({ kind }); }
+          const kind = event.key === " " && hasJumpControl(scene) ? "jump" : buttons.find((button) => button === keyActions[event.key]);
+          if (kind && (kind === "jump" ? !event.repeat : rules.some((rule) => rule.event === kind))) { event.preventDefault(); enqueue({ kind }); }
         }} />
       {frame.objects.filter((item) => item.visible && item.announce && item.label).map((item) => (
         <p key={item.id} role="status" className="rounded-m bg-lavender p-2">{item.label}</p>
@@ -139,7 +139,7 @@ export function PartyRaceBoard({ document, raceKey, busy, submit }: {
       {notice && <p role="status">{notice}</p>}
       {frame.checkpoint && !frame.result && <button className={deskAction} onClick={() => enqueue({ kind: "retry" })}>Restart checkpoint</button>}
       {!frame.result && <div className="flex flex-wrap gap-2">
-        {buttons.filter((kind) => rules.some((rule) => rule.event === kind)).map((kind) => (
+        {buttons.filter((kind) => kind === "jump" ? hasJumpControl(scene) : rules.some((rule) => rule.event === kind)).map((kind) => (
           <button className={deskAction} key={kind} onClick={() => enqueue({ kind })}>{kind[0]!.toUpperCase() + kind.slice(1)}</button>
         ))}
         {frame.objects.filter((item) => item.visible && item.interactive && rules.some((rule) => rule.event === "tap" && (!rule.target || rule.target === item.id))).map((item) => (
