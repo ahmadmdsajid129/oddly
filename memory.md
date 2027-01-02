@@ -9,6 +9,7 @@ Catch the Cutout is a five-room, Studio-editable draw-to-solve game. Freeform pi
 The Workshop leads with a playable first-room sampler and illustrates the other stock games with their actual opening scenes. The sampler runs locally, with no attempt, score or analytics submission. New custom titles still appear in the catalogue.
 
 Regression checks cover the shredder restoring ink without turning back the clock and the final room requiring a fresh delivery before switching the chute. The 26 shared tests and three PostgreSQL integration cases passed, covering catalogue publication, valid race finishes, rejection of invalid traces, and the eight-seat limit.
+Desktop Chrome and 320px mobile Chrome both cleared the Workshop preview and all five rooms, then finished the course again through the Party race and checked the reveal.
 
 ## 2027-01-02 — Illustrated grocery run and museum
 
