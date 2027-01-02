@@ -10,7 +10,7 @@ export async function publishWorkshopCollection(db: PrismaClient, day = todayDro
     const proofs = workshopProofs(document, index);
     const checked = validateProject(document, proofs);
     if (checked.errors.length) throw Error(checked.errors.join(" "));
-    return { id: game.id, document: JSON.stringify(document), proofs: JSON.stringify(proofs) };
+    return { id: game.id, house: index === 2, document: JSON.stringify(document), proofs: JSON.stringify(proofs) };
   });
   return db.$transaction(async (tx) => {
     let installed = 0;
@@ -29,7 +29,8 @@ export async function publishWorkshopCollection(db: PrismaClient, day = todayDro
           SELECT r.id FROM engine_revisions r
           JOIN engine_publications p ON p.revision_id=r.id AND p.project_id=r.project_id
           WHERE r.id=${project.head} AND r.actor='workshop-collection' AND r.action='publish'
-            AND r.note='OmeTwin original collection' AND jsonb_array_length(r.document->'scenes')=3
+            AND ((r.note='OmeTwin original collection' AND jsonb_array_length(r.document->'scenes')=3)
+              OR (${entry.house} AND r.note='OmeTwin Workshop five-level edition'))
             AND p.active AND p.day<=${day}::date
         `;
         if (!launch) continue;
@@ -40,7 +41,7 @@ export async function publishWorkshopCollection(db: PrismaClient, day = todayDro
         await tx.$executeRaw`
           INSERT INTO engine_revisions(id,project_id,parent_id,action,document,proofs,engine_version,actor,note)
           VALUES(${revision},${entry.id},${parent},${action},${entry.document}::jsonb,${entry.proofs}::jsonb,
-            ${ENGINE_VERSION},'workshop-collection','OmeTwin Workshop five-level edition')
+            ${ENGINE_VERSION},'workshop-collection',${entry.house ? 'OmeTwin illustrated house edition' : 'OmeTwin Workshop five-level edition'})
         `;
         parent = revision;
       }

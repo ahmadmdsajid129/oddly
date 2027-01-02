@@ -122,6 +122,8 @@ export const condition = z.discriminatedUnion("kind", [
 export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set"), target: writable, value: expression }).strict(),
   z.object({ kind: z.literal("scene"), scene: id }).strict(),
+  z.object({ kind: z.literal("checkpoint") }).strict(),
+  z.object({ kind: z.literal("retry") }).strict(),
   z
     .object({ kind: z.literal("finish"), win: z.boolean(), score: reference, outcome: reference })
     .strict(),
@@ -155,6 +157,7 @@ const object = z
     solid: z.boolean(),
     interactive: z.boolean(),
     announce: z.boolean().optional(),
+    prop: z.enum(["runner", "door", "hatch", "watcher", "bell", "rug", "kettle", "drawer", "rain", "chimes", "clock", "curtain"]).optional(),
     physics: z.boolean(),
     gravity: integer(-10, 10),
     friction: integer(0, 100),
@@ -212,6 +215,7 @@ const rule = z
     enabled: z.boolean(),
   })
   .strict();
+export const mechanicSchema = z.object({ id, name: z.string().trim().min(1).max(45), rules: z.array(rule).min(1).max(12) }).strict();
 const keyframe = z
   .object({
     tick: integer(1, MAX_TICKS),
@@ -227,6 +231,8 @@ const scene = z
     instructions: z.string().trim().min(1).max(240),
     flash: z.string().trim().min(1).max(80).optional(),
     level: integer(1, 8).optional(),
+    checkpoint: z.boolean().optional(),
+    scenery: z.enum(["hall", "kitchen", "landing", "attic", "bedroom", "pantry"]).optional(),
     background: z.enum(inkTokens),
     volume: z.boolean().optional(),
     inkBoard: z.object({ strokes: integer(1, 4), length: integer(40, 1100), thickness: integer(4, 20),
@@ -269,6 +275,10 @@ export const projectSchema = z
       .array(z.object({ id, name: z.string().min(1).max(40), initial: number }).strict())
       .max(24),
     assets: z.array(asset).max(16),
+    mechanics: z.array(mechanicSchema).max(12).optional(),
+    difficulty: z.object({ selected: id, presets: z.array(z.object({ id, name: z.string().trim().min(1).max(35),
+      delayPercent: integer(25, 200), variables: z.record(id, number),
+    }).strict()).min(1).max(5) }).strict().optional(),
     scenes: z.array(scene).min(1).max(8),
   })
   .strict();
@@ -309,7 +319,7 @@ export const inputSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
-      kind: z.enum(["left", "right", "up", "down", "forward", "back", "wait"]),
+      kind: z.enum(["left", "right", "up", "down", "forward", "back", "wait", "retry"]),
       tick: integer(1, MAX_TICKS),
       actor: integer(0, 1).optional(),
     })
@@ -418,14 +428,23 @@ export function compileProject(value: unknown): {
   checkUnique(p.scenes, "Scenes");
   checkUnique(p.variables, "Variables");
   checkUnique(p.assets, "Assets");
+  checkUnique(p.mechanics ?? [], "Mechanics");
   const scenes = new Set(p.scenes.map((s) => s.id)),
     vars = new Set(p.variables.map((v) => v.id)),
     assets = new Map(p.assets.map((a) => [a.id, a]));
+  if (p.difficulty) {
+    checkUnique(p.difficulty.presets, "Difficulty presets");
+    if (!p.difficulty.presets.some(({ id }) => id === p.difficulty!.selected)) errors.push("Select a default difficulty preset.");
+    if (p.difficulty.presets.some((preset) => Object.keys(preset.variables).some((key) => !vars.has(key))))
+      errors.push("Difficulty presets can only override existing variables.");
+  }
   if (p.ranked && p.mode !== "solo") errors.push("Ranked editions require solo play.");
   if (p.live && p.mode !== "duo") errors.push("Live games require two players.");
   if (p.partyRace && (p.live || p.edition)) errors.push("Party races need an independent Workshop board.");
   if (p.live && p.scenes.some((scene) => scene.inkBoard)) errors.push("Live rooms do not support drawn ramps yet.");
   if (p.live && p.scenes.some((scene) => scene.volume)) errors.push("Live rooms do not support 3D stages yet.");
+  if (p.live && p.scenes.some((scene) => scene.checkpoint || scene.rules.some((r) => r.actions.some((a) => a.kind === "checkpoint" || a.kind === "retry"))))
+    errors.push("Checkpoints require independent player boards.");
   if (p.scenes.some((scene) => scene.volume && scene.inkBoard)) errors.push("Drawn ramps require a 2D stage.");
   if ((p.soloPractice || p.shareReplay) && (p.mode !== "duo" || p.live))
     errors.push("Solo practice and shared replay are available for asynchronous Twin games.");

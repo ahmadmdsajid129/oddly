@@ -166,55 +166,92 @@ export function theMuseumHatesLabels() {
 }
 
 export function dontWakeTheHouse() {
-  const game = project("Don’t Wake the House", "This paper house listens. Distract the rooms and slip through each door while it’s quiet.", ["armed", "quiet", "remember"]);
+  const game = project("Don’t Wake the House", "Help a little paper ghost sneak through five rooms before the house opens its eyes.", ["armed", "quiet", "remember", "walk", "noise", "patience", "sweep", "sweep_time"]);
+  game.variables = game.variables.map((entry) => entry.id === "patience" ? { ...entry, initial: 3 } : entry);
+  game.difficulty = { selected: "standard", presets: [
+    { id: "steady", name: "Tiptoe", delayPercent: 135, variables: { patience: 4 } },
+    { id: "standard", name: "Sneak", delayPercent: 100, variables: {} },
+    { id: "sharp", name: "Midnight", delayPercent: 75, variables: { patience: 2 } },
+  ] };
   const rooms = [
-    { name: "The sleepy hall", clues: "The hall likes the low sound.", props: ["Bell", "Rug"], correct: 1, delay: 8 },
-    { name: "The nosy kitchen", clues: "The kitchen listens for hot water.", props: ["Kettle", "Drawer"], correct: 0, delay: 11 },
-    { name: "The echo room", clues: "The room wants the sound that calmed the kitchen.", props: ["Drawer", "Kettle"], correct: 1, delay: 14 },
-    { name: "The house learned your trick", clues: "The floorboards go still after rain. Watch the real latch.", props: ["Rain stick", "Chimes"], correct: 0, delay: 34 },
-    { name: "The house is pretending to sleep", clues: "Let the clock chime. Then stop its echo with the curtain.", props: ["Clock", "Curtain"], correct: 1, delay: 10 },
-  ];
-  game.scenes = rooms.map(({ name, clues, props, correct, delay }, index) => {
-    const level = index + 1, scene = newScene("level" + level);
-    const accepts = (n: number) => level === 3 ? test("remember", n === 1 ? "eq" : "ne", 0) : test("armed", n === correct ? "eq" : "ne", level === 5 ? 2 : 0);
+    { style: "hall", name: "The sleepy hall", clue: "The rug muffles footsteps. Tap it, then the green door.", props: ["Bell", "Rug"], art: ["bell", "rug"], correct: 1, delay: 8 },
+    { style: "kitchen", name: "The nosy kitchen", clue: "The kettle's whisper hides your steps. Pick the door or the pantry hatch.", props: ["Kettle", "Drawer"], art: ["kettle", "drawer"], correct: 0, delay: 11 },
+    { style: "landing", name: "The echo landing", clue: "The landing remembers the sound that calmed the kitchen.", props: ["Drawer", "Kettle"], art: ["drawer", "kettle"], correct: 1, delay: 14 },
+    { style: "attic", name: "The lying attic", clue: "The house can fake a green light. Watch the latch open for real.", props: ["Rain stick", "Chimes"], art: ["rain", "chimes"], correct: 0, delay: 35 },
+    { style: "bedroom", name: "The last door", clue: "Let the clock chime, then catch its echo with the curtain.", props: ["Clock", "Curtain"], art: ["clock", "curtain"], correct: 1, delay: 10 },
+    { style: "pantry", name: "The pantry shortcut", clue: "The dangling chimes can cover your footsteps between the shelves.", props: ["Drawer", "Chimes"], art: ["drawer", "chimes"], correct: 1, delay: 12 },
+  ] as const;
+  const walkRule = defineRule("walk", "tick",
+    [{ kind: "set", target: property("ghost", "x"), value: expr(property("ghost", "x"), "add", literal(26)) }],
+    [test("walk", "gt", 0), test("quiet", "eq", 1), test("sweep", "ne", 1), test("sweep", "ne", 2)]);
+  game.mechanics = [{ id: "sneak", name: "Cross while quiet", rules: [walkRule] }];
+  game.scenes = rooms.map(({ style, name, clue, props, art, correct, delay }, index) => {
+    const level = index === 5 ? 3 : index + 1;
+    const patrol = style === "attic" || style === "bedroom";
+    const scene = newScene(style === "pantry" ? "pantry" : "level" + level);
+    const instructions = level === 1 ? "Get the ghost through the hall. Tap the rug, then the open door." : "Use the room’s clue, then sneak through when the latch opens.";
     return {
-      ...scene, name, level, instructions: "Use one sound to distract the room. Tap the door when it says quiet.",
+      ...scene, name, level, scenery: style, checkpoint: true, instructions,
       objects: [
-        text("sign", name, 400, 50), text("clue", clues, 400, 100),
-        obj("house", "zzz", 400, 196, 110, 68, "lilac", { interactive: false, shape: "ellipse" }),
-        obj("door", "Wait", 400, 325, 170, 90, "lavender", { name: "Door" }),
-        text("note", "The house is listening…", 400, 430),
-        ...props.map((name, n) => obj("sound" + n, name, 170 + n * 460, 270, 165, 76, n ? "mint" : "sun")),
+        text("sign", name, 400, 76),
+        { ...text("clue", clue, 400, 119), announce: true },
+        obj("house", "", 568, 184, 110, 72, "paper", { prop: "watcher", interactive: false }),
+        obj("door", "Locked", 674, 286, 125, 190, "lavender", { name: "Door", prop: "door" }),
+        ...(style === "kitchen" ? [obj("hatch", "Pantry", 545, 324, 85, 106, "lavender", { name: "Pantry hatch", prop: "hatch" })] : []),
+        ...(patrol ? [obj("hide", "Hide!", 395, 394, 110, 65, "coral", { name: "Hide", prop: "rug", visible: 0, layer: 6 })] : []),
+        obj("ghost", "", 111, 352, 70, 75, "paper", { prop: "runner", interactive: false, layer: 5 }),
+        text("note", level === 1 ? "Try the rug. The bell will make noise." : "The eye is shut. Find the sound that will keep it that way.", 400, 464),
+        ...props.map((label, n) => obj("sound" + n, label, 268 + n * 158, 323, 99, 78, "sun", { prop: art[n] })),
       ],
       rules: [
-        defineRule("reset", "enter", [set("armed", 0), set("quiet", 0)]),
-        ...(level === 5 ? [
-          defineRule("clock", "tap", [set("armed", 2), caption("house", "tick… tick…"), caption("note", "The first chime was real. Catch its echo with the curtain."), mark("chime", "Let the clock chime")], [test("armed", "eq", 0)], "sound0"),
-          defineRule("early_curtain", "tap", [caption("note", "There's no echo to catch yet. Listen to the clock first."), ink("house", "coral")], [test("armed", "eq", 0)], "sound1"),
+        defineRule("reset", "enter", [set("armed", 0), set("quiet", 0), set("walk", 0), set("noise", 0), set("sweep", 0), set("sweep_time", 0)]),
+        ...(style === "bedroom" ? [
+          defineRule("clock", "tap", [set("armed", 2), { kind: "sound", sound: "tap" }, caption("note", "Now pull the curtain to swallow the echo."), mark("chime", "Let the clock chime")], [test("armed", "eq", 0)], "sound0"),
+          defineRule("early_curtain", "tap", [caption("note", "There's no echo yet. Start with the clock.")], [test("armed", "eq", 0)], "sound1"),
         ] : []),
         ...props.flatMap((source, n) => {
-          const correctChoice = [test("armed", "eq", level === 5 ? 2 : 0), accepts(n)];
-          const wrongChoice = level === 3
-            ? [test("armed", "eq", 0), accepts(1 - n)]
-            : n !== correct && level !== 5 ? [test("armed", "eq", 0)] : null;
+          const correctCondition = style === "landing" ? test("remember", n === 1 ? "eq" : "ne", 0) : test("armed", n === correct ? "eq" : "ne", style === "bedroom" ? 2 : 0);
+          const ready = [test("armed", "eq", style === "bedroom" ? 2 : 0), correctCondition];
           const target = "sound" + n;
-          return [
+          const wrong = style === "landing" ? [test("armed", "eq", 0), test("remember", n === 1 ? "ne" : "eq", 0)]
+            : n !== correct && style !== "bedroom" ? [test("armed", "eq", 0)] : null;
+          const reaction = [
             defineRule("first" + n, "tap", [mark("first", "Tried " + source.toLowerCase() + " first")], [], target),
-            ...(wrongChoice ? [defineRule("wrong" + n, "tap", [caption("note", "The house heard that. Try the other sound."), ink("house", "coral")], wrongChoice, target)] : []),
-            ...(level === 4 && n === correct ? [defineRule("recording", "tap", [caption("door", "Quiet?"), ink("door", "mint"), caption("note", "The house mimics the quiet signal. The latch is still shut.")], correctChoice, target, 8)] : []),
-            defineRule("open" + n, "tap", [set("quiet", 1), caption("door", "Quiet. Go!"), ink("door", "mint"), caption("house", "…"), caption("note", "Quiet now. Tap the door.")], correctChoice, target, delay),
-            defineRule("close" + n, "tap", [set("armed", level === 5 ? 2 : 0), set("quiet", 0), caption("door", "Wait"), ink("door", "lavender"), caption("note", "It’s listening again. Try that sound once more.")], correctChoice, target, delay + (level === 5 ? 23 : level === 4 ? 32 : 55)),
-            defineRule("arm" + n, "tap", [set("armed", 1), caption("note", "Wait for the door to turn mint…"), ink("house", "sun"),
-              ...(level === 2 ? [set("remember", n)] : [])], correctChoice, target),
+            ...(wrong ? [defineRule("wrong" + n, "tap", [add("noise", 1), ink("house", "coral"), caption("note", "The eye opened! Try the other prop."), { kind: "sound", sound: "pop" }], wrong, target)] : []),
+          ];
+          if (n !== correct) return reaction;
+          return [...reaction,
+            ...(style === "attic" && n === correct ? [defineRule("recording", "tap", [caption("door", "Quiet?"), ink("door", "sun"), caption("note", "It's a fake signal. The latch is still closed.")], ready, target, 8)] : []),
+            defineRule("open" + n, "tap", [set("quiet", 1), caption("door", "Sneak out"), ink("door", "mint"), ink("house", "paper"), caption("note", "Quiet now. Tap the door."),
+              ...(style === "kitchen" ? [ink("hatch", "mint")] as EngineAction[] : [])], ready, target, delay),
+            defineRule("close" + n, "tap", [set("armed", style === "bedroom" ? 2 : 0), set("quiet", 0), caption("door", "Locked"), ink("door", "lavender"), ink("house", "coral"),
+              caption("note", "The eye is open again. Try the quiet prop once more."), ...(style === "kitchen" ? [ink("hatch", "lavender")] as EngineAction[] : [])], ready, target, Math.min(100, delay + (level === 1 ? 90 : patrol ? 78 : 62))),
+            defineRule("arm" + n, "tap", [set("armed", 1), caption("note", "Stay still. Watch the latch…"), ink("house", "paper"), { kind: "sound", sound: "tap" },
+              ...(style === "kitchen" ? [set("remember", n)] : [])], ready, target),
           ];
         }),
-        defineRule("early", "tap", [caption("note", "The door creaked. Wait for quiet."), mark("creak", "Tried the door early")], [test("quiet", "eq", 0)], "door"),
-        defineRule("exit", "tap", [mark("quiet", "Slipped out during quiet"), sceneChange(level)], [test("quiet", "eq", 1)], "door"),
+        defineRule("early", "tap", [add("noise", 1), ink("house", "coral"), caption("note", "The latch rattled. Use a prop before you touch the door."), mark("creak", "Rattled the locked latch")], [test("quiet", "eq", 0)], "door"),
+        defineRule("sneak", "tap", [set("walk", 1), caption("note", "Shhh… you're crossing the room.")], [test("quiet", "eq", 1), test("walk", "eq", 0)], "door"),
+        ...(style === "kitchen" ? [defineRule("shortcut", "tap", [set("walk", 2), caption("note", "Sneaking through the pantry hatch…")], [test("quiet", "eq", 1), test("walk", "eq", 0)], "hatch"),
+          defineRule("into_pantry", "tick", [mark("route", "Took the pantry hatch"), { kind: "scene", scene: "pantry" }], [test("walk", "eq", 2), at("ghost", 544)])] : []),
+        ...(patrol ? [
+          defineRule("sweep", "tick", [set("sweep", 1), move("hide", "visible", 1), ink("house", "coral"), caption("note", "The eye is scanning. Tap Hide!")], [test("walk", "eq", 1), test("quiet", "eq", 1), test("sweep", "eq", 0), at("ghost", 345)]),
+          defineRule("sweep_time", "tick", [add("sweep_time", 1)], [test("sweep", "eq", 1)]),
+          defineRule("spotted", "tick", [set("walk", -1), set("sweep", 3), caption("note", "Spotted! Back to this room’s checkpoint.")], [test("sweep", "eq", 1), test("sweep_time", "gte", 29)]),
+          defineRule("emerge", "tap", [set("sweep", 3), ink("house", "paper"), move("ghost", "visible", 1), caption("note", "The eye looked away. Keep sneaking.")], [test("sweep", "eq", 1)], "hide", 8),
+          defineRule("hide", "tap", [set("sweep", 2), move("hide", "visible", 0), move("ghost", "visible", 0), caption("note", "Under the rug… hold still.")], [test("sweep", "eq", 1)], "hide"),
+        ] : []),
+        defineRule("caught", "tick", [set("walk", -1), ink("house", "coral"), caption("note", "Caught! Back to this room’s checkpoint.")], [test("walk", "gt", 0), test("quiet", "eq", 0)]),
+        defineRule("reset_walk", "tick", [{ kind: "retry" }], [test("walk", "eq", -1)], undefined, 12),
+        defineRule("too_loud", "tick", [set("walk", -1), caption("note", "Too much noise! Back to the checkpoint.")], [test("walk", "gte", 0), { kind: "compare", left: variable("noise"), op: "gte", right: variable("patience") }]),
+        walkRule,
+        defineRule("exit", "tick", [mark("quiet", "Snuck through the open door"), sceneChange(level)], [test("walk", "eq", 1), at("ghost", 670)]),
       ],
     };
   });
   return game;
 }
+
 
 export const workshopCollection = [
   { id: "b6e6db44-a9b2-4af7-821a-2333ec830001", create: oneTripOnly },
@@ -232,8 +269,8 @@ const routes: TargetPicker[] = [
       : { 2: "label" + [1, 0, 2][level], 5: "exhibit", 8: "next" };
     return steps[tick];
   },
-  (level, tick, frame) => tick === 2 ? "sound" + [1, 0, 1, 0, 0][level] :
-    level === 4 && tick === 4 ? "sound1" : frame.variables.quiet === 1 ? "door" : undefined,
+  (level, tick, frame) => frame.variables.sweep === 1 ? "hide" : tick === 2 ? "sound" + [1, 0, 1, 0, 0, 1][level] :
+    level === 4 && tick === 4 ? "sound1" : frame.variables.quiet === 1 && frame.variables.walk === 0 ? "door" : undefined,
 ];
 
 export function workshopProofs(project: EngineProject, index: number): EngineProof[] {
@@ -244,7 +281,8 @@ export function workshopProofs(project: EngineProject, index: number): EnginePro
     const inputs: EngineInput[] = [];
     for (let tick = 1; tick <= project.maxTicks; tick++) {
       const now = run.frame();
-      const target = route(project.scenes.findIndex((s) => s.id === now.scene), now.sceneTick + 1, now);
+      let target = route(project.scenes.findIndex((s) => s.id === now.scene), now.sceneTick + 1, now);
+      if (index === 2 && role === 1 && now.scene === "level2" && target === "door") target = "hatch";
       const item = now.objects.find((object) => object.id === target && object.visible);
       const input = item ? { kind: "tap" as const, tick, x: item.x, y: item.y } : null;
       if (input) inputs.push(input);

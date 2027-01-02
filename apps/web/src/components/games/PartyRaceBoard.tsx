@@ -123,6 +123,7 @@ export function PartyRaceBoard({ document, raceKey, busy, submit }: {
         <p key={item.id} role="status" className="rounded-m bg-lavender p-2">{item.label}</p>
       ))}
       {notice && <p role="status">{notice}</p>}
+      {frame.checkpoint && !frame.result && <button className={deskAction} onClick={() => enqueue({ kind: "retry" })}>Restart checkpoint</button>}
       {!frame.result && <div className="flex flex-wrap gap-2">
         {buttons.filter((kind) => rules.some((rule) => rule.event === kind)).map((kind) => (
           <button className={deskAction} key={kind} onClick={() => enqueue({ kind })}>{kind[0]!.toUpperCase() + kind.slice(1)}</button>

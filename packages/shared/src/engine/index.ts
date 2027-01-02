@@ -11,3 +11,4 @@ export * from "./perception-mechanics";
 export * from "./workshop";
 export * from "./ink";
 export * from "./spatial";
+export * from "./mechanics";

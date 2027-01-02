@@ -242,11 +242,14 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
       projects.push(...workshopCollection.map((game) => game.id));
       expect(await publishWorkshopCollection(db, day)).toBe(0);
       const [original, edited] = workshopCollection;
+      const house = workshopCollection[2];
       const [launch] = await db.$queryRaw<{ head: string }[]>`SELECT head FROM engine_projects WHERE id=${original.id}`;
       const [editedHead] = await db.$queryRaw<{ head: string }[]>`SELECT head FROM engine_projects WHERE id=${edited.id}`;
       await db.$executeRaw`UPDATE engine_revisions SET note='OmeTwin original collection', document=document #- '{scenes,4}' #- '{scenes,3}' WHERE id=${launch!.head}`;
       await db.$executeRaw`UPDATE engine_revisions SET actor='engine-qa' WHERE id=${editedHead!.head}`;
-      expect(await publishWorkshopCollection(db, day)).toBe(1);
+      const [houseHead] = await db.$queryRaw<{ head: string }[]>`SELECT head FROM engine_projects WHERE id=${house.id}`;
+      await db.$executeRaw`UPDATE engine_revisions SET note='OmeTwin Workshop five-level edition',document=document #- '{scenes,5}' WHERE id=${houseHead!.head}`;
+      expect(await publishWorkshopCollection(db, day)).toBe(2);
       expect(await publishWorkshopCollection(db, day)).toBe(0);
       const [retained] = await db.$queryRaw<{ levels: number }[]>`SELECT jsonb_array_length(document->'scenes') levels FROM engine_revisions WHERE id=${launch!.head}`;
       expect(retained?.levels).toBe(3);
@@ -259,7 +262,7 @@ it.skipIf(!process.env.DATABASE_URL?.includes("oddly_pairing_qa"))(
           levels: 5, soloPractice: true, shareReplay: true,
         });
         const saved = (await call(`${studio}/${game.id}`)).json();
-        expect(saved.head.document.scenes).toHaveLength(5);
+        expect(saved.head.document.scenes).toHaveLength(game.create().scenes.length);
         expect(saved.head.proofs).toHaveLength(2);
       }
       const sample = workshopCollection[1];

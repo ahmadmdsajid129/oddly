@@ -1,6 +1,14 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2027-01-01 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2027-01-02 | Owner: Founder + AI agent
+
+## 2027-01-02 — Branching courses and the illustrated house
+
+Studio's Course tab authors tap routes, room scenery, scene-entry checkpoints, reusable rule packs and difficulty. Logic adds checkpoint and retry actions. A retry restores the checkpoint scene, recorded variables and random state while the total clock keeps running. Packs can be rebound to other scene objects and transferred between projects. Difficulty presets adjust delayed rules and starting variables. Published attempts and races share the pinned default. Solo practice can choose another preset.
+
+Don’t Wake the House was rebuilt around an illustrated paper ghost crossing a furnished room. The hall teaches the rug and open latch. A kitchen hatch branches to an alternate third room. The attic fakes its latch signal, and the last two rooms make players hide from a roaming eye. The player gets readable clues above the board and can retry from each room. The release updates the stock edition and preserves edited Studio heads and pinned attempts. No paid services or database migration were added.
+
+Verification passed on both production builds, 23 shared tests, three PostgreSQL integration cases and desktop/mobile Chrome. The final browser pass covered both routes, retries, hiding, reusable mechanic transfer and preset editing.
 
 ## 2027-01-01 — Eight-seat Workshop races and moving ink
 

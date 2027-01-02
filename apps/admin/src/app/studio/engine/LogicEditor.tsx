@@ -207,6 +207,8 @@ const removeAt = <T,>(items: T[], i: number) => items.filter((_, n) => n !== i);
 const typeLabels = {
   set: "Set value",
   scene: "Go to scene",
+  checkpoint: "Save this scene as checkpoint",
+  retry: "Return to checkpoint",
   finish: "Finish game",
   sound: "Play sound",
   caption: "Change object caption",
@@ -224,6 +226,9 @@ function makeAction(kind: EngineAction["kind"], p: EngineProject, s: EngineScene
       return { kind, target: firstTarget(p, s), value: expr(literal(0)) };
     case "scene":
       return { kind, scene: p.scenes.find((x) => x.id !== s.id)?.id ?? s.id };
+    case "checkpoint":
+    case "retry":
+      return { kind };
     case "sound":
       return { kind, sound: "chime" };
     case "caption":

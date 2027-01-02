@@ -99,6 +99,9 @@ export function Inspector({
         onChange={(name) => change({ name })}
       />
       <TextField label="Object label" value={o.label} onChange={(label) => change({ label })} />
+      {!s.volume && <Select label="Illustrated prop" value={o.prop ?? "none"}
+        items={["none", "runner", "door", "hatch", "watcher", "bell", "rug", "kettle", "drawer", "rain", "chimes", "clock", "curtain"] as const}
+        onChange={(prop) => change({ prop: prop === "none" ? undefined : prop })} />}
       <label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" checked={!!o.announce} onChange={(e) => change({ announce: e.target.checked })} />
         Show this caption below the player canvas
@@ -791,6 +794,7 @@ export function CanvasEditor({
                 ? `${frame.result.win ? "Win" : "Finished"} · Score ${frame.result.score} · Stamp ${frame.result.outcome + 1}`
                 : `Tick ${frame.tick} · ${frame.pending} queued`}
             </p>
+            {frame.checkpoint && !frame.result && <button className={button} onClick={() => enqueue({ kind: "retry" })}>Restart checkpoint</button>}
             <button
               className={button}
               disabled={!frame.result?.win}

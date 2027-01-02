@@ -86,7 +86,7 @@ test("author an isometric room and use depth controls to reach the goal", async 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("the three Workshop originals play five levels, with one featured on Today", async ({ page, isMobile }) => {
+test("the three Workshop originals play five levels, with one featured on Today", async ({ page, isMobile }, info) => {
   test.setTimeout(110000);
   page.setDefaultTimeout(12000);
   if (isMobile) await page.setViewportSize({ width: 320, height: 820 });
@@ -153,11 +153,24 @@ test("the three Workshop originals play five levels, with one featured on Today"
         }
         await tap(level === WORKSHOP_LEVELS ? "Close the museum" : "Next exhibit");
       } else {
-        await tap(["Rug", "Kettle", "Kettle", "Rain stick", "Clock"][level - 1]!);
-        if (level === 4) await expect(page.getByText("The house mimics the quiet signal. The latch is still shut.", { exact: true })).toBeVisible();
+        if (level === 1) {
+          await expect(page.getByRole("img", { name: "The sleepy hall illustrated room" })).toBeVisible();
+          if (process.env.HOUSE_PREVIEW) await page.getByRole("img", { name: "The sleepy hall illustrated room" }).screenshot({ path: info.outputPath("sleepy-hall.png") });
+          await tap("Bell");
+          await expect(page.getByText("The eye opened! Try the other prop.")).toBeVisible();
+          await page.getByRole("button", { name: "Restart checkpoint" }).click();
+          await expect(page.getByText("Checkpoint retry 1")).toBeVisible();
+        }
+        await tap(["Rug", "Kettle", isMobile ? "Chimes" : "Kettle", "Rain stick", "Clock"][level - 1]!);
+        if (level === 4) await expect(page.getByText("It's a fake signal. The latch is still closed.", { exact: true })).toBeVisible();
         if (level === 5) await tap("Curtain");
         await expect(page.getByText("Quiet now. Tap the door.", { exact: true })).toBeVisible();
-        await tap("Door");
+        await tap(isMobile && level === 2 ? "Pantry hatch" : "Door");
+        await expect(page.getByText(level === 2 && isMobile ? "Sneaking through the pantry hatch…" : "Shhh… you're crossing the room.")).toBeVisible();
+        if (level >= 4) {
+          await expect(page.getByText("The eye is scanning. Tap Hide!")).toBeVisible();
+          await tap("Hide");
+        }
       }
     }
     await expect(page.getByText("Practice score 100/100")).toBeVisible();
@@ -227,5 +240,23 @@ test("Studio opens editable original projects and validates the spring and level
   }
   await page.getByRole("button", { name: "Check seed variations" }).click();
   await expect(page.getByText("Recorded route passed all 8 seeds.")).toBeVisible();
+  await page.getByRole("button", { name: "Course", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Save checkpoint on entry" })).toBeChecked();
+  await page.getByLabel("Published and playtest difficulty").selectOption("sharp");
+  await expect(page.getByLabel("Rule delay (%)")).toHaveValue("75");
+  await page.getByLabel("Mechanic name").fill("Open a safe route");
+  await page.getByRole("checkbox", { name: "walk", exact: true }).check();
+  await page.getByRole("button", { name: "Save selected rules as mechanic" }).click();
+  await expect(page.getByLabel("Bind ghost")).toHaveValue("ghost");
+  await page.getByRole("button", { name: "Insert mechanic into scene" }).click();
+  await page.getByText("Transfer between projects", { exact: true }).click();
+  await page.getByRole("button", { name: "Show export data" }).click();
+  await expect(page.getByLabel("Mechanic data")).toHaveValue(/Open a safe route/);
+  await page.getByRole("button", { name: "Import mechanic" }).click();
+  await expect(page.getByText("Mechanic imported. Bind its objects before inserting it.")).toBeVisible();
+  await page.getByLabel("Branch trigger object").selectOption("sound0");
+  await page.getByLabel("Branch destination").selectOption("level3");
+  await page.getByRole("button", { name: "Add tap branch" }).click();
+  await expect(page.getByText("tap Bell → The echo landing")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });

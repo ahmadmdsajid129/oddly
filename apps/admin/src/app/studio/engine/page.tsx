@@ -35,6 +35,7 @@ import {
   type EngineWritable,
 } from "@oddly/shared/engine";
 import { CanvasEditor, Inspector } from "./CanvasEditor";
+import { CourseEditor } from "./CourseEditor";
 import {
   button,
   field,
@@ -85,7 +86,7 @@ export default function EngineStudio() {
     [source, setSource] = useState("");
   const [sceneId, setSceneId] = useState("scene1"),
     [selected, setSelected] = useState<string | undefined>(),
-    [tab, setTab] = useState<"logic" | "variables" | "timeline" | "physics" | "versions">("logic"),
+    [tab, setTab] = useState<"logic" | "course" | "variables" | "timeline" | "physics" | "versions">("logic"),
     [prompt, setPrompt] = useState(""),
     [duoKind, setDuoKind] = useState<"circuit" | "mirror" | "rule" | "words">("circuit"),
     [duoSeed, setDuoSeed] = useState(12345),
@@ -778,7 +779,7 @@ export default function EngineStudio() {
       </div>
       <section className={panel}>
         <div className="flex flex-wrap gap-2">
-          {(["logic", "variables", "timeline", "physics", "versions"] as const).map((k) => (
+          {(["logic", "course", "variables", "timeline", "physics", "versions"] as const).map((k) => (
             <button
               key={k}
               className={button}
@@ -789,6 +790,7 @@ export default function EngineStudio() {
             </button>
           ))}
         </div>
+        {tab === "course" && <CourseEditor key={scene.id} project={project} scene={scene} commit={commit} />}
         {tab === "logic" && (
           <LogicEditor project={project} scene={scene} update={(rules) => editScene({ rules })} />
         )}
@@ -840,6 +842,9 @@ export default function EngineStudio() {
                     commit({
                       ...project,
                       variables: project.variables.filter((x) => x.id !== v.id),
+                      difficulty: project.difficulty && { ...project.difficulty, presets: project.difficulty.presets.map((preset) => ({ ...preset,
+                        variables: Object.fromEntries(Object.entries(preset.variables).filter(([id]) => id !== v.id)),
+                      })) },
                     })
                   }
                 >

@@ -85,6 +85,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     [proof, setProof] = useState<EngineProof | null>(null),
     [replays, setReplays] = useState<WorkshopReplaysData | null>(null),
     [drawing, setDrawing] = useState(false),
+    [practicePreset, setPracticePreset] = useState(""),
     [dragObject, setDragObject] = useState<string | null>(null);
   const inkGesture = useRef(new InkGesture());
   const session = useRef<EngineSession | null>(null),
@@ -259,8 +260,11 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
       return;
     }
     setError("");
+    const difficulty = game.document.difficulty;
+    const document = difficulty?.presets.some(({ id }) => id === practicePreset)
+      ? { ...game.document, difficulty: { ...difficulty, selected: practicePreset } } : game.document;
     play({
-      ...game, local: true, project: game.id, role: 0, day: game.editionDay ?? "",
+      ...game, document, local: true, project: game.id, role: 0, day: game.editionDay ?? "",
       deadlineAt: new Date(Date.now() + 80000).toISOString(), result: null, shared: null,
     });
   }
@@ -435,6 +439,12 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   Drop.
                 </p>
               )}
+              {doc.soloPractice && doc.difficulty && <label className="block text-sm font-bold my-2">Practice difficulty
+                <select className="block min-h-11 rounded-m border-2 border-ink bg-paper px-2" value={practicePreset || doc.difficulty.selected}
+                  onChange={(event) => setPracticePreset(event.target.value)}>
+                  {doc.difficulty.presets.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                </select>
+              </label>}
               {doc.soloPractice && (
                 <button className={deskAction + " !bg-sun mr-2"} onClick={practice}>Play solo</button>
               )}
@@ -469,7 +479,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   {sound ? "Sound on" : "Sound off"}
                 </button>
                 <span className="text-sm font-bold tabular-nums">
-                  {Math.max(0, Math.ceil(((doc.maxTicks - frame.tick) * TICK_MS) / 1000))}s
+                  {Math.max(0, Math.ceil(((doc.maxTicks - frame.tick) * TICK_MS) / 1000))}s left
                 </span>
               </div>
               {frame.ink && !frame.result && (
@@ -483,6 +493,10 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   {drawing && <p className="w-full text-sm">{scene?.inkBoard?.moving ? "Draw a shape and release to set it in motion." : "Draw on the board. Flat lines and gentle slopes catch falling pieces."}</p>}
                 </div>
               )}
+              {scene?.scenery && <div className="space-y-1 rounded-m border-2 border-ink bg-lavender px-3 py-2">
+                {frame.objects.find((item) => item.id === "clue")?.label && <p className="text-sm font-bold">{frame.objects.find((item) => item.id === "clue")?.label}</p>}
+                <p role="status" className="text-sm">{frame.objects.find((item) => item.id === "note")?.label}</p>
+              </div>}
               <div className="border-2 border-ink rounded-m overflow-hidden">
                 <canvas
                   width={WIDTH}
@@ -490,7 +504,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   ref={canvas}
                   tabIndex={0}
                   role="img"
-                  aria-label="Playable puzzle canvas"
+                  aria-label={scene?.scenery ? `${scene.name} illustrated room` : "Playable puzzle canvas"}
                   className="w-full h-auto touch-none select-none block"
                   onPointerDown={(e) => {
                     const p = canvasPoint(e.currentTarget, e.clientX, e.clientY);
@@ -575,9 +589,13 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                   }}
                 />
               </div>
-              {frame.objects.filter((item) => item.visible && item.announce && item.label).map((item) => (
+              {frame.objects.filter((item) => item.visible && item.announce && item.label && (!scene?.scenery || !["note", "clue"].includes(item.id))).map((item) => (
                 <p key={item.id} className="rounded-m bg-lavender px-3 py-2 text-sm font-semibold" role="status">{item.label}</p>
               ))}
+              {frame.checkpoint && !frame.result && <div className="flex flex-wrap items-center gap-2">
+                <button className={deskAction} onClick={() => enqueue({ kind: "retry" })}>Restart checkpoint</button>
+                {!!frame.checkpoint.retries && <span className="text-sm" role="status">Checkpoint retry {frame.checkpoint.retries}</span>}
+              </div>}
               {!frame.result && (
                 <>
                   <div className="flex flex-wrap gap-2">

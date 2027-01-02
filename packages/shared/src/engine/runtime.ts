@@ -47,6 +47,7 @@ export type EngineFrame = {
   pending: number;
   sounds: string[];
   operations: number;
+  checkpoint?: { scene: string; retries: number };
   ink?: { strokes: readonly (readonly InkPoint[])[]; remaining: number; placed: number };
 };
 type Context = {
@@ -64,7 +65,7 @@ type Effect =
   | { kind: "scene"; scene: string }
   | { kind: "finish"; win: boolean; score: number; outcome: number }
   | { kind: "sound"; sound: string }
-  | Extract<EngineAction, { kind: "caption" | "ink" | "mark" }>;
+  | Extract<EngineAction, { kind: "caption" | "ink" | "mark" | "checkpoint" | "retry" }>;
 type Pending = { at: number; rule: string; effect: Effect };
 function bounds(o: EngineObject) {
   return { w: (o.width * o.scale) / 200, h: (o.height * o.scale) / 200, d: objectDepth(o) };
@@ -124,6 +125,9 @@ export class GameRuntime {
   private pointers = new Map<number, { held: string | undefined; press: GameRuntime["press"] }>();
   private entering = true;
   private destination: string | undefined;
+  private savedCheckpoint?: { scene: string; variables: Map<string, number>; random: number };
+  private retries = 0;
+  private delayPercent = 100;
   private operations = 0;
   private elapsed = 0;
   private localTick = 0;
@@ -141,11 +145,14 @@ export class GameRuntime {
     this.scenes = new Map(project.scenes.map((s) => [s.id, s]));
     this.scene = this.scenes.get(project.entry)!;
     this.random = seed >>> 0;
-    for (const v of project.variables) this.variables.set(v.id, v.initial);
+    const preset = project.difficulty?.presets.find(({ id }) => id === project.difficulty?.selected);
+    this.delayPercent = preset?.delayPercent ?? 100;
+    for (const v of project.variables) this.variables.set(v.id, preset?.variables[v.id] ?? v.initial);
     this.load(this.scene.id);
   }
   private load(id: string) {
     this.scene = this.scenes.get(id)!;
+    if (this.scene.checkpoint) this.saveCheckpoint();
     const volume = !!this.scene.volume;
     this.objects = new Map(this.scene.objects.map((o) => [o.id, {
       ...o, z: volume ? o.z ?? 110 : undefined, vz: volume ? o.vz ?? 0 : undefined,
@@ -181,6 +188,16 @@ export class GameRuntime {
     this.operations += amount;
     if (this.operations > MAX_OPERATIONS && !this.result) this.end(false, 0, 0, "limit");
     return !this.result;
+  }
+  private saveCheckpoint() {
+    this.savedCheckpoint = { scene: this.scene.id, variables: new Map(this.variables), random: this.random };
+  }
+  private retryCheckpoint() {
+    if (!this.savedCheckpoint) return;
+    this.variables = new Map(this.savedCheckpoint.variables);
+    this.random = this.savedCheckpoint.random;
+    this.destination = this.savedCheckpoint.scene;
+    this.retries++;
   }
   private end(win: boolean, score: number, outcome: number, reason: EngineResult["reason"]) {
     if (!this.result)
@@ -354,6 +371,12 @@ export class GameRuntime {
       case "scene":
         this.destination ??= effect.scene;
         break;
+      case "checkpoint":
+        this.saveCheckpoint();
+        break;
+      case "retry":
+        this.retryCheckpoint();
+        break;
       case "finish":
         this.end(effect.win, effect.score, effect.outcome, "finish");
         break;
@@ -397,7 +420,7 @@ export class GameRuntime {
               this.end(false, 0, 0, "limit");
               return;
             }
-            this.queue.push({ at: this.elapsed + r.delay, rule: r.id, effect });
+            this.queue.push({ at: this.elapsed + Math.max(1, Math.round(r.delay * this.delayPercent / 100)), rule: r.id, effect });
           } else this.apply(effect, r.id);
         }
     }
@@ -561,7 +584,9 @@ export class GameRuntime {
         this.held = saved?.held;
         this.press = saved?.press ?? null;
       }
-      if (i.kind === "draw") {
+      if (i.kind === "retry") {
+        this.retryCheckpoint();
+      } else if (i.kind === "draw") {
         const board = this.scene.inkBoard;
         const length = inkLength(i.points);
         const first = i.points[0];
@@ -669,6 +694,7 @@ export class GameRuntime {
       pending: this.queue.length,
       sounds: [...this.sounds],
       operations: this.operations,
+      ...(this.savedCheckpoint ? { checkpoint: { scene: this.savedCheckpoint.scene, retries: this.retries } } : {}),
       ...(this.scene.inkBoard ? { ink: { strokes: this.scene.inkBoard.moving ? this.inkBodies.map((body) => inkBodyPoints(body)) : [...this.inkStrokes], placed: this.inkStrokes.length, remaining: this.inkRemaining } } : {}),
     };
   }
@@ -844,7 +870,7 @@ export function admitLiveInput(
   maxTicks: number
 ) {
   if (entries.some((e) => e.id === command.id)) return { accepted: true, entry: null };
-  if (command.event.kind === "draw") return { accepted: false, entry: null };
+  if (command.event.kind === "draw" || command.event.kind === "retry") return { accepted: false, entry: null };
   const next = Math.max(tick + 1, (entries.at(-1)?.event.tick ?? 0) + 1);
   if (next > maxTicks || next > tick + 4 || entries.length >= MAX_INPUTS)
     return { accepted: false, entry: null };

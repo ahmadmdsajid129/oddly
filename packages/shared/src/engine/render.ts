@@ -2,6 +2,7 @@ import { colors } from "@oddly/ui-tokens";
 import { WIDTH, HEIGHT, DEPTH, type EngineObject, type EngineProject } from "./schema";
 import type { EngineFrame } from "./runtime";
 import { rankSpatial, spatialFront, spatialPoint, spatialTap } from "./spatial";
+import { paintHouseRoom, paintHouseProp } from "./house-art";
 
 const images = new Map<string, HTMLImageElement>();
 const imageCallbacks = new Map<string, () => void>();
@@ -121,6 +122,7 @@ export function paintEngine(
   const scene = project.scenes.find((s) => s.id === frame.scene);
   ctx.fillStyle = colors[scene?.background ?? "cream"];
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  if (scene?.scenery) paintHouseRoom(ctx, scene.scenery);
   if (scene?.volume) {
     paintVolume(ctx, frame.objects, options);
     return;
@@ -174,7 +176,7 @@ export function paintEngine(
     ctx.lineWidth = 2.5;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    if (o.shape === "button") {
+    if (o.shape === "button" && !o.prop) {
       ctx.shadowColor = colors.ink;
       ctx.shadowOffsetX = 3;
       ctx.shadowOffsetY = 3;
@@ -192,16 +194,25 @@ export function paintEngine(
       } else ctx.rect(-o.width / 2, -o.height / 2, o.width, o.height);
       ctx.clip();
     }
-    shape(ctx, o, project, options.onImage);
+    if (o.prop) paintHouseProp(ctx, o);
+    else shape(ctx, o, project, options.onImage);
     ctx.restore();
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 0;
     if (o.label) {
       ctx.fillStyle = colors.ink;
-      ctx.font = `${o.shape === "text" ? Math.max(14, Math.min(36, o.height / 2)) : Math.max(14, Math.min(32, o.height / 3))}px sans-serif`;
+      ctx.font = `${o.prop ? "bold 19" : o.shape === "text" ? Math.max(14, Math.min(36, o.height / 2)) : Math.max(14, Math.min(32, o.height / 3))}px sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(o.label, 0, 0, Math.max(10, o.width - 8));
+      const labelY = o.prop ? o.height / 2 + 17 : 0;
+      if (o.prop) {
+        const width = Math.max(70, ctx.measureText(o.label).width + 20);
+        ctx.fillStyle = colors.paper;
+        ctx.fillRect(-width / 2, labelY - 13, width, 26);
+        ctx.strokeRect(-width / 2, labelY - 13, width, 26);
+        ctx.fillStyle = colors.ink;
+      }
+      ctx.fillText(o.label, 0, labelY, o.prop ? 170 : Math.max(10, o.width - 8));
     }
     if (options.selected === o.id) {
       ctx.setLineDash([5, 4]);

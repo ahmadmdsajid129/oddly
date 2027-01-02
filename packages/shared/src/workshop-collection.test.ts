@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { GameRuntime, validateProject, inspectProofSeeds, workshopCollection, workshopProofs } from "./engine";
+import { bindMechanic, GameRuntime, mechanicObjects, validateProject, inspectProofSeeds, workshopCollection, workshopProofs } from "./engine";
 
 it("replays all five levels of each original Workshop game in both seats", () => {
   for (const [i, game] of workshopCollection.entries()) {
@@ -7,12 +7,38 @@ it("replays all five levels of each original Workshop game in both seats", () =>
     const proofs = workshopProofs(document, i);
     const validated = validateProject(document, proofs);
     expect(validated.errors).toEqual([]);
-    for (const result of validated.results) {
+    for (const [role, result] of validated.results.entries()) {
       expect(result.win).toBe(true);
-      expect(new Set(result.marks?.map((mark) => mark.scene))).toEqual(new Set(["level1", "level2", "level3", "level4", "level5"]));
+      expect(new Set(result.marks?.map((mark) => mark.scene))).toEqual(new Set(["level1", "level2", i === 2 && role === 1 ? "pantry" : "level3", "level4", "level5"]));
     }
     expect(inspectProofSeeds(document, proofs).every((run) => run.passed)).toBe(true);
   }
+});
+
+it("binds reusable motion to a different prop and verifies all three house presets", () => {
+  const house = workshopCollection[2].create();
+  const pack = house.mechanics![0]!;
+  expect(mechanicObjects(pack.rules)).toEqual(["ghost"]);
+  expect(bindMechanic(pack.rules, { ghost: "cat" }, () => "catwalk")[0]).toMatchObject({
+    id: "catwalk", actions: [{ target: { id: "cat" }, value: { a: { id: "cat" } } }],
+  });
+  const timings = house.difficulty!.presets.map(({ id }) => {
+    const variant = { ...house, difficulty: { ...house.difficulty!, selected: id } };
+    const proofs = workshopProofs(variant, 2);
+    expect(validateProject(variant, proofs).errors).toEqual([]);
+    return proofs[0]!.ticks;
+  });
+  expect(new Set(timings).size).toBe(3);
+});
+
+it("keeps the run clock when a checkpoint resets the room", () => {
+  const run = new GameRuntime(workshopCollection[2].create());
+  run.step();
+  const bell = run.frame().objects.find(({ id }) => id === "sound0")!;
+  run.step([{ kind: "tap", tick: 2, x: bell.x, y: bell.y }]);
+  expect(run.frame().variables.noise).toBe(1);
+  const retried = run.step([{ kind: "retry", tick: 3 }]);
+  expect(retried).toMatchObject({ tick: 3, sceneTick: 0, variables: { noise: 0 }, checkpoint: { scene: "level1", retries: 1 } });
 });
 
 it("records a paper-bag spill and moves the spring charm through the scene", () => {
@@ -56,5 +82,10 @@ it("punishes the fake wobble and offers a second chance after the false quiet si
   expect(house.frame().objects.find((item) => item.id === "door")?.label).toBe("Quiet?");
   expect(tap(house, "door").scene).toBe("level4");
   for (let i = 0; i < 30 && !house.frame().variables.quiet; i++) house.step();
-  expect(tap(house, "door").scene).toBe("level5");
+  expect(tap(house, "door").scene).toBe("level4");
+  for (let i = 0; i < 15 && house.frame().variables.sweep !== 1; i++) house.step();
+  expect(house.frame().variables.sweep).toBe(1);
+  tap(house, "hide");
+  for (let i = 0; i < 30 && house.frame().scene === "level4"; i++) house.step();
+  expect(house.frame().scene).toBe("level5");
 });
