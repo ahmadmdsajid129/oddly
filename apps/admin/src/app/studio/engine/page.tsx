@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Box, Check, ChevronDown, FolderOpen, Layers, Maximize, Minimize, PanelLeft, PanelRight, Redo2, Save, Search, Undo2 } from "lucide-react";
+import { ArrowLeft, Box, Check, ChevronDown, FolderOpen, Layers, ListChecks, Maximize, Minimize, PanelLeft, PanelRight, Redo2, Save, Search, Undo2 } from "lucide-react";
 import {
   newProject,
   newScene,
@@ -458,7 +458,7 @@ export default function EngineStudio() {
             aria-label={localAi ? "Validate draft" : "Validate on server"} title={localAi ? "Validate draft" : "Validate on server"}>
             <Check size={18} aria-hidden="true" />
           </button>
-          <StudioMenu label="Review"><button disabled={busy || !proofs.length} onClick={() => {
+          <StudioMenu label="Review" icon={<ListChecks size={17} aria-hidden="true" />}><button disabled={busy || !proofs.length} onClick={() => {
             const checked = validateProject(project, proofs);
             if (checked.errors.length) {
               setMessage(checked.errors[0]!);

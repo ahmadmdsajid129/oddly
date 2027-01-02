@@ -20,7 +20,7 @@ export async function studioInsert(page: Page, name: string) {
 }
 
 export async function studioAssets(page: Page, open = true) {
-  if (open) await studioDrawer(page, "none");
+  await studioDrawer(page, "none");
   const summary = page.getByText("Assets and scene settings", { exact: true });
   if (await summary.evaluate((element) => element.closest("details")?.open) !== open) await summary.click();
 }

@@ -295,7 +295,7 @@ test("Studio opens editable original projects and validates the spring and level
     await page.getByRole("button", { name: "Publish edition" }).click();
     await expect(page.getByText(/Published for 2027-01-01/)).toBeVisible();
   }
-  await page.getByText("Review", { exact: true }).click();
+  await page.locator('summary[aria-label="Review"]').click();
   await page.getByRole("button", { name: "Check seed variations" }).click();
   await expect(page.getByText("Recorded route passed all 8 seeds.")).toBeVisible();
   await studioPanel(page, "Course");

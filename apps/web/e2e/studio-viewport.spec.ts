@@ -81,6 +81,11 @@ test("the icon rail and top Insert menu work at both editor sizes", async ({ pag
   await page.screenshot({ path: info.outputPath("insert-menu.png") });
   await page.keyboard.press("Escape");
   await expect(page.getByRole("group", { name: "Import media" })).toBeHidden();
+  if (isMobile) {
+    await page.setViewportSize({ width: 320, height: 800 });
+    const review = (await page.locator('summary[aria-label="Review"]').boundingBox())!;
+    expect(review.x + review.width).toBeLessThanOrEqual(320);
+  }
 });
 
 async function studio(page: Page, mobile: boolean) {
