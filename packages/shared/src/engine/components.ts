@@ -15,6 +15,7 @@ export function appendComponent(base: EngineProject, component: EngineProject, n
   };
   for (const scene of module.scenes) {
     scene.id = scenes.get(scene.id)!;
+    if (scene.backdrop) scene.backdrop = assets.get(scene.backdrop) ?? scene.backdrop;
     for (const object of scene.objects)
       if (object.asset) object.asset = assets.get(object.asset) ?? object.asset;
     for (const rule of scene.rules) {
@@ -34,6 +35,10 @@ export function appendComponent(base: EngineProject, component: EngineProject, n
           ref(action.outcome);
         }
         if (action.kind === "scene") action.scene = scenes.get(action.scene) ?? action.scene;
+        if (action.kind === "sound" && action.sound.startsWith("asset:")) {
+          const clip = action.sound.slice(6);
+          action.sound = "asset:" + (assets.get(clip) ?? clip);
+        }
       }
     }
     for (const key of scene.timeline) ref(key.target);

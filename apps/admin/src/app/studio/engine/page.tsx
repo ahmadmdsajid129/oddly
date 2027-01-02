@@ -28,6 +28,7 @@ import {
   ENGINE_VERSION,
   WIDTH,
   HEIGHT,
+  stageCameras,
   type EngineProject,
   type EngineScene,
   type EngineObject,
@@ -36,6 +37,7 @@ import {
 } from "@oddly/shared/engine";
 import { CanvasEditor, Inspector } from "./CanvasEditor";
 import { CourseEditor } from "./CourseEditor";
+import { SpatialTools } from "./SpatialTools";
 import {
   button,
   field,
@@ -858,12 +860,17 @@ export default function EngineStudio() {
           <div className="space-y-3">
             <section className="space-y-2 rounded-control border border-line p-3">
               <h3 className="font-bold">3D stage</h3>
-              <p className="text-sm text-tx2">Use depth positions, box collisions and Forward or Back events on an isometric board.</p>
+              <p className="text-sm text-tx2">Choose a perspective camera, place meshes in three axes and connect rules to movement or box collisions.</p>
               <button className={button} disabled={!scene.volume && (!!project.live || !!scene.inkBoard)}
-                aria-pressed={!!scene.volume} onClick={() => editScene({ volume: scene.volume ? undefined : true })}>
+                aria-pressed={!!scene.volume} onClick={() => editScene(scene.volume ?
+                  { volume: undefined, camera: undefined } : { volume: true, camera: "left" })}>
                 {scene.volume ? "Use 2D stage" : "Use 3D stage"}
               </button>
+              {scene.volume && <Select label="Stage camera" value={scene.camera ?? "classic"}
+                items={["classic", ...stageCameras] as const}
+                onChange={(camera) => editScene({ camera: camera === "classic" ? undefined : camera })} />}
             </section>
+            {scene.camera && <SpatialTools key={scene.id} scene={scene} scenes={project.scenes} assets={project.assets} change={editScene} />}
             <section className="space-y-2 rounded-control border border-line p-3">
               <h3 className="font-bold">Player-drawn ramps</h3>
               <p className="text-sm text-tx2">Drawn lines catch falling physics pieces. The Draw event runs when the game accepts a stroke.</p>

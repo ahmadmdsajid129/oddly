@@ -117,12 +117,24 @@ const finishInput = proofSchema.omit({ role: true });
 const failure = (status: number, message: string) => ({ status, message });
 const today = () => getTwinDay(new Date());
 
-function imagesValid(project: EngineProject) {
+function mediaValid(project: EngineProject) {
   for (const asset of project.assets) {
-    if (asset.kind !== "image") continue;
+    if (asset.kind === "path") continue;
     const [header, data] = asset.data.split(","),
       bytes = Buffer.from(data ?? "", "base64");
-    if (bytes.length > 110_000) return false;
+    if (bytes.length < 4 || bytes.length > (asset.kind === "video" ? 190_000 : 110_000)) return false;
+    if (asset.kind === "audio") {
+      const tag = bytes.toString("ascii", 0, 4);
+      if (header === "data:audio/wav;base64" && tag === "RIFF" && bytes.toString("ascii", 8, 12) === "WAVE") continue;
+      if (header === "data:audio/ogg;base64" && tag === "OggS") continue;
+      if (header === "data:audio/mpeg;base64" && (tag.startsWith("ID3") || (bytes[0] === 255 && (bytes[1]! & 224) === 224))) continue;
+      return false;
+    }
+    if (asset.kind === "video") {
+      if (header === "data:video/webm;base64" && bytes.readUInt32BE(0) === 0x1a45dfa3) continue;
+      if (header === "data:video/mp4;base64" && bytes.toString("ascii", 4, 8) === "ftyp") continue;
+      return false;
+    }
     if (header === "data:image/png;base64") {
       if (
         bytes.length < 33 ||
@@ -322,7 +334,7 @@ export const gameEngineAdminRoutes: FastifyPluginAsyncZod = async (app) => {
       .strict()
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ message: "Invalid project document." });
-    if (!imagesValid(body.data.document))
+    if (!mediaValid(body.data.document))
       return reply
         .code(400)
         .send({ message: "Images must be valid PNG or JPEG artwork up to 1024px." });
@@ -377,7 +389,7 @@ export const gameEngineAdminRoutes: FastifyPluginAsyncZod = async (app) => {
         if (cmd.action === "draft") {
           doc = cmd.document;
           proofs = cmd.proofs;
-          if (!imagesValid(doc)) return failure(400, "Invalid or oversized artwork.");
+          if (!mediaValid(doc)) return failure(400, "Invalid or oversized media.");
         }
         if (cmd.action === "approve" && head.action !== "draft")
           return failure(409, "Save a draft first.");
@@ -395,7 +407,7 @@ export const gameEngineAdminRoutes: FastifyPluginAsyncZod = async (app) => {
             return failure(400, "An edition needs five solo scenes, each with labeled options and exactly one winning tap.");
           const result = validateProject(doc, proofs);
           if (result.errors.length) return failure(400, result.errors.join(" ").slice(0, 500));
-          if (!imagesValid(doc)) return failure(400, "Invalid artwork.");
+          if (!mediaValid(doc)) return failure(400, "Invalid media.");
         }
         if ("day" in cmd) {
           const now = today();
@@ -441,8 +453,8 @@ export const gameEngineAdminRoutes: FastifyPluginAsyncZod = async (app) => {
       .strict()
       .safeParse(req.body);
     if (!body.success) return reply.code(400).send({ errors: ["Project format invalid."] });
-    if (!imagesValid(body.data.document))
-      return { errors: ["Invalid or oversized image asset."], results: [] };
+    if (!mediaValid(body.data.document))
+      return { errors: ["Invalid or oversized media asset."], results: [] };
     return validateProject(body.data.document, body.data.proofs);
   });
 };

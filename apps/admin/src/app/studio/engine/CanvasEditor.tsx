@@ -16,8 +16,12 @@ import {
   InkGesture,
   inkLength,
   hitSpatial,
+  hitStage,
   spatialDelta,
-  spatialTap,
+  sceneTap,
+  stageCameras,
+  stageMeshes,
+  stagePlane,
   type EngineProject,
   type EngineScene,
   type EngineObject,
@@ -32,6 +36,7 @@ import {
   PinchTracker,
 } from "@oddly/shared/engine-render";
 import { ArtworkProperties, AssetWorkshop } from "./AssetWorkshop";
+import { SceneMedia } from "./SceneMedia";
 import { button, panel, TextField, Select, NumberField, freshId } from "./LogicEditor";
 const directions = ["left", "right", "up", "down", "forward", "back", "wait"] as const;
 const nums = [
@@ -103,6 +108,21 @@ export function Inspector({
       {!s.volume && <Select label="Illustrated prop" value={o.prop ?? "none"}
         items={["none", ...illustratedProps] as const}
         onChange={(prop) => change({ prop: prop === "none" ? undefined : prop })} />}
+      {s.camera && o.shape !== "text" && <div className="grid grid-cols-2 gap-2">
+        <Select label="3D mesh" value={o.mesh ?? "box"} items={stageMeshes} onChange={(mesh) => change({ mesh })} />
+        <NumberField label="Turn around Y" value={o.yaw ?? 0} min={-360} max={360} onChange={(yaw) => change({ yaw })} />
+      </div>}
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" checked={!!o.lamp} onChange={(e) =>
+          change({ lamp: e.target.checked ? { radius: 125, strength: 100 } : undefined })} />
+        Emits light
+      </label>
+      {o.lamp && <div className="grid grid-cols-2 gap-2">
+        <NumberField label="Lamp radius" value={o.lamp.radius} min={20} max={450}
+          onChange={(radius) => change({ lamp: { ...o.lamp!, radius } })} />
+        <NumberField label="Lamp intensity" value={o.lamp.strength} min={15} max={100}
+          onChange={(strength) => change({ lamp: { ...o.lamp!, strength } })} />
+      </div>}
       <label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" checked={!!o.announce} onChange={(e) => change({ announce: e.target.checked })} />
         Show this caption below the player canvas
@@ -128,7 +148,7 @@ export function Inspector({
       )}
       <div className="grid grid-cols-2 gap-2">
         {nums.map((k) => (
-          (s.volume && k === "rotation") ? null : <NumberField
+          (s.volume && !s.camera && k === "rotation") ? null : <NumberField
             key={k}
             label={k}
             value={o[k]}
@@ -249,9 +269,12 @@ export function CanvasEditor({
     [scrub, setScrub] = useState<number | null>(null),
     [breakpoint, setBreakpoint] = useState("");
   const [drawing, setDrawing] = useState(false);
+  const [plane, setPlane] = useState<"floor" | "wall">("floor");
+  const [editorView, setEditorView] = useState<"player" | NonNullable<EngineScene["camera"]>>("player");
+  const viewportCamera = scene.camera && (editorView === "player" ? scene.camera : editorView);
   const inkGesture = useRef(new InkGesture());
-  const [preview, setPreview] = useState<{ id: string; x: number; y: number } | null>(null),
-    drag = useRef<{ id: string; dx: number; dy: number } | null>(null),
+  const [preview, setPreview] = useState<{ id: string; x: number; y: number; z?: number } | null>(null),
+    drag = useRef<{ id: string; dx: number; dy: number; dz?: number; plane?: "y" | "z"; position?: number } | null>(null),
     pointer = useRef<{ x: number; y: number } | null>(null),
     points = useRef<[number, number][]>([]),
     pinch = useRef(new PinchTracker());
@@ -275,11 +298,17 @@ export function CanvasEditor({
       scenes: project.scenes.map((s) => (s.id === scene.id ? { ...s, ...patch } : s)),
     });
   }
-  function addObject(shape: EngineObject["shape"], asset?: string) {
+  function addObject(shape: EngineObject["shape"], asset?: string, mesh?: EngineObject["mesh"]) {
     const o = newObject(freshId("object"), shape);
-    o.name = shape + " " + (scene.objects.length + 1);
+    o.name = (mesh ?? shape) + " " + (scene.objects.length + 1);
     o.layer = Math.min(63, scene.objects.length + 1);
     o.asset = asset;
+    if (mesh) {
+      o.mesh = mesh;
+      o.z = 150;
+      o.depth = 75;
+      if (mesh === "lantern") o.lamp = { radius: 125, strength: 100 };
+    }
     if (shape === "button" || shape === "text") o.label = shape === "text" ? "Text" : "Tap me";
     updateScene({ objects: [...scene.objects, o] });
     select(o.id);
@@ -293,10 +322,12 @@ export function CanvasEditor({
       : {
           scene: scene.id,
           objects: scene.objects.map((o) =>
-            preview?.id === o.id ? { ...o, x: preview.x, y: preview.y } : o
+            preview?.id === o.id ? { ...o, x: preview.x, y: preview.y, z: preview.z ?? o.z } : o
           ),
         };
-    paintEngine(canvas.current, project, data, {
+    const previewProject = !frame && viewportCamera && viewportCamera !== scene.camera ?
+      { ...project, scenes: project.scenes.map((item) => item.id === scene.id ? { ...item, camera: viewportCamera } : item) } : project;
+    paintEngine(canvas.current, previewProject, data, {
       selected: frame ? undefined : selected,
       grid: !frame,
       onImage: paint,
@@ -325,7 +356,7 @@ export function CanvasEditor({
     inkGesture.current.cancel();
     const r = new EngineSession(result.project, project.live ? 0 : role, (f) => {
       setFrame(f);
-      playEngineSounds(soundContext.current, f.sounds);
+      playEngineSounds(soundContext.current, f.sounds, project.assets);
       setScrub(null);
       if (
         f.result ||
@@ -365,7 +396,8 @@ export function CanvasEditor({
       points.current = [[p.x, p.y]];
       return;
     }
-    const hit = scene.volume ? hitSpatial(scene.objects, p.x, p.y, true) : [...scene.objects]
+    const hit = viewportCamera ? hitStage(scene.objects, p, viewportCamera, true) :
+      scene.volume ? hitSpatial(scene.objects, p.x, p.y, true) : [...scene.objects]
       .sort((a, b) => b.layer - a.layer)
       .find((o) => contains({ ...o, visible: 1 }, p.x, p.y));
     if (!hit) {
@@ -382,6 +414,14 @@ export function CanvasEditor({
       return;
     }
     select(hit.id);
+    if (viewportCamera) {
+      const axis = plane === "floor" ? "y" : "z";
+      const position = axis === "y" ? hit.y : hit.z ?? 110;
+      const origin = stagePlane(p, viewportCamera, axis, position);
+      if (origin) drag.current = { id: hit.id, dx: hit.x - origin.x, dy: hit.y - origin.y,
+        dz: (hit.z ?? 110) - origin.z, plane: axis, position };
+      return;
+    }
     const location = scene.volume ? spatialDelta(p.x, p.y) : p;
     drag.current = { id: hit.id, dx: hit.x - location.x, dy: hit.y - location.y };
   }
@@ -409,7 +449,14 @@ export function CanvasEditor({
     } else if (drag.current) {
       const d = drag.current,
         f = (n: number, max: number) =>
-          Math.max(0, Math.min(max, snap ? Math.round(n / 10) * 10 : n));
+          Math.max(0, Math.min(max, snap ? Math.round(n / 10) * 10 : Math.round(n)));
+      if (viewportCamera && d.plane && d.position !== undefined) {
+        const point = stagePlane(p, viewportCamera, d.plane, d.position);
+        if (point) setPreview({ id: d.id, x: f(point.x + d.dx, WIDTH),
+          y: d.plane === "y" ? d.position : f(point.y + d.dy, HEIGHT),
+          z: d.plane === "z" ? d.position : f(point.z + (d.dz ?? 0), DEPTH) });
+        return;
+      }
       const location = scene.volume ? spatialDelta(p.x, p.y) : p;
       setPreview({ id: d.id, x: f(location.x + d.dx, WIDTH), y: f(location.y + d.dy, HEIGHT) });
     }
@@ -435,16 +482,18 @@ export function CanvasEditor({
     if (preview && drag.current) {
       const old = scene.objects.find((o) => o.id === preview.id)!;
       const dx = preview.x - old.x,
-        dy = preview.y - old.y;
+        dy = preview.y - old.y,
+        dz = preview.z === undefined ? 0 : preview.z - (old.z ?? 110);
       updateScene({
         objects: scene.objects.map((o) =>
           o.id === preview.id
-            ? { ...o, x: preview.x, y: preview.y }
+            ? { ...o, x: preview.x, y: preview.y, z: preview.z ?? o.z }
             : o.group === preview.id
               ? {
                   ...o,
                   x: Math.max(0, Math.min(WIDTH, o.x + dx)),
                   y: Math.max(0, Math.min(HEIGHT, o.y + dy)),
+                  z: dz ? Math.max(0, Math.min(DEPTH, (o.z ?? 110) + dz)) : o.z,
                 }
               : o
         ),
@@ -556,7 +605,7 @@ export function CanvasEditor({
         </label>
       </div>
       <div role="group" aria-label="Drawing tools" className="flex flex-wrap gap-2 pb-1">
-        {(["select", "pencil", "line", "polygon", "eraser"] as const).map((t) => (
+        {(scene.volume ? ["select", "eraser"] as const : ["select", "pencil", "line", "polygon", "eraser"] as const).map((t) => (
           <button
             key={t}
             className={button + " !px-2 capitalize"}
@@ -569,6 +618,13 @@ export function CanvasEditor({
             {t}
           </button>
         ))}
+        {scene.camera && !frame && <>
+          <Select label="Editor view" value={editorView} items={[{ value: "player", label: "Player camera" }, ...stageCameras]}
+            onChange={setEditorView} />
+          <Select label="Drag plane" value={plane}
+          items={[{ value: "floor", label: "Across floor (X / Z)" }, { value: "wall", label: "Along wall (X / Y)" }]}
+            onChange={setPlane} />
+        </>}
       </div>
       <div
         className={
@@ -628,7 +684,9 @@ export function CanvasEditor({
       <div role="group" aria-label="Add to canvas" className="space-y-2 rounded-control border border-line-strong bg-bg p-3">
         <h3 className="text-sm font-bold">Add to canvas</h3>
         <div className="flex flex-wrap gap-2">
-            {(scene.volume ? ["rectangle", "text"] as const : ["rectangle", "ellipse", "triangle", "star", "line", "text", "button"] as const).map(
+            {scene.camera && stageMeshes.map((mesh) => <button key={mesh} className={button}
+              disabled={scene.objects.length >= 48} onClick={() => addObject("rectangle", undefined, mesh)}>+ {mesh}</button>)}
+            {(scene.camera ? ["text"] as const : scene.volume ? ["rectangle", "text"] as const : ["rectangle", "ellipse", "triangle", "star", "line", "text", "button"] as const).map(
               (shape) => (
                 <button
                   key={shape}
@@ -675,12 +733,13 @@ export function CanvasEditor({
           onChange={(background) => updateScene({ background })}
         />
       </div>
+      <SceneMedia project={project} scene={scene} change={updateScene} onMessage={onMessage} />
       <details className="border border-line rounded-control p-2">
         <summary className="min-h-11 cursor-pointer font-bold">
           Asset library · {project.assets.length}
         </summary>
         <div className="flex flex-wrap gap-2">
-          {project.assets.map((a) => (
+          {!scene.volume && project.assets.map((a) => (a.kind === "path" || a.kind === "image") && (
             <button
               key={a.id}
               className={button}
@@ -784,7 +843,7 @@ export function CanvasEditor({
                   <button
                     className={button}
                     key={o.id}
-                    onClick={() => enqueue({ kind: "tap", ...(project.scenes.find((item) => item.id === frame.scene)?.volume ? spatialTap(o) : { x: o.x, y: o.y }) })}
+                    onClick={() => enqueue({ kind: "tap", ...sceneTap(o, project.scenes.find((item) => item.id === frame.scene)) })}
                   >
                     Tap {o.name}
                   </button>
@@ -831,7 +890,7 @@ export function CanvasEditor({
                 ))}
                 {view?.objects.map((o) => (
                   <p key={o.id} className="text-xs text-tx2">
-                    {o.name} · {o.x},{o.y} · {o.rotation}°
+                    {o.name} · {o.x},{o.y}{o.z === undefined ? "" : `,${o.z}`} · {o.rotation}°
                   </p>
                 ))}
               </div>

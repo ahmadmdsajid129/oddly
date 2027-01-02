@@ -23,6 +23,7 @@ import {
 import { inkLength } from "./ink";
 import { advanceInkBody, createInkBody, inkBodyIntersects, inkBodyPoints, type InkBody } from "./ink-bodies";
 import { hitSpatial, objectDepth } from "./spatial";
+import { hitStage } from "./stage";
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, Math.trunc(value)));
@@ -278,6 +279,19 @@ export class GameRuntime {
       const object = this.objects.get(c.object);
       return c.expected === (!!object?.visible && this.inkBodies.some((body) => this.spend() && inkBodyIntersects(body, object)));
     }
+    if (c.kind === "lit") {
+      const target = this.objects.get(c.object);
+      if (target?.visible) {
+        for (const source of this.objects.values()) {
+          if (!source.visible || !source.lamp) continue;
+          if (!this.spend()) return false;
+          const delta = (source.x - target.x) ** 2 + (source.y - target.y) ** 2 +
+            ((source.z ?? 0) - (target.z ?? 0)) ** 2;
+          if (delta <= source.lamp.radius ** 2) return c.expected;
+        }
+      }
+      return !c.expected;
+    }
     if (c.kind !== "compare") {
       const a = this.objects.get(c.a),
         b = this.objects.get(c.b);
@@ -319,6 +333,7 @@ export class GameRuntime {
       width: [4, WIDTH],
       height: [4, HEIGHT],
       rotation: [-360, 360],
+      yaw: [-360, 360],
       vx: [-100, 100],
       vy: [-100, 100],
       vz: [-100, 100],
@@ -329,6 +344,7 @@ export class GameRuntime {
     const [min, max] = limits[k],
       old = o[k] ?? 0;
     if ((k === "z" || k === "vz") && !this.scene.volume) return;
+    if (k === "yaw" && !this.scene.camera) return;
     o[k] = clamp(value, min, max);
     if (k === "x" || k === "y" || k === "z")
       for (const child of this.objects.values())
@@ -680,7 +696,8 @@ export class GameRuntime {
   }
   private hit(x: number, y: number) {
     const objects = [...this.objects.values()];
-    return this.scene.volume ? hitSpatial(objects, x, y) : hitObject(objects, x, y);
+    return this.scene.camera ? hitStage(objects, { x, y }, this.scene.camera, false) :
+      this.scene.volume ? hitSpatial(objects, x, y) : hitObject(objects, x, y);
   }
   frame(): EngineFrame {
     return {

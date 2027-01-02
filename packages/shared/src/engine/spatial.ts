@@ -1,4 +1,5 @@
-import type { EngineObject } from "./schema";
+import type { EngineObject, EngineScene } from "./schema";
+import { perspectiveTap } from "./stage";
 
 const xScale = 0.75, yScale = 0.7, depthX = 0.36, depthY = 0.30;
 export const spatialPoint = (x: number, y: number, z: number) => ({
@@ -25,6 +26,11 @@ export function rankSpatial(a: EngineObject, b: EngineObject) {
 export function spatialTap(object: EngineObject) {
   const { near, far } = spatialFront(object);
   return { x: Math.round((near.x + far.x) / 2), y: Math.round((near.y + far.y) / 2) };
+}
+
+export function sceneTap(object: EngineObject, scene?: EngineScene) {
+  if (scene?.camera) return perspectiveTap(object, scene.camera);
+  return scene?.volume ? spatialTap(object) : { x: object.x, y: object.y };
 }
 
 export function hitSpatial(objects: EngineObject[], x: number, y: number, editing = false) {

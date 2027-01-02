@@ -340,7 +340,8 @@ function ActionEditor({
         <Select
           label="Sound cue"
           value={a.sound}
-          items={["chime", "tap", "pop"]}
+          items={["chime", "tap", "pop", ...p.assets.filter((asset) => asset.kind === "audio")
+            .map(({ id, name }) => ({ value: "asset:" + id, label: name }))]}
           onChange={(sound) => set({ ...a, sound })}
         />
       )}
@@ -348,7 +349,7 @@ function ActionEditor({
   );
 }
 function makeCondition(kind: EngineCondition["kind"], s: EngineScene): EngineCondition {
-  if (kind === "inkOverlap") return { kind, object: s.objects[0]?.id ?? "missing", expected: true };
+  if (kind === "inkOverlap" || kind === "lit") return { kind, object: s.objects[0]?.id ?? "missing", expected: true };
   return kind === "compare"
     ? { kind, left: input("role"), op: "eq", right: literal(0) }
     : { kind, a: s.objects[0]?.id ?? "missing", b: s.objects[1]?.id ?? "missing", expected: true };
@@ -367,6 +368,12 @@ function ConditionEditor({
   remove: () => void;
 }) {
   const options = s.objects.map((o) => ({ value: o.id, label: o.name }));
+  const conditions: { value: EngineCondition["kind"]; label: string }[] = [
+    { value: "compare", label: "Compare" }, { value: "overlap", label: "Overlap" },
+    { value: "contact", label: "Contact" }, { value: "inside", label: "Inside" },
+  ];
+  if (s.inkBoard?.moving || c.kind === "inkOverlap") conditions.push({ value: "inkOverlap", label: "Moving ink overlaps object" });
+  if (s.objects.some((o) => o.lamp) || c.kind === "lit") conditions.push({ value: "lit", label: "Within lamp range" });
   return (
     <div className="border border-line rounded-control p-2 space-y-2">
       <div className="flex gap-2 items-end">
@@ -374,7 +381,7 @@ function ConditionEditor({
           <Select
             label="Condition"
             value={c.kind}
-            items={s.inkBoard?.moving || c.kind === "inkOverlap" ? ["compare", "overlap", "contact", "inside", { value: "inkOverlap", label: "Moving ink overlaps object" }] : ["compare", "overlap", "contact", "inside"]}
+            items={conditions}
             onChange={(k) => set(makeCondition(k, s))}
           />
         </div>
@@ -407,7 +414,7 @@ function ConditionEditor({
         </div>
       ) : (
         <div className="grid sm:grid-cols-3 gap-2">
-          {c.kind === "inkOverlap" ? (
+          {c.kind === "inkOverlap" || c.kind === "lit" ? (
             <Select label="Target object" value={c.object} items={options} onChange={(object) => set({ ...c, object })} />
           ) : <>
             <Select label="Object A" value={c.a} items={options} onChange={(a) => set({ ...c, a })} />

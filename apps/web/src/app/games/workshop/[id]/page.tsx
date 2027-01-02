@@ -13,7 +13,7 @@ import {
   EngineSession,
   InkGesture,
   inkLength,
-  spatialTap,
+  sceneTap,
   type EngineFrame,
   type EngineProject,
   type EngineProof,
@@ -226,7 +226,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
     const make = () =>
       new EngineSession(a.document, a.role, (f) => {
         setFrame(f);
-        playEngineSounds(soundContext.current, f.sounds);
+        playEngineSounds(soundContext.current, f.sounds, a.document.assets);
         if (!a.local && (f.tick % 10 === 0 || f.result))
           try {
             sessionStorage.setItem(checkpointKey, JSON.stringify(run.proof()));
@@ -622,7 +622,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                         <button
                           className={deskAction}
                           key={o.id}
-                          onClick={() => enqueue({ kind: "tap", ...(scene?.volume ? spatialTap(o) : { x: o.x, y: o.y }) })}
+                          onClick={() => enqueue({ kind: "tap", ...sceneTap(o, scene) })}
                         >
                           Tap {o.name}
                         </button>
@@ -638,7 +638,7 @@ export default function WorkshopGame({ params }: { params: { id: string } }) {
                           const object = frame.objects.find((o) => o.id === e.target.value);
                           if (dragPoint.current) enqueue({ kind: "release", ...dragPoint.current });
                           setDragObject(object?.id ?? null);
-                          dragPoint.current = object ? (scene?.volume ? spatialTap(object) : { x: object.x, y: object.y }) : null;
+                          dragPoint.current = object ? sceneTap(object, scene) : null;
                           if (dragPoint.current) enqueue({ kind: "press", ...dragPoint.current });
                         }}
                       >

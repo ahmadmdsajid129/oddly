@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export const ENGINE_VERSION = 1;
+export const stageCameras = ["front", "left", "right", "overhead"] as const;
+export const stageMeshes = ["box", "gem", "column", "ramp", "sphere", "character", "lantern"] as const;
 export const houseScenery = ["hall", "kitchen", "landing", "attic", "bedroom", "pantry"] as const;
 export const carryScenery = ["market", "stairs", "breezeway", "lift", "stoop"] as const;
 export const museumScenery = ["curios", "post", "weather", "echo", "mirrors"] as const;
@@ -37,6 +39,7 @@ export const numericProperties = [
   "width",
   "height",
   "rotation",
+  "yaw",
   "vx",
   "vy",
   "vz",
@@ -125,6 +128,7 @@ export const condition = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("contact"), a: id, b: id, expected: z.boolean() }).strict(),
   z.object({ kind: z.literal("inside"), a: id, b: id, expected: z.boolean() }).strict(),
   z.object({ kind: z.literal("inkOverlap"), object: id, expected: z.boolean() }).strict(),
+  z.object({ kind: z.literal("lit"), object: id, expected: z.boolean() }).strict(),
 ]);
 export const action = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("set"), target: writable, value: expression }).strict(),
@@ -134,7 +138,7 @@ export const action = z.discriminatedUnion("kind", [
   z
     .object({ kind: z.literal("finish"), win: z.boolean(), score: reference, outcome: reference })
     .strict(),
-  z.object({ kind: z.literal("sound"), sound: z.enum(["chime", "tap", "pop"]) }).strict(),
+  z.object({ kind: z.literal("sound"), sound: z.union([z.enum(["chime", "tap", "pop"]), z.string().regex(/^asset:[a-z][a-z0-9_-]{0,39}$/)]) }).strict(),
   z.object({ kind: z.literal("caption"), object: id, text: z.string().max(100) }).strict(),
   z.object({ kind: z.literal("ink"), object: id, fill: z.enum(inkTokens) }).strict(),
   z.object({ kind: z.literal("mark"), key: id, label: z.string().trim().min(1).max(80) }).strict(),
@@ -150,6 +154,9 @@ const object = z
     y: integer(0, HEIGHT),
     z: integer(0, DEPTH).optional(),
     depth: integer(4, DEPTH).optional(),
+    mesh: z.enum(stageMeshes).optional(),
+    yaw: integer(-360, 360).optional(),
+    lamp: z.object({ radius: integer(20, 450), strength: integer(15, 100) }).strict().optional(),
     width: integer(4, WIDTH),
     height: integer(4, HEIGHT),
     rotation: integer(-360, 360),
@@ -198,6 +205,12 @@ const asset = z.discriminatedUnion("kind", [
       smooth: z.boolean().optional(),
     })
     .strict(),
+  z.object({ id, name: z.string().max(40), kind: z.literal("audio"),
+    data: z.string().max(150_000).regex(/^data:audio\/(?:mpeg|ogg|wav);base64,[A-Za-z0-9+/]+={0,2}$/),
+  }).strict(),
+  z.object({ id, name: z.string().max(40), kind: z.literal("video"),
+    data: z.string().max(260_000).regex(/^data:video\/(?:webm|mp4);base64,[A-Za-z0-9+/]+={0,2}$/),
+  }).strict(),
   z
     .object({
       id,
@@ -242,6 +255,9 @@ const scene = z
     scenery: z.enum(sceneryStyles).optional(),
     background: z.enum(inkTokens),
     volume: z.boolean().optional(),
+    camera: z.enum(stageCameras).optional(),
+    ambient: integer(0, 100).optional(),
+    backdrop: id.optional(),
     inkBoard: z.object({ strokes: integer(1, 4), length: integer(40, 1100), thickness: integer(4, 20),
       moving: z.object({ gravity: integer(0, 8), bounce: integer(0, 80), spin: integer(-12, 12), drift: integer(-12, 12).optional() }).strict().optional(),
       ceiling: integer(30, HEIGHT).optional(),
@@ -453,17 +469,22 @@ export function compileProject(value: unknown): {
   if (p.live && p.scenes.some((scene) => scene.checkpoint || scene.rules.some((r) => r.actions.some((a) => a.kind === "checkpoint" || a.kind === "retry"))))
     errors.push("Checkpoints require independent player boards.");
   if (p.scenes.some((scene) => scene.volume && scene.inkBoard)) errors.push("Drawn ramps require a 2D stage.");
+  if (p.scenes.some((scene) => scene.camera && !scene.volume)) errors.push("A perspective camera requires a 3D stage.");
   if ((p.soloPractice || p.shareReplay) && (p.mode !== "duo" || p.live))
     errors.push("Solo practice and shared replay are available for asynchronous Twin games.");
   if (p.featured && p.edition) errors.push("Only Workshop games can be featured.");
   if (!scenes.has(p.entry)) errors.push("Entry scene is missing.");
-  if (p.assets.reduce((sum, a) => sum + (a.kind === "image" ? a.data.length : 0), 0) > 450_000)
-    errors.push("Total image assets exceed the project limit.");
+  if (p.assets.reduce((sum, a) => sum + (a.kind === "path" ? 0 : a.data.length), 0) > 450_000)
+    errors.push("Total embedded media exceed the project limit.");
   let hasFinish = false;
   for (const s of p.scenes) {
     checkUnique(s.objects, s.name + " objects");
     checkUnique(s.rules, s.name + " rules");
     const objects = new Map(s.objects.map((o) => [o.id, o]));
+    const backdrop = s.backdrop ? assets.get(s.backdrop)?.kind : undefined;
+    if (s.backdrop && !backdrop) errors.push(`${s.name}: choose artwork or a video backdrop.`);
+    if (backdrop === "audio") errors.push(`${s.name}: audio belongs in a sound action.`);
+    if (s.objects.filter((o) => o.lamp).length > 6) errors.push(`${s.name}: use at most six lamps.`);
     const ref = (r: EngineRef | EngineWritable, context: string) => {
       if (r.kind === "variable" && !vars.has(r.id))
         errors.push(`${context}: missing variable ${r.id}.`);
@@ -500,6 +521,8 @@ export function compileProject(value: unknown): {
           ref(c.right, context);
         } else if (c.kind === "inkOverlap") {
           if (!s.inkBoard?.moving || !objects.has(c.object)) errors.push(`${context}: an ink collision needs moving ink and a scene object.`);
+        } else if (c.kind === "lit") {
+          if (!objects.has(c.object) || !s.objects.some((o) => o.lamp)) errors.push(`${context}: light checks need an object and a lamp.`);
         } else if (!objects.has(c.a) || !objects.has(c.b) || c.a === c.b)
           errors.push(`${context}: invalid collision objects.`);
       }
@@ -513,6 +536,8 @@ export function compileProject(value: unknown): {
           errors.push(`${context}: missing reaction object.`);
         if (a.kind === "scene" && !scenes.has(a.scene))
           errors.push(`${context}: missing destination scene.`);
+        if (a.kind === "sound" && a.sound.startsWith("asset:") && assets.get(a.sound.slice(6))?.kind !== "audio")
+          errors.push(`${context}: missing sound asset.`);
         if (a.kind === "finish") {
           ref(a.score, context);
           ref(a.outcome, context);

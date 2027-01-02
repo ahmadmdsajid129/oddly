@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { deskAction } from "@/components/ui/DeskSketch";
-import { EngineSession, HEIGHT, WIDTH, InkGesture, inkLength, spatialTap, type EngineFrame, type EngineProject, type EngineProof, type LiveInput } from "@oddly/shared/engine";
-import { canvasPoint, paintEngine, PinchTracker } from "@oddly/shared/engine-render";
+import { EngineSession, HEIGHT, WIDTH, InkGesture, inkLength, sceneTap, type EngineFrame, type EngineProject, type EngineProof, type LiveInput } from "@oddly/shared/engine";
+import { canvasPoint, paintEngine, PinchTracker, playEngineSounds } from "@oddly/shared/engine-render";
 
 const keyActions: Record<string, LiveInput["kind"]> = {
   ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", w: "forward", s: "back", " ": "wait",
@@ -19,6 +19,8 @@ export function PartyRaceBoard({ document, raceKey, busy, submit }: {
   const [drawing, setDrawing] = useState(startsWithMovingInk);
   const [reset, setReset] = useState(0);
   const [notice, setNotice] = useState("");
+  const [sound, setSound] = useState(false);
+  const audio = useRef<AudioContext>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const session = useRef<EngineSession>();
   const pointer = useRef<{ x: number; y: number } | null>(null);
@@ -26,11 +28,13 @@ export function PartyRaceBoard({ document, raceKey, busy, submit }: {
   const pinch = useRef(new PinchTracker());
   const send = useRef(submit);
   send.current = submit;
+  useEffect(() => () => { void audio.current?.close(); }, []);
 
   useEffect(() => {
     const checkpoint = `party-race:${raceKey}`;
     const createSession = () => new EngineSession(document, 0, (next) => {
       setFrame(next);
+      playEngineSounds(audio.current ?? null, next.sounds, document.assets);
       if (next.tick % 12 === 0 || next.result) {
         try { sessionStorage.setItem(checkpoint, JSON.stringify(run.proof())); } catch {}
       }
@@ -68,6 +72,15 @@ export function PartyRaceBoard({ document, raceKey, busy, submit }: {
     <div className="space-y-3 min-w-0">
       {scene?.level && <p className="font-bold">Level {scene.level} · {scene.name}</p>}
       <p>{scene?.instructions}</p>
+      {document.scenes.some((room) => room.rules.some((rule) => rule.actions.some((action) => action.kind === "sound"))) &&
+        <button className={deskAction} aria-pressed={sound} onClick={async () => {
+          try {
+            audio.current ??= new AudioContext();
+            if (sound) await audio.current.suspend();
+            else await audio.current.resume();
+            setSound(!sound);
+          } catch { setNotice("Sound is unavailable on this device."); }
+        }}>{sound ? "Sound on" : "Sound off"}</button>}
       {frame.ink && !frame.result && (
         <div className="flex flex-wrap items-center gap-2">
           <button className={deskAction} aria-pressed={drawing} onClick={() => {
@@ -130,7 +143,7 @@ export function PartyRaceBoard({ document, raceKey, busy, submit }: {
           <button className={deskAction} key={kind} onClick={() => enqueue({ kind })}>{kind[0]!.toUpperCase() + kind.slice(1)}</button>
         ))}
         {frame.objects.filter((item) => item.visible && item.interactive && rules.some((rule) => rule.event === "tap" && (!rule.target || rule.target === item.id))).map((item) => (
-          <button className={deskAction} key={item.id} onClick={() => enqueue({ kind: "tap", ...(scene?.volume ? spatialTap(item) : { x: item.x, y: item.y }) })}>Tap {item.name}</button>
+          <button className={deskAction} key={item.id} onClick={() => enqueue({ kind: "tap", ...sceneTap(item, scene) })}>Tap {item.name}</button>
         ))}
       </div>}
       {frame.result?.win && proof && <button className={deskAction} disabled={busy} onClick={() => submit(proof)}>{busy ? "Checking your finish…" : "Send my finish"}</button>}

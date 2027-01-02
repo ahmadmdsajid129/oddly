@@ -4,7 +4,7 @@ function remapRules(rules: EngineRule[], id: (value: string) => string, newId: (
   const ref = <T extends EngineRef>(value: T): T => value.kind === "property" ? { ...value, id: id(value.id) } : value;
   function condition(value: EngineCondition): EngineCondition {
     if (value.kind === "compare") return { ...value, left: ref(value.left), right: ref(value.right) };
-    if (value.kind === "inkOverlap") return { ...value, object: id(value.object) };
+    if (value.kind === "inkOverlap" || value.kind === "lit") return { ...value, object: id(value.object) };
     return { ...value, a: id(value.a), b: id(value.b) };
   }
   function action(value: EngineAction): EngineAction {

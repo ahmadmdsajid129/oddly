@@ -1,10 +1,12 @@
 import { colors } from "@oddly/ui-tokens";
-import { WIDTH, HEIGHT, DEPTH, carryScenery, museumScenery, houseScenery, cutoutScenery, houseProps, type EngineObject, type EngineProject } from "./schema";
+import { WIDTH, HEIGHT, DEPTH, carryScenery, museumScenery, houseScenery, cutoutScenery, houseProps, type EngineAsset, type EngineObject, type EngineProject } from "./schema";
 import type { EngineFrame } from "./runtime";
 import { rankSpatial, spatialFront, spatialPoint, spatialTap } from "./spatial";
 import { paintHouseRoom, paintHouseProp } from "./house-art";
 import { paintCarryRoom, paintGallery, paintWorkshopProp } from "./workshop-art";
 import { paintCutoutRoom } from "./cutout-art";
+import { paintPerspectiveStage } from "./stage-art";
+import { cover, paintClip, paintLight, playUploadedSound } from "./player-media";
 
 const images = new Map<string, HTMLImageElement>();
 const imageCallbacks = new Map<string, () => void>();
@@ -114,7 +116,7 @@ function shape(
 export function paintEngine(
   canvas: HTMLCanvasElement,
   project: EngineProject,
-  frame: Pick<EngineFrame, "scene" | "objects" | "ink">,
+  frame: Pick<EngineFrame, "scene" | "objects" | "ink"> & Partial<Pick<EngineFrame, "sceneTick">>,
   options: { selected?: string; grid?: boolean; onImage?: () => void; drawing?: readonly { x: number; y: number }[] } = {}
 ) {
   const ctx = canvas.getContext("2d");
@@ -134,8 +136,32 @@ export function paintEngine(
     else if (house) paintHouseRoom(ctx, house);
     else if (cutout) paintCutoutRoom(ctx, cutout);
   }
+  const backdrop = scene?.backdrop ? project.assets.find(({ id }) => id === scene.backdrop) : undefined;
+  if (backdrop?.kind === "image") {
+    const source = loadImage(backdrop.data, options.onImage);
+    if (source) cover(ctx, source, source.naturalWidth, source.naturalHeight);
+  }
+  if (backdrop?.kind === "path") {
+    const [first, ...rest] = backdrop.points;
+    if (first) {
+      ctx.beginPath();
+      ctx.moveTo(...first);
+      for (const point of rest) ctx.lineTo(...point);
+      ctx.strokeStyle = colors.ink;
+      ctx.lineWidth = 3;
+      if (backdrop.closed) {
+        ctx.closePath();
+        ctx.fillStyle = colors.lavender;
+        ctx.fill();
+      }
+      ctx.stroke();
+    }
+  }
+  paintClip(ctx, backdrop?.kind === "video" ? backdrop.data : undefined, frame.sceneTick ?? 0, options.onImage);
   if (scene?.volume) {
-    paintVolume(ctx, frame.objects, options);
+    if (scene.camera) paintPerspectiveStage(ctx, frame.objects, scene.camera, options);
+    else paintVolume(ctx, frame.objects, options);
+    paintLight(ctx, scene, frame.objects);
     return;
   }
   if (options.grid) {
@@ -242,6 +268,7 @@ export function paintEngine(
     }
     ctx.restore();
   }
+  if (scene) paintLight(ctx, scene, frame.objects);
 }
 
 function paintVolume(ctx: CanvasRenderingContext2D, objects: EngineObject[], options: { grid?: boolean; selected?: string }) {
@@ -295,9 +322,14 @@ export function canvasPoint(canvas: HTMLCanvasElement, x: number, y: number) {
   };
 }
 /** Optional synthesized local cues; game completion also has visible status feedback. */
-export function playEngineSounds(context: AudioContext | null, sounds: readonly string[]) {
+export function playEngineSounds(context: AudioContext | null, sounds: readonly string[], assets: readonly EngineAsset[] = []) {
   if (!context || context.state !== "running") return;
   for (const sound of sounds.slice(0, 3)) {
+    if (sound.startsWith("asset:")) {
+      const asset = assets.find(({ id }) => id === sound.slice(6));
+      if (asset?.kind === "audio") playUploadedSound(context, asset);
+      continue;
+    }
     const oscillator = context.createOscillator(),
       gain = context.createGain(),
       time = context.currentTime;

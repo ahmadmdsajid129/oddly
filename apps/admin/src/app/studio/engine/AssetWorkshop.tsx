@@ -63,7 +63,8 @@ export function AssetWorkshop({
             </button>
             <button
               className={button}
-              disabled={project.scenes.some((s) => s.objects.some((o) => o.asset === asset.id))}
+              disabled={project.scenes.some((s) => s.backdrop === asset.id || s.objects.some((o) => o.asset === asset.id) ||
+                s.rules.some((r) => r.actions.some((a) => a.kind === "sound" && a.sound === "asset:" + asset.id)))}
               onClick={() => {
                 commit({ ...project, assets: project.assets.filter((a) => a.id !== id) });
                 setId("");
@@ -74,6 +75,10 @@ export function AssetWorkshop({
           </div>
           {asset.kind === "image" ? (
             <img className="max-h-40 max-w-full object-contain" src={asset.data} alt={asset.name} />
+          ) : asset.kind === "video" ? (
+            <video className="max-h-40 max-w-full" src={asset.data} aria-label={asset.name} controls muted playsInline preload="metadata" />
+          ) : asset.kind === "audio" ? (
+            <audio className="w-full max-w-full" src={asset.data} aria-label={asset.name} controls preload="metadata" />
           ) : (
             <>
               <div className="flex flex-wrap gap-2">
