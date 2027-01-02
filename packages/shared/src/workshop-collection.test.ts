@@ -58,6 +58,21 @@ it("shreds the wrong delivery, then restores ink without resetting the race cloc
   expect(frame.scene).toBe("level4");
 });
 
+it("requires a new first delivery after the two stamps in the previous room", () => {
+  const course = catchTheCutout();
+  const proof = workshopProofs(course, 3)[0]!;
+  const run = new GameRuntime(course);
+  let flipped = false;
+  for (let tick = 1; tick <= proof.ticks; tick++) {
+    const frame = run.step(proof.inputs.filter((input) => input.tick === tick));
+    if (frame.scene === "level5" && frame.objects.find((object) => object.id === "first_bin")?.label === "Sent") {
+      flipped = true;
+    }
+  }
+  expect(flipped).toBe(true);
+  expect(run.frame().result?.win).toBe(true);
+});
+
 it("asks for an observation before showing labels and requires the cloud experiments in order", () => {
   const game = workshopCollection[1].create();
   const runtime = new GameRuntime({ ...game, entry: "level3" });

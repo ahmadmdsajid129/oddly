@@ -8,6 +8,8 @@ Catch the Cutout is a five-room, Studio-editable draw-to-solve game. Freeform pi
 
 The Workshop leads with a playable first-room sampler and illustrates the other stock games with their actual opening scenes. The sampler runs locally, with no attempt, score or analytics submission. New custom titles still appear in the catalogue.
 
+Regression checks cover the shredder restoring ink without turning back the clock and the final room requiring a fresh delivery before switching the chute. The 26 shared tests and three PostgreSQL integration cases passed, covering catalogue publication, valid race finishes, rejection of invalid traces, and the eight-seat limit.
+
 ## 2027-01-02 — Illustrated grocery run and museum
 
 One Trip Only now follows a courier through five paper environments. The player packs illustrated groceries, puts the tin first on the stairs, shuts a windblown window, switches grips in a falling lift and ignores a fake rattle at the doorstep. Dropped groceries fly out of the bag and play resumes at the room checkpoint. The Museum Hates Labels now starts with an interactive experiment in each gallery before labels are available. The cloud needs a sigh before weighing, the box reveals a mimic and the mirror makes the player the exhibit. Both use original vector scenery and props selectable in Studio, existing hand-drawn design tokens and server-replayed game rules. The release advances stock editions and preserves edited Studio projects and older pinned attempts.

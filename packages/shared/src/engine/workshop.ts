@@ -338,7 +338,7 @@ export function catchTheCutout(): EngineProject {
         { kind: "sound", sound: "tap" },
       ], [test("stamp", "eq", 0), overlap("first_bin")])] : []),
       defineRule("deliver", "tick", [
-        mark("level" + level, name), sceneChange(level), { kind: "sound", sound: "chime" },
+        mark("level" + level, name), set("stamp", 0), { kind: "sound", sound: "chime" }, sceneChange(level),
       ], [test("stamp", "eq", pair ? 1 : 0), overlap("delivery")]),
     ];
     if (pair) objects.push(bin("first_bin", firstX, level === 4 ? "Stamp 1" : "Platform 1", "mint"));
