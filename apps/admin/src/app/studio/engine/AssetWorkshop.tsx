@@ -79,6 +79,8 @@ export function AssetWorkshop({
             <video className="max-h-40 max-w-full" src={asset.data} aria-label={asset.name} controls muted playsInline preload="metadata" />
           ) : asset.kind === "audio" ? (
             <audio className="w-full max-w-full" src={asset.data} aria-label={asset.name} controls preload="metadata" />
+          ) : asset.kind === "character" ? (
+            <p className="text-sm">{asset.vertices} vertices · {asset.clips.map((clip) => clip.name).join(", ")}</p>
           ) : (
             <>
               <div className="flex flex-wrap gap-2">

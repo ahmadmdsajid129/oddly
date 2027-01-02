@@ -156,7 +156,9 @@ const object = z
     depth: integer(4, DEPTH).optional(),
     mesh: z.enum(stageMeshes).optional(),
     yaw: integer(-360, 360).optional(),
-    lamp: z.object({ radius: integer(20, 450), strength: integer(15, 100) }).strict().optional(),
+    lamp: z.object({ radius: integer(20, 450), strength: integer(15, 100), shadows: z.boolean().optional() }).strict().optional(),
+    castsShadow: z.boolean().optional(),
+    characterClip: integer(0, 3).optional(),
     width: integer(4, WIDTH),
     height: integer(4, HEIGHT),
     rotation: integer(-360, 360),
@@ -195,6 +197,13 @@ const object = z
   })
   .strict();
 const asset = z.discriminatedUnion("kind", [
+  z.object({ id, name: z.string().max(40), kind: z.literal("character"),
+    vertices: integer(3, 1_400),
+    triangles: z.string().min(8).max(12_000).regex(/^[A-Za-z0-9+/]+={0,2}$/),
+    clips: z.array(z.object({ name: z.string().min(1).max(40), ticks: integer(1, 200),
+      poses: z.array(z.string().min(12).max(5_600).regex(/^[A-Za-z0-9+/]+={0,2}$/)).min(1).max(20),
+    }).strict()).min(1).max(4),
+  }).strict(),
   z
     .object({
       id,
@@ -367,6 +376,26 @@ export const expr = (
   op: (typeof mathOperators)[number] = "value",
   b: EngineRef = literal(0)
 ): EngineExpression => ({ op, a, b });
+
+export function assetBytes(asset: EngineAsset) {
+  if (asset.kind === "path") return 0;
+  if (asset.kind === "character") return asset.triangles.length + asset.clips.reduce(
+    (total, clip) => total + clip.poses.reduce((sum, pose) => sum + pose.length, 0), 0);
+  return asset.data.length;
+}
+
+function validCharacter(asset: Extract<EngineAsset, { kind: "character" }>) {
+  try {
+    if (asset.clips.some((clip) => clip.poses.some((pose) => atob(pose).length !== asset.vertices * 3))) return false;
+    const triangles = atob(asset.triangles);
+    if (!triangles.length || triangles.length % 6) return false;
+    for (let i = 0; i < triangles.length; i += 2)
+      if (triangles.charCodeAt(i) + 256 * triangles.charCodeAt(i + 1) >= asset.vertices) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
 export function newObject(id: string, shape: EngineObject["shape"] = "ellipse"): EngineObject {
   return {
     id,
@@ -474,16 +503,19 @@ export function compileProject(value: unknown): {
     errors.push("Solo practice and shared replay are available for asynchronous Twin games.");
   if (p.featured && p.edition) errors.push("Only Workshop games can be featured.");
   if (!scenes.has(p.entry)) errors.push("Entry scene is missing.");
-  if (p.assets.reduce((sum, a) => sum + (a.kind === "path" ? 0 : a.data.length), 0) > 450_000)
+  if (p.assets.reduce((sum, a) => sum + assetBytes(a), 0) > 450_000)
     errors.push("Total embedded media exceed the project limit.");
+  if (p.assets.some((asset) => asset.kind === "character" && !validCharacter(asset)))
+    errors.push("An animated character has invalid pose data or triangle indices.");
   let hasFinish = false;
   for (const s of p.scenes) {
     checkUnique(s.objects, s.name + " objects");
     checkUnique(s.rules, s.name + " rules");
     const objects = new Map(s.objects.map((o) => [o.id, o]));
+    let animatedTriangles = 0;
     const backdrop = s.backdrop ? assets.get(s.backdrop)?.kind : undefined;
-    if (s.backdrop && !backdrop) errors.push(`${s.name}: choose artwork or a video backdrop.`);
-    if (backdrop === "audio") errors.push(`${s.name}: audio belongs in a sound action.`);
+    if (s.backdrop && backdrop !== "path" && backdrop !== "image" && backdrop !== "video")
+      errors.push(`${s.name}: choose artwork or a video backdrop.`);
     if (s.objects.filter((o) => o.lamp).length > 6) errors.push(`${s.name}: use at most six lamps.`);
     const ref = (r: EngineRef | EngineWritable, context: string) => {
       if (r.kind === "variable" && !vars.has(r.id))
@@ -492,6 +524,12 @@ export function compileProject(value: unknown): {
         errors.push(`${context}: missing object ${r.id}.`);
     };
     for (const o of s.objects) {
+      if (o.characterClip !== undefined) {
+        const model = assets.get(o.asset ?? "");
+        if (!s.camera || model?.kind !== "character" || !model.clips[o.characterClip])
+          errors.push(`${s.name}: ${o.name} needs a character clip and a perspective stage.`);
+        if (model?.kind === "character") animatedTriangles += model.triangles.length / 8;
+      }
       if (o.shape === "path" && assets.get(o.asset ?? "")?.kind !== "path")
         errors.push(`${s.name}: ${o.name} needs a drawing asset.`);
       if (o.shape === "image" && assets.get(o.asset ?? "")?.kind !== "image")
@@ -499,6 +537,7 @@ export function compileProject(value: unknown): {
       if (o.group && (!objects.has(o.group) || o.group === o.id || objects.get(o.group)?.group))
         errors.push(`${s.name}: ${o.name} requires a distinct, top-level group anchor.`);
     }
+    if (animatedTriangles > 3_000) errors.push(`${s.name}: use at most 3,000 animated triangles across all characters.`);
     const springBodies = new Set<string>();
     for (const spring of s.springs ?? []) {
       if (spring.body === spring.anchor || !objects.get(spring.body)?.physics || !objects.has(spring.anchor))

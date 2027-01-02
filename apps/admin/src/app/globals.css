@@ -39,6 +39,69 @@ body {
 }
 
 @layer components {
+  .studio-workbench {
+    color-scheme: dark;
+    --bg: oklch(from var(--color-ink) 0.18 0.015 h);
+    --s1: oklch(from var(--color-ink) 0.224 0.016 h);
+    --s2: oklch(from var(--color-ink) 0.265 0.017 h);
+    --s3: oklch(from var(--color-ink) 0.335 0.035 h);
+    --line: color-mix(in srgb, var(--color-paper) 16%, transparent);
+    --line-strong: color-mix(in srgb, var(--color-paper) 30%, transparent);
+    --outline: 1px solid var(--line-strong);
+    --outline-thin: 1px solid var(--line);
+    --tx: var(--color-paper);
+    --tx2: color-mix(in srgb, var(--color-paper) 74%, var(--color-muted));
+    --tx3: var(--tx2);
+    --violet: var(--color-lilac);
+    --danger-tx: var(--color-coral);
+    background: var(--bg);
+    border: var(--outline-thin);
+    border-radius: var(--radius-s);
+    color: var(--tx);
+  }
+  .studio-workbench :is(h1, h2, h3) {
+    font-family: var(--font-sans), system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+  .studio-workbench h1 {
+    font-size: clamp(1.25rem, 3cqw, 1.8rem);
+  }
+  .studio-workbench :is(.admin-sheet, .admin-action, button, input, select, textarea) {
+    box-shadow: none;
+    border-radius: var(--radius-s);
+  }
+  .studio-workbench :is(.admin-action, button):not(:disabled):active {
+    box-shadow: none;
+    transform: none;
+  }
+  .studio-workbench :is(.admin-action-primary, button[aria-pressed="true"]) {
+    background-color: var(--s3);
+    color: var(--tx);
+    border-color: var(--violet);
+  }
+  .studio-workbench .admin-action-danger {
+    background-color: var(--s2);
+    color: var(--danger-tx);
+  }
+  .studio-workbench .studio-viewport > .admin-sheet {
+    background: var(--bg);
+    border-color: var(--line-strong);
+  }
+  .studio-workbench .studio-hierarchy button.w-full {
+    justify-content: space-between;
+    background: var(--s2);
+    text-align: start;
+  }
+  @media (min-width: 1280px) {
+    .studio-workbench :is(.studio-hierarchy, .studio-inspector) {
+      position: sticky;
+      top: 0.5rem;
+      max-height: min(78vh, 60rem);
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+    }
+  }
+
   .admin-sheet {
     background: var(--s1);
     border: var(--outline-thin);

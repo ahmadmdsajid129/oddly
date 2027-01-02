@@ -1,4 +1,4 @@
-import { DEPTH, HEIGHT, WIDTH, type EngineObject, type EngineScene } from "./schema";
+import { DEPTH, HEIGHT, WIDTH, type EngineAsset, type EngineObject, type EngineScene } from "./schema";
 
 type Vec = { x: number; y: number; z: number };
 type Point = Pick<Vec, "x" | "y">;
@@ -108,10 +108,37 @@ const meshes = {
     [0, .76, 0, .76, .15, .76, .18], [0, -.95, 0, .23, .05, .22, .24]]),
 };
 
-export function stageSurfaces(objects: EngineObject[], camera: StageCamera, editing = false) {
+type Character = Extract<EngineAsset, { kind: "character" }>;
+const characters = new WeakMap<Character, { faces: Face[]; poses: number[][][] }>();
+function characterGeometry(asset: Character, index: number, tick: number): Geometry | undefined {
+  const clip = asset.clips[index];
+  if (!clip) return;
+  let decoded = characters.get(asset);
+  if (!decoded) {
+    try {
+      const bytes = atob(asset.triangles);
+      const faces = Array.from({ length: bytes.length / 6 }, (_, i) =>
+        face([0, 2, 4].map((offset) => bytes.charCodeAt(i * 6 + offset) + 256 * bytes.charCodeAt(i * 6 + offset + 1)), 0));
+      decoded = { faces, poses: asset.clips.map((item) => item.poses.map((pose) =>
+        Array.from(atob(pose), (value) => value.charCodeAt(0) / 127.5 - 1))) };
+      characters.set(asset, decoded);
+    } catch { return; }
+  }
+  const poses = decoded.poses[index]!;
+  const sample = (tick % clip.ticks) * poses.length / clip.ticks, first = Math.floor(sample), mix = sample - first;
+  const a = poses[first]!, b = poses[(first + 1) % poses.length]!;
+  const coordinate = (i: number) => (a[i] ?? 0) * (1 - mix) + (b[i] ?? 0) * mix;
+  return { faces: decoded.faces, vertices: Array.from({ length: asset.vertices }, (_, i) =>
+    vec(coordinate(i * 3), coordinate(i * 3 + 1), coordinate(i * 3 + 2))) };
+}
+
+export function stageSurfaces(objects: EngineObject[], camera: StageCamera, editing = false,
+  assets: readonly EngineAsset[] = [], tick = 0) {
   return objects.flatMap((object) => {
     if ((!editing && !object.visible) || object.shape === "text") return [];
-    const geometry = meshes[object.mesh ?? "box"];
+    const model = object.characterClip === undefined ? undefined : assets.find((asset) => asset.id === object.asset);
+    const geometry = (model?.kind === "character" && characterGeometry(model, object.characterClip!, tick)) ||
+      meshes[object.mesh ?? "box"];
     const size = object.scale / 200;
     const yaw = (object.yaw ?? 0) * Math.PI / 180, roll = object.rotation * Math.PI / 180;
     const cos = Math.cos(yaw), sin = Math.sin(yaw), cr = Math.cos(roll), sr = Math.sin(roll);
@@ -123,7 +150,8 @@ export function stageSurfaces(objects: EngineObject[], camera: StageCamera, edit
         (object.z ?? 110) - local * sin + z * cos), camera);
     });
     return geometry.faces.flatMap(({ points, shade }) => {
-      const polygon = points.map((index) => vertices[index]!);
+      const polygon = points.map((index) => vertices[index]).filter((point) => point !== undefined);
+      if (polygon.length < 3) return [];
       const winding = polygon.reduce((sum, point, index) => {
         const next = polygon[(index + 1) % polygon.length]!;
         return sum + point.x * next.y - next.x * point.y;

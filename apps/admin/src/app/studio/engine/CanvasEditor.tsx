@@ -37,6 +37,7 @@ import {
 } from "@oddly/shared/engine-render";
 import { ArtworkProperties, AssetWorkshop } from "./AssetWorkshop";
 import { SceneMedia } from "./SceneMedia";
+import { CharacterTools } from "./CharacterTools";
 import { button, panel, TextField, Select, NumberField, freshId } from "./LogicEditor";
 const directions = ["left", "right", "up", "down", "forward", "back", "wait"] as const;
 const nums = [
@@ -89,6 +90,7 @@ export function Inspector({
         <p className="text-sm text-tx2">Select an object to edit appearance and physics.</p>
       </section>
     );
+  const character = o.characterClip !== undefined ? p.assets.find((asset) => asset.id === o.asset) : undefined;
   return (
     <section className={panel}>
       <div className="flex justify-between items-center">
@@ -109,7 +111,10 @@ export function Inspector({
         items={["none", ...illustratedProps] as const}
         onChange={(prop) => change({ prop: prop === "none" ? undefined : prop })} />}
       {s.camera && o.shape !== "text" && <div className="grid grid-cols-2 gap-2">
-        <Select label="3D mesh" value={o.mesh ?? "box"} items={stageMeshes} onChange={(mesh) => change({ mesh })} />
+        {character?.kind === "character" ?
+          <Select label="Animation clip" value={String(o.characterClip)} items={character.clips.map(({ name }, index) =>
+            ({ value: String(index), label: name }))} onChange={(index) => change({ characterClip: Number(index) })} /> :
+          <Select label="3D mesh" value={o.mesh ?? "box"} items={stageMeshes} onChange={(mesh) => change({ mesh })} />}
         <NumberField label="Turn around Y" value={o.yaw ?? 0} min={-360} max={360} onChange={(yaw) => change({ yaw })} />
       </div>}
       <label className="flex min-h-11 items-center gap-2 text-sm">
@@ -122,7 +127,16 @@ export function Inspector({
           onChange={(radius) => change({ lamp: { ...o.lamp!, radius } })} />
         <NumberField label="Lamp intensity" value={o.lamp.strength} min={15} max={100}
           onChange={(strength) => change({ lamp: { ...o.lamp!, strength } })} />
+        {s.camera && <label className="col-span-full flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={!!o.lamp.shadows} onChange={(event) =>
+            change({ lamp: { ...o.lamp!, shadows: event.target.checked } })} />
+          Lamp casts real shadows
+        </label>}
       </div>}
+      {s.camera && <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" checked={!!o.castsShadow} onChange={(event) => change({ castsShadow: event.target.checked })} />
+        Blocks light
+      </label>}
       <label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" checked={!!o.announce} onChange={(e) => change({ announce: e.target.checked })} />
         Show this caption below the player canvas
@@ -312,6 +326,18 @@ export function CanvasEditor({
     if (shape === "button" || shape === "text") o.label = shape === "text" ? "Text" : "Tap me";
     updateScene({ objects: [...scene.objects, o] });
     select(o.id);
+  }
+  function placeCharacter(asset: Extract<EngineProject["assets"][number], { kind: "character" }>, create: boolean) {
+    const assets = create ? [...project.assets, asset] : project.assets;
+    if (scene.objects.length >= 48) {
+      if (create) updateScene({}, assets);
+      onMessage("Scene is full. Remove an object to place this character.");
+      return;
+    }
+    const object = { ...newObject(freshId("object"), "rectangle"), name: asset.name, asset: asset.id,
+      characterClip: 0, z: 150, width: 74, height: 112, depth: 60 };
+    updateScene({ objects: [...scene.objects, object] }, assets);
+    select(object.id);
   }
   function paint() {
     if (!canvas.current) return;
@@ -733,6 +759,7 @@ export function CanvasEditor({
           onChange={(background) => updateScene({ background })}
         />
       </div>
+      {scene.camera && <CharacterTools assets={project.assets} place={placeCharacter} onMessage={onMessage} />}
       <SceneMedia project={project} scene={scene} change={updateScene} onMessage={onMessage} />
       <details className="border border-line rounded-control p-2">
         <summary className="min-h-11 cursor-pointer font-bold">

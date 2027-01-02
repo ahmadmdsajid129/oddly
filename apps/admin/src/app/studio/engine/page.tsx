@@ -386,11 +386,11 @@ export default function EngineStudio() {
     }
   }
   return (
-    <div className="min-w-0 space-y-5 pb-8">
-      <header className="flex gap-3 flex-wrap justify-between items-center">
+    <div className="studio-workbench min-w-0 space-y-4 p-3 sm:p-4">
+      <header className="studio-command flex gap-3 flex-wrap justify-between items-center">
         <div>
           <h1 className="font-display text-3xl font-bold">Game engine</h1>
-          <p className="text-sm text-tx2">Build playable scenes with visual rules.</p>
+          <p className="text-sm text-tx2">Scene editor and playtest</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className={button + " !px-2 sm:!px-3"} disabled={!past.length} onClick={undo} aria-label="Undo">
@@ -606,13 +606,13 @@ export default function EngineStudio() {
       </section>
       <div
         className={
-          "grid gap-4 items-start " +
+          "studio-docks grid gap-2 items-start " +
           (dock === "wide"
             ? "xl:grid-cols-[150px_minmax(0,1fr)_190px]"
             : "xl:grid-cols-[190px_minmax(0,1fr)_240px] 2xl:grid-cols-[220px_minmax(0,1fr)_270px]")
         }
       >
-        <aside aria-label="Scene and object library" className={"space-y-4 min-w-0 order-2 " + (dock === "flipped" ? "xl:order-3" : "xl:order-1")}>
+        <aside aria-label="Scene and object library" className={"studio-hierarchy space-y-2 min-w-0 order-2 " + (dock === "flipped" ? "xl:order-3" : "xl:order-1")}>
           <section className={panel}>
             <div className="flex justify-between gap-1 items-center">
               <h2 className="font-bold">Scenes</h2>
@@ -714,7 +714,7 @@ export default function EngineStudio() {
             </button>
           </section>
           <section className={panel}>
-            <h2 className="font-bold">Object tree · {scene.objects.length}</h2>
+            <h2 className="font-bold">Hierarchy · {scene.objects.length}</h2>
             {[...scene.objects]
               .sort((a, b) => b.layer - a.layer)
               .map((o) => (
@@ -731,7 +731,7 @@ export default function EngineStudio() {
               ))}
           </section>
         </aside>
-        <div className="order-1 xl:order-2 min-w-0">
+        <div className="studio-viewport order-1 xl:order-2 min-w-0">
           <CanvasEditor
             project={project}
             scene={scene}
@@ -746,7 +746,7 @@ export default function EngineStudio() {
             onMessage={setMessage}
           />
         </div>
-        <div className={`order-3 min-w-0 ${dock === "flipped" ? "xl:order-1" : "xl:order-3"}`}>
+        <div className={`studio-inspector order-3 min-w-0 ${dock === "flipped" ? "xl:order-1" : "xl:order-3"}`}>
           <Inspector
             o={object}
             s={scene}
@@ -861,13 +861,14 @@ export default function EngineStudio() {
             <section className="space-y-2 rounded-control border border-line p-3">
               <h3 className="font-bold">3D stage</h3>
               <p className="text-sm text-tx2">Choose a perspective camera, place meshes in three axes and connect rules to movement or box collisions.</p>
-              <button className={button} disabled={!scene.volume && (!!project.live || !!scene.inkBoard)}
+              <button className={button} disabled={scene.objects.some((item) => item.characterClip !== undefined) ||
+                (!scene.volume && (!!project.live || !!scene.inkBoard))}
                 aria-pressed={!!scene.volume} onClick={() => editScene(scene.volume ?
                   { volume: undefined, camera: undefined } : { volume: true, camera: "left" })}>
                 {scene.volume ? "Use 2D stage" : "Use 3D stage"}
               </button>
               {scene.volume && <Select label="Stage camera" value={scene.camera ?? "classic"}
-                items={["classic", ...stageCameras] as const}
+                items={scene.objects.some((item) => item.characterClip !== undefined) ? stageCameras : ["classic", ...stageCameras]}
                 onChange={(camera) => editScene({ camera: camera === "classic" ? undefined : camera })} />}
             </section>
             {scene.camera && <SpatialTools key={scene.id} scene={scene} scenes={project.scenes} assets={project.assets} change={editScene} />}

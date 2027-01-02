@@ -24,6 +24,7 @@ import { inkLength } from "./ink";
 import { advanceInkBody, createInkBody, inkBodyIntersects, inkBodyPoints, type InkBody } from "./ink-bodies";
 import { hitSpatial, objectDepth } from "./spatial";
 import { hitStage } from "./stage";
+import { blocksLight, objectCenter } from "./shadows";
 
 const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, Math.trunc(value)));
@@ -287,7 +288,18 @@ export class GameRuntime {
           if (!this.spend()) return false;
           const delta = (source.x - target.x) ** 2 + (source.y - target.y) ** 2 +
             ((source.z ?? 0) - (target.z ?? 0)) ** 2;
-          if (delta <= source.lamp.radius ** 2) return c.expected;
+          if (delta > source.lamp.radius ** 2) continue;
+          if (this.scene.camera && source.lamp.shadows) {
+            const from = objectCenter(source), to = objectCenter(target);
+            let occluded = false;
+            for (const blocker of this.objects.values()) {
+              if (!blocker.visible || !blocker.castsShadow || blocker === source || blocker === target) continue;
+              if (!this.spend()) return false;
+              if (blocksLight(from, to, blocker)) { occluded = true; break; }
+            }
+            if (occluded) continue;
+          }
+          return c.expected;
         }
       }
       return !c.expected;

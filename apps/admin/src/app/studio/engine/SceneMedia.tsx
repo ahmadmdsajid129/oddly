@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { type EngineAsset, type EngineProject, type EngineScene } from "@oddly/shared/engine";
+import { assetBytes, type EngineAsset, type EngineProject, type EngineScene } from "@oddly/shared/engine";
 import { freshId, NumberField, Select } from "./LogicEditor";
 
 const formats = new Set(["image/png", "image/jpeg", "video/webm", "video/mp4", "audio/mpeg", "audio/ogg", "audio/wav"]);
@@ -36,7 +36,7 @@ export function SceneMedia({ project, scene, change, onMessage }: {
         reader.readAsDataURL(file);
       });
       const assets = latest.current.project.assets;
-      if (assets.length >= 16 || data.length + assets.reduce((sum, asset) => sum + (asset.kind === "path" ? 0 : asset.data.length), 0) > 450_000)
+      if (assets.length >= 16 || data.length + assets.reduce((sum, asset) => sum + assetBytes(asset), 0) > 450_000)
         throw Error("The media library is full. Remove an unused asset first.");
       const asset = { id: freshId("media"), name: file.name.slice(0, 40), kind, data };
       latest.current.change({}, [...assets, asset]);
@@ -53,7 +53,7 @@ export function SceneMedia({ project, scene, change, onMessage }: {
       <div className="grid gap-3 sm:grid-cols-2">
         <Select label="Scene backdrop" value={scene.backdrop ?? ""} onChange={(value) => change({ backdrop: value || undefined })}
           items={[{ value: "", label: "Canvas paper and artwork" }, ...project.assets
-            .filter(({ kind }) => kind !== "audio").map(({ id, name }) => ({ value: id, label: name }))]} />
+            .filter(({ kind }) => kind === "path" || kind === "image" || kind === "video").map(({ id, name }) => ({ value: id, label: name }))]} />
         <NumberField label="Ambient light (%)" value={scene.ambient ?? 100} min={0} max={100}
           onChange={(ambient) => change({ ambient })} />
       </div>

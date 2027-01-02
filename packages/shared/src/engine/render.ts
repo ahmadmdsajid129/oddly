@@ -159,7 +159,7 @@ export function paintEngine(
   }
   paintClip(ctx, backdrop?.kind === "video" ? backdrop.data : undefined, frame.sceneTick ?? 0, options.onImage);
   if (scene?.volume) {
-    if (scene.camera) paintPerspectiveStage(ctx, frame.objects, scene.camera, options);
+    if (scene.camera) paintPerspectiveStage(ctx, frame.objects, scene.camera, options, project.assets, frame.sceneTick ?? 0);
     else paintVolume(ctx, frame.objects, options);
     paintLight(ctx, scene, frame.objects);
     return;

@@ -4,6 +4,8 @@
 
 The OmeTwin admin workspace uses the shared cream, paper and ink tokens. Main actions are violet with white text. Secondary actions use paper, risky actions use coral, and selected options use sun. Controls lift on hover and press flat on activation, with visible keyboard focus and reduced-motion support. Tables, settings, search, drawers, and every operator section share this system. Studio uses the same controls around distinct canvas, navigator, inspector, and release areas. This replaces the dark visual direction in the original spec below. Roles and operational workflows continue to follow the rest of the spec.
 
+The Game Engine workspace uses a founder-approved graphite editor theme scoped to its viewport, hierarchy, inspector, and authoring tools. It derives its colors from the shared tokens, keeps 44px controls, and stacks the docks at narrow widths.
+
 <!-- visual:start admin-priority-legend -->
 | Priority | SLA / Weight | Scope | Focus Areas |
 |---|---|---|---|

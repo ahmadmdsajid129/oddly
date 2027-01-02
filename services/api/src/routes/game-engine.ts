@@ -119,7 +119,7 @@ const today = () => getTwinDay(new Date());
 
 function mediaValid(project: EngineProject) {
   for (const asset of project.assets) {
-    if (asset.kind === "path") continue;
+    if (asset.kind === "path" || asset.kind === "character") continue;
     const [header, data] = asset.data.split(","),
       bytes = Buffer.from(data ?? "", "base64");
     if (bytes.length < 4 || bytes.length > (asset.kind === "video" ? 190_000 : 110_000)) return false;

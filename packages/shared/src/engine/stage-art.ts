@@ -1,17 +1,18 @@
 import { colors } from "@oddly/ui-tokens";
-import { DEPTH, WIDTH, type EngineObject } from "./schema";
+import { DEPTH, WIDTH, type EngineAsset, type EngineObject } from "./schema";
 import { faceCenter, projectStage, stageSurfaces, type StageCamera } from "./stage";
+import { STAGE_FLOOR } from "./shadows";
 
 export function paintPerspectiveStage(
   ctx: CanvasRenderingContext2D, objects: EngineObject[], camera: StageCamera,
-  options: { selected?: string; grid?: boolean },
+  options: { selected?: string; grid?: boolean }, assets: readonly EngineAsset[], tick: number,
 ) {
   function path(points: { x: number; y: number }[], closed: boolean) {
     ctx.beginPath();
     points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
     if (closed) ctx.closePath();
   }
-  const floor = (x: number, z: number) => projectStage({ x, y: 392, z }, camera);
+  const floor = (x: number, z: number) => projectStage({ x, y: STAGE_FLOOR, z }, camera);
   ctx.save();
   ctx.lineJoin = "round";
   ctx.fillStyle = colors.paper;
@@ -43,13 +44,13 @@ export function paintPerspectiveStage(
     ctx.globalAlpha = 1;
   }
   const captions = new Map<string, { x: number; y: number }>();
-  for (const { object, polygon, shade } of stageSurfaces(objects, camera, options.grid)) {
+  for (const { object, polygon, shade } of stageSurfaces(objects, camera, options.grid, assets, tick)) {
     if (object.label) captions.set(object.id, faceCenter(polygon));
     const opacity = object.visible ? 1 : 0.3;
     ctx.globalAlpha = opacity;
     ctx.fillStyle = colors[object.fill];
     ctx.strokeStyle = colors[options.selected === object.id ? "violet" : object.stroke];
-    ctx.lineWidth = options.selected === object.id ? 3.5 : 1.65;
+    ctx.lineWidth = options.selected === object.id ? 3.5 : object.characterClip === undefined ? 1.65 : 0.5;
     path(polygon, true);
     ctx.fill();
     ctx.globalAlpha = Math.abs(shade) * opacity;

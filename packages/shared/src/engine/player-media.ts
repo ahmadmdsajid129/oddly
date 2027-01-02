@@ -1,9 +1,11 @@
 import { colors } from "@oddly/ui-tokens";
-import { HEIGHT, TICK_MS, WIDTH, type EngineAsset, type EngineObject, type EngineScene } from "./schema";
+import { DEPTH, HEIGHT, TICK_MS, WIDTH, type EngineAsset, type EngineObject, type EngineScene } from "./schema";
 import { spatialPoint } from "./spatial";
 import { projectStage } from "./stage";
+import { floorShadow, STAGE_FLOOR } from "./shadows";
 
 const masks = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+const beams = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 const clips = new WeakMap<HTMLCanvasElement, { video: HTMLVideoElement; still: HTMLCanvasElement }>();
 
 export function paintLight(ctx: CanvasRenderingContext2D, scene: EngineScene, objects: EngineObject[]) {
@@ -35,9 +37,46 @@ export function paintLight(ctx: CanvasRenderingContext2D, scene: EngineScene, ob
     const blend = light.createRadialGradient(center.x, center.y, radius * 0.32, center.x, center.y, radius);
     blend.addColorStop(0, colors.paper);
     blend.addColorStop(1, "transparent");
-    light.fillStyle = blend;
     light.globalAlpha = source.lamp.strength / 100;
-    light.fillRect(center.x - radius, center.y - radius, radius * 2, radius * 2);
+    const blockers = scene.camera && source.lamp.shadows ? objects.filter((item) =>
+      item !== source && item.visible && item.castsShadow) : [];
+    if (!blockers.length || !scene.camera) {
+      light.fillStyle = blend;
+      light.fillRect(center.x - radius, center.y - radius, radius * 2, radius * 2);
+      continue;
+    }
+    let beam = beams.get(ctx.canvas);
+    if (!beam) {
+      beam = document.createElement("canvas");
+      beam.width = WIDTH;
+      beam.height = HEIGHT;
+      beams.set(ctx.canvas, beam);
+    }
+    const beamCtx = beam.getContext("2d");
+    if (!beamCtx) continue;
+    beamCtx.clearRect(0, 0, WIDTH, HEIGHT);
+    beamCtx.fillStyle = blend;
+    beamCtx.fillRect(center.x - radius, center.y - radius, radius * 2, radius * 2);
+    beamCtx.save();
+    const floor = (x: number, z: number) => project({ x, y: STAGE_FLOOR, z });
+    function polygon(points: { x: number; y: number }[]) {
+      beamCtx!.beginPath();
+      points.forEach((p, i) => i ? beamCtx!.lineTo(p.x, p.y) : beamCtx!.moveTo(p.x, p.y));
+      beamCtx!.closePath();
+    }
+    polygon([floor(0, 0), floor(WIDTH, 0), floor(WIDTH, DEPTH), floor(0, DEPTH)]);
+    beamCtx.clip();
+    beamCtx.globalCompositeOperation = "destination-out";
+    beamCtx.fillStyle = colors.ink;
+    for (const blocker of blockers) {
+      const shadow = floorShadow(world, blocker);
+      if (shadow.length > 2) {
+        polygon(shadow.map(project));
+        beamCtx.fill();
+      }
+    }
+    beamCtx.restore();
+    light.drawImage(beam, 0, 0);
   }
   light.globalCompositeOperation = "source-over";
   light.globalAlpha = 1;

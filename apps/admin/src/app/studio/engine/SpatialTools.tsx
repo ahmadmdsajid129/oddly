@@ -18,6 +18,7 @@ export function SpatialTools({ scene, scenes, assets, change }: {
   const [pace, setPace] = useState(40);
   const [movement, setMovement] = useState("");
   const [overlap, setOverlap] = useState("");
+  const [lit, setLit] = useState(false);
   const actor = scene.objects.find((item) => item.id === actorId);
   const target = scene.objects.find((item) => item.id === targetId);
   const objects = [{ value: "", label: "Choose an object" },
@@ -46,6 +47,10 @@ export function SpatialTools({ scene, scenes, assets, change }: {
         <Select label="Movement cue" value={movement} onChange={setMovement} items={cues} />
         <Select label="Overlap cue" value={overlap} onChange={setOverlap} items={cues} />
       </div>
+      {scene.objects.some((object) => object.lamp) && <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" checked={lit} onChange={(event) => setLit(event.target.checked)} />
+        Target must be lit
+      </label>}
       <div className="flex flex-wrap gap-2">
         <button className={button} disabled={!actor || hasMovement || scene.rules.length > 57} onClick={() => {
           if (!actor) return;
@@ -62,7 +67,8 @@ export function SpatialTools({ scene, scenes, assets, change }: {
             goal === "retry" ? { kind: "retry" } : { kind: "scene", scene: goal };
           change({ checkpoint: goal === "retry" ? true : scene.checkpoint, rules: [...scene.rules, {
             ...rule("tick", [...sound(overlap), action]),
-            conditions: [{ kind: "overlap", a: actor.id, b: target.id, expected: true }],
+            conditions: [{ kind: "overlap", a: actor.id, b: target.id, expected: true },
+              ...(lit ? [{ kind: "lit" as const, object: target.id, expected: true }] : [])],
           }] });
         }}>Link overlap</button>
         <button className={button} disabled={!canLink} onClick={() => {
