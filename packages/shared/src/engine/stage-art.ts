@@ -6,7 +6,7 @@ import type { EnginePose } from "./runtime";
 
 export function paintPerspectiveStage(
   ctx: CanvasRenderingContext2D, objects: EngineObject[], camera: StageProjection,
-  options: { selected?: string; grid?: boolean }, assets: readonly EngineAsset[], tick: number,
+  options: { selected?: string; grid?: boolean; editorGuides?: boolean }, assets: readonly EngineAsset[], tick: number,
   poses?: Record<string, EnginePose>,
 ) {
   function path(points: { x: number; y: number }[], closed: boolean) {
@@ -23,16 +23,32 @@ export function paintPerspectiveStage(
   path([floor(0, 0), floor(WIDTH, 0), floor(WIDTH, DEPTH), floor(0, DEPTH)], true);
   ctx.fill();
   ctx.stroke();
-  ctx.strokeStyle = colors.lilac;
+  if (options.editorGuides) {
+    ctx.fillStyle = colors.ink;
+    ctx.globalAlpha = 0.13;
+    ctx.fill();
+  }
+  ctx.strokeStyle = options.editorGuides ? colors.ink : colors.lilac;
+  ctx.globalAlpha = options.editorGuides ? 0.22 : 1;
   ctx.lineWidth = 1;
-  for (let x = 80; x < WIDTH; x += 80) {
+  for (let x = 80; x < WIDTH; x += options.editorGuides ? 40 : 80) {
     path([floor(x, 0), floor(x, DEPTH)], false);
     ctx.stroke();
   }
-  for (let z = 50; z < DEPTH; z += 50) {
+  for (let z = 50; z < DEPTH; z += options.editorGuides ? 25 : 50) {
     path([floor(0, z), floor(WIDTH, z)], false);
     ctx.stroke();
   }
+  if (options.editorGuides) {
+    ctx.globalAlpha = 0.7;
+    ctx.strokeStyle = colors.coral;
+    path([floor(0, DEPTH / 2), floor(WIDTH, DEPTH / 2)], false);
+    ctx.stroke();
+    ctx.strokeStyle = colors.violet;
+    path([floor(WIDTH / 2, 0), floor(WIDTH / 2, DEPTH)], false);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
   for (const object of objects) {
     if (!object.physics || !object.visible) continue;
     const anchor = floor(object.x, object.z ?? 110);

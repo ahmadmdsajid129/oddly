@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { studioDrawer, studioPanel, studioProject } from "./studio-workspace";
+import { studioInsert, studioDrawer, studioPanel, studioProject } from "./studio-workspace";
 import {
   validateProject,
   delayedMirror,
@@ -79,7 +79,7 @@ test("author a delayed-mirror game using visual rules, record a proof and publis
       ["Moon target", "rectangle", 500],
       ["Barrier", "rectangle", 400],
     ] as const) {
-      await page.getByRole("button", { name: `+ ${shape}`, exact: true }).click();
+      await studioInsert(page, `+ ${shape}`);
       await page.getByLabel("Object name", { exact: true }).fill(name);
       await page.getByLabel("x", { exact: true }).fill(String(x));
     }
@@ -216,8 +216,7 @@ test("author a live prototype with AI and advanced artwork controls", async ({
   await page.getByRole("button", { name: "Generate AI draft" }).click();
   await expect(page.getByLabel("Game name")).toHaveValue("Meet in the middle");
   await studioProject(page, false);
-  await studioDrawer(page, "tools");
-  await page.getByRole("button", { name: "+ ellipse", exact: true }).click();
+  await studioInsert(page, "+ ellipse");
   await studioDrawer(page, "inspector");
   await page.getByText("Artwork & masks", { exact: true }).click();
   await page.getByRole("button", { name: "Flip X", exact: true }).click();

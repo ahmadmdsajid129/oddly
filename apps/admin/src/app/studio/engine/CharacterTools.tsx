@@ -1,15 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type Ref } from "react";
 import { assetBytes, type EngineAsset } from "@oddly/shared/engine";
 import { button, freshId } from "./LogicEditor";
 
 type Character = Extract<EngineAsset, { kind: "character" }>;
 
-export function CharacterTools({ assets, place, onMessage }: {
+export function CharacterTools({ assets, place, onMessage, upload }: {
   assets: EngineAsset[];
   place: (asset: Character, create: boolean) => void;
   onMessage: (message: string) => void;
+  upload: Ref<HTMLInputElement>;
 }) {
   const [busy, setBusy] = useState(false);
   const latest = useRef({ assets, place });
@@ -19,7 +20,7 @@ export function CharacterTools({ assets, place, onMessage }: {
       <summary className="min-h-11 cursor-pointer font-bold">Animated characters</summary>
       <label className="grid gap-2 text-sm font-semibold">
         Import animated GLB
-        <input type="file" className="min-h-11 w-full min-w-0 text-sm" accept=".glb,model/gltf-binary"
+        <input ref={upload} type="file" className="min-h-11 w-full min-w-0 text-sm" accept=".glb,model/gltf-binary"
           disabled={busy} onChange={async (event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";

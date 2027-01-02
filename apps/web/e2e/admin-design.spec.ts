@@ -87,7 +87,7 @@ test("Mission Control applies its workspace design to every tab", async ({
   const canvas = page.getByRole("img", { name: "Game canvas" });
   await studioDrawer(page, "tools");
   const objects = page.getByRole("complementary", { name: "Scene and object library" })
-    .getByRole("group", { name: "Add to canvas" });
+    .getByRole("searchbox", { name: "Search scene objects" });
   await expect(canvas).toBeVisible();
   await expect(objects).toBeVisible();
   const primary = page.getByRole("button", { name: "Validate on server" });

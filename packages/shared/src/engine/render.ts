@@ -118,7 +118,7 @@ export function paintEngine(
   canvas: HTMLCanvasElement,
   project: EngineProject,
   frame: Pick<EngineFrame, "scene" | "objects" | "ink"> & Partial<Pick<EngineFrame, "sceneTick" | "poses">>,
-  options: { selected?: string; grid?: boolean; view?: StageView; onImage?: () => void; drawing?: readonly { x: number; y: number }[] } = {}
+  options: { selected?: string; grid?: boolean; editorGuides?: boolean; view?: StageView; onImage?: () => void; drawing?: readonly { x: number; y: number }[] } = {}
 ) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -165,7 +165,23 @@ export function paintEngine(
     paintLight(ctx, scene, frame.objects, options.view);
     return;
   }
-  if (options.grid) {
+  if (options.editorGuides) {
+    ctx.save();
+    ctx.strokeStyle = colors.ink;
+    ctx.globalAlpha = 0.12;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 20; x < WIDTH; x += 20) {
+      ctx.moveTo(x + 0.5, 0);
+      ctx.lineTo(x + 0.5, HEIGHT);
+    }
+    for (let y = 20; y < HEIGHT; y += 20) {
+      ctx.moveTo(0, y + 0.5);
+      ctx.lineTo(WIDTH, y + 0.5);
+    }
+    ctx.stroke();
+    ctx.restore();
+  } else if (options.grid) {
     ctx.fillStyle = colors.lilac;
     for (let x = 20; x < WIDTH; x += 20)
       for (let y = 20; y < HEIGHT; y += 20) {

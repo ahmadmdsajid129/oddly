@@ -1,16 +1,17 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ChangeEvent, type Ref } from "react";
 import { assetBytes, type EngineAsset, type EngineProject, type EngineScene } from "@oddly/shared/engine";
 import { freshId, NumberField, Select } from "./LogicEditor";
 
 const formats = new Set(["image/png", "image/jpeg", "video/webm", "video/mp4", "audio/mpeg", "audio/ogg", "audio/wav"]);
 
-export function SceneMedia({ project, scene, change, onMessage }: {
+export function SceneMedia({ project, scene, change, onMessage, mediaInputs }: {
   project: EngineProject;
   scene: EngineScene;
   change: (patch: Partial<EngineScene>, assets?: EngineAsset[]) => void;
   onMessage: (message: string) => void;
+  mediaInputs: Record<"image" | "audio" | "video", Ref<HTMLInputElement>>;
 }) {
   const [uploading, setUploading] = useState(false);
   const latest = useRef({ project, change });
@@ -47,6 +48,11 @@ export function SceneMedia({ project, scene, change, onMessage }: {
       setUploading(false);
     }
   }
+  function choose(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) void upload(file);
+    event.target.value = "";
+  }
   return (
     <details className="space-y-2 rounded-control border border-line p-3">
       <summary className="min-h-11 cursor-pointer font-bold">Backdrops, lighting and audio</summary>
@@ -60,12 +66,12 @@ export function SceneMedia({ project, scene, change, onMessage }: {
       <label className="grid gap-2 text-sm font-semibold">
         Upload media
         <input type="file" className="min-h-11 w-full min-w-0 text-sm" accept={[...formats].join(",")} disabled={uploading}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) void upload(file);
-            event.target.value = "";
-          }} />
+          onChange={choose} />
       </label>
+      {(["image", "audio", "video"] as const).map((kind) => <input key={kind} type="file" hidden ref={mediaInputs[kind]}
+        aria-label={`Import ${kind} file`}
+        accept={[...formats].filter((format) => format.startsWith(kind + "/")).join(",")}
+        disabled={uploading} onChange={choose} />)}
       <p className="text-sm text-tx2">Choose a drawing, image or muted video for the stage. Assign audio to Play sound in Logic. Set ambient light below 100% to see lamps.</p>
     </details>
   );

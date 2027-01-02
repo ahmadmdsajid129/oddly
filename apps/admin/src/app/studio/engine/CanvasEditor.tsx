@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Box, CircleDot, Expand, Hand, Minus, MousePointer2, Move, Orbit, Plus, RotateCw } from "lucide-react";
+import { Box, CircleDot, Eraser, Expand, Hand, Image as ImageIcon, Minus, MousePointer2, Move, Music2, Orbit, Pencil, Play, Plus, RotateCw, Slash, Smartphone, Triangle, Video } from "lucide-react";
 import { colors } from "@oddly/ui-tokens";
 import {
   WIDTH,
@@ -43,10 +43,12 @@ import {
 } from "@oddly/shared/engine-render";
 import { ArtworkProperties, AssetWorkshop } from "./AssetWorkshop";
 import { SceneMedia } from "./SceneMedia";
+import { StudioMenu } from "./StudioMenu";
 import { CharacterTools } from "./CharacterTools";
 import { grabGizmo, paintGizmos, transformGizmo, type GizmoDrag, type TransformTool } from "./ViewportGizmos";
 import { button, panel, TextField, Select, NumberField, freshId } from "./LogicEditor";
 const directions = ["left", "right", "up", "down", "forward", "back", "jump", "wait"] as const;
+const drawingIcons = { select: MousePointer2, pencil: Pencil, line: Slash, polygon: Triangle, eraser: Eraser };
 const nums = [
   "x",
   "y",
@@ -275,6 +277,7 @@ export function CanvasEditor({
   onProof,
   onMessage,
   toolDock,
+  insertDock,
   libraryDock,
 }: {
   project: EngineProject;
@@ -286,10 +289,15 @@ export function CanvasEditor({
   onProof: (p: EngineProof) => void;
   onMessage: (s: string) => void;
   toolDock?: HTMLDivElement | null;
+  insertDock?: HTMLDivElement | null;
   libraryDock?: HTMLDivElement | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     upload = useRef<HTMLInputElement>(null),
+    backdropUpload = useRef<HTMLInputElement>(null),
+    characterUpload = useRef<HTMLInputElement>(null),
+    audioUpload = useRef<HTMLInputElement>(null),
+    videoUpload = useRef<HTMLInputElement>(null),
     run = useRef<EngineSession | null>(null);
   const soundContext = useRef<AudioContext | null>(null),
     [sound, setSound] = useState(false);
@@ -428,6 +436,7 @@ export function CanvasEditor({
     paintEngine(canvas.current, project, data, {
       selected: frame ? undefined : selected,
       grid: !frame,
+      editorGuides: !frame,
       view: frame ? undefined : viewportCamera,
       onImage: paint,
       drawing: inkGesture.current.points,
@@ -750,69 +759,82 @@ export function CanvasEditor({
   return (
     <section className="studio-canvas-shell">
       <div className="studio-viewport-heading">
-        <h2 className="font-bold text-base">{frame ? "Playtest" : "Canvas"} <span className="font-mono text-xs text-tx2">{scene.volume ? "800 × 500 × 300" : "800 × 500"}</span></h2>
+        <h2>{frame ? "Playtest" : scene.volume ? "3D scene" : "2D scene"} <span className="font-mono text-xs text-tx2">{scene.volume ? "800 × 500 × 300" : "800 × 500"}</span></h2>
         {!frame && viewportCamera && <span aria-label="Viewport zoom" className="font-mono text-xs text-tx2">
           {Math.round(viewportCamera.zoom * 100)}%
         </span>}
+        <button className="studio-command-icon studio-icon studio-play-button" aria-label="Playtest"
+          title="Playtest" onClick={() => begin(true)}><Play size={17} aria-hidden="true" /></button>
         <button
-          className={button}
+          className="studio-command-icon studio-icon"
           aria-label="Toggle mobile preview"
+          title="Toggle mobile preview"
           aria-pressed={phone}
           onClick={() => setPhone(!phone)}
         >
-          {phone ? "Desktop" : "Phone"}
+          <Smartphone size={17} aria-hidden="true" />
         </button>
         <label className="min-h-11 flex items-center gap-1 text-xs">
           <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} />
           Snap
         </label>
+        {scene.camera && !frame && <StudioMenu label="View">
+          <Select label="Editor view" value={editorView} items={[{ value: "player", label: "Player camera" }, ...stageCameras]}
+            onChange={(value) => { setEditorView(value); setCamera(undefined); }} />
+          <Select label="Drag plane" value={plane}
+            items={[{ value: "floor", label: "Across floor (X / Z)" }, { value: "wall", label: "Along wall (X / Y)" }]}
+            onChange={setPlane} />
+        </StudioMenu>}
       </div>
-      {toolDock && createPortal(<div className="studio-tool-stack">
-      <div role="group" aria-label="Drawing tools" className="flex flex-wrap gap-2 pb-1">
-        {scene.camera && cameraTools.map(([mode, label, Icon]) => <button key={mode} className={button + " studio-icon"}
+      {toolDock && createPortal(<div role="group" aria-label="Drawing tools" className="studio-rail-tools">
+        {scene.camera && cameraTools.map(([mode, label, Icon]) => <button key={mode} className="studio-command-icon studio-icon"
           title={label} aria-label={label} aria-pressed={tool === mode} onClick={() => { stop(); setTool(mode); }}>
           <Icon size={17} aria-hidden="true" />
         </button>)}
         {(scene.camera ? ["eraser"] as const : scene.volume ? ["select", "eraser"] as const :
-          ["select", "pencil", "line", "polygon", "eraser"] as const).map((t) => (
-          <button
+          ["select", "pencil", "line", "polygon", "eraser"] as const).map((t) => {
+          const Icon = drawingIcons[t];
+          const label = t[0]!.toUpperCase() + t.slice(1);
+          return <button
             key={t}
-            className={button + " !px-2 capitalize"}
+            className="studio-command-icon studio-icon"
+            title={label}
+            aria-label={label}
             aria-pressed={tool === t}
             onClick={() => {
               stop();
               setTool(t);
             }}
           >
-            {t}
-          </button>
-        ))}
+            <Icon size={17} aria-hidden="true" />
+          </button>;
+        })}
         {scene.camera && !frame && <>
-          <button className={button + " studio-icon"} aria-label="Zoom in" title="Zoom in" onClick={() => zoomCamera(1.2)}><Plus size={17} /></button>
-          <button className={button + " studio-icon"} aria-label="Zoom out" title="Zoom out" onClick={() => zoomCamera(1 / 1.2)}><Minus size={17} /></button>
-          <button className={button + " studio-icon"} aria-label="Frame selection" title="Frame selection" disabled={!selected}
+          <span className="studio-rail-divider" aria-hidden="true" />
+          <button className="studio-command-icon studio-icon" aria-label="Zoom in" title="Zoom in" onClick={() => zoomCamera(1.2)}><Plus size={17} /></button>
+          <button className="studio-command-icon studio-icon" aria-label="Zoom out" title="Zoom out" onClick={() => zoomCamera(1 / 1.2)}><Minus size={17} /></button>
+          <button className="studio-command-icon studio-icon" aria-label="Frame selection" title="Frame selection" disabled={!selected}
             onClick={frameSelected}><Expand size={17} /></button>
-          <button className={button + " studio-icon"} aria-label="Reset camera view" title="Reset camera view"
+          <button className="studio-command-icon studio-icon" aria-label="Reset camera view" title="Reset camera view"
             onClick={() => setCamera(undefined)}><CircleDot size={17} /></button>
-          <Select label="Editor view" value={editorView} items={[{ value: "player", label: "Player camera" }, ...stageCameras]}
-            onChange={(value) => { setEditorView(value); setCamera(undefined); }} />
-          <Select label="Drag plane" value={plane}
-          items={[{ value: "floor", label: "Across floor (X / Z)" }, { value: "wall", label: "Along wall (X / Y)" }]}
-            onChange={setPlane} />
         </>}
-      </div>
       </div>, toolDock)}
-      {libraryDock && createPortal(<div className="studio-tool-stack">
-      <div role="group" aria-label="Add to canvas" className="space-y-2 rounded-control border border-line-strong bg-bg p-3">
-        <h3 className="text-sm font-bold">Add to canvas</h3>
-        <div className="flex flex-wrap gap-2">
-            {scene.camera && stageMeshes.map((mesh) => <button key={mesh} className={button}
+      {insertDock && createPortal(<StudioMenu label="Insert">
+        <div role="group" aria-label="Import media">
+          {!scene.volume && <button disabled={scene.objects.length >= 48 || project.assets.length >= 16}
+            onClick={() => upload.current?.click()}><ImageIcon size={15} aria-hidden="true" /> Image</button>}
+          {scene.volume && <button onClick={() => backdropUpload.current?.click()}><ImageIcon size={15} aria-hidden="true" /> Image backdrop</button>}
+          <button onClick={() => audioUpload.current?.click()}><Music2 size={15} aria-hidden="true" /> Audio</button>
+          <button onClick={() => videoUpload.current?.click()}><Video size={15} aria-hidden="true" /> Video</button>
+          {scene.camera && <button onClick={() => characterUpload.current?.click()}><Box size={15} aria-hidden="true" /> Animated character</button>}
+        </div>
+        <div role="group" aria-label="Add to canvas">
+            {scene.camera && stageMeshes.map((mesh) => <button key={mesh}
               disabled={scene.objects.length >= 48} onClick={() => addObject("rectangle", undefined, mesh)}>+ {mesh}</button>)}
             {(scene.camera ? ["text"] as const : scene.volume ? ["rectangle", "text"] as const : ["rectangle", "ellipse", "triangle", "star", "line", "text", "button"] as const).map(
               (shape) => (
                 <button
                   key={shape}
-                  className={button + " !px-2"}
                   disabled={scene.objects.length >= 48}
                   onClick={() => addObject(shape)}
                 >
@@ -820,21 +842,20 @@ export function CanvasEditor({
                 </button>
               )
             )}
-            {!scene.volume && <button className={button} onClick={() => upload.current?.click()}>
-              + image
-            </button>}
-            <input
+        </div>
+      </StudioMenu>, insertDock)}
+      <input
               hidden
               type="file"
+              aria-label="Import image object"
               accept="image/png,image/jpeg"
               ref={upload}
               onChange={(e) => {
                 if (e.target.files?.[0]) void addImage(e.target.files[0]);
                 e.target.value = "";
               }}
-            />
-        </div>
-      </div>
+      />
+      {libraryDock && createPortal(<div className="studio-tool-stack">
       <div className="grid sm:grid-cols-2 gap-2">
         <TextField
           label="Scene instructions"
@@ -855,8 +876,9 @@ export function CanvasEditor({
           onChange={(background) => updateScene({ background })}
         />
       </div>
-      {scene.camera && <CharacterTools assets={project.assets} place={placeCharacter} onMessage={onMessage} />}
-      <SceneMedia project={project} scene={scene} change={updateScene} onMessage={onMessage} />
+      {scene.camera && <CharacterTools assets={project.assets} place={placeCharacter} onMessage={onMessage} upload={characterUpload} />}
+      <SceneMedia project={project} scene={scene} change={updateScene} onMessage={onMessage}
+        mediaInputs={{ image: backdropUpload, audio: audioUpload, video: videoUpload }} />
       <details className="border border-line rounded-control p-2">
         <summary className="min-h-11 cursor-pointer font-bold">
           Asset library · {project.assets.length}
@@ -970,9 +992,6 @@ export function CanvasEditor({
             ]}
             onChange={setBreakpoint}
           />
-          <button className={button} onClick={() => begin(true)}>
-            Playtest
-          </button>
           <button className={button} onClick={() => begin(false)}>
             Start paused
           </button>

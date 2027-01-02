@@ -10,8 +10,19 @@ export async function studioDrawer(page: Page, drawer: "tools" | "inspector" | "
 }
 
 export async function studioPanel(page: Page, name: string) {
-  await studioDrawer(page, "tools");
+  await page.getByText("Workspace", { exact: true }).click();
   await page.getByRole("navigation", { name: "Editor panels" }).getByRole("button", { name, exact: true }).click();
+}
+
+export async function studioInsert(page: Page, name: string) {
+  await page.getByText("Insert", { exact: true }).click();
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
+export async function studioAssets(page: Page, open = true) {
+  if (open) await studioDrawer(page, "none");
+  const summary = page.getByText("Assets and scene settings", { exact: true });
+  if (await summary.evaluate((element) => element.closest("details")?.open) !== open) await summary.click();
 }
 
 export async function studioProject(page: Page, open = true) {

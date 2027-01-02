@@ -4,7 +4,7 @@
 
 The OmeTwin admin workspace uses the shared cream, paper and ink tokens. Main actions are violet with white text. Secondary actions use paper, risky actions use coral, and selected options use sun. Controls lift on hover and press flat on activation, with visible keyboard focus and reduced-motion support. Tables, settings, search, drawers, and every operator section share this system. Studio uses the same controls around distinct canvas, navigator, inspector, and release areas. This replaces the dark visual direction in the original spec below. Roles and operational workflows continue to follow the rest of the spec.
 
-The Game Engine route fills the browser viewport. A graphite command bar, left-side tools and scene hierarchy, central viewport, and right-side inspector replace the normal Mission Control shell on this route. Panels scroll independently. Narrow screens use drawers for the tools and inspector. The editor derives its colors from the shared tokens and keeps 44px controls.
+The Game Engine route fills the browser viewport. The graphite workspace uses a top command menu for project actions, insertion and workspace panels. A vertical icon rail holds direct editing tools, a searchable hierarchy lists scene objects, and the inspector holds object properties and game logic. The viewport has a separate play control, and the bottom asset dock houses media, the asset library and scene settings. Panels scroll independently. On narrow screens, the tool rail stays visible while the hierarchy and inspector open as drawers. The editor derives its colors from the shared tokens and keeps 44px controls.
 
 <!-- visual:start admin-priority-legend -->
 | Priority | SLA / Weight | Scope | Focus Areas |

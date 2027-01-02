@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { literal, newRule, projectStage, property, type EngineProject } from "@oddly/shared/engine";
-import { studioDrawer, studioPanel, studioProject } from "./studio-workspace";
+import { studioInsert, studioDrawer, studioPanel, studioProject } from "./studio-workspace";
 
 type Point = { x: number; y: number };
 const board = (page: Page) => page.getByRole("img", { name: "Game canvas", exact: true });
@@ -39,10 +39,49 @@ async function drag(page: Page, mobile: boolean, from: Point, to: Point) {
 }
 
 async function tool(page: Page, name: string) {
-  await studioDrawer(page, "tools");
-  await page.getByRole("button", { name, exact: true }).click();
   await studioDrawer(page, "none");
+  await page.getByRole("group", { name: "Drawing tools" }).getByRole("button", { name, exact: true }).click();
 }
+
+test("the icon rail and top Insert menu work at both editor sizes", async ({ page, isMobile }, info) => {
+  test.skip(!process.env.STUDIO_TEST_URL, "Start local Mission Control");
+  await studio(page, isMobile);
+  const rail = page.getByRole("group", { name: "Drawing tools" });
+  const pencil = rail.getByRole("button", { name: "Pencil" });
+  await expect(pencil).toHaveText("");
+  await expect(pencil).toHaveAttribute("title", "Pencil");
+  await pencil.click();
+  await expect(pencil).toHaveAttribute("aria-pressed", "true");
+  const insert = page.getByText("Insert", { exact: true });
+  for (const [action, field, accept] of [
+    ["Image", "Import image object", "image/png"],
+    ["Audio", "Import audio file", "audio/wav"],
+    ["Video", "Import video file", "video/mp4"],
+  ] as const) {
+    await insert.click();
+    const [chooser] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      page.getByRole("button", { name: action, exact: true }).click(),
+    ]);
+    expect(await chooser.element().getAttribute("aria-label")).toBe(field);
+    expect(await chooser.element().getAttribute("accept")).toContain(accept);
+  }
+  await studioInsert(page, "+ ellipse");
+  await studioDrawer(page, "tools");
+  const search = page.getByRole("searchbox", { name: "Search scene objects" });
+  await search.fill("ellipse");
+  await expect(page.getByRole("region", { name: "Scene objects" }).getByRole("button")).toHaveCount(1);
+  await search.fill("no matching object");
+  await expect(page.getByRole("region", { name: "Scene objects" }).getByRole("button")).toHaveCount(0);
+  await studioDrawer(page, "none");
+  await insert.click();
+  const menu = (await page.getByRole("group", { name: "Import media" }).boundingBox())!;
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+  await page.screenshot({ path: info.outputPath("insert-menu.png") });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("group", { name: "Import media" })).toBeHidden();
+});
 
 async function studio(page: Page, mobile: boolean) {
   if (mobile) await page.setViewportSize({ width: 360, height: 800 });
@@ -72,11 +111,8 @@ test("Game Engine fills the window and edits the stage with camera and transform
   }
   await studioPanel(page, "Physics");
   await page.getByRole("button", { name: "Use 3D stage", exact: true }).click();
+  await studioInsert(page, "+ box");
   await studioDrawer(page, "tools");
-  const add = page.getByRole("complementary", { name: "Scene and object library" }).getByRole("button", { name: "+ box", exact: true });
-  await expect(add).toBeVisible();
-  expect(await add.evaluate((button) => getComputedStyle(button).boxShadow)).toBe("none");
-  await add.click();
   await expect(page.getByRole("button", { name: /^box 1\b/ })).toBeVisible();
   await studioDrawer(page, "none");
   const original = await image(page);

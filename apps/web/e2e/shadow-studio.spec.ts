@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { projectStage, validateProject } from "@oddly/shared/engine";
-import { studioDrawer, studioPanel, studioProject } from "./studio-workspace";
+import { studioAssets, studioInsert, studioDrawer, studioPanel, studioProject } from "./studio-workspace";
 
 // Original low-poly courier with independently rotating arms and antenna.
 function courierGlb() {
@@ -85,11 +85,12 @@ test("Studio builds Shadow Post from an imported character and a real shadow", a
   await studioProject(page, false);
   await studioDrawer(page, "tools");
   await page.getByLabel("Scene name").fill("Last collection");
+  await studioAssets(page);
   await page.getByLabel("Level number (0 for unnumbered)").fill("1");
   await page.getByLabel("Scene instructions").fill("Move the courier to the green terminal. If it won't stamp the parcel, tap the violet switch to lift its shadow.");
   await studioPanel(page, "Physics");
   await page.getByRole("button", { name: "Use 3D stage" }).click();
-  await studioDrawer(page, "tools");
+  await studioAssets(page);
   await page.getByText("Animated characters", { exact: true }).click();
   await page.getByLabel("Import animated GLB").setInputFiles({ name: "Postbird.glb", mimeType: "model/gltf-binary", buffer: courierGlb() });
   await expect(page.getByText(/Imported Postbird/)).toBeVisible();
@@ -98,8 +99,7 @@ test("Studio builds Shadow Post from an imported character and a real shadow", a
   await page.getByLabel("Animation clip").selectOption({ label: "Wave" });
   await object(page, "Courier", [160, 330, 145, 78, 102, 53], "sun");
   async function addMesh(mesh: string) {
-    await studioDrawer(page, "tools");
-    await page.getByRole("button", { name: `+ ${mesh}`, exact: true }).click();
+    await studioInsert(page, `+ ${mesh}`);
     await studioDrawer(page, "inspector");
   }
   await addMesh("lantern");
@@ -113,7 +113,7 @@ test("Studio builds Shadow Post from an imported character and a real shadow", a
   await object(page, "Terminal", [640, 330, 145, 92, 93, 80], "mint");
   await addMesh("gem");
   await object(page, "Shutter switch", [166, 184, 192, 85, 69, 62], "violet");
-  await studioDrawer(page, "tools");
+  await studioAssets(page);
   await page.getByText("Backdrops, lighting and audio", { exact: true }).click();
   await page.getByLabel("Ambient light (%)").fill("34");
   await studioPanel(page, "Physics");

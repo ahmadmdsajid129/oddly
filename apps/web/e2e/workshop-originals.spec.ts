@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { studioDrawer, studioPanel, studioProject } from "./studio-workspace";
+import { studioAssets, studioDrawer, studioPanel, studioProject } from "./studio-workspace";
 import { depthDelivery, inkDelivery, TICK_MS, validateProject, workshopCollection, WORKSHOP_LEVELS, type EngineProject, type EngineProof } from "@oddly/shared/engine";
 
 const games = workshopCollection.slice(0, 3).map((g) => ({ id: g.id, document: g.create() }));
@@ -279,7 +279,7 @@ test("Studio opens editable original projects and validates the spring and level
     await page.getByRole("button", { name: game.document.name, exact: true }).click();
     await expect(page.getByLabel("Game name")).toHaveValue(game.document.name);
     await studioProject(page, false);
-    await studioDrawer(page, "tools");
+    await studioAssets(page);
     await expect(page.getByLabel("Level number (0 for unnumbered)")).toHaveValue("1");
     await studioDrawer(page, "none");
     await page.getByRole("button", { name: "Validate on server" }).click();
@@ -295,6 +295,7 @@ test("Studio opens editable original projects and validates the spring and level
     await page.getByRole("button", { name: "Publish edition" }).click();
     await expect(page.getByText(/Published for 2027-01-01/)).toBeVisible();
   }
+  await page.getByText("Review", { exact: true }).click();
   await page.getByRole("button", { name: "Check seed variations" }).click();
   await expect(page.getByText("Recorded route passed all 8 seeds.")).toBeVisible();
   await studioPanel(page, "Course");

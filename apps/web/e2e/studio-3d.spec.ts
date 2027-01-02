@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { perspectiveTap, validateProject, type EngineObject } from "@oddly/shared/engine";
 import { studioGames } from "@oddly/shared/studio-games";
-import { studioDrawer, studioPanel, studioProject } from "./studio-workspace";
+import { studioAssets, studioInsert, studioDrawer, studioPanel, studioProject } from "./studio-workspace";
 
 type Mesh = [name: string, mesh: NonNullable<EngineObject["mesh"]>, fill: EngineObject["fill"],
   x: number, y: number, z: number, width: number, height: number, depth: number,
@@ -79,8 +79,7 @@ const courses: { file: string; name: string; description: string; rooms: Room[] 
 ];
 
 async function createMesh(page: Page, [name, mesh, fill, x, y, z, width, height, depth, traits]: Mesh) {
-  await studioDrawer(page, "tools");
-  await page.getByRole("button", { name: `+ ${mesh}`, exact: true }).click();
+  await studioInsert(page, `+ ${mesh}`);
   await studioDrawer(page, "inspector");
   await page.getByLabel("Object name", { exact: true }).fill(name);
   await page.getByLabel("Object label", { exact: true }).fill(name);
@@ -96,18 +95,21 @@ async function createMesh(page: Page, [name, mesh, fill, x, y, z, width, height,
 async function authorRoom(page: Page, room: Room, level: number) {
   await studioDrawer(page, "tools");
   await page.getByLabel("Scene name", { exact: true }).fill(room.name);
+  await studioAssets(page);
   await page.getByLabel("Scene instructions").fill(room.clue);
   await page.getByLabel("Level number (0 for unnumbered)").fill(String(level));
   await page.getByLabel("Canvas paper").selectOption(room.paper);
   await studioPanel(page, "Physics");
   await page.getByRole("button", { name: "Use 3D stage" }).click();
   await page.getByLabel("Stage camera").selectOption(room.camera);
+  await studioAssets(page, false);
   for (const mesh of room.meshes) await createMesh(page, mesh);
   if (room.ambient !== undefined) {
-    await studioDrawer(page, "tools");
+    await studioAssets(page);
     await page.getByText("Backdrops, lighting and audio", { exact: true }).click();
     await page.getByLabel("Ambient light (%)").fill(String(room.ambient));
     await page.getByText("Backdrops, lighting and audio", { exact: true }).click();
+    await studioAssets(page, false);
   }
 }
 
@@ -232,7 +234,7 @@ test("Studio imports a painted backdrop, a silent clip and a sound cue", async (
   await authorRoom(page, { name: "Media check", camera: "left", paper: "cream", clue: "Reach the dock.",
     meshes: [["Walker", "character", "lilac", 180, 250, 100, 60, 100, 50],
       ["Dock", "lantern", "mint", 260, 250, 100, 65, 60, 60]], ambient: 30, play: [] }, 1);
-  await studioDrawer(page, "tools");
+  await studioAssets(page);
   await page.getByText("Backdrops, lighting and audio", { exact: true }).click();
   const upload = page.getByLabel("Upload media");
   const painted = await page.evaluate(() => {

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Boxes, Maximize, Minimize, PanelLeft, PanelRight, Redo2, Undo2 } from "lucide-react";
+import { ArrowLeft, Box, Check, ChevronDown, FolderOpen, Layers, Maximize, Minimize, PanelLeft, PanelRight, Redo2, Save, Search, Undo2 } from "lucide-react";
 import {
   newProject,
   newScene,
@@ -35,6 +35,7 @@ import {
   type EngineWritable,
 } from "@oddly/shared/engine";
 import { CanvasEditor, Inspector } from "./CanvasEditor";
+import { StudioMenu } from "./StudioMenu";
 import { CourseEditor } from "./CourseEditor";
 import { SpatialTools } from "./SpatialTools";
 import {
@@ -94,7 +95,9 @@ export default function EngineStudio() {
     [drawer, setDrawer] = useState<"tools" | "inspector" | null>(null),
     [projectOpen, setProjectOpen] = useState(false),
     [toolDock, setToolDock] = useState<HTMLDivElement | null>(null),
+    [insertDock, setInsertDock] = useState<HTMLDivElement | null>(null),
     [libraryDock, setLibraryDock] = useState<HTMLDivElement | null>(null),
+    [objectQuery, setObjectQuery] = useState(""),
     [aiAvailable, setAiAvailable] = useState(false),
     [localAi, setLocalAi] = useState<{ ready: boolean; model: string } | null>(null),
     [generating, setGenerating] = useState(false),
@@ -404,22 +407,34 @@ export default function EngineStudio() {
         else if (drawer) setDrawer(null);
       }}>
       <header className="studio-command">
-        <Link className={button + " studio-icon"} href="/studio" aria-label="Exit Game Engine" title="Back to Playground Studio">
+        <Link className="studio-command-icon studio-icon" href="/studio" aria-label="Exit Game Engine" title="Back to Playground Studio">
           <ArrowLeft size={18} aria-hidden="true" />
         </Link>
         <div className="studio-identity">
           <h1>Game engine</h1>
           <span className="truncate">{project.name}</span>
         </div>
+        <nav className="studio-menu-bar" aria-label="Game Engine commands">
+          <button className="studio-menu-trigger" aria-expanded={projectOpen} onClick={() => setProjectOpen(!projectOpen)}>
+            <FolderOpen size={15} aria-hidden="true" /> Project <ChevronDown size={12} aria-hidden="true" />
+          </button>
+          <div ref={setInsertDock} />
+          <StudioMenu label="Workspace">
+            <nav aria-label="Editor panels">
+              {(["object", "logic", "course", "variables", "timeline", "physics", "versions"] as const).map((panelName) => (
+                <button key={panelName} aria-pressed={tab === panelName} onClick={() => { setTab(panelName); setDrawer("inspector"); }}>
+                  {panelName === "object" ? "Object" : panelName[0]!.toUpperCase() + panelName.slice(1)}
+                </button>
+              ))}
+            </nav>
+          </StudioMenu>
+        </nav>
         <div className="studio-command-actions">
           <button className={button + " studio-icon studio-drawer-button"} aria-label="Toggle tools" aria-expanded={drawer === "tools"}
             onClick={() => setDrawer(drawer === "tools" ? null : "tools")}><PanelLeft size={18} aria-hidden="true" /></button>
           <button className={button + " studio-icon studio-drawer-button"} aria-label="Toggle inspector" aria-expanded={drawer === "inspector"}
             onClick={() => setDrawer(drawer === "inspector" ? null : "inspector")}><PanelRight size={18} aria-hidden="true" /></button>
-          <button className={button} aria-expanded={projectOpen} onClick={() => setProjectOpen(!projectOpen)}>
-            <Boxes size={16} aria-hidden="true" /> Project
-          </button>
-          {fullscreenAvailable && <button className={button + " studio-icon studio-fullscreen-button"}
+          {fullscreenAvailable && <button className="studio-command-icon studio-icon studio-fullscreen-button"
             aria-label={fullscreen ? "Exit browser fullscreen" : "Enter browser fullscreen"} aria-pressed={fullscreen}
             title={fullscreen ? "Exit browser fullscreen" : "Enter browser fullscreen"}
             onClick={async () => {
@@ -430,19 +445,20 @@ export default function EngineStudio() {
             }}>
             {fullscreen ? <Minimize size={17} aria-hidden="true" /> : <Maximize size={17} aria-hidden="true" />}
           </button>}
-          <button className={button + " !px-2 sm:!px-3"} disabled={!past.length} onClick={undo} aria-label="Undo">
-            <Undo2 size={16} aria-hidden="true" /> <span className="hidden sm:inline">Undo</span>
+          <button className="studio-command-icon studio-icon" disabled={!past.length} onClick={undo} aria-label="Undo" title="Undo">
+            <Undo2 size={16} aria-hidden="true" />
           </button>
-          <button className={button + " !px-2 sm:!px-3"} disabled={!future.length} onClick={redo} aria-label="Redo">
-            <Redo2 size={16} aria-hidden="true" /> <span className="hidden sm:inline">Redo</span>
+          <button className="studio-command-icon studio-icon" disabled={!future.length} onClick={redo} aria-label="Redo" title="Redo">
+            <Redo2 size={16} aria-hidden="true" />
           </button>
-          <button className={button + " bg-s3"} disabled={busy} onClick={() => save("draft")}>
-            Save draft
+          <button className="studio-command-icon studio-icon" disabled={busy} onClick={() => save("draft")} aria-label="Save draft" title="Save draft">
+            <Save size={17} aria-hidden="true" />
           </button>
-          <button className={button + " admin-action-primary"} disabled={busy} onClick={validate}>
-            {localAi ? "Validate draft" : "Validate on server"}
+          <button className="studio-command-icon studio-icon" disabled={busy} onClick={validate}
+            aria-label={localAi ? "Validate draft" : "Validate on server"} title={localAi ? "Validate draft" : "Validate on server"}>
+            <Check size={18} aria-hidden="true" />
           </button>
-          <button className={button} disabled={busy || !proofs.length} onClick={() => {
+          <StudioMenu label="Review"><button disabled={busy || !proofs.length} onClick={() => {
             const checked = validateProject(project, proofs);
             if (checked.errors.length) {
               setMessage(checked.errors[0]!);
@@ -453,7 +469,7 @@ export default function EngineStudio() {
             setMessage(failed.length
               ? `Recorded route passed ${results.length - failed.length}/${results.length} seeds. Retest seeds ${failed.map((row) => row.seed).join(", ")}.`
               : "Recorded route passed all 8 seeds.");
-          }}>Check seed variations</button>
+          }}>Check seed variations</button></StudioMenu>
         </div>
       </header>
       <div className="studio-status">
@@ -794,35 +810,29 @@ export default function EngineStudio() {
       </section>
       </section>
       <div className="studio-docks">
+        <div className="studio-rail" ref={setToolDock} />
         <aside aria-label="Scene and object library" className="studio-hierarchy">
-          <div className="studio-pane-heading"><h2>Tools and scene</h2></div>
-          <div ref={setToolDock} />
-          <nav aria-label="Editor panels" className="studio-panel-picker">
-            {(["object", "logic", "course", "variables", "timeline", "physics", "versions"] as const).map((panelName) => (
-              <button key={panelName} className={button} aria-pressed={tab === panelName}
-                onClick={() => { setTab(panelName); setDrawer("inspector"); }}>
-                {panelName === "object" ? "Object" : panelName[0]!.toUpperCase() + panelName.slice(1)}
-              </button>
-            ))}
-          </nav>
-          <section className={panel}>
-            <h2 className="font-bold">Hierarchy · {scene.objects.length}</h2>
+          <div className="studio-pane-heading"><h2><Layers size={15} aria-hidden="true" /> Hierarchy</h2><span>{scene.objects.length}</span></div>
+          <label className="studio-hierarchy-search"><Search size={15} aria-hidden="true" />
+            <input type="search" aria-label="Search scene objects" placeholder="Find an object" value={objectQuery}
+              onChange={(event) => setObjectQuery(event.target.value)} />
+          </label>
+          <section className="studio-object-list" aria-label="Scene objects">
             {[...scene.objects]
+              .filter((item) => item.name.toLowerCase().includes(objectQuery.trim().toLowerCase()))
               .sort((a, b) => b.layer - a.layer)
               .map((o) => (
                 <button
                   key={o.id}
-                  className={
-                    button + " w-full justify-between " + (o.id === selected ? "!border-mint" : "")
-                  }
+                  className="studio-object-row"
+                  aria-pressed={o.id === selected}
                   onClick={() => { setSelected(o.id); setTab("object"); }}
                 >
-                  <span className="truncate">{o.name}</span>
+                  <Box size={14} aria-hidden="true" /><span className="truncate">{o.name}</span>
                   <span className="text-xs">{o.layer}</span>
                 </button>
               ))}
           </section>
-          <div ref={setLibraryDock} />
           <section className={panel}>
             <div className="flex justify-between gap-1 items-center">
               <h2 className="font-bold">Scenes</h2>
@@ -931,6 +941,7 @@ export default function EngineStudio() {
             selected={selected}
             select={(id) => { setSelected(id); if (id) setTab("object"); }}
             toolDock={toolDock}
+            insertDock={insertDock}
             libraryDock={libraryDock}
             commit={commit}
             proofs={proofs}
@@ -940,6 +951,10 @@ export default function EngineStudio() {
             }}
             onMessage={setMessage}
           />
+          <details className="studio-assets">
+            <summary><FolderOpen size={15} aria-hidden="true" /> Assets and scene settings</summary>
+            <div ref={setLibraryDock} className="studio-assets-content" />
+          </details>
         </div>
         <div className="studio-inspector" aria-label="Inspector workspace">
           <div className="studio-pane-heading"><h2>{tab === "object" ? "Object properties" : tab[0]!.toUpperCase() + tab.slice(1)}</h2></div>
