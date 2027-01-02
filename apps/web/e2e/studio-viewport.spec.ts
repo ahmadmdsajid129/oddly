@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { literal, newRule, projectStage, property, type EngineProject } from "@oddly/shared/engine";
-import { studioInsert, studioDrawer, studioPanel, studioProject } from "./studio-workspace";
+import { studioAssets, studioInsert, studioDrawer, studioPanel, studioProject } from "./studio-workspace";
 
 type Point = { x: number; y: number };
 const board = (page: Page) => page.getByRole("img", { name: "Game canvas", exact: true });
@@ -21,11 +21,15 @@ async function point(page: Page, world: Point) {
 }
 
 async function drag(page: Page, mobile: boolean, from: Point, to: Point) {
-  const a = await point(page, from), b = await point(page, to);
+  await dragBetween(page, mobile, await point(page, from), await point(page, to));
+}
+
+async function dragBetween(page: Page, mobile: boolean, a: Point, b: Point, duringDrag?: () => Promise<void>) {
   if (!mobile) {
     await page.mouse.move(a.x, a.y);
     await page.mouse.down();
     await page.mouse.move(b.x, b.y, { steps: 6 });
+    await duringDrag?.();
     await page.mouse.up();
     return;
   }
@@ -34,6 +38,7 @@ async function drag(page: Page, mobile: boolean, from: Point, to: Point) {
   for (let i = 1; i <= 6; i++) await cdp.send("Input.dispatchTouchEvent", {
     type: "touchMove", touchPoints: [{ x: a.x + (b.x - a.x) * i / 6, y: a.y + (b.y - a.y) * i / 6 }],
   });
+  await duringDrag?.();
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await cdp.detach();
 }
@@ -109,6 +114,69 @@ async function studio(page: Page, mobile: boolean) {
   await page.goto(process.env.STUDIO_TEST_URL + "/studio/engine");
   await expect(board(page)).toBeVisible();
 }
+
+test("dock dividers resize, collapse and restore all three Studio panels", async ({ page, isMobile }) => {
+  test.skip(!process.env.STUDIO_TEST_URL, "Start local Mission Control");
+  await studio(page, isMobile);
+  const sizes: Record<string, number> = {};
+  const dragDock = async (name: string, x: number, y: number, panel: string) => {
+    const divider = page.getByRole("separator", { name: `Resize ${name}` });
+    const dimension = name === "Assets" ? "height" : "width";
+    const before = (await page.locator(panel).boundingBox())![dimension];
+    const bounds = (await divider.boundingBox())!;
+    const start = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+    await dragBetween(page, isMobile, start, { x: start.x + x, y: start.y + y }, async () => {
+      await expect.poll(async () => (await page.locator(panel).boundingBox())![dimension]).toBeGreaterThan(before);
+    });
+    await expect(divider).toHaveAttribute("aria-valuenow", String(before + Math.abs(x || y)));
+    expect((await page.locator(panel).boundingBox())![dimension]).toBeGreaterThan(before);
+    sizes[name] = before + Math.abs(x || y);
+    return divider;
+  };
+
+  for (const [name, drawer, panel, x] of [
+    ["Hierarchy", "tools", ".studio-hierarchy", 16],
+    ["Inspector", "inspector", ".studio-inspector", -16],
+  ] as const) {
+    await studioDrawer(page, drawer);
+    const divider = await dragDock(name, x, 0, panel);
+    await page.getByRole("button", { name: `Collapse ${name}` }).click();
+    await expect(divider).toBeHidden();
+    if (isMobile) await studioDrawer(page, drawer);
+    else {
+      expect((await page.locator(panel).boundingBox())!.width).toBe(44);
+      await page.getByRole("button", { name: `Expand ${name}` }).click();
+    }
+    await expect(divider).toHaveAttribute("aria-valuenow", String(sizes[name]));
+  }
+
+  await studioAssets(page);
+  const assets = await dragDock("Assets", 0, -40, "#studio-panel-assets");
+  if (!isMobile) {
+    await assets.press("Home");
+    await expect(assets).toHaveAttribute("aria-valuenow", (await assets.getAttribute("aria-valuemin"))!);
+    await assets.press("End");
+    await expect(assets).toHaveAttribute("aria-valuenow", (await assets.getAttribute("aria-valuemax"))!);
+    await assets.dblclick();
+    await expect(assets).toHaveAttribute("aria-valuenow", "220");
+    sizes.Assets = 220;
+  }
+  await studioAssets(page, false);
+  await expect(assets).toBeHidden();
+  if (!isMobile) await page.getByRole("button", { name: "Collapse Hierarchy" }).click();
+  await page.reload();
+  if (!isMobile) await page.getByRole("button", { name: "Expand Hierarchy" }).click();
+  await studioAssets(page);
+  await expect(assets).toHaveAttribute("aria-valuenow", String(sizes.Assets));
+  await studioAssets(page, false);
+  for (const [name, drawer] of [["Hierarchy", "tools"], ["Inspector", "inspector"]] as const) {
+    await studioDrawer(page, drawer);
+    await expect(page.getByRole("separator", { name: `Resize ${name}` })).toHaveAttribute("aria-valuenow", String(sizes[name]));
+  }
+  await studioDrawer(page, "none");
+  await expect(board(page)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(await page.evaluate(() => innerWidth));
+});
 
 test("Game Engine fills the window and edits the stage with camera and transform tools", async ({ page, isMobile }) => {
   test.skip(!process.env.STUDIO_TEST_URL, "Start local Mission Control");

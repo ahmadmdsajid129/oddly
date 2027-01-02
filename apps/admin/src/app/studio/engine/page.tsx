@@ -36,6 +36,7 @@ import {
 } from "@oddly/shared/engine";
 import { CanvasEditor, Inspector } from "./CanvasEditor";
 import { StudioMenu } from "./StudioMenu";
+import { StudioDivider, StudioSideDock, useStudioDocks } from "./StudioDocks";
 import { StudioObjectIcon, studioObjectType } from "./StudioObjectIcon";
 
 import { CourseEditor } from "./CourseEditor";
@@ -105,6 +106,7 @@ export default function EngineStudio() {
     [duoKind, setDuoKind] = useState<"circuit" | "mirror" | "rule" | "words">("circuit"),
     [duoSeed, setDuoSeed] = useState(12345),
     [drawer, setDrawer] = useState<"tools" | "inspector" | null>(null),
+    [assetsOpen, setAssetsOpen] = useState(false),
     [projectOpen, setProjectOpen] = useState(false),
     [toolDock, setToolDock] = useState<HTMLDivElement | null>(null),
     [insertDock, setInsertDock] = useState<HTMLDivElement | null>(null),
@@ -119,6 +121,7 @@ export default function EngineStudio() {
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenAvailable, setFullscreenAvailable] = useState(false);
   const workspace = useRef<HTMLDivElement>(null);
+  const docks = useStudioDocks();
   useEffect(() => {
     setFullscreenAvailable(document.fullscreenEnabled);
     const change = () => setFullscreen(document.fullscreenElement === workspace.current);
@@ -413,6 +416,17 @@ export default function EngineStudio() {
   }
   const currentPanel = inspectorPanels[tab];
   const PanelIcon = currentPanel.icon;
+  const hierarchy = docks.divider("hierarchy");
+  const inspector = docks.divider("inspector");
+  const assets = docks.divider("assets");
+  function toggleSide(side: "hierarchy" | "inspector") {
+    if (docks.compact) {
+      setDrawer(null);
+      document.getElementById(side === "hierarchy" ? "studio-toggle-tools" : "studio-toggle-inspector")?.focus();
+    } else {
+      docks.setCollapsed(side, !docks.collapsed[side]);
+    }
+  }
   return (
     <div ref={workspace} className="studio-workbench" data-drawer={drawer ?? "none"} data-panel={tab}
       onKeyDown={(event) => {
@@ -438,7 +452,11 @@ export default function EngineStudio() {
               {(Object.keys(inspectorPanels) as (keyof typeof inspectorPanels)[]).map((panelName) => {
                 const { title, icon: Icon } = inspectorPanels[panelName];
                 return (
-                  <button key={panelName} aria-pressed={tab === panelName} onClick={() => { setTab(panelName); setDrawer("inspector"); }}>
+                  <button key={panelName} aria-pressed={tab === panelName} onClick={() => {
+                    setTab(panelName);
+                    if (docks.compact) setDrawer("inspector");
+                    else docks.setCollapsed("inspector", false);
+                  }}>
                     <Icon size={16} strokeWidth={1.65} aria-hidden="true" /> {panelName === "object" ? "Object" : title}
                   </button>
                 );
@@ -447,9 +465,11 @@ export default function EngineStudio() {
           </StudioMenu>
         </nav>
         <div className="studio-command-actions">
-          <button className={button + " studio-icon studio-drawer-button"} aria-label="Toggle tools" aria-expanded={drawer === "tools"}
+          <button id="studio-toggle-tools" className={button + " studio-icon studio-drawer-button"} aria-label="Toggle tools"
+            aria-controls="studio-panel-hierarchy" aria-expanded={drawer === "tools"}
             onClick={() => setDrawer(drawer === "tools" ? null : "tools")}><PanelLeft size={18} aria-hidden="true" /></button>
-          <button className={button + " studio-icon studio-drawer-button"} aria-label="Toggle inspector" aria-expanded={drawer === "inspector"}
+          <button id="studio-toggle-inspector" className={button + " studio-icon studio-drawer-button"} aria-label="Toggle inspector"
+            aria-controls="studio-panel-inspector" aria-expanded={drawer === "inspector"}
             onClick={() => setDrawer(drawer === "inspector" ? null : "inspector")}><PanelRight size={18} aria-hidden="true" /></button>
           {fullscreenAvailable && <button className="studio-command-icon studio-icon studio-fullscreen-button"
             aria-label={fullscreen ? "Exit browser fullscreen" : "Enter browser fullscreen"} aria-pressed={fullscreen}
@@ -826,10 +846,18 @@ export default function EngineStudio() {
         </div>
       </section>
       </section>
-      <div className="studio-docks">
+      <div className="studio-docks" ref={docks.surface}
+        data-hierarchy-collapsed={!docks.compact && docks.collapsed.hierarchy}
+        data-inspector-collapsed={!docks.compact && docks.collapsed.inspector}
+        style={{
+          "--studio-hierarchy-size": `${hierarchy.value}px`,
+          "--studio-inspector-size": `${inspector.value}px`,
+          "--studio-assets-size": `${assets.value}px`,
+        } as React.CSSProperties}>
         <div className="studio-rail" ref={setToolDock} />
-        <aside aria-label="Scene and object library" className="studio-hierarchy">
-          <div className="studio-pane-heading"><h2><Layers size={15} aria-hidden="true" /> Hierarchy</h2><span>{scene.objects.length}</span></div>
+        <StudioSideDock side="hierarchy" label="Scene and object library" divider={hierarchy}
+          collapsed={!docks.compact && docks.collapsed.hierarchy} toggle={() => toggleSide("hierarchy")}
+          title={<><h2><Layers size={15} aria-hidden="true" /> Hierarchy</h2><span>{scene.objects.length}</span></>}>
           <label className="studio-hierarchy-search"><Search size={15} aria-hidden="true" />
             <input type="search" aria-label="Search scene objects" placeholder="Find an object" value={objectQuery}
               onChange={(event) => setObjectQuery(event.target.value)} />
@@ -959,7 +987,7 @@ export default function EngineStudio() {
               Delete scene
             </button>
           </section>
-        </aside>
+        </StudioSideDock>
         <div className="studio-viewport">
           <CanvasEditor
             project={project}
@@ -977,13 +1005,19 @@ export default function EngineStudio() {
             }}
             onMessage={setMessage}
           />
-          <details className="studio-assets">
-            <summary><FolderOpen size={15} aria-hidden="true" /> Assets and scene settings</summary>
-            <div ref={setLibraryDock} className="studio-assets-content" />
-          </details>
+          <div className="studio-bottom-dock">
+            {assetsOpen && <StudioDivider {...assets} />}
+            <details className="studio-assets" onToggle={(event) => setAssetsOpen(event.currentTarget.open)}>
+              <summary><FolderOpen size={15} aria-hidden="true" /> Assets and scene settings
+                <ChevronDown size={15} className="studio-assets-chevron" aria-hidden="true" />
+              </summary>
+              <div id="studio-panel-assets" ref={setLibraryDock} className="studio-assets-content" />
+            </details>
+          </div>
         </div>
-        <div className="studio-inspector" aria-label="Inspector workspace">
-          <div className="studio-pane-heading"><h2><PanelIcon size={15} aria-hidden="true" /> {currentPanel.title}</h2></div>
+        <StudioSideDock side="inspector" label="Inspector workspace" divider={inspector}
+          collapsed={!docks.compact && docks.collapsed.inspector} toggle={() => toggleSide("inspector")}
+          title={<h2><PanelIcon size={15} aria-hidden="true" /> {currentPanel.title}</h2>}>
           {tab === "object" ? (
           <Inspector
             o={object}
@@ -1321,7 +1355,7 @@ export default function EngineStudio() {
         )}
       </section>
           )}
-        </div>
+        </StudioSideDock>
       </div>
     </div>
   );

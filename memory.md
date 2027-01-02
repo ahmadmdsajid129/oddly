@@ -1,6 +1,10 @@
 # Living Project Memory — Oddly v1
 
-Project: Oddly v1 | Last updated: 2027-01-02 | Owner: Founder + AI agent
+Project: Oddly v1 | Last updated: 2027-01-03 | Owner: Founder + AI agent
+
+## 2027-01-03 — Resizable Game Engine docks
+
+Hierarchy and Inspector resize along their viewport edges and collapse to narrow desktop strips or close as phone drawers. The Assets panel resizes vertically and folds into its bottom header. Dividers support mouse, touch, arrow keys, Home and End. Double-click restores the default size. During pointer drag the layout fits the existing canvas, and the editor commits the new dimensions on release. Each browser keeps separate desktop and mobile sizes, plus the desktop side docks’ collapsed state.
 
 ## 2027-01-02 — Game Engine tool and inspector detail
 
