@@ -1,0 +1,605 @@
+{
+  "document": {
+    "version": 1,
+    "name": "Shadow Post",
+    "description": "A tiny courier has a delivery the terminal will only accept in the light. Find what is stealing the beam.",
+    "mode": "duo",
+    "seed": 12345,
+    "maxTicks": 600,
+    "entry": "scene1",
+    "variables": [],
+    "assets": [
+      {
+        "id": "model003420a6eb",
+        "name": "Postbird",
+        "kind": "character",
+        "vertices": 56,
+        "triangles": "AAABAAIAAAACAAMABAAGAAUABAAHAAYAAAAHAAQAAAADAAcAAQAGAAIAAQAFAAYAAwAGAAcAAwACAAYAAAAFAAEAAAAEAAUACAAJAAoACAAKAAsADAAOAA0ADAAPAA4ACAAPAAwACAALAA8ACQAOAAoACQANAA4ACwAOAA8ACwAKAA4ACAANAAkACAAMAA0AEAARABIAEAASABMAFAAWABUAFAAXABYAEAAXABQAEAATABcAEQAWABIAEQAVABYAEwAWABcAEwASABYAEAAVABEAEAAUABUAGAAZABoAGAAaABsAHAAeAB0AHAAfAB4AGAAfABwAGAAbAB8AGQAeABoAGQAdAB4AGwAeAB8AGwAaAB4AGAAdABkAGAAcAB0AIAAhACIAIAAiACMAJAAmACUAJAAnACYAIAAnACQAIAAjACcAIQAmACIAIQAlACYAIwAmACcAIwAiACYAIAAlACEAIAAkACUAKAApACoAKAAqACsALAAuAC0ALAAvAC4AKAAvACwAKAArAC8AKQAuACoAKQAtAC4AKwAuAC8AKwAqAC4AKAAtACkAKAAsAC0AMAAxADIAMAAyADMANAA2ADUANAA3ADYAMAA3ADQAMAAzADcAMQA2ADIAMQA1ADYAMwA2ADcAMwAyADYAMAA1ADEAMAA0ADUA",
+        "clips": [
+          {
+            "name": "Patrol",
+            "ticks": 21,
+            "poses": [
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAK1VLq1VLn6iAH6iAJ0dLp0dLm5qAG5q0Z3i/53i/26V0W6V0a2q/62q/35d0X5dO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDSUjzSUjwCBcACBcDZtjzZtjwJacAJa",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zALB5LrB5LnqjAHqjAKc5Lqc5LnFjAHFj0afG/6fG/3Gc0XGc0bCG/7CG/3pc0XpcO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDSUjzSUjwCMcACMcDVsjzVsjwFlcAFl",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAK+eLq+eLnaiAHaiAK5aLq5aLnVeAHVe0a6l/66l/3Wh0XWh0a9h/69h/3Zd0XZdO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDWTjzWTjwGXcAGXcDVsjzVsjwBvcABv",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAKnALqnALnKdAHKdALB/LrB/LnlcAHlc0bCA/7CA/3mj0Xmj0ak//6k//3Ji0XJiO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDaSjzaSjwKhcAKhcDRrjzRrjwB6cAB6",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAKbLLqbLLnCbAHCbALCLLrCLLnpcAHpc0bB0/7B0/3qj0Xqj0aY0/6Y0/3Bk0XBkO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDaSjzaSjwKlcAKlcDRrjzRrjwB+cAB+",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAK2qLq2qLnShAHShAK9mLq9mLnZdAHZd0a+Z/6+Z/3ai0Xai0a1V/61V/3Re0XReO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDWTjzWTjwGacAGacDRrjzRrjwBzcABz",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zALCGLrCGLnijAHijAKpDLqpDLnJhAHJh0aq8/6q8/3Ke0XKe0bB5/7B5/3hc0XhcO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDWTjzWTjwCQcACQcDVsjzVsjwFocAFo",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAK9hLq9hLn2jAH2jAKEmLqEmLm9nAG9n0aHZ/6HZ/2+Y0W+Y0a+e/6+e/31c0X1cO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDSUjzSUjwCFcACFcDZtjzZtjwJecAJe",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zALBtLrBtLnujAHujAKQvLqQvLnBlAHBl0aTQ/6TQ/3Ca0XCa0bCS/7CS/3tc0XtcO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDSUjzSUjwCJcACJcDZsjzZsjwJhcAJh",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zALCSLrCSLnejAHejAKxPLqxPLnNfAHNf0ayw/6yw/3Og0XOg0bBt/7Bt/3dc0XdcO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDWTjzWTjwGTcAGTcDVsjzVsjwFscAFs",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAKu1Lqu1LnOfAHOfALByLrByLnhcAHhc0bCN/7CN/3ij0Xij0atK/6tK/3Ng0XNgO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDaTjzaTjwKecAKecDRrjzRrjwB2cAB2"
+            ]
+          },
+          {
+            "name": "Wave",
+            "ticks": 21,
+            "poses": [
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAK2uLq2uLnSgAHSgAK9qLq9qLnddAHdd0a+V/6+V/3ei0Xei0a1R/61R/3Rf0XRfO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDSUjzSUjwCBcACBcDZtjzZtjwJacAJa",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAKXPLqXPLnCaAHCaALCRLrCRLntcAHtc0bBu/7Bu/3uj0Xuj0aUw/6Uw/3Bl0XBlO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDSUjzSUjwCMcACMcDVsjzVsjwFlcAFl",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAJnqLpnqLm2SAG2SAKu2Lqu2Ln9eAH9e0atJ/6tJ/3+h0X+h0ZkV/5kV/21t0W1tO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDWTjzWTjwGXcAGXcDVsjzVsjwBvcABv",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAIr7Lor7LmuIAGuIAKLWLqLWLoNkAINk0aIp/6Ip/4Ob0YOb0YoE/4oE/2t30Wt3O/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDaSjzaSjwKhcAKhcDRrjzRrjwB6cAB6",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAIL/LoL/LmuDAGuDAJzjLpzjLoVnAIVn0Zwc/5wc/4WY0YWY0YIA/4IA/2t80Wt8O/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDaSjzaSjwKlcAKlcDRrjzRrjwB+cAB+",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAIv6Lov6LmuJAGuJAKPULqPULoNjAINj0aMr/6Mr/4Oc0YOc0YsF/4sF/2t20Wt2O/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDWTjzWTjwGacAGacDRrjzRrjwBzcABz",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAJPyLpPyLmyOAGyOAKjDLqjDLoFgAIFg0ag8/6g8/4Gf0YGf0ZMN/5MN/2xx0WxxO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDWTjzWTjwCQcACQcDVsjzVsjwFocAFo",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAJvmLpvmLm2UAG2UAKywLqywLn9eAH9e0axP/6xP/3+h0X+h0ZsZ/5sZ/21r0W1rO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDSUjzSUjwCFcACFcDZtjzZtjwJecAJe",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAJjqLpjqLm2SAG2SAKu3Lqu3LoBeAIBe0atI/6tI/4Ch0YCh0ZgV/5gV/21t0W1tO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDSUjzSUjwCJcACJcDZsjzZsjwJhcAJh",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAJH1LpH1LmyNAGyNAKbJLqbJLoJhAIJh0aY2/6Y2/4Ke0YKe0ZEK/5EK/2xy0WxyO/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDWTjzWTjwGTcAGTcDVsjzVsjwFscAFs",
+              "Msa7zca7zWC7MmC7MsZEzcZEzWBEMmBEJGjM22jM2y/MJC/MJGgz22gz2y8zJC8zAIj8Loj8LmuHAGuHAKHZLqHZLoRkAIRk0aEm/6Em/4Sb0YSb0YgD/4gD/2t40Wt4O/+1cv+1csG1O8G1O/9Kcv9KcsFKO8FKjf+1xP+1xMG1jcG1jf9KxP9KxMFKjcFKcDaTjzaTjwKecAKecDRrjzRrjwB2cAB2"
+            ]
+          }
+        ]
+      }
+    ],
+    "scenes": [
+      {
+        "id": "scene1",
+        "name": "Last collection",
+        "instructions": "Move the courier to the green terminal. If it won't stamp the parcel, tap the violet switch to lift its shadow.",
+        "background": "cream",
+        "objects": [
+          {
+            "id": "objectc79e5d841f",
+            "name": "Courier",
+            "shape": "rectangle",
+            "label": "Courier",
+            "x": 160,
+            "y": 330,
+            "width": 78,
+            "height": 102,
+            "rotation": 0,
+            "vx": 0,
+            "vy": 0,
+            "visible": 1,
+            "layer": 1,
+            "scale": 100,
+            "fill": "sun",
+            "stroke": "ink",
+            "solid": false,
+            "interactive": true,
+            "physics": true,
+            "gravity": 0,
+            "friction": 0,
+            "bounce": 0,
+            "bounded": true,
+            "asset": "model003420a6eb",
+            "characterClip": 1,
+            "z": 145,
+            "depth": 53
+          },
+          {
+            "id": "objected2bcfbd22",
+            "name": "Post lamp",
+            "shape": "rectangle",
+            "label": "Post lamp",
+            "x": 270,
+            "y": 155,
+            "width": 49,
+            "height": 72,
+            "rotation": 0,
+            "vx": 0,
+            "vy": 0,
+            "visible": 1,
+            "layer": 2,
+            "scale": 100,
+            "fill": "sun",
+            "stroke": "ink",
+            "solid": false,
+            "interactive": true,
+            "physics": false,
+            "gravity": 0,
+            "friction": 0,
+            "bounce": 0,
+            "bounded": true,
+            "mesh": "lantern",
+            "z": 145,
+            "depth": 52,
+            "lamp": {
+              "radius": 450,
+              "strength": 100,
+              "shadows": true
+            }
+          },
+          {
+            "id": "object99036869bb",
+            "name": "Shutter",
+            "shape": "rectangle",
+            "label": "Shutter",
+            "x": 450,
+            "y": 240,
+            "width": 80,
+            "height": 140,
+            "rotation": 0,
+            "vx": 0,
+            "vy": 0,
+            "visible": 1,
+            "layer": 3,
+            "scale": 100,
+            "fill": "coral",
+            "stroke": "ink",
+            "solid": false,
+            "interactive": true,
+            "physics": false,
+            "gravity": 0,
+            "friction": 0,
+            "bounce": 0,
+            "bounded": true,
+            "mesh": "box",
+            "z": 145,
+            "depth": 135,
+            "castsShadow": true
+          },
+          {
+            "id": "object6e530bac8b",
+            "name": "Terminal",
+            "shape": "rectangle",
+            "label": "Terminal",
+            "x": 640,
+            "y": 330,
+            "width": 92,
+            "height": 93,
+            "rotation": 0,
+            "vx": 0,
+            "vy": 0,
+            "visible": 1,
+            "layer": 4,
+            "scale": 100,
+            "fill": "mint",
+            "stroke": "ink",
+            "solid": false,
+            "interactive": true,
+            "physics": false,
+            "gravity": 0,
+            "friction": 0,
+            "bounce": 0,
+            "bounded": true,
+            "mesh": "column",
+            "z": 145,
+            "depth": 80
+          },
+          {
+            "id": "objecte6984ba82c",
+            "name": "Shutter switch",
+            "shape": "rectangle",
+            "label": "Shutter switch",
+            "x": 166,
+            "y": 184,
+            "width": 85,
+            "height": 69,
+            "rotation": 0,
+            "vx": 0,
+            "vy": 0,
+            "visible": 1,
+            "layer": 5,
+            "scale": 100,
+            "fill": "violet",
+            "stroke": "ink",
+            "solid": false,
+            "interactive": true,
+            "physics": false,
+            "gravity": 0,
+            "friction": 0,
+            "bounce": 0,
+            "bounded": true,
+            "mesh": "gem",
+            "z": 192,
+            "depth": 62
+          }
+        ],
+        "rules": [
+          {
+            "id": "spatial280d63d813",
+            "event": "left",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectc79e5d841f",
+                  "property": "vx"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": -80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial2fd459827b",
+            "event": "right",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectc79e5d841f",
+                  "property": "vx"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial7a90a4b7c1",
+            "event": "up",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectc79e5d841f",
+                  "property": "vy"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": -80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatialbb8e6ee016",
+            "event": "down",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectc79e5d841f",
+                  "property": "vy"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatialcb2cee52e3",
+            "event": "forward",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectc79e5d841f",
+                  "property": "vz"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial21428cd58d",
+            "event": "back",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectc79e5d841f",
+                  "property": "vz"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": -80
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatial93401261e3",
+            "event": "tick",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectc79e5d841f",
+                  "property": "vx"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 0
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              },
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectc79e5d841f",
+                  "property": "vy"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 0
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              },
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "objectc79e5d841f",
+                  "property": "vz"
+                },
+                "value": {
+                  "op": "value",
+                  "a": {
+                    "kind": "number",
+                    "value": 0
+                  },
+                  "b": {
+                    "kind": "number",
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatiale01e6643a8",
+            "event": "tick",
+            "conditions": [
+              {
+                "kind": "overlap",
+                "a": "objectc79e5d841f",
+                "b": "object6e530bac8b",
+                "expected": true
+              },
+              {
+                "kind": "lit",
+                "object": "object6e530bac8b",
+                "expected": true
+              }
+            ],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "finish",
+                "win": true,
+                "score": {
+                  "kind": "number",
+                  "value": 100
+                },
+                "outcome": {
+                  "kind": "number",
+                  "value": 0
+                }
+              }
+            ]
+          },
+          {
+            "id": "spatialbe742eb275",
+            "event": "tap",
+            "conditions": [],
+            "delay": 0,
+            "repeat": 1,
+            "enabled": true,
+            "actions": [
+              {
+                "kind": "set",
+                "target": {
+                  "kind": "property",
+                  "id": "object99036869bb",
+                  "property": "visible"
+                },
+                "value": {
+                  "op": "subtract",
+                  "a": {
+                    "kind": "number",
+                    "value": 1
+                  },
+                  "b": {
+                    "kind": "property",
+                    "id": "object99036869bb",
+                    "property": "visible"
+                  }
+                }
+              }
+            ],
+            "target": "objecte6984ba82c"
+          }
+        ],
+        "timeline": [],
+        "level": 1,
+        "volume": true,
+        "camera": "left",
+        "ambient": 34
+      }
+    ],
+    "ranked": false,
+    "live": false,
+    "partyRace": true,
+    "soloPractice": true
+  },
+  "proofs": [
+    {
+      "role": 0,
+      "ticks": 11,
+      "inputs": [
+        {
+          "kind": "right",
+          "tick": 5
+        },
+        {
+          "kind": "right",
+          "tick": 6
+        },
+        {
+          "kind": "right",
+          "tick": 7
+        },
+        {
+          "kind": "right",
+          "tick": 8
+        },
+        {
+          "kind": "right",
+          "tick": 9
+        },
+        {
+          "kind": "right",
+          "tick": 10
+        },
+        {
+          "kind": "tap",
+          "x": 208,
+          "y": 232,
+          "tick": 11
+        }
+      ]
+    },
+    {
+      "role": 1,
+      "ticks": 11,
+      "inputs": [
+        {
+          "kind": "right",
+          "tick": 5
+        },
+        {
+          "kind": "right",
+          "tick": 6
+        },
+        {
+          "kind": "right",
+          "tick": 7
+        },
+        {
+          "kind": "right",
+          "tick": 8
+        },
+        {
+          "kind": "right",
+          "tick": 9
+        },
+        {
+          "kind": "right",
+          "tick": 10
+        },
+        {
+          "kind": "tap",
+          "x": 208,
+          "y": 232,
+          "tick": 11
+        }
+      ]
+    }
+  ]
+}

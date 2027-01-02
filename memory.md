@@ -2,6 +2,16 @@
 
 Project: Oddly v1 | Last updated: 2027-01-02 | Owner: Founder + AI agent
 
+## 2027-01-02 — Animated characters, projected shadows and the graphite editor
+
+Game Engine now uses a graphite viewport, hierarchy and inspector workspace with responsive docks. The dark editor theme is scoped to Game Engine.
+
+Studio imports self-contained low-poly GLB characters, bakes up to four clips into portable project data, and lets authors place and tint the character or select a clip. Imports preserve geometry and animation. Studio supplies the surface tint. Perspective lamps can cast hard floor shadows from world-space box blockers, and the server uses the same occlusion rule when a puzzle requires a lit target.
+
+Shadow Post was built from a blank Studio project using an original animated courier, a shadow-casting shutter, and a terminal that only accepts a delivery in the light. Both winning proofs were recorded and exported in Studio. The packaged game is published in Workshop and eligible for Party races.
+
+Desktop and mobile Chrome both passed no-code authoring and Workshop gameplay. Authoring checks measured changing pose pixels and the floor brightening when the shutter opened. Both production builds, 31 shared tests, and three isolated PostgreSQL integration tests passed.
+
 ## 2027-01-02 — No-code perspective Studio
 
 Studio supports perspective 3D stages with four camera views, built-in meshes including a character and lantern, independent editor cameras, and two drag planes. The 3D mechanics panel creates editable six-way movement, depth-aware overlap goals, checkpoint resets, scene transitions and tap switches. Existing isometric projects keep their projection and proof behavior. Perspective games use the existing bounded axis-aligned colliders and server replay. Shared live 3D simulation is outside this release.
