@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { studioDrawer, studioPanel, studioProject } from "./studio-workspace";
 import {
   validateProject,
   delayedMirror,
@@ -62,12 +63,15 @@ test("author a delayed-mirror game using visual rules, record a proof and publis
   });
   await page.goto(root + "/studio/engine");
   await expect(page.getByRole("heading", { name: "Game engine", exact: true })).toBeVisible();
+  await studioProject(page);
   if (isMobile) {
     await page.getByRole("button", { name: "Delayed mirror", exact: true }).click();
     await page.getByLabel("Game name", { exact: true }).fill("Mobile mirror workshop");
+    await studioProject(page, false);
     await page.getByRole("button", { name: "Toggle mobile preview", exact: true }).click();
   } else {
     await page.getByLabel("Game name", { exact: true }).fill("Mirror built by hand");
+    await studioProject(page, false);
     for (const [name, shape, x] of [
       ["Sun", "ellipse", 200],
       ["Moon", "ellipse", 600],
@@ -79,6 +83,7 @@ test("author a delayed-mirror game using visual rules, record a proof and publis
       await page.getByLabel("Object name", { exact: true }).fill(name);
       await page.getByLabel("x", { exact: true }).fill(String(x));
     }
+    await studioPanel(page, "Logic");
     const add = () => page.getByRole("button", { name: "+ Add rule", exact: true }).click();
     await add();
     await page.getByLabel("Event", { exact: true }).selectOption("right");
@@ -125,7 +130,7 @@ test("author a delayed-mirror game using visual rules, record a proof and publis
   await expect(page.getByText(/Server validated 1 winning replay/)).toBeVisible();
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(page.getByText("draft saved.", { exact: false })).toBeVisible();
-  await page.getByRole("button", { name: "Versions", exact: true }).click();
+  await studioPanel(page, "Versions");
   await page.getByRole("button", { name: "Approve draft", exact: true }).click();
   await expect(page.getByText("approve saved.")).toBeVisible();
   await page.getByRole("button", { name: "Publish edition", exact: true }).click();
@@ -206,14 +211,18 @@ test("author a live prototype with AI and advanced artwork controls", async ({
     return route.fulfill({ json: {} });
   });
   await page.goto(process.env.STUDIO_TEST_URL! + "/studio/engine");
+  await studioProject(page);
   await page.getByLabel("Describe a game").fill("Build a live split control puzzle.");
   await page.getByRole("button", { name: "Generate AI draft" }).click();
   await expect(page.getByLabel("Game name")).toHaveValue("Meet in the middle");
-  await page.getByLabel("Workspace arrangement").selectOption("flipped");
+  await studioProject(page, false);
+  await studioDrawer(page, "tools");
   await page.getByRole("button", { name: "+ ellipse", exact: true }).click();
+  await studioDrawer(page, "inspector");
   await page.getByText("Artwork & masks", { exact: true }).click();
   await page.getByRole("button", { name: "Flip X", exact: true }).click();
   await page.getByLabel("Clipping mask").selectOption("ellipse");
+  await studioDrawer(page, "none");
   await page.getByRole("button", { name: "Start paused", exact: true }).click();
   await page.getByLabel("Playtest role").selectOption("0");
   await page.getByRole("button", { name: "Right", exact: true }).click();

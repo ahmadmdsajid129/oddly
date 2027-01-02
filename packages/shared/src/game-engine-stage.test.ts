@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { studioGames } from "./engine/studio-games";
-import { compileProject, GameRuntime, hitStage, newObject, newProject, newRule,
+import { compileProject, createStageView, GameRuntime, hitStage, newObject, newProject, newRule, panStageView,
   perspectiveTap, projectStage, stageCameras, stageMeshes, stagePlane, stageSurfaces, validateProject } from "./engine";
 import { blocksLight, floorShadow, objectCenter, STAGE_FLOOR } from "./engine/shadows";
 
@@ -93,4 +93,39 @@ it("rejects malformed baked meshes and draws distinct imported poses in the same
   const imported = game.assets.find((asset) => asset.kind === "character")!;
   imported.triangles = "////////";
   expect(compileProject(game).errors).toContain("An animated character has invalid pose data or triangle indices.");
+});
+
+it("pans and zooms the editor without changing world coordinates", () => {
+  const camera = createStageView("left");
+  const panned = panStageView(camera, 80, -26);
+  const target = projectStage(camera.target, panned);
+  expect(target.x).toBeCloseTo(480);
+  expect(target.y).toBeCloseTo(224);
+  const point = { x: 580, y: 280, z: 190 };
+  const orbit = { ...panned, yaw: camera.yaw + .45, pitch: .72 };
+  const zoom = { ...orbit, zoom: 1.8 };
+  const normal = projectStage(point, orbit);
+  const close = projectStage(point, zoom);
+  expect(close.x - 400).toBeCloseTo((normal.x - 400) * 1.8);
+  expect(stagePlane(close, zoom, "z", point.z)?.x).toBeCloseTo(point.x);
+});
+
+it("transitions between idle, walk and jump from deterministic movement", () => {
+  const document = structuredClone(studioGames.find((game) => game.document.name === "Shadow Post")!.document);
+  const character = document.assets.find((asset) => asset.kind === "character")!;
+  character.clips.push({ ...character.clips[1]!, name: "Leap" });
+  const courier = document.scenes[0]!.objects.find((object) => object.characterClip !== undefined)!;
+  courier.animations = { idle: 0, walk: 1, jump: 2 };
+  courier.jumpHeight = 68;
+  const floor = courier.y;
+  expect(compileProject(document).errors).toEqual([]);
+  const runtime = new GameRuntime(document);
+  expect(runtime.frame().poses?.[courier.id]).toEqual({ clip: 0, tick: 0, once: false });
+  expect(runtime.step([{ tick: 1, kind: "right" }]).poses?.[courier.id]?.clip).toBe(1);
+  const jumping = runtime.step([{ tick: 2, kind: "jump" }]);
+  expect(jumping.poses?.[courier.id]).toEqual({ clip: 2, tick: 0, once: true });
+  expect(jumping.objects.find((object) => object.id === courier.id)?.y).toBeLessThan(floor);
+  for (let tick = 3; tick <= 20; tick++) runtime.step(tick === 3 ? [{ tick, kind: "jump" }] : []);
+  expect(runtime.frame().objects.find((object) => object.id === courier.id)?.y).toBe(floor);
+  expect(runtime.frame().poses?.[courier.id]?.clip).toBe(0);
 });

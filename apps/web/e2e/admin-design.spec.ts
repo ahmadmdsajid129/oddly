@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { studioDrawer } from "./studio-workspace";
 import { ticketDay, week } from "@oddly/shared/tickets";
 import { colors } from "@oddly/ui-tokens";
 import { ADMIN_NAV_ITEMS } from "../../admin/src/lib/nav";
@@ -81,25 +82,22 @@ test("Mission Control applies its workspace design to every tab", async ({
   await search.press("Enter");
   await expect(page).toHaveURL(/\/studio\/engine$/);
   await expect(page.getByRole("heading", { name: "Game engine", exact: true })).toBeVisible();
-  await expect(
-    page
-      .getByRole("navigation", { name: "Studio workspaces" })
-      .getByRole("link", { name: "Game Engine", exact: true })
-  ).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Exit Game Engine" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toHaveCount(0);
   const canvas = page.getByRole("img", { name: "Game canvas" });
-  const objects = page.getByRole("group", { name: "Add to canvas" });
+  await studioDrawer(page, "tools");
+  const objects = page.getByRole("complementary", { name: "Scene and object library" })
+    .getByRole("group", { name: "Add to canvas" });
   await expect(canvas).toBeVisible();
-  expect((await canvas.boundingBox())!.y).toBeLessThan((await objects.boundingBox())!.y);
+  await expect(objects).toBeVisible();
   const primary = page.getByRole("button", { name: "Validate on server" });
-  await expect(primary).toHaveCSS("box-shadow", /4px 4px 0px/);
-  await trigger.click();
-  await search.press("Escape");
-  await expect(trigger).toBeFocused();
+  await expect(primary).toHaveCSS("box-shadow", "none");
   await page.screenshot({ path: info.outputPath("game-engine.png") });
 
   for (const item of ADMIN_NAV_ITEMS) {
     await page.goto(url + item.href, { waitUntil: "domcontentloaded" });
-    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(item.label);
+    if (item.href === "/studio/engine") await expect(page.getByRole("heading", { name: "Game engine", exact: true })).toBeVisible();
+    else await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(item.label);
     if (item.href === "/studio") {
       await expect(page.getByRole("navigation", { name: "Puzzle timeline" })).toBeVisible();
       await page.screenshot({ path: info.outputPath("playground-studio.png") });

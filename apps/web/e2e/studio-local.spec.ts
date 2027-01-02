@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { validateProject } from "@oddly/shared/engine";
+import { studioProject } from "./studio-workspace";
 
 test("generate on the laptop CPU and carry an editable draft into another Studio session", async ({
   page,
@@ -16,6 +17,7 @@ test("generate on the laptop CPU and carry an editable draft into another Studio
   let saved = process.env.STUDIO_EXPORT_FILE;
   if (!saved) {
     await page.goto(local);
+    await studioProject(page);
     await page
       .getByRole("textbox", { name: "Describe a game" })
       .fill(
@@ -47,6 +49,7 @@ test("generate on the laptop CPU and carry an editable draft into another Studio
   try {
     const imported = await context.newPage();
     await imported.goto(process.env.STUDIO_IMPORT_URL || local);
+    await studioProject(imported);
     const [picker] = await Promise.all([
       imported.waitForEvent("filechooser"),
       imported.getByRole("button", { name: "Import", exact: true }).click(),

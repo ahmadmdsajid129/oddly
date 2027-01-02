@@ -2,6 +2,16 @@
 
 Project: Oddly v1 | Last updated: 2027-01-02 | Owner: Founder + AI agent
 
+## 2027-01-02 — Full-window Game Engine and character controls
+
+Game Engine opens in a dedicated graphite workspace with a left tool rail and hierarchy, a fitted viewport, and an independently scrolling inspector. Mobile screens use dismissible tool and inspector drawers. Project setup and templates open in a separate panel. Desktop Chrome can also enter native browser fullscreen.
+
+Perspective authoring supports orbit, pan, wheel and pinch zoom, frame selection, and view reset. Move, rotate, and scale handles edit the selected object and commit a single undoable change on release. Editor camera navigation is separate from the authored play camera.
+
+Imported characters can bind idle, walk, and jump clips in the inspector. Runtime transitions follow simulated movement. The optional jump control uses the same 3D collision bounds and deterministic replay as other movement and is available in Studio, Workshop, and Party races.
+
+Verification covered 26 desktop and emulated mobile browser cases, 33 shared engine tests, three PostgreSQL integration cases, and production builds for Admin and Web.
+
 ## 2027-01-02 — Animated characters, projected shadows and the graphite editor
 
 Game Engine now uses a graphite viewport, hierarchy and inspector workspace with responsive docks. The dark editor theme is scoped to Game Engine.

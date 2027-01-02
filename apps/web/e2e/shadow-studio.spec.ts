@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { projectStage, validateProject } from "@oddly/shared/engine";
+import { studioDrawer, studioPanel, studioProject } from "./studio-workspace";
 
 // Original low-poly courier with independently rotating arms and antenna.
 function courierGlb() {
@@ -74,35 +75,48 @@ test("Studio builds Shadow Post from an imported character and a real shadow", a
   await page.goto(process.env.STUDIO_TEST_URL + "/studio/engine");
   await expect(page.getByRole("heading", { name: "Game engine" })).toBeVisible();
   expect(await page.locator(".studio-workbench").evaluate((root) => getComputedStyle(root).colorScheme)).toBe("dark");
+  await studioProject(page);
   await page.getByLabel("Game name").fill("Shadow Post");
   await page.getByLabel("Game mode").selectOption("duo");
   await page.getByText("Project settings", { exact: true }).click();
   await page.getByLabel("Game description").fill("A tiny courier has a delivery the terminal will only accept in the light. Find what is stealing the beam.");
   await page.getByLabel("Allow solo practice").check();
   await page.getByLabel("Offer this board as a Workshop Race").check();
+  await studioProject(page, false);
+  await studioDrawer(page, "tools");
   await page.getByLabel("Scene name").fill("Last collection");
   await page.getByLabel("Level number (0 for unnumbered)").fill("1");
   await page.getByLabel("Scene instructions").fill("Move the courier to the green terminal. If it won't stamp the parcel, tap the violet switch to lift its shadow.");
-  await page.getByRole("button", { name: "Physics", exact: true }).click();
+  await studioPanel(page, "Physics");
   await page.getByRole("button", { name: "Use 3D stage" }).click();
+  await studioDrawer(page, "tools");
   await page.getByText("Animated characters", { exact: true }).click();
   await page.getByLabel("Import animated GLB").setInputFiles({ name: "Postbird.glb", mimeType: "model/gltf-binary", buffer: courierGlb() });
+  await expect(page.getByText(/Imported Postbird/)).toBeVisible();
+  await studioDrawer(page, "inspector");
   await expect(page.getByLabel("Animation clip")).toHaveValue("0");
   await page.getByLabel("Animation clip").selectOption({ label: "Wave" });
   await object(page, "Courier", [160, 330, 145, 78, 102, 53], "sun");
-  await page.getByRole("button", { name: "+ lantern", exact: true }).click();
+  async function addMesh(mesh: string) {
+    await studioDrawer(page, "tools");
+    await page.getByRole("button", { name: `+ ${mesh}`, exact: true }).click();
+    await studioDrawer(page, "inspector");
+  }
+  await addMesh("lantern");
   await object(page, "Post lamp", [270, 155, 145, 49, 72, 52], "sun");
   await page.getByLabel("Lamp radius").fill("450");
   await page.getByLabel("Lamp casts real shadows").check();
-  await page.getByRole("button", { name: "+ box", exact: true }).click();
+  await addMesh("box");
   await object(page, "Shutter", [450, 240, 145, 80, 140, 135], "coral");
   await page.getByLabel("Blocks light").check();
-  await page.getByRole("button", { name: "+ column", exact: true }).click();
+  await addMesh("column");
   await object(page, "Terminal", [640, 330, 145, 92, 93, 80], "mint");
-  await page.getByRole("button", { name: "+ gem", exact: true }).click();
+  await addMesh("gem");
   await object(page, "Shutter switch", [166, 184, 192, 85, 69, 62], "violet");
+  await studioDrawer(page, "tools");
   await page.getByText("Backdrops, lighting and audio", { exact: true }).click();
   await page.getByLabel("Ambient light (%)").fill("34");
+  await studioPanel(page, "Physics");
   await page.getByLabel("Mechanic actor").selectOption({ label: "Courier" });
   await page.getByLabel("Step distance").fill("80");
   await page.getByRole("button", { name: "Add six-way movement" }).click();
@@ -112,6 +126,7 @@ test("Studio builds Shadow Post from an imported character and a real shadow", a
   await page.getByLabel("Mechanic actor").selectOption({ label: "Shutter switch" });
   await page.getByLabel("Mechanic target").selectOption({ label: "Shutter" });
   await page.getByRole("button", { name: "Link tap switch" }).click();
+  await studioDrawer(page, "none");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   for (const role of ["0", "1"]) {
     await page.getByLabel("Playtest role").selectOption(role);
@@ -139,6 +154,7 @@ test("Studio builds Shadow Post from an imported character and a real shadow", a
     await page.getByRole("button", { name: "Record winning proof" }).click();
     await page.getByRole("button", { name: "Edit scene", exact: true }).click();
   }
+  await studioProject(page);
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const download = await pending;

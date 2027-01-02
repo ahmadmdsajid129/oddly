@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { studioDrawer, studioPanel, studioProject } from "./studio-workspace";
 import { depthDelivery, inkDelivery, TICK_MS, validateProject, workshopCollection, WORKSHOP_LEVELS, type EngineProject, type EngineProof } from "@oddly/shared/engine";
 
 const games = workshopCollection.slice(0, 3).map((g) => ({ id: g.id, document: g.create() }));
@@ -44,21 +45,27 @@ test("Studio can tune and playtest a player-drawn ramp", async ({ page, isMobile
   test.skip(!process.env.STUDIO_TEST_URL, "Start local Mission Control");
   await page.route(/\/v1\/admin\/studio\/engine(?:[/?]|$)/, (route) => route.fulfill({ json: { projects: [], today: "2027-01-01" } }));
   await page.goto(process.env.STUDIO_TEST_URL! + "/studio/engine");
+  await studioProject(page);
   await page.getByRole("button", { name: "Ink delivery", exact: true }).click();
-  await page.getByRole("button", { name: "Physics", exact: true }).click();
+  await studioProject(page, false);
+  await studioPanel(page, "Physics");
   await expect(page.getByLabel("Ink length")).toHaveValue("560");
   await page.getByLabel("Ink length").fill("610");
+  await studioDrawer(page, "none");
   await page.getByRole("button", { name: "Playtest", exact: true }).click();
   await page.getByRole("button", { name: "Draw ramps", exact: true }).click();
   await drawRamp(page, page.getByRole("img", { name: "Game canvas", exact: true }), isMobile);
   await expect(page.getByText("Win · Score 100 · Stamp 1")).toBeVisible();
   await expect(page.getByRole("button", { name: "Record winning proof" })).toBeEnabled();
+  await studioProject(page);
   await page.getByRole("button", { name: "Moving ink starter", exact: true }).click();
+  await page.getByText("Project settings", { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Offer this board as a Workshop Race" })).toBeChecked();
+  await studioProject(page, false);
+  await studioPanel(page, "Physics");
   await expect(page.getByLabel("Ink physics")).toHaveValue("moving");
   await expect(page.getByLabel("Drawing area height")).toHaveValue("205");
   await expect(page.getByLabel("Ink drift")).toHaveValue("2");
-  await page.getByText("Project settings", { exact: true }).click();
-  await expect(page.getByRole("checkbox", { name: "Offer this board as a Workshop Race" })).toBeChecked();
 });
 
 test("author an isometric room and use depth controls to reach the goal", async ({ page, isMobile }) => {
@@ -69,9 +76,12 @@ test("author an isometric room and use depth controls to reach the goal", async 
   await page.route(/\/v1\/admin\/studio\/engine(?:[/?]|$)/, (route) => route.fulfill({ json: { projects: [], today: "2027-01-01" } }));
   await page.route(`**/v1/engine/games/${id}`, (route) => route.fulfill({ json: { id, revision: id, document: depthDelivery() } }));
   await page.goto(process.env.STUDIO_TEST_URL! + "/studio/engine");
+  await studioProject(page);
   await page.getByRole("button", { name: "The third aisle", exact: true }).click();
-  await page.getByRole("button", { name: "Physics", exact: true }).click();
+  await studioProject(page, false);
+  await studioPanel(page, "Physics");
   await expect(page.getByRole("button", { name: "Use 2D stage", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await studioPanel(page, "Object");
   await expect(page.getByLabel("Depth position (Z)")).toHaveValue("60");
   await page.goto(`/games/workshop/${id}`);
   await page.getByRole("button", { name: "Play solo", exact: true }).click();
@@ -265,25 +275,29 @@ test("Studio opens editable original projects and validates the spring and level
   });
   await page.goto(process.env.STUDIO_TEST_URL! + "/studio/engine");
   for (const game of games) {
+    await studioProject(page);
     await page.getByRole("button", { name: game.document.name, exact: true }).click();
     await expect(page.getByLabel("Game name")).toHaveValue(game.document.name);
+    await studioProject(page, false);
+    await studioDrawer(page, "tools");
     await expect(page.getByLabel("Level number (0 for unnumbered)")).toHaveValue("1");
+    await studioDrawer(page, "none");
     await page.getByRole("button", { name: "Validate on server" }).click();
     await expect(page.getByText("Server validated 2 winning replay(s).")).toBeVisible();
     if (game === games[0]) {
-      await page.getByRole("button", { name: "Physics", exact: true }).click();
+      await studioPanel(page, "Physics");
       await expect(page.getByLabel("Spring length")).toHaveValue("86");
     }
     await page.getByRole("button", { name: "Save draft" }).click();
     await expect(page.getByText("draft saved.", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Versions", exact: true }).click();
+    await studioPanel(page, "Versions");
     await page.getByRole("button", { name: "Approve draft" }).click();
     await page.getByRole("button", { name: "Publish edition" }).click();
     await expect(page.getByText(/Published for 2027-01-01/)).toBeVisible();
   }
   await page.getByRole("button", { name: "Check seed variations" }).click();
   await expect(page.getByText("Recorded route passed all 8 seeds.")).toBeVisible();
-  await page.getByRole("button", { name: "Course", exact: true }).click();
+  await studioPanel(page, "Course");
   await expect(page.getByRole("checkbox", { name: "Save checkpoint on entry" })).toBeChecked();
   await page.getByLabel("Published and playtest difficulty").selectOption("sharp");
   await expect(page.getByLabel("Rule delay (%)")).toHaveValue("75");

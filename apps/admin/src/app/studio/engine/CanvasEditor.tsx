@@ -751,6 +751,9 @@ export function CanvasEditor({
     <section className="studio-canvas-shell">
       <div className="studio-viewport-heading">
         <h2 className="font-bold text-base">{frame ? "Playtest" : "Canvas"} <span className="font-mono text-xs text-tx2">{scene.volume ? "800 × 500 × 300" : "800 × 500"}</span></h2>
+        {!frame && viewportCamera && <span aria-label="Viewport zoom" className="font-mono text-xs text-tx2">
+          {Math.round(viewportCamera.zoom * 100)}%
+        </span>}
         <button
           className={button}
           aria-label="Toggle mobile preview"
@@ -884,6 +887,7 @@ export function CanvasEditor({
           height={HEIGHT}
           className="studio-game-canvas touch-none select-none"
           data-tool={frame ? "play" : tool}
+          data-editor-view={!frame && viewportCamera ? JSON.stringify(viewportCamera) : undefined}
           tabIndex={0}
           role="img"
           aria-label="Game canvas"

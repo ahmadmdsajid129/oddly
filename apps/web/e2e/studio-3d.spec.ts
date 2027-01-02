@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { perspectiveTap, validateProject, type EngineObject } from "@oddly/shared/engine";
 import { studioGames } from "@oddly/shared/studio-games";
+import { studioDrawer, studioPanel, studioProject } from "./studio-workspace";
 
 type Mesh = [name: string, mesh: NonNullable<EngineObject["mesh"]>, fill: EngineObject["fill"],
   x: number, y: number, z: number, width: number, height: number, depth: number,
@@ -78,7 +79,9 @@ const courses: { file: string; name: string; description: string; rooms: Room[] 
 ];
 
 async function createMesh(page: Page, [name, mesh, fill, x, y, z, width, height, depth, traits]: Mesh) {
+  await studioDrawer(page, "tools");
   await page.getByRole("button", { name: `+ ${mesh}`, exact: true }).click();
+  await studioDrawer(page, "inspector");
   await page.getByLabel("Object name", { exact: true }).fill(name);
   await page.getByLabel("Object label", { exact: true }).fill(name);
   await page.getByLabel("Fill", { exact: true }).selectOption(fill);
@@ -91,15 +94,17 @@ async function createMesh(page: Page, [name, mesh, fill, x, y, z, width, height,
 }
 
 async function authorRoom(page: Page, room: Room, level: number) {
+  await studioDrawer(page, "tools");
   await page.getByLabel("Scene name", { exact: true }).fill(room.name);
   await page.getByLabel("Scene instructions").fill(room.clue);
   await page.getByLabel("Level number (0 for unnumbered)").fill(String(level));
   await page.getByLabel("Canvas paper").selectOption(room.paper);
-  await page.getByRole("button", { name: "Physics", exact: true }).click();
+  await studioPanel(page, "Physics");
   await page.getByRole("button", { name: "Use 3D stage" }).click();
   await page.getByLabel("Stage camera").selectOption(room.camera);
   for (const mesh of room.meshes) await createMesh(page, mesh);
   if (room.ambient !== undefined) {
+    await studioDrawer(page, "tools");
     await page.getByText("Backdrops, lighting and audio", { exact: true }).click();
     await page.getByLabel("Ambient light (%)").fill(String(room.ambient));
     await page.getByText("Backdrops, lighting and audio", { exact: true }).click();
@@ -114,6 +119,7 @@ for (const course of courses) {
     if (isMobile) await page.setViewportSize({ width: 360, height: 840 });
     await page.route(/\/v1\/admin\/studio\/engine(?:[/?]|$)/, (route) => route.fulfill({ json: { projects: [], today: "2027-01-02" } }));
     await page.goto(process.env.STUDIO_TEST_URL! + "/studio/engine");
+    await studioProject(page);
     await page.getByLabel("Game name", { exact: true }).fill(course.name);
     await page.getByLabel("Game mode").selectOption("duo");
     await page.getByText("Project settings", { exact: true }).click();
@@ -121,15 +127,21 @@ for (const course of courses) {
     await page.getByLabel("Allow solo practice").check();
     await page.getByLabel("Offer this board as a Workshop Race").check();
     await page.getByLabel("Time budget (ticks)").fill("1100");
+    await studioProject(page, false);
     for (const [index, room] of course.rooms.entries()) {
-      if (index) await page.getByRole("button", { name: "+ Scene", exact: true }).click();
+      if (index) {
+        await studioDrawer(page, "tools");
+        await page.getByRole("button", { name: "+ Scene", exact: true }).click();
+      }
       await authorRoom(page, room, index + 1);
     }
     async function selectRoom(index: number) {
+      await studioDrawer(page, "tools");
       await page.getByRole("button", { name: `${index ? "○" : "▶"} ${course.rooms[index]!.name}`, exact: true }).click();
     }
     for (const [index, room] of course.rooms.entries()) {
       await selectRoom(index);
+      await studioPanel(page, "Physics");
       await page.getByLabel("Mechanic actor").selectOption({ label: room.meshes[0]![0] });
       await page.getByLabel("Step distance").fill("80");
       await page.getByRole("button", { name: "Add six-way movement" }).click();
@@ -149,6 +161,7 @@ for (const course of courses) {
       }
     }
     await selectRoom(0);
+    await studioDrawer(page, "none");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     for (const role of ["0", "1"]) {
       await page.getByLabel("Playtest role").selectOption(role);
@@ -163,6 +176,7 @@ for (const course of courses) {
       await page.getByRole("button", { name: "Record winning proof" }).click();
       await page.getByRole("button", { name: "Edit scene", exact: true }).click();
     }
+    await studioProject(page);
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export", exact: true }).click();
     const exportFile = await download;
@@ -218,6 +232,7 @@ test("Studio imports a painted backdrop, a silent clip and a sound cue", async (
   await authorRoom(page, { name: "Media check", camera: "left", paper: "cream", clue: "Reach the dock.",
     meshes: [["Walker", "character", "lilac", 180, 250, 100, 60, 100, 50],
       ["Dock", "lantern", "mint", 260, 250, 100, 65, 60, 60]], ambient: 30, play: [] }, 1);
+  await studioDrawer(page, "tools");
   await page.getByText("Backdrops, lighting and audio", { exact: true }).click();
   const upload = page.getByLabel("Upload media");
   const painted = await page.evaluate(() => {
@@ -255,17 +270,21 @@ test("Studio imports a painted backdrop, a silent clip and a sound cue", async (
   wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32);
   wav.writeUInt16LE(8, 34); wav.write("data", 36); wav.writeUInt32LE(800, 40); wav.fill(128, 44);
   await upload.setInputFiles({ name: "footstep.wav", mimeType: "audio/wav", buffer: wav });
+  await expect(page.getByText("Added footstep.wav to the asset workshop.")).toBeVisible();
+  await studioPanel(page, "Physics");
   await page.getByLabel("Mechanic actor").selectOption({ label: "Walker" });
   await page.getByLabel("Movement cue").selectOption({ label: "footstep.wav" });
   await page.getByRole("button", { name: "Add six-way movement" }).click();
   await page.getByLabel("Mechanic target").selectOption({ label: "Dock" });
   await page.getByLabel("Overlap cue").selectOption("chime");
   await page.getByRole("button", { name: "Link overlap" }).click();
+  await studioDrawer(page, "none");
   await page.getByRole("button", { name: "Start paused" }).click();
   await page.getByRole("button", { name: "Right", exact: true }).click();
   await page.getByRole("button", { name: "Step tick" }).click();
   await expect(page.getByText("Win · Score 100 · Stamp 1")).toBeVisible();
   await page.getByRole("button", { name: "Record winning proof" }).click();
+  await studioProject(page);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Export", exact: true }).click();
   const data = JSON.parse(await readFile((await (await download).path())!, "utf8"));
